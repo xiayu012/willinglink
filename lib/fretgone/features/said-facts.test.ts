@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { paidSaid } from "./said-facts";
+import { MANIFESTS } from "./defs";
+
+assert.equal(paidSaid("I paid $300 on May 2, but they still show it."), "$300 on May 2");
+assert.equal(paidSaid("We already paid the $1,200 fine on 3/4/2026."), "$1,200 on 3/4/2026");
+assert.equal(paidSaid("I've paid them $75 on June 10th, 2026"), "$75 on June 10th, 2026");
+for (const no of ["I never paid $300 on May 2", "I have not paid the $300 due on May 2", "My neighbor paid $300 on May 2", "They say I paid $300 on May 2", "I paid $300 late", "I will have paid $300 by May"]) assert.equal(paidSaid(no), "", no);
+
+for (const id of ["account-dispute", "fine-dispute", "violation-response", "assessment-increase"]) {
+  const m = MANIFESTS.find((x) => x.id === id)!;
+  const a = { ...m.defaults, state: "Florida", name: "Sam Lee", home: "12 Elm St" };
+  const plain = m.letter(a);
+  const paid = m.letter({ ...a, paidSaid: "$300 on May 2" });
+  assert.ok(paid.includes("I paid $300 on May 2. Please confirm"), id);
+  assert.equal(paid.replace(/I paid \$300 on May 2\.[^\n]*\n\n/, ""), plain, `${id}: only that sentence is added`);
+}
+console.log("said-facts ok");
