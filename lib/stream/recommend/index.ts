@@ -100,10 +100,7 @@ export async function recommend(
   return [...imported, ...(await fromPool(visitor, want - imported.length))];
 }
 
-async function fromPool(
-  visitor: string,
-  want: number
-): Promise<Card[]> {
+async function fromPool(visitor: string, want: number): Promise<Card[]> {
   if (want <= 0) {
     return [];
   }
@@ -269,7 +266,8 @@ async function fromPool(
   return chosen.map((c) => ({
     id: c.id,
     factory: LATENT_FACTORY,
-    genome: c.genome,
+    // 提示词不发给手机：手机只要图
+    genome: null,
     src: hostedUrl(c.id) ?? `/api/stream/img/${c.id}`,
   }));
 }

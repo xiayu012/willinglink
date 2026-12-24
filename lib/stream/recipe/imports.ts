@@ -1,4 +1,4 @@
-// 批量导入的图进公共信息流。
+// 批量导入的图、场记板发布的图进公共信息流（两种都是老板的 ComfyUI 工作流画的）。
 // 信息流原来只从旧的那个工厂（latent-v1）挑图，老板用自己工作流批量画的图（comfy，owner=__import）一张也挑不到。
 // 只放过了文字检查的：作品记录里 screened='pass'（../produce/screened.ts 记）。
 // 给浏览器的只有编号和图片地址，不带 genome：提示词不外传。
@@ -31,8 +31,13 @@ export async function importCards(
     const rows = await sql<{ id: string }[]>`
       select a.id::text as id
       from stream.artifact a join stream.image i on i.artifact_id = a.id
-      where a.owner = ${IMPORT_OWNER} and a.factory = ${COMFY_FACTORY}
-        and a.record->>'screened' = 'pass'
+      where a.factory = ${COMFY_FACTORY}
+        and (
+          (a.owner = ${IMPORT_OWNER} and a.record->>'screened' = 'pass')
+          -- 场记板画的、本人点了 Publish 的也进公共信息流（2026-12-24 补：以前一张都刷不到）；
+          -- 他自己的不再发给他自己
+          or exists (select 1 from stream.scene sc where sc.id = a.id
+            and sc.published_at is not null and sc.visitor <> ${visitor}))
         and not exists (select 1 from stream.moderation m where m.artifact_id = a.id and m.hidden_at is not null)
         and not exists (select 1 from stream.report r where r.artifact_id = a.id and r.visitor = ${visitor})
         and not exists (
