@@ -10,13 +10,15 @@ const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
 export function equalEnforcementLetter({ cited = '', citedOn = '', others = '', uncited = false, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
   const due = addDays(today, EQUAL_DAYS);
+  // cited 有时是一整句（“I was ordered to take down …”），套进 “the rule about …” 就不成话（2026-12-23，u3i6ah）。整句另起一句照原样写。
+  const whole = /^(i|we|they|he|she)\b/i.test(t(cited)) || /^(my|our|the|a|an)\b.*\b(was|were|sent|told|ordered|said|says)\b/i.test(t(cited));
   return [
     hoaName ? `To the Board of Directors and the manager, ${hoaName}` : 'To the Board of Directors and the manager',
     '',
     // 没收到过通知的人也会来问（2026-12-23，1q6wn3x：她只说规矩有的人管、有的人不管，信里却写成“我收到一份通知”）。
     uncited
-      ? `I would like to understand how the association enforces ${t(cited) ? `the rule about ${t(cited)}` : 'its rules'}. As far as I can see, it is enforced for some homes and not for others.`
-      : `I received a notice${citedOn ? ` dated ${t(citedOn)}` : ''}${cited ? ` about ${t(cited)}` : ''}. I would like to understand how this rule is being enforced across the community.`,
+      ? `${whole ? `This is what happened: ${t(cited)}. ` : ''}I would like to understand how the association enforces ${t(cited) && !whole ? `the rule about ${t(cited)}` : 'its rules'}. As far as I can see, it is enforced for some homes and not for others.`
+      : `I received a notice${citedOn ? ` dated ${t(citedOn)}` : ''}${cited && !whole ? ` about ${t(cited)}` : ''}. ${whole ? `This is what happened: ${t(cited)}. ` : ''}I would like to understand how this rule is being enforced across the community.`,
     ...(others ? [`I have seen the same thing at other homes${others ? `: ${t(others)}` : ''}. I am not asking you to act against anyone in particular.`] : []),
     '',
     `Please send me, by ${human(due)}:`,

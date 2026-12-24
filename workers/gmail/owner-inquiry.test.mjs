@@ -53,3 +53,11 @@ const st = harassmentStatement({ other: 'the board president', relation: 'direct
 assert.match(st, /Who this person is to me: director\./);
 assert.doesNotMatch(st, /The most recent time/);
 console.log('owner-inquiry tests passed');
+// cited 是一整句时，不套进 “the rule about …”。
+{
+  const { equalEnforcementLetter: f } = await import('./equal-enforcement.mjs');
+  const x = f({ cited: 'I was ordered to take down a sign in my window', uncited: true });
+  assert.match(x, /This is what happened: I was ordered to take down a sign in my window\. I would like to understand how the association enforces its rules\./);
+  assert.doesNotMatch(f({ cited: 'I was told to remove my fence' }), /notice about I /);
+  assert.match(f({ cited: 'my trash cans being visible' }), /notice about my trash cans being visible\./);
+}
