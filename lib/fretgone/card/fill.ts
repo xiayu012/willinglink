@@ -37,6 +37,7 @@ export function cartFromFill(raw: unknown): { cards: Card[]; now: string[]; late
 const TOOL = { type: "function" as const, function: { name: "record_matter", description: "Record the facts of this person's matter in the fixed slots. Fill only what they have said. Use unknown for anything they have not said.", parameters: CARD_SCHEMA } };
 
 // 那一句叫它没说到的填 unknown，多数格子的选项里没有 unknown：代码归到 other（“填不进”），不因此整张作废。
+// 填了别格的值也一样，只把那一格记 other（2026-12-24：“想把业委会换掉”那句 stage 填错，整张被丢）。
 function settle(raw: unknown) {
   const cards = (raw as { cards?: unknown } | null)?.cards;
   if (!Array.isArray(cards)) return raw;
@@ -46,9 +47,10 @@ function settle(raw: unknown) {
     // 没说自己是谁（“我收到罚款通知”）：来这里的默认是业主；租客、董事会自己会说。归到 other 的话一样都查不出（2026-12-24 线上实测）。
     // 同一种情况小模型也常填 other（2026-12-24 线上十题：罚款、屋顶两题因此一样都没查出来或只剩通用信）。
     if (out.who === "unknown" || out.who === "other") out.who = "owner";
-    for (const [cell, values] of Object.entries(CARD_CELLS)) if (out[cell] === "unknown" && !(values as readonly string[]).includes("unknown")) out[cell] = "other";
-    if (Array.isArray(out.has)) { const has = out.has.filter((h) => h !== "unknown"); out.has = has.length ? has : ["none"]; }
-    if (Array.isArray(out.also)) out.also = out.also.filter((h) => h !== "unknown");
+    for (const [cell, values] of Object.entries(CARD_CELLS)) if (out[cell] && !(values as readonly string[]).includes(String(out[cell]))) out[cell] = "other";
+    if (typeof out.state === "string" && out.state.toLowerCase() !== "unknown" && !CARD_STATES.includes(out.state.toUpperCase())) out.state = "unknown";
+    if (Array.isArray(out.has)) { const has = out.has.filter((h) => (CARD_HAS as readonly unknown[]).includes(h) && (h !== "none" || (out.has as unknown[]).length === 1)); out.has = has.length ? has : ["none"]; }
+    if (Array.isArray(out.also)) out.also = out.also.filter((h) => (CARD_CELLS.other as readonly unknown[]).includes(h));
     return out;
   }) };
 }

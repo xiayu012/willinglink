@@ -3,9 +3,26 @@
 import { CARD_CELLS, type Card } from "./card";
 import { forksFor } from "./forks";
 import { pathFor, type Step } from "./paths";
-import { featuresFor, fits, WHEN } from "./when";
+import { featuresFor, fits, LIVES_THERE, WHEN, type CardWhen } from "./when";
 
 const [R, A, M, G, , D, S, F, P, , , , N, I, O] = CARD_CELLS.matter;
+
+/** 格子到轮子的硬连线（2026-12-24：帖子库里靠相近处境投票猜不出的少见轮子，用明确的格子条件接）。
+ * 对上了就排在车的最前，drop 里那几样这一轮不放。网页聊天（brain/linkwheel.ts、urgent.ts）和这里的 cartFor 用同一张表。 */
+export const PINS: readonly { when: CardWhen; add: readonly string[]; drop: readonly string[] }[] = [
+  // 正在出事：漏水、停暖、停水。
+  { when: { clock: ["danger_now"], matter: [R] }, add: ["repair", "emergency"], drop: ["written-answer"] },
+  // 好几户一起要换董事、开会表决、反对摊派：要的是签名链接。
+  { when: { who: [...LIVES_THERE, "board_member"], matter: [E, B, S], together: ["few_neighbors", "many_owners"], direction: ["i_demand_of_them", "we_decide_together"], decides: CARD_CELLS.decides.filter((d) => d !== "agency") }, add: ["petition"], drop: ["receiver-notice", "who-handles", "ask-owners"] },
+  // 董事催欠费。
+  { when: { who: ["board_member"], matter: [D], direction: ["i_demand_of_them"] }, add: ["board-dues-notice"], drop: ["ask-owners"] },
+];
+
+export function pinsFor(cards: readonly Card[]): { add: string[]; drop: string[] } {
+  const hit = PINS.filter((p) => cards.some((c) => fits(c, p.when)));
+  const add = [...new Set(hit.flatMap((p) => p.add))];
+  return { add, drop: [...new Set(hit.flatMap((p) => p.drop))].filter((id) => !add.includes(id)) };
+}
 
 /** 房东、贷款银行、过户公司：卡上“对方”那一格没有这几个选项，从说话人是谁、事由和走到哪一步看出来。 */
 function outsider(c: Card): boolean {
@@ -59,9 +76,10 @@ export function cartFor(c: Card): { now: string[]; later: string[] } {
   const others = [...[c.other, ...c.also].map((party) => letterTo(party, c)), c.decides === "all_owners" ? "ask-owners" : null, outsider(c) ? "third-party-note" : null].filter((id): id is string => !!id);
   // 向某一户提要求（董事催一户欠费）不是全体业主的事：不放征求每户意见（2026-12-24 线上二十题）。
   const oneHome = c.direction === "i_demand_of_them" && (c.other === "neighbor" || c.other === "other") && !c.also.includes("all_owners");
-  const all = [...new Set([...table.slice(0, 1), ...others, ...first, ...table.slice(1)])].filter((id) => !(oneHome && id === "ask-owners"));
+  const pins = pinsFor([c]);
+  const all = [...new Set([...pins.add, ...table.slice(0, 1), ...others, ...first, ...table.slice(1)])].filter((id) => !(oneHome && id === "ask-owners") && !pins.drop.includes(id));
   const now = all.slice(0, MOST);
-  const later = [...new Set([...all.slice(MOST), ...paths.flat().flatMap((s) => onStep(s, c))])].filter((id) => !now.includes(id) && !(oneHome && id === "ask-owners"));
+  const later = [...new Set([...all.slice(MOST), ...paths.flat().flatMap((s) => onStep(s, c))])].filter((id) => !now.includes(id) && !pins.drop.includes(id) && !(oneHome && id === "ask-owners"));
   return { now, later: later.slice(0, MOST - now.length) };
 }
 
