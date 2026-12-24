@@ -134,7 +134,7 @@ export async function POST(request: Request) {
           controller.enqueue(encoder.encode(`${JSON.stringify(x)}\n`));
         } catch {}
       };
-      // 到期那一步：认领待办，用服务器上存的那段对话底稿。没有底稿（默认只有团队测试存）不调模型。
+      // 到期那一步：认领待办，用服务器上存的那段对话底稿。没有底稿不调模型。
       const dueKey = due && vid && channel === "web" ? `web:${vid}` : "";
       const letter = dueKey ? await claimDue(dueKey, due) : "";
       // 邮件来话回的是发件表里另一段对话发出的话：接回那段对话（只有团队测试有底稿，别人照旧）。
@@ -207,7 +207,7 @@ export async function POST(request: Request) {
       if (reply) reply.state.cid ??= crypto.randomUUID().replace(/-/g, "").slice(0, 12);
       // 团队测试的网页对话在服务器上留一份底稿，到期那一步要用。
       if (reply && vid && channel === "web" && team && body.test === true && body.bare === true) await saveTrialState(`web:${vid}`, reply.state);
-      // 开了 FRETGONE_DUE_LIVE 时真用户的网页对话也留底稿（默认关）。
+      // 真用户的网页对话也留底稿（FRETGONE_DUE_LIVE=0 关）。
       if (reply && vid && keepsLive(channel, team, bare)) await saveTrialState(`web:${vid}`, reply.state, true);
       // 换渠道的这一轮也记回原对话，下一封接着它。
       if (reply && resumed) await saveTrialState(resumed.origin, reply.state);

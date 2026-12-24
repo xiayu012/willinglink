@@ -50,14 +50,15 @@ async function main() {
 }
 main();
 
-// 开给真用户的开关默认关。
+// 开给真用户的开关默认开，设 0 关。
 delete process.env.FRETGONE_DUE_LIVE;
-assert.equal(dueLive(), false);
-assert.deepEqual(stateFlows(), ["trial_state"]);
-assert.equal(keepsLive("web", false, true), false);
-process.env.FRETGONE_DUE_LIVE = "1";
+assert.equal(dueLive(), true);
 assert.deepEqual(stateFlows(), ["trial_state", "trial_state_live"]);
 assert.equal(keepsLive("web", false, true), true);
 assert.equal(keepsLive("web", true, true), false);
 assert.equal(keepsLive("email", false, true), false);
+process.env.FRETGONE_DUE_LIVE = "0";
+assert.equal(dueLive(), false);
+assert.deepEqual(stateFlows(), ["trial_state"]);
+assert.equal(keepsLive("web", false, true), false);
 delete process.env.FRETGONE_DUE_LIVE;

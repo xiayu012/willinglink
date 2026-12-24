@@ -1,6 +1,6 @@
 // 信到期那天，让 AI 在原来那段对话里接着走一步，得出要对用户说的话（2026-12-24）。
 // 只做到“得出这句话”并写进发件表 fretgone.outbox：走哪个渠道送出去归送达层（jimmy 2026-12-24：不能只走网页，用户回了话才算送达）。
-// 默认只有团队测试生效（?bare=1 加团队 cookie 的对话在服务器上存底稿），没有底稿就不调模型；真用户见下面的 FRETGONE_DUE_LIVE。
+// 默认只有团队测试生效（?bare=1 加团队 cookie 的对话在服务器上存底稿），没有底稿就不调模型；真用户见下面的 FRETGONE_DUE_LIVE（默认开）。
 // 借用 fretgone.funnel_event，step 都是 web:<浏览器号>：
 //   flow='due_step'：ref 是 waiting（待走）/ told（正在走）/ said（话得出来了），detail 是 {case, letter, words?}。
 //   flow='trial_state' / 'trial_state_live'：团队测试 / 真用户对话的底稿（整段 state）。
@@ -34,10 +34,10 @@ async function withDb<T>(fallback: T, run: (sql: Sql) => Promise<T>): Promise<T>
   }
 }
 
-// “到期自己接着走”开给真用户的开关（默认关）：FRETGONE_DUE_LIVE=1 才在服务器上存真用户网页对话的底稿，
-// 到期那一步才读得到。真用户的底稿单独记在 flow='trial_state_live'，开关一关就读不到，和没开过一样。
+// “到期自己接着走”开给真用户的开关（默认开，2026-12-24 jimmy 点赞同意开、并说线上当测试级别；FRETGONE_DUE_LIVE=0 关）：
+// 在服务器上存真用户网页对话的底稿，到期那一步读它。真用户的底稿单独记在 flow='trial_state_live'，开关一关就读不到。
 // 底稿保存期限 60 天：只读 60 天以内的。库里的行目前没有自动删除。
-export const dueLive = () => process.env.FRETGONE_DUE_LIVE === "1";
+export const dueLive = () => process.env.FRETGONE_DUE_LIVE !== "0";
 export const stateFlows = () => (dueLive() ? ["trial_state", "trial_state_live"] : ["trial_state"]);
 /** 这一轮网页对话的底稿要不要按真用户的存：开关开着、不是团队的人、走的是新路。 */
 export const keepsLive = (channel: string, team: boolean, bare: boolean) => dueLive() && channel === "web" && !team && bare;
