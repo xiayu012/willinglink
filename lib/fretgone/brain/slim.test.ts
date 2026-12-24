@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { talk } from "./brain";
+import { CHAT_MODEL, talk } from "./brain";
 
 // 瘦环境只少给：目录是整份的几行原文，说明其余部分一字不变；工具只留办事那几样。不开时和原来一样。
 async function main() {
@@ -31,6 +31,29 @@ async function main() {
   assert.ok(!full.bare);
   assert.ok(reply!.steps.some((s) => /^slim:\d+\|\d+$/.test(s)));
   assert.equal(noPick.system, full.system);
+  assert.deepEqual(noPick.tools.filter((t) => t === "search_web"), []);
+
+  // 读功能少给开发注释和重复项；读法条换大一号的模型，不开时照旧。
+  const reads: { notes: boolean; what: boolean; reader?: string }[] = [];
+  const ask = (slim: boolean) => {
+    let reader: string | undefined;
+    return talk(undefined, "My car was towed from my own spot in Texas.", {
+      slim,
+      pick: async () => ({ ok: true, ids: ["tow-notice"], top: "", usd: 0 }),
+      fill: async () => ({ now: [], usd: 0 }),
+      call: async (a: { model?: string }) => { reader = a.model; return { message: { role: "assistant", content: "It depends." }, usd: 0 }; },
+      engine: async (a: { use: (n: string, x: object) => Promise<unknown> }) => {
+        const [got] = (await a.use("read_feature", { ids: ["tow-notice"] })) as Record<string, unknown>[];
+        reads.push({ notes: "notes" in got, what: "what" in got, reader });
+        assert.ok(String(got.how).startsWith("Steps:"));
+        return { text: "Ready.", usd: 0, timing: {} };
+      },
+    } as never);
+  };
+  await ask(false);
+  await ask(true);
+  assert.deepEqual(reads.map((r) => [r.notes, r.what]), [[true, true], [false, false]]);
+  assert.ok(CHAT_MODEL);
   console.log("ok: slim environment");
 }
 main().catch((e) => { console.error(e); process.exit(1); });
