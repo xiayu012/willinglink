@@ -41,19 +41,31 @@ export const ASK_OWNER = {
   'board-election': 'raise how the board election was run',
   'rules-vote': 'question a rule the board changed',
   'assessment-increase': 'ask the board how a dues increase or special assessment was decided',
-  'board-proposal': "put an item on the board's agenda",
   'open-meetings': 'ask the board to announce and hold its meetings openly',
   'reserve-study': 'ask the board how it plans to pay for major repairs',
-  'expense-discussion': 'ask the board to tell the owners about this expense before it is spent',
   'change-request': 'ask the association to approve a change to the home',
 };
 
-export function askOwnerLetter(/** @type {keyof typeof ASK_OWNER} */ id, { name = '', home = '' } = {}) {
+/** 他已经说过的事实带给业主，业主才看得出是什么事：照原话列，不加判断。栏位名 → 这一行的标题。 */
+const FACTS = {
+  records: { which: 'The records', purpose: 'Why', asked: 'Asked before' },
+  'board-election': { when: 'When', rule: 'The rule', said: 'What was said' },
+  'rules-vote': { rule: 'The rule', adoptedOn: 'Adopted', facts: 'What happened' },
+  'assessment-increase': { oldAmount: 'Old amount', newAmount: 'New amount', period: 'Period', special: 'Special assessment', facts: 'What happened' },
+  'open-meetings': { since: 'Since', when: 'When', reason: 'Reason given' },
+  'reserve-study': { item: 'What needs repair' },
+  'change-request': { details: 'The change', applied: 'Applied', denied: 'Denied', why: 'Reason given', answer: 'Their answer' },
+};
+
+export function askOwnerLetter(/** @type {keyof typeof ASK_OWNER} */ id, /** @type {Record<string, unknown>} */ a = {}) {
+  const { name = '', home = '' } = a;
+  const known = Object.entries(FACTS[id] ?? {}).flatMap(([key, label]) => (typeof a[key] === 'string' && String(a[key]).trim() ? [`- ${label}: ${String(a[key]).trim().replace(/[.\s]+$/, '')}`] : []));
   return [
     'To the owner of the home I rent',
     '',
     `I rent ${String(home).trim() || 'your home'}. I am not its owner. Something has come up with the association that I think you, as the owner, may need to do: ${ASK_OWNER[id]}.`,
     '',
+    ...(known.length ? ['Here is what I know so far:', ...known, ''] : []),
     'Could you take this up with the association, or tell me in writing that I may ask on your behalf? I can send you what I have so far.',
     '',
     'Thank you,',
@@ -62,12 +74,29 @@ export function askOwnerLetter(/** @type {keyof typeof ASK_OWNER} */ id, { name 
 }
 
 /** 租客自己也能写、但得先说清身份的信：开头称呼之后多这一句。 */
-// 不含 board-conduct：那封引的 30 天书面答复和“联署开特别会议”只属于业主，租客版还没想清楚（缺口）。
-export const RENTER_LINE = new Set(['violation-response', 'repair', 'exception-request']);
+// 提建议、请董事会把一笔开支告诉大家、投诉董事的言行，都不需要是业主。
+export const RENTER_LINE = new Set(['violation-response', 'repair', 'exception-request', 'board-proposal', 'expense-discussion', 'board-conduct']);
 
 /** 改建申请里和残疾有关的：租客依联邦公平住房法可以自己向协会提，不转给业主。 */
 export const renterMayAskItself = (/** @type {string} */ id, /** @type {Record<string, unknown>} */ a) => id === 'change-request' && (a.disability === true || a.change === 'service' || a.change === 'animal');
-export const withRenterLine = (/** @type {string} */ body) => body.replace('\n\n', `\n\n${RENTER.who}\n\n`);
+// “the other owners”在租客嘴里不成立。
+export const withRenterLine = (/** @type {string} */ body) => body.replace('\n\n', `\n\n${RENTER.who}\n\n`).replaceAll('the other owners', 'the owners');
+
+/** 租客报修：对租客负修缮义务的是房东，另给房东一封短信。不引法条。 */
+export function landlordRepairNote({ problem = '', firstReported = '', name = '', home = '', date = '' }) {
+  const what = String(problem).trim().replace(/[.\s]+$/, '');
+  const first = String(firstReported).trim().replace(/[.\s]+$/, '');
+  return [
+    'To my landlord',
+    '',
+    `I rent ${String(home).trim() || 'your home'}. I am sending the association a written request dated ${date} for a repair${what ? `: ${what}` : ''}.${first ? ` I first reported it: ${first}.` : ''}`,
+    '',
+    'Could you follow up with the association too? And how should we handle this until it is repaired?',
+    '',
+    'Thank you,',
+    String(name).trim(),
+  ].join('\n').trim();
+}
 /** 和钱有关、付过了就该写明的信。 */
 export const PAID_LINE = new Set(['account-dispute', 'fine-dispute', 'violation-response', 'assessment-increase']);
 /** 放在最后那段“请回复”之前；没有那一段就放在署名前。信里已经写了这笔钱付过，就不重复。 */

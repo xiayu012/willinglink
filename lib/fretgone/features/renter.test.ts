@@ -26,4 +26,14 @@ const change = get("change-request");
 const ramp = change.letter({ ...change.defaults, ...facts, renter: true, disability: true });
 assert.ok(ramp.startsWith("To the Board") && ramp.includes(RENTER.who));
 
+// 业主那封带上他说过的事实；报修另给房东一封；投诉董事不引业主的权利。
+const vote = get("rules-vote");
+assert.ok(vote.letter({ ...vote.defaults, ...facts, renter: true, rule: "no grills on balconies" }).includes("- The rule: no grills on balconies"));
+const fix = get("repair");
+const note = fix.second!({ ...fix.defaults, ...facts, renter: true, problem: "a leaking roof" })!;
+assert.ok(note.body.startsWith("To my landlord") && note.body.includes("a leaking roof") && !note.body.includes("§"));
+const conduct = get("board-conduct");
+const c = conduct.letter({ ...conduct.defaults, ...facts, renter: true, kind: "threat" });
+assert.ok(!/§|special meeting|certified/.test(c) && c.includes("owner of my home"));
+
 console.log("renter ok");
