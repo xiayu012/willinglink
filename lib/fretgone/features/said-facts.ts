@@ -26,7 +26,7 @@ const PLACED = new RegExp(String.raw`${NOTE}(?: was| came)? (taped|left|posted|s
 const SENT = new RegExp(String.raw`(?:${NOTE}(?: was| came| arrived)(?: only)?(?: sent)? (?:to (?:me|us) )?(?:only )?(?:by|via) (text|email)\b|\b(?:they|the hoa|the association|the manager) (?:only )?(texted|emailed) (?:me|us) (?:the |a )(?:violation |fine )?(?:notice|warning)\b)`, "i");
 
 /** 返回能接在 “This is how it reached me: ” 后面的话；说不清返回空。 */
-export function noticeSaid(said: string): string {
+export function reachedSaid(said: string): string {
   const s = said.replace(/\u2019/g, "'");
   const put = s.match(PLACED);
   if (put) return `it was ${put[1].toLowerCase()} ${put[2].toLowerCase()} my ${put[3].toLowerCase()}`;

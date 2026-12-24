@@ -176,7 +176,7 @@ function withSaid(id: string, a: Answers, body: string) {
   if (renterSigns(id, a)) body = withRenterLine(body);
   if (typeof a.paidSaid === "string" && a.paidSaid && PAID_LINE.has(id)) body = withPaidLine(body, a.paidSaid);
   if (typeof a.closingSaid === "string" && a.closingSaid && CLOSING_LINE.ids.has(id)) body = withPara(body, CLOSING_LINE.text(a.closingSaid), CLOSING_LINE.dup);
-  if (typeof a.noticeSaid === "string" && a.noticeSaid && REACHED_LINE.ids.has(id)) body = withPara(body, REACHED_LINE.text(a.noticeSaid), REACHED_LINE.dup);
+  if (typeof a.reachedSaid === "string" && a.reachedSaid && REACHED_LINE.ids.has(id)) body = withPara(body, REACHED_LINE.text(a.reachedSaid), REACHED_LINE.dup);
   return body;
 }
 
