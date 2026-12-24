@@ -965,8 +965,6 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   const sampled = (args: Record<string, unknown>) => searchSamples(String(args.state ?? ""), [String(args.question ?? ""), String(args.document_wording ?? args.legal_wording ?? "")]).catch((e) => { console.warn("sample documents failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return [] as Awaited<ReturnType<typeof searchSamples>>; });
   // 开了表：先强制填表，只发表、那一句和这个人的话。填不出来就照老办法答。
   let filled: Matter[] = [];
-  /** 填表那一次调用和它填回来的原文：照样接在会话里当这次工具调用的结果，一个字不加。 */
-  let asForm: GatewayMessage[] = [];
   if (form && channel === "web" && !outsider && !/^(?:好，加上：|Yes, please: )/.test(text)) {
     const said = theirWords(state);
     const tool = formTool(listed.filter((f) => !wrongState(f.states, said, [], undefined)));
@@ -974,8 +972,6 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     usd += got?.usd ?? 0;
     filled = readForm(got?.message.tool_calls?.[0]?.function.arguments ?? "");
     steps.push(filled.length ? `form:${filled.length}` : "form:failed");
-    const made = got?.message.tool_calls?.[0];
-    if (filled.length && made) asForm = [{ ...got.message, content: null, tool_calls: [made] }, { role: "tool", tool_call_id: made.id, content: made.function.arguments }];
   }
   // 和挑功能同时跑，不多等。
   const close = engine && !outsider && channel !== "sms" ? sampled({ state: stateNamed(theirWords(state))[0] ?? "", question: text }) : Promise.resolve([]);
@@ -1367,7 +1363,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const near = (await close).filter((x) => x.d < NEAR).slice(0, 5);
     cartNote = `${near.length ? ` Passages close to what they wrote, from our library. ${SAMPLES_HOW}\n${near.map((x) => `[${x.name}, ${x.state}] ${x.text.slice(0, 900)}`).join("\n---\n")}\n` : ""}${cartSays()}`;
     shown = cartNote;
-    state.messages.push(...asForm);
+    // 填表那一次调用不接进会话：后面这一轮的工具里没有填表工具，历史里出现它，模型就以为自己调了个不存在的工具，
+    // 跟用户道歉、更正、说没做成（2026-12-24 线上二十帖里十帖）。表只用来定车和记缺口。
   }
   // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
   if (engine && !filled.length) {
