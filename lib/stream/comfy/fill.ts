@@ -45,13 +45,14 @@ export type Recipe = {
     into: Slot;
     /** 那一步时图有多大 */
     size: [width: number, height: number];
-    /** 三种改法各用哪一小段工作流 */
+    /** 每种改法各用哪一小段工作流 */
     parts: Record<SpotHow, PartFlow>;
   };
 };
 
 /**
  * 一小段工作流。"@image" 是裁下来的那块，"@find"、"@draw" 是找什么、画成什么（可以夹在一句话里），
+ * "@left"、"@top"、"@width"、"@height" 是框在那块图里的位置和大小（整个框重画时用），
  * 连到 ["@名字", 0] 是这一小段自己的节点，连到别的编号是大工作流里的节点。改好的图从 "@out" 的 0 号口出来。
  */
 export type PartFlow = Record<string, Node>;
@@ -93,6 +94,14 @@ function slashes(value: unknown): unknown {
   return value;
 }
 
+/** 整个框重画时，最前面那样东西说重一点：不然背景太强，画出来只有背景（2026-12-24 试画时人没了） */
+const strong = (draw: string) => {
+  const [first, ...rest] = draw.split(",");
+  return /[()]/.test(first)
+    ? draw
+    : [`(${first.trim()}:1.3)`, ...rest].join(",");
+};
+
 /** 给的框不会刚刚好，四边各多留这么多 */
 const SPOT_MARGIN = 0.06;
 
@@ -117,21 +126,41 @@ function redraw(
     const x = at(spot.box[0] - SPOT_MARGIN, width);
     const y = at(spot.box[1] - SPOT_MARGIN, height);
     const id = (what: string) => `spot${i}-${what}`;
-    flow[id("crop")] = {
-      class_type: "ImageCrop",
-      inputs: {
-        image,
-        x,
-        y,
-        width: Math.max(64, at(spot.box[2] + SPOT_MARGIN, width) - x),
-        height: Math.max(64, at(spot.box[3] + SPOT_MARGIN, height) - y),
-      },
+    // 整个框重画：交整张图，画的时候看得见四周，光线和大小才接得上。别的改法只交裁下来的那块。
+    const whole = spot.how === "area";
+    const left = at(spot.box[0], width);
+    const top = at(spot.box[1], height);
+    const box: Record<string, number> = {
+      "@left": left,
+      "@top": top,
+      "@width": Math.max(64, at(spot.box[2], width) - left),
+      "@height": Math.max(64, at(spot.box[3], height) - top),
     };
+    const part = plan.parts[spot.how];
+    if (!part) {
+      throw new Error(`workflow cannot redraw by ${spot.how}`);
+    }
+    const before = image;
+    if (!whole) {
+      flow[id("crop")] = {
+        class_type: "ImageCrop",
+        inputs: {
+          image,
+          x,
+          y,
+          width: Math.max(64, at(spot.box[2] + SPOT_MARGIN, width) - x),
+          height: Math.max(64, at(spot.box[3] + SPOT_MARGIN, height) - y),
+        },
+      };
+    }
     // 逗号、冒号在找东西的节点里另有意思
     const find = spot.find.replace(/[,:\n]+/g, " ").trim();
     const filled = (value: unknown): unknown => {
       if (value === "@image") {
-        return [id("crop"), 0];
+        return whole ? before : [id("crop"), 0];
+      }
+      if (typeof value === "string" && Object.hasOwn(box, value)) {
+        return box[value];
       }
       if (isLink(value)) {
         return value[0].startsWith("@")
@@ -139,16 +168,22 @@ function redraw(
           : value;
       }
       return typeof value === "string"
-        ? value.replace("@find", () => find).replace("@draw", () => spot.draw)
+        ? value
+            .replace("@find", () => find)
+            .replace("@draw", () => (whole ? strong(spot.draw) : spot.draw))
         : value;
     };
-    for (const [name, node] of Object.entries(plan.parts[spot.how])) {
+    for (const [name, node] of Object.entries(part)) {
       flow[id(name.slice(1))] = {
         class_type: node.class_type,
         inputs: Object.fromEntries(
           Object.entries(node.inputs).map(([k, v]) => [k, filled(v)])
         ),
       };
+    }
+    if (whole) {
+      image = [id("out"), 0];
+      return;
     }
     flow[id("paste")] = {
       class_type: "ImageCompositeMasked",
