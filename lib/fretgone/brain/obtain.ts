@@ -10,7 +10,7 @@ import { isRenter, homeKind } from "@/lib/fretgone/features/home-kind";
 import { sitsOnBoard } from "@/workers/gmail/resident-notice.mjs";
 import { stateNamed } from "./states";
 
-export type HandOff = { id: "records"; line: string; inCart: string };
+export type HandOff = { id?: "records" | "street-parking"; line: string; inCart: string };
 
 const ASSOCIATION = /\b(hoa|h\.o\.a|poa|coa|association|condo(minium)?|board|townho\w+|subdivision|management company|property manager)\b|协会|董事会|业委会|物业|公寓/i;
 /** 他自己就是董事或物业：记录本来就在手里。 */
@@ -43,4 +43,28 @@ export function recordsHandoff(reply: string, o: { theirs: string; earlier: stri
     ? `手上没有${what}也不用猜：业主可以书面向协会要。${florida ? "佛州的业主协会收到书面要求后，十个营业日内要让业主看到记录（Fla. Stat. §720.303(5)）。" : ""}`
     : `If you don't have ${what} in front of you, you don't have to guess: ask for it in writing.${florida ? " In Florida a homeowners association must make its records available within 10 business days after it receives an owner's written request (Fla. Stat. §720.303(5))." : ""}`;
   return { id: "records", line, inCart: zh ? "车里那张要记录的卡替你写这封信。" : "The records request in your cart writes it for you." };
+}
+
+// 街是公家的还是小区的，查登记的地块图或问市县养路部门就知道（2026-12-24 读帖 g70lg0：VA 路边的船，发帖人只是“以为”是公共道路）。
+// 这里不说任何法条，只给去哪查。事情是停车或拖车时，把写给协会的那一样（street-parking）放进车。
+const ROAD = /\b(street|road)s?\b|道路|马路|街/i;
+const WHOSE = /\b(street|road)s?\b[^.?!\n]{0,12}\bpublic or (a )?private\b|\bis (the|this|that|your) (street|road) (public|private)\b|\b(public(?:ly)?|private(?:ly)?)\b[^.?!\n]{0,30}\b(street|road|right[- ]of[- ]way)s?\b|\b(street|road)s?\b[^.?!\n]{0,30}\b(?:is|are|was|be)\b[^.?!\n]{0,20}\b(public|private(?:ly)?)\b|(公共|市政|私有|小区(自己)?的)(道路|马路|街)|(路|街)(是)?(公家|私人|小区)的/i;
+/** 还没弄清：回话里是条件或问句，他自己话里是“我以为、不确定”。 */
+const OPEN = /\b(if|whether|depends?|unless|confirm|check|find out)\b|[?？]|如果|要是|是不是|是否|取决于/i;
+const UNSURE = /\b(i (think|believe|assume|guess)|not sure|unsure|what i believe|may be|might be|don'?t know)\b|我以为|不确定|不知道|应该是/i;
+/** 他已经从市县或地块图上问到了。 */
+const KNOWN = /\b(city|county|town|public works|plat|parcel map)\b[^.?!\n]{0,40}\b(told|said|says|confirmed|shows?)\b[^.?!\n]{0,40}\b(public|private)\b|(市|县|镇)(政府)?(说|确认)[^。\n]{0,12}(公共|私有)/i;
+const PARKING = /\b(park\w*|tow\w*|trailer|boat|rv)\b|停车|拖车|停在/i;
+const ROAD_MARK = /parcel map|地块图/;
+
+export function roadHandoff(reply: string, o: { theirs: string; earlier: string[] }): HandOff | null {
+  const said = o.theirs;
+  if (!ROAD.test(said) || KNOWN.test(said) || [reply, ...o.earlier].some((t) => ROAD_MARK.test(t))) return null;
+  const open = sentences(reply).some((s) => WHOSE.test(s) && OPEN.test(s)) || sentences(said).some((s) => WHOSE.test(s) && (UNSURE.test(s) || /[?？]/.test(s)));
+  if (!open) return null;
+  const zh = /[\u4e00-\u9fff]/.test(said);
+  const line = zh
+    ? "这条路是公家的还是小区的，可以自己查实：在县的房产估价或登记网站看登记的地块图（公共道路一般画成公共路权用地，私有的画成协会名下的地块），或者打给市、县的公共工程部门，报路名问是不是他们养护。"
+    : "You can settle whether the street is public: look up the recorded plat or parcel map on your county's property appraiser, assessor or recorder site (a public street is usually shown as dedicated right-of-way, a private one as a tract the association owns), or ask the city or county public works department whether it maintains that street by name.";
+  return { ...(PARKING.test(said) && !isRenter(said) ? { id: "street-parking" as const } : {}), line, inCart: zh ? "车里那张停车的卡替你写信问协会凭什么管这条路。" : "The street parking request in your cart asks the association what gives it control of that street." };
 }
