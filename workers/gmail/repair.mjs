@@ -157,6 +157,11 @@ export const caExclusiveUseLaw = (/** @type {string} */ state, /** @type {string
   ? 'Under California Civil Code §4775(a), unless the declaration provides otherwise, the owner maintains an exclusive use common area that belongs with their home, such as a balcony or patio, but the association is responsible for repairing and replacing it.'
   : '');
 
+// 新泽西公寓法 §46:8B-14(a)（2026-12-24 读帖 15c3zzd，原句读自法条库里的 New Jersey Condominium Act）：共用部分的维护、修理、更换归协会。
+export const njCommonLaw = (/** @type {string} */ state, /** @type {boolean} */ condo) => (state === 'New Jersey' && condo
+  ? 'Under N.J.S.A. §46:8B-14(a), the association is responsible for the maintenance, repair, replacement, cleaning and sanitation of the common elements, and the cost is a common expense.'
+  : '');
+
 export function repairLetter({ state = '', condo = false, problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', through = '', visit = '', putOff = '', crew = '', plat = '', earlier = '', theirWords = '', readIt = '', ourWords = '', today = fineToday() }) {
   // 拖了几个月、几年的事，又没说生活用不了：标了急也给一周，两天太赶（2026-12-24 二十帖 1li6f3n）。
   const due = addDays(today, repairDays({ urgent, cannot, history, damage }));
@@ -207,6 +212,7 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
         ]),
     ...utilityLawLines(service),
     ...(state === 'Minnesota' && !road ? ['', mnUpkeepLaw(damage)] : []),
+    ...(!road && njCommonLaw(state, condo) ? ['', njCommonLaw(state, condo)] : []),
     ...(!road && caExclusiveUseLaw(state, `${problem} ${where}`) ? ['', caExclusiveUseLaw(state, `${problem} ${where}`)] : []),
     ...(loss ? lossLawLines(state, loss) : []),
     // 2026-12-18 整堆读“协会说是你的责任”41 帖：多是一句话带过、不给条文。先要条文，说清不给条文就按协会的责任走。

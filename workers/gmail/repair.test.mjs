@@ -221,3 +221,10 @@ assert.match(repairLetter({ problem: 'It smells. I get headaches', where: 'my ba
   assert.doesNotMatch(repairLetter({ state: 'California', problem: 'the roof leaks' }), /4775/);
   assert.doesNotMatch(repairLetter({ state: 'Oregon', problem: 'the balcony is rotting' }), /4775/);
 }
+
+// 新泽西公寓：引 §46:8B-14(a)；独栋协会、别的州不带。
+{
+  assert.match(repairLetter({ state: 'New Jersey', condo: true, problem: 'the building shut-off valve is broken' }), /§46:8B-14\(a\)/);
+  assert.doesNotMatch(repairLetter({ state: 'New Jersey', condo: false, problem: 'the road is broken' }), /46:8B/);
+  assert.doesNotMatch(repairLetter({ state: 'New York', condo: true, problem: 'a pipe leaks' }), /46:8B/);
+}
