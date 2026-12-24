@@ -15,7 +15,7 @@ type Line = { who: "you" | "ai"; text: string };
 // 团队自己看“减到底”测试模式用：网址带 ?bare=1 时请求带上测试开关。服务器只认团队 cookie，普通访客带了也无效。
 const trial = () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("bare") === "1";
 
-type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写在回话里的信（只有团队测试请求会带回）。 */ own?: { subject: string; body: string }; hotline?: string };
+type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写在回话里的信（只有团队测试请求会带回）。 */ own?: { subject: string; body: string; blanks?: number }; hotline?: string };
 const KEY = "fg-brain";
 // 等的时候告诉人它在干什么（2026-12-21 实测：难题要查二三十秒，屏幕上只有三个点）。只写它真的正在做的事。
 const DOING: Record<string, [string, string]> = {

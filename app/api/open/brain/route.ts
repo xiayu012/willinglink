@@ -2,6 +2,7 @@ import { after } from "next/server";
 import postgres from "postgres";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
+import { gateLetters } from "@/lib/fretgone/brain/letter-gate";
 import { ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { claimDue, dueWords, finishDue, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
@@ -185,7 +186,16 @@ export async function POST(request: Request) {
       // 只给团队测试：没出信就替用户追加一句再走一轮（lib/fretgone/brain/selfstep.ts）。
       if (reply && !letter && team && body.test === true && body.bare === true && body.selfstep === true) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, options).catch(() => null); });
       // 瘦身测试里 AI 自己写的信：单独带给页面，让人能改、能发（lib/fretgone/brain/own-letter.ts）。不进对话状态，模型看不到。
-      const own = reply && team && body.test === true && body.bare === true && body.selfstep === true ? ownLetter(reply.text) : undefined;
+      // 信出口把关（letter-gate.ts）：只认他自己说过的事实。
+      let blanks = 0;
+      if (reply && team && body.test === true && body.bare === true) {
+        const theirs = reply.state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
+        const gated = gateLetters(reply.text, theirs);
+        blanks = gated.blanks;
+        if (blanks) reply = { ...reply, text: gated.text, steps: [...reply.steps, `letter-gate:${blanks}`] };
+      }
+      const ownFound = reply && team && body.test === true && body.bare === true && body.selfstep === true ? ownLetter(reply.text) : undefined;
+      const own = ownFound ? { ...ownFound, blanks } : undefined;
       // 只给团队测试：回话定稿后代码把第一样的信起好（lib/fretgone/brain/autodraft.ts）。出错不影响回话。
       if (reply && team && body.test === true && body.autodraft === true) await autodraft(reply, channel).catch((e) => console.warn("autodraft failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"));
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + shelfUsd;
