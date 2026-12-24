@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { MAX_SENDS, available, isAutomatic, outboxClock, pick } from './outbox.mjs';
+import { ASK, MAX_SENDS, available, isAutomatic, outboxClock, pick } from './outbox.mjs';
 
 assert.equal(pick([{ key: 'web:a', lastSeen: new Date(1) }, { key: 'email:b', lastSeen: new Date(2) }]), 'email:b');
 assert.equal(pick([{ key: 'web:a', lastSeen: null }, { key: 'email:b', lastSeen: null }]), 'web:a');
@@ -14,11 +14,14 @@ assert.equal(await available(null, 'email:t@agentmail.to'), true);
 
 /** 内存里的几张表，只认 outbox.mjs 用到的那几句。 */
 function world({ rows, bindings = [], heard = [], turns = [] }) {
-  const out = { mail: [], web: [] };
+  const out = { mail: [], web: [], waits: [], spend: [] };
   const sql = async (strings, ...v) => {
     const q = strings.join('?').replace(/\s+/g, ' ').trim();
     if (q.startsWith('channel')) return { q, v };
     if (q.startsWith('select * from fretgone.outbox')) return structuredClone(rows.filter((r) => (q.includes("status = 'failed'") ? r.status === 'failed' && r.created_at > v[0] : ['waiting', 'sent'].includes(r.status))));
+    if (q.includes("flow = 'outbox_wait'")) return out.waits.filter((w) => w.id === v[0]).slice(-1);
+    if (q.includes("values ('outbox_wait'")) { out.waits.push({ id: v[0], detail: v[1] }); return []; }
+    if (q.includes('ai_spend')) { out.spend.push(v); return []; }
     if (q.startsWith('select a, b')) return bindings.filter((b) => b.a === v[0] || b.b === v[0]);
     if (q.includes('from fretgone.intake_message where ?')) {
       const f = await v[0], to = f.v[0].replace(/^vid:/, '');
@@ -73,7 +76,7 @@ const bindings = [{ a: 'email:t@agentmail.to', b: 'web:v1' }];
   assert.deepEqual(await outboxClock({ ...world({ rows }), now: at(4001) }), ['failed']);
   const rows2 = [row({ person_key: 'email:t@agentmail.to', created_at: at(5000) })];
   const w = world({ rows: rows2, bindings });
-  assert.deepEqual(await outboxClock({ ...w, send: async () => { throw new Error('down'); }, now: at(5001), choose: () => 'email:t@agentmail.to' }), ['send failed']);
+  assert.deepEqual(await outboxClock({ ...w, send: async () => { throw new Error('down'); }, now: at(5001), choose: () => ({ key: 'email:t@agentmail.to' }) }), ['send failed']);
   assert.equal(rows2[0].status, 'waiting');
   assert.deepEqual(await outboxClock({ ...w, now: at(5003) }), ['sent']);
   assert.equal(rows2[0].sent_at[0], null);
@@ -87,5 +90,41 @@ const bindings = [{ a: 'email:t@agentmail.to', b: 'web:v1' }];
   assert.equal(rows[0].replied_at.getTime(), at(6200).getTime());
   const unsent = [row({ status: 'failed', tried: ['web:v1'], sent_at: [new Date(NaN)], attempts: 1, created_at: at(7000) })];
   assert.deepEqual(await outboxClock({ ...world({ rows: unsent, turns: [{ key: 'web:v1', created_at: at(7001) }] }), now: at(7002) }), ['no late reply']);
+}
+// Luna 挑：正常、选了不能用的、坏 JSON、超时、402。
+{
+  const answers = (content, status = 200) => async (url, init) => {
+    asked.push(JSON.parse(init.body));
+    return { ok: status === 200, status, json: async () => ({ choices: [{ message: { content } }], usage: { cost: 0.001 } }) };
+  };
+  const asked = [];
+  const heard = [{ to: 't@agentmail.to', sender: 't@agentmail.to', body: 'hi', created_at: at(7900) }];
+  const turns = [{ key: 'web:v1', created_at: at(3700) }];
+  let clock = 8000;
+  const once = async (request, more = {}) => {
+    const rows = [row({ created_at: at(clock) })];
+    const w = world({ rows, bindings, heard, turns });
+    assert.deepEqual(await outboxClock({ ...w, now: at(clock), apiKey: 'k', request, ...more }), ['sent']);
+    return { w, rows, key: rows[0].tried[0], wait: w.out.waits[0].detail, clock: (clock += 100) - 100 };
+  };
+  const good = await once(answers('{"channel":"web","wait_minutes":30}'));
+  assert.equal(good.key, 'web:v1');
+  assert.equal(good.wait, '30');
+  assert.equal(good.w.out.spend.length, 1);
+  assert.deepEqual(asked[0].messages, [{ role: 'user', content: `${ASK}\n\nemail: last message 2 hours ago\nweb: last message 3 days ago\nNothing sent yet for this note.\nThe note is one line.` }]);
+  assert.equal(asked[0].model, 'openai/gpt-6-luna');
+  assert.deepEqual(await outboxClock({ ...good.w, now: at(good.clock + 29), apiKey: 'k', request: answers('x') }), ['waiting for a reply']);
+  assert.equal((await once(answers('{"channel":"web","wait_minutes":1}'))).wait, '5');
+  assert.equal((await once(answers('{"channel":"web","wait_minutes":99999}'))).wait, '2880');
+  assert.equal((await once(answers('{"channel":"web"}'))).wait, '');
+  for (const bad of [answers('{"channel":"sms","wait_minutes":30}'), answers('the web one'), answers('', 402)]) {
+    const got = await once(bad);
+    assert.equal(got.key, 'email:t@agentmail.to');
+    assert.equal(got.wait, '');
+  }
+  const hangs = (url, init) => new Promise((_, fail) => init.signal.addEventListener('abort', () => fail(new Error('timed out'))));
+  const keepAlive = setTimeout(() => {}, 2000);
+  assert.equal((await once(hangs, { timeout: 20 })).key, 'email:t@agentmail.to');
+  clearTimeout(keepAlive);
 }
 console.log('outbox ok');

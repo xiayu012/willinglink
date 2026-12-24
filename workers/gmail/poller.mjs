@@ -1065,6 +1065,7 @@ async function watchdog() {
 }
 
 let emailAiBusy = false;
+let outboxBusy = false;
 let readingBusy = false;
 let memoryBusy = false;
 let notesBusy = false, notesAt = 0;
@@ -1091,7 +1092,11 @@ while (!stopping) {
   // 事后更正：写给邮件和短信用户的，在这里发出去。
   await correctionClock({ sql, send: sendPlain, text: sendOwnerText }).catch(e => console.error('Correction clock failed:', e.message));
   // 送达层：主动要说的话挑渠道发，回了话才算送达（自己限一分钟一次）。
-  await outboxClock({ sql, send: sendPlain, text: sendOwnerText }).catch(e => console.error('Outbox clock failed:', e.message));
+  if (!outboxBusy) {
+    outboxBusy = true;
+    void outboxClock({ sql, send: sendPlain, text: sendOwnerText, apiKey: process.env.AI_GATEWAY_API_KEY?.trim() })
+      .catch(e => console.error('Outbox clock failed:', e.message)).finally(() => { outboxBusy = false; });
+  }
   // 小区档案：听到的事记下来，变了就重读、交动作。也不挡收信。
   if (!memoryBusy) {
     memoryBusy = true;

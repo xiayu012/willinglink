@@ -2,9 +2,18 @@
 // 要主动说的话写一行 fretgone.outbox（status=waiting）；收信程序的 outboxClock 挑渠道发出去记 sent；
 // 这个人（含 fretgone.binding 里绑定的键）在发出以后从任何渠道来过话才记 replied；等够了没动静就换一条没试过的；都试完记 failed；记了 failed 以后才回话的，还是改记 replied（回晚了也是回），看 30 天。
 // 发的时候就出错的那一次，sent_at 记成空：没发出去的话，对方之后说什么都不算回它。
+// 走哪条、等多久由 Luna 判断（2026-12-24 jimmy 口头同意用它和 ASK 那句话）；出任何岔子都退回代码默认 pick()。
 // 第一版只有团队测试路径会往表里写行，并且邮件只发 AgentMail 测试信箱，短信整条关着。
 
+import { spendDay } from './brain.mjs';
+
 export const MAX_SENDS = 3;
+export const PICK_MODEL = 'openai/gpt-6-luna';
+// 模型读的字只有这一句加下面的事实行。改它要先问 jimmy。
+export const ASK = 'Pick the channel most likely to reach this person now, and how many minutes to wait for a reply before trying another. Answer as JSON: {channel, wait_minutes}.';
+const GATEWAY = 'https://ai-gateway.vercel.sh/v1/chat/completions';
+const PICK_TIMEOUT = 8000;
+const WAIT_RANGE = [5, 2880];
 // 短信要等 jimmy 点头再开。开了以后也只发给先给我们发过短信的号码（见 available）。
 const SMS_OPEN = false;
 const TEST_MAILBOX = /@agentmail\.to$/;
@@ -38,10 +47,10 @@ async function lastSaid(sql, key, after = new Date(0)) {
   return times.length ? new Date(Math.max(...times)) : null;
 }
 
-/** 这个人的所有键：自己那个在前，后面是绑定的。只走一层。 */
-async function keysOf(sql, key) {
-  const rows = await sql`select a, b from fretgone.binding where a = ${key} or b = ${key}`;
-  return [...new Set([key, ...rows.map((r) => (r.a === key ? r.b : r.a))])];
+/** 这个人绑定过的别的键。只走一层。 */
+async function boundTo(sql, key) {
+  const rows = await sql`select a, b, proof, at from fretgone.binding where a = ${key} or b = ${key}`;
+  return rows.map((r) => ({ key: r.a === key ? r.b : r.a, proof: r.proof, at: r.at }));
 }
 
 /** 这条渠道现在能不能用。 */
@@ -54,9 +63,60 @@ export async function available(sql, key) {
   return !!texted;
 }
 
-/** 第一版的挑法：最近来过话的那条。以后换成模型判断只换这一个函数；返回值不在候选里会被忽略。 */
+/** 代码默认：最近来过话的那条。模型用不上时走它。 */
 export function pick(candidates) {
   return [...candidates].sort((a, b) => (b.lastSeen?.getTime() ?? 0) - (a.lastSeen?.getTime() ?? 0))[0].key;
+}
+
+const real = (d) => !!d && !Number.isNaN(new Date(d).getTime());
+
+function ago(now, then) {
+  const minutes = Math.max(1, Math.round((now - new Date(then)) / 60_000));
+  const [n, unit] = minutes < 60 ? [minutes, 'minute'] : minutes < 24 * 60 ? [Math.round(minutes / 60), 'hour'] : [Math.round(minutes / 1440), 'day'];
+  return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+}
+
+/** 给模型看的事实行：只陈述，不写建议。 */
+export function facts(candidates, row, now) {
+  const lines = [];
+  const seen = new Set();
+  for (const c of [...candidates].sort((a, b) => (b.lastSeen?.getTime() ?? 0) - (a.lastSeen?.getTime() ?? 0))) {
+    if (seen.has(c.channel)) continue;
+    seen.add(c.channel);
+    if (c.lastSeen) lines.push(`${c.channel}: last message ${ago(now, c.lastSeen)}`);
+    else if (c.channel === 'email' && c.bound?.proof === 'case_mail') lines.push(`email: never wrote to us, address known from a letter they copied us on ${ago(now, c.bound.at)}`);
+    else lines.push(`${c.channel}: never wrote to us`);
+  }
+  const sent = row.sent_at.flatMap((at, i) => (real(at) ? [`This note was already sent on ${channelOf(row.tried[i])} ${ago(now, at)}, no reply.`] : []));
+  lines.push(...(sent.length ? sent : ['Nothing sent yet for this note.']));
+  const text = String(row.body).split('\n').filter((l) => l.trim());
+  if (/^\s*(?:Subject:|Dear )/m.test(row.body) || text.length >= 8) lines.push('The note is a letter draft to review.');
+  else if (text.length <= 2 && row.body.length <= 300) lines.push('The note is one line.');
+  return lines.join('\n');
+}
+
+/** 问一次 Luna。回 { key, wait }；哪里不对就回代码默认。 */
+export async function askLuna(candidates, row, { sql, apiKey, now, request = fetch, timeout = PICK_TIMEOUT }) {
+  const fallback = { key: pick(candidates) };
+  if (!apiKey) return fallback;
+  try {
+    const res = await request(GATEWAY, {
+      method: 'POST', headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(timeout),
+      body: JSON.stringify({ model: PICK_MODEL, messages: [{ role: 'user', content: `${ASK}\n\n${facts(candidates, row, now)}` }] }),
+    });
+    if (!res.ok) throw new Error(`gateway ${res.status}`);
+    const got = await res.json();
+    const usd = Number(got.usage?.cost ?? 0);
+    if (usd) await sql`insert into fretgone.ai_spend (day, purpose, usd) values (${spendDay(now)}, 'outbox_pick', ${usd})`.catch(() => {});
+    const said = JSON.parse(String(got.choices?.[0]?.message?.content || '').match(/\{[^{}]*\}/)?.[0] ?? '');
+    const chosen = candidates.filter((c) => c.channel === String(said.channel).toLowerCase());
+    if (!chosen.length) return fallback;
+    const minutes = Number(said.wait_minutes);
+    return { key: pick(chosen), ...(said.wait_minutes != null && Number.isFinite(minutes) ? { wait: Math.min(WAIT_RANGE[1], Math.max(WAIT_RANGE[0], Math.round(minutes))) } : {}) };
+  } catch (e) {
+    console.warn('outbox pick fell back:', e.message);
+    return fallback;
+  }
 }
 
 async function deliver({ sql, send, text }, key, row) {
@@ -72,9 +132,10 @@ async function deliver({ sql, send, text }, key, row) {
 
 async function step(deps, row, now, choose) {
   const { sql } = deps;
-  const keys = await keysOf(sql, row.person_key);
+  const bound = await boundTo(sql, row.person_key);
+  const keys = [...new Set([row.person_key, ...bound.map((x) => x.key)])];
   // 空的那格，数据库驱动读回来是 Invalid Date，不是 null。
-  const firstSent = row.sent_at.find((d) => d && !Number.isNaN(new Date(d).getTime()));
+  const firstSent = row.sent_at.find(real);
   if (firstSent) {
     const said = (await Promise.all(keys.map((k) => lastSaid(sql, k, new Date(firstSent))))).filter(Boolean);
     if (said.length) {
@@ -83,21 +144,27 @@ async function step(deps, row, now, choose) {
     }
   }
   if (row.status === 'failed') return 'no late reply';
-  if (row.status === 'sent' && now - new Date(row.sent_at.at(-1)) < WAIT_MINUTES[channelOf(row.tried.at(-1))] * 60_000) return 'waiting for a reply';
+  if (row.status === 'sent') {
+    // 上次发的时候定的等待时间；没有就按渠道的默认。
+    const [set] = await sql`select detail from fretgone.funnel_event where flow = 'outbox_wait' and step = ${String(row.id)} order by created_at desc limit 1`;
+    if (now - new Date(row.sent_at.at(-1)) < (Number(set?.detail) || WAIT_MINUTES[channelOf(row.tried.at(-1))]) * 60_000) return 'waiting for a reply';
+  }
   const candidates = [];
   if (row.attempts < MAX_SENDS && now - new Date(row.created_at) < GIVE_UP_DAYS * 864e5) {
-    for (const key of keys) if (!row.tried.includes(key) && await available(sql, key)) candidates.push({ key, channel: channelOf(key), lastSeen: await lastSaid(sql, key) });
+    for (const key of keys) if (!row.tried.includes(key) && await available(sql, key)) candidates.push({ key, channel: channelOf(key), lastSeen: await lastSaid(sql, key), bound: bound.find((x) => x.key === key) });
   }
   if (!candidates.length) {
     await sql`update fretgone.outbox set status = 'failed' where id = ${row.id} and status = ${row.status}`;
     return 'failed';
   }
-  const chosen = await choose(candidates, row);
-  const key = candidates.some((c) => c.key === chosen) ? chosen : pick(candidates);
+  const chosen = await choose(candidates, row, { ...deps, now });
+  const key = candidates.some((c) => c.key === chosen.key) ? chosen.key : pick(candidates);
   // 先记再发，重启或两个实例同时在跑都不会发两遍。
   const claimed = await sql`update fretgone.outbox set status = 'sent', attempts = attempts + 1, tried = array_append(tried, ${key}), sent_at = array_append(sent_at, ${now}::timestamptz)
     where id = ${row.id} and attempts = ${row.attempts} and status = ${row.status} returning id`;
   if (!claimed.length) return 'taken';
+  // 每次发都记一笔（空的就是走默认），免得上一次的等待时间串到这一次。
+  await sql`insert into fretgone.funnel_event (flow, step, detail) values ('outbox_wait', ${String(row.id)}, ${String(chosen.wait ?? '')})`;
   try {
     await deliver(deps, key, row);
   } catch (e) {
@@ -109,8 +176,8 @@ async function step(deps, row, now, choose) {
 }
 
 let ran = 0;
-/** @param {{ sql: any, send: (to: string, mail: { subject: string, body: string }) => Promise<unknown>, text: (to: string, words: string) => Promise<unknown>, now?: Date, choose?: (c: { key: string, channel: string, lastSeen: Date | null }[], row: any) => string | Promise<string> }} deps */
-export async function outboxClock({ now = new Date(), choose = pick, ...deps }) {
+/** @param {{ sql: any, send: (to: string, mail: { subject: string, body: string }) => Promise<unknown>, text: (to: string, words: string) => Promise<unknown>, apiKey?: string, request?: typeof fetch, timeout?: number, now?: Date, choose?: typeof askLuna }} deps */
+export async function outboxClock({ now = new Date(), choose = askLuna, ...deps }) {
   if (now.getTime() - ran < 60_000) return [];
   ran = now.getTime();
   // 表还没建时静静跳过。
