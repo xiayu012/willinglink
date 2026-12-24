@@ -33,7 +33,7 @@ assert.ok(href.startsWith('mailto:board@oak.org?cc=contact%40fretgone.com&subjec
 
 // 假数据库：按语句里的关键字走
 function fakeDb() {
-  const cases = []; const events = []; const replies = []; const noted = [];
+  const cases = []; const events = []; const replies = []; const noted = []; const taps = [];
   const db = async (strings, ...values) => {
     const q = strings.join('?').replace(/\s+/g, ' ');
     if (/^select 1 as seen/.test(q)) return replies.some((r) => r.ref === values[0] && r.detail === values[1]) ? [{ seen: 1 }] : [];
@@ -54,11 +54,12 @@ function fakeDb() {
     }
     if (/^select detail from fretgone.funnel_event/.test(q)) return events.filter((e) => e[0] === values[0] && e.length === 2).slice(-1).map((e) => ({ detail: e[1] }));
     if (/^insert into fretgone.funnel_event/.test(q)) { if (/'reply'/.test(q)) replies.push({ ref: values[0], detail: values[1] }); else events.push(values); return []; }
-    if (/^insert into fretgone.case_event/.test(q)) { noted.push({ event: values[0], ref: values[1], facts: values[2] }); return []; }
+    if (/^insert into fretgone.case_event/.test(q)) { noted.push({ event: values[0], ref: values[1], facts: values[2], conversation: values[3] }); return []; }
+    if (/^select vid from fretgone.funnel_event where flow='letter_ref'.*order by id limit 1/.test(q)) return taps.filter((t) => t.ref === values[0]).slice(0, 1);
     throw new Error('unexpected query: ' + q);
   };
   db.array = (x) => x;
-  return { db, cases, events, noted };
+  return { db, cases, events, noted, taps };
 }
 
 async function main() {
@@ -102,6 +103,13 @@ async function main() {
   assert.equal(cases[0].stage, 'reminded');
   // 到期记一条真事，带谁、哪天寄的、有没有人回过
   assert.deepEqual(noted.map((n) => [n.event, n.ref, n.facts.sent_on, n.facts.replied]), [['follow_due', 'abc12345', '2026-12-01', false]]);
+  // 没点过链接的认不出对话；点过的填浏览器号，多次点击取最早那次（案号印在标题上，后来的不算）
+  assert.equal(noted[0].conversation, null);
+  const tapped = fakeDb();
+  tapped.taps.push({ ref: 'abc12345', vid: 'vid-owner-1' }, { ref: 'abc12345', vid: 'vid-later-2' });
+  await handleEscalationMail({ ...mail, db: tapped.db, send: async () => {} });
+  await escalationClock({ db: tapped.db, send: async () => {}, today: '2026-12-15' });
+  assert.equal(tapped.noted[0].conversation, 'web:vid-owner-1');
   // 对方回信记一条；记库失败（表还没建）不影响原来的处理
   await handleEscalationMail({ ...mail, sender: 'board@oak.org', subject: 'Re: Fence request [FG-ES-abc12345]', body: 'We will look at it.' });
   assert.deepEqual([noted[1].event, noted[1].facts.from, noted[1].facts.addressee, noted[1].facts.stage], ['reply_received', 'board@oak.org', true, 'reminded']);

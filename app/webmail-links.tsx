@@ -20,6 +20,16 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   const [ref] = useState(() => (watch === "group" ? newGroupRef() : watch === "remind" ? newOutsideRef() : newEscalationRef()));
   // "remind"：收信的是小区以外的人，信里没有我们。业主寄出后点一下，从自己邮箱发一封只给我们的“寄了”。
   const remind = watch === "remind";
+  // 升级接力的信：点链接那一下把案号连同浏览器号记下（cookie 带着），到期时 escalation.mjs 才找得回是哪段对话。只记，不改别的。
+  const tracked = watch === true || remind;
+  const noteTap = () => {
+    if (!tracked) return;
+    const data = JSON.stringify({ flow: "letter_ref", step: "tap", ref });
+    if (!navigator.sendBeacon?.("/api/fretgone/event", new Blob([data], { type: "application/json" }))) {
+      void fetch("/api/fretgone/event", { method: "POST", headers: { "content-type": "application/json" }, body: data, keepalive: true }).catch(() => {});
+    }
+  };
+  const tapped = () => { noteTap(); onOpen?.(); };
   if (remind) watch = false;
   const cc = watch ? [...new Set([ccIn, "contact@fretgone.com"].filter(Boolean))].join(",") : ccIn;
   const subject = watch ? `${subjectIn} ${watch === "group" ? groupTag(ref) : escalationTag(ref)}` : subjectIn;
@@ -36,7 +46,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
     <p style={{ margin: "6px 0 0", fontSize: 15 }}>
       {zh ? "信里没有我们。寄出以后，" : "We are not on this letter. After you send it, "}
       <a style={{ textDecoration: "underline", display: "inline-flex", alignItems: "center", minHeight: 44 }}
-        href={disabled ? undefined : `mailto:contact@fretgone.com?subject=${e(`${subjectIn} ${escalationTag(ref)}`)}&body=${e(`${to ? `To: ${to}\n\n` : ""}${body}`)}`}>
+        onClick={() => !disabled && noteTap()} href={disabled ? undefined : `mailto:contact@fretgone.com?subject=${e(`${subjectIn} ${escalationTag(ref)}`)}&body=${e(`${to ? `To: ${to}\n\n` : ""}${body}`)}`}>
         {zh ? "告诉我们一声，14 天后提醒您" : "tell us, and we remind you in 14 days"}
       </a>
     </p>
@@ -61,7 +71,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   };
   const openApp = (href: string, web: string) => (event: React.MouseEvent) => {
     if (disabled) return;
-    onOpen?.();
+    tapped();
     if (os !== "ios" || href === web) return;
     // iOS 没装 App 时自定义链接没反应：1.5 秒后页面还在前台，就打开网页版。
     event.preventDefault();
@@ -81,7 +91,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
     return (
       <div style={{ display: "grid", gap: 10, marginTop: 10 }}>
         <a className={className} style={{ position: "sticky", bottom: 8, zIndex: 2, justifyContent: "center", width: "100%", boxShadow: "0 6px 16px rgba(0,0,0,0.18)" }} href={disabled ? undefined : main.href}
-          aria-disabled={disabled} onClick={() => !disabled && onOpen?.()}>
+          aria-disabled={disabled} onClick={() => !disabled && tapped()}>
           {main.label} <ArrowUpRight size={16} aria-hidden="true" />
         </a>
         <p style={{ margin: 0, textAlign: "center", fontSize: 15, display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 4 }}>
@@ -102,7 +112,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
     <div style={{ position: "static", display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end", marginTop: 8 }}>
       {links.map((l) => (
         <a key={l.label} className={className} style={{ position: "static" }} href={disabled ? undefined : l.href} aria-disabled={disabled}
-          target={l.web ? "_blank" : undefined} rel="noopener noreferrer" onClick={() => !disabled && onOpen?.()}>
+          target={l.web ? "_blank" : undefined} rel="noopener noreferrer" onClick={() => !disabled && tapped()}>
           {l.label} <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       ))}
