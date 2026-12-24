@@ -1135,3 +1135,13 @@ console.log("brain ok");
   assert.equal((await cart("Our HOA in Georgia hasn't held an annual meeting or an election in four years.", ["open-meetings"]))[0], "hold-meeting");
   console.log("ok: four faults seen live");
 })();
+
+// 补位的不挤掉卡加的拍照；没提法院不放禁令。
+(async () => {
+  const ask = async (said: string, ids: string[], now: string[]) => (await talk(undefined, said, { call: script({ content: "Ok." }), pick: (async () => ({ ok: true, ids, top: "", usd: 0 })) as never, fill: (async () => ({ cards: [{}], now, usd: 0, ms: 0 })) as never }))!.offers!.map((o) => o.id);
+  const leak = await ask("I rent a condo in Florida and the ceiling leaks, the manager will not answer.", ["third-party-note", "owner-request", "water-start"], ["written-answer", "third-party-note", "photo-log"]);
+  assert.ok(leak.includes("photo-log"), leak.join());
+  const roof = await ask("My roof leaks and the HOA does not answer. Arizona.", ["injunctive-relief", "repair", "photo-log"], ["repair", "photo-log"]);
+  assert.ok(!roof.includes("injunctive-relief") && roof[0] === "repair", roof.join());
+  console.log("ok: card adds outrank fill");
+})();
