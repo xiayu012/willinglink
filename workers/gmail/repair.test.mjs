@@ -236,3 +236,8 @@ assert.match(repairLetter({ problem: 'It smells. I get headaches', where: 'my ba
   assert.doesNotMatch(repairLetter({ problem: 'a pipe burst', damage: 'carpet soaked' }), /reimburse it/);
   assert.doesNotMatch(repairLetter({ problem: 'a roof leak', paidFor: 'a special assessment in March' }), /reimburse it/);
 }
+
+// 保单中途换过：要的是出事那天生效的那一份（读帖 16sty37）。
+{
+  assert.match(repairLetter({ state: 'Ohio', condo: true, problem: 'water floods my unit', damage: 'carpet ruined' }), /in force on the date of the damage/);
+}
