@@ -15,6 +15,10 @@ export const NEIGHBOR_DAYS = 7;
 export const NEIGHBOR_URGENT_DAYS = 2;
 const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
+// 漏点已经修好、剩下的是这边的损坏（2026-12-24 读帖 17q8xpp）：原来照样请对方“让水管工进来”“修好前关水”，事实不对。
+// 只认他自己在“查到了什么”“看到什么”里写明修好了的；写了“没修好”“还没修”的不算。
+export const sourceFixed = (/** @type {string} */ said) => /\b((?:has|have|had)(?: since)?(?: already)? been|was|were|is now|already|since)\s+(?:been\s+)?(repaired|fixed|replaced|stopped)\b/i.test(said) && !/\b(not|never|n't|until)\b[^.]{0,30}\b(repaired|fixed|replaced|stopped)\b|n['’]t (?:been )?(repaired|fixed|replaced|stopped)/i.test(said);
+
 /** 用户只说得出“隔壁”“楼上”时，不写成 “the owner of next door”。 */
 const homeOf = (/** @type {string} */ unit) => {
   const u = t(unit);
@@ -26,7 +30,9 @@ export function neighborLeakLetter({ neighbor = '', unit = '', firstNoticed = ''
   const due = addDays(today, urgent ? NEIGHBOR_URGENT_DAYS : NEIGHBOR_DAYS);
   const where = homeOf(unit);
   const to = neighbor ? greeting(t(neighbor)) : where ? `To the owner of ${where},` : 'To my neighbor,';
-  const law = neighborAccessLine(state);
+  const fixed = !urgent && sourceFixed(`${found}. ${symptoms}`);
+  // 已经修好了就没有要进门的事，进门的法条也不带。
+  const law = fixed ? '' : neighborAccessLine(state);
   // 2026-12-23 读帖（1pcf8kk，水从隔壁浴室的墙里来）：原来写死 “from the unit above”，隔壁的人收到就对不上。改成不分楼上隔壁都成立的说法。
   return humanDates([
     to,
@@ -40,11 +46,11 @@ export function neighborLeakLetter({ neighbor = '', unit = '', firstNoticed = ''
     '',
     'Could you please:',
     `1. Reply in writing by ${human(due)}.`,
-    found
+    ...(fixed ? [`2. Tell me how you want to handle the damage on my side: through your insurance, or by paying for the repair. I can send you the estimate and photos.${access ? ` You can reach me ${t(access)}.` : ''}`] : [found
       ? `2. Tell me which you prefer: your own plumber makes the repair and you give me the date, or you give me written permission for my plumber to go in and make that one repair. Who pays can be settled afterwards; saying yes to the repair does not decide it.${access ? ` You can reach me ${t(access)}.` : ''}`
       : `2. Let a plumber look at your side${access ? `. You can reach me ${t(access)}` : ''}.`,
-    urgent ? '3. If water is still flowing, shut off the water to your unit until it is checked.' : found ? '3. Until it is repaired, please keep the water off at the place that leaks.' : '3. Stop the source if you already know what it is.',
-    '4. Tell me the name of your insurance company, and the claim number if you have opened a claim. If you have not, please report it to your insurer now.',
+    urgent ? '3. If water is still flowing, shut off the water to your unit until it is checked.' : found ? '3. Until it is repaired, please keep the water off at the place that leaks.' : '3. Stop the source if you already know what it is.']),
+    `${fixed ? 3 : 4}. Tell me the name of your insurance company, and the claim number if you have opened a claim. If you have not, please report it to your insurer now.`,
     '',
     ...(law ? [law] : []),
     ...(ownInsurer ? ['I have also told my own insurance company.'] : []),
@@ -60,9 +66,10 @@ export function neighborBoardLetter({ state = '', unit = '', firstWritten = '', 
   const common = commonRepairLine(state);
   // 同一句话给邻居写的是“你家”“我们之间”，给董事会要换成“他家”“两户之间”。
   const seen = (/** @type {string} */ x) => t(x).replace(/\byour\b/gi, 'their').replace(/\bbetween us\b/gi, 'between our two units');
+  const fixed = !urgent && sourceFixed(`${found}. ${symptoms}`);
   const asks = [
-    'Contact the owner and ask for access to find the source and have it repaired.',
-    `Tell me in writing, by ${human(due)}, whether the association will use its right to enter a unit if the owner will not allow it.${entry ? ` ${entry}` : ''}`,
+    ...(fixed ? [] : ['Contact the owner and ask for access to find the source and have it repaired.',
+    `Tell me in writing, by ${human(due)}, whether the association will use its right to enter a unit if the owner will not allow it.${entry ? ` ${entry}` : ''}`]),
     ...(shared ? [`Inspect the damage to ${seen(shared)}, and tell me whether the association treats that as common area. If it does, tell me when it will be repaired.${common ? ` ${common}` : ''} That part is not only between two owners.`] : []),
     'Tell me whether the association has reported this to its insurance company. If it has, send me the claim number.',
   ];
