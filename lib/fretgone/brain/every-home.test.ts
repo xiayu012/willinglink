@@ -19,6 +19,8 @@ for (const [said, fork] of [
   ["My neighbors are also upset about the HOA's new towing.", "others-have-it-too"],
   ["小区协会乱收费，好几户都遇到了。", "others-have-it-too"],
 ] as const) assert.equal(needsEveryHome(said)?.fork, fork, said);
+assert.equal(needsEveryHome("Our HOA election is Friday and I want someone to watch the count.")?.add, "who-handles");
+assert.equal(needsEveryHome("小区协会选举，我们要监票。")?.add, "who-handles");
 
 // 纯个人的事一律不加。
 for (const said of [
