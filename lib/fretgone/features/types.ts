@@ -1,5 +1,6 @@
 import { humanDates } from "@/workers/gmail/dates.mjs";
 import { withWashingtonScope } from "@/workers/gmail/washington-scope.mjs";
+import { ASK_OWNER, askOwnerLetter, RENTER_LINE, renterMayAskItself, withRenterLine } from "@/workers/gmail/situations.mjs";
 
 // 一个功能一份“说明书”（2026-12-18 jimmy：以后功能越来越多，不能到处写死；加功能要能自动带上）。
 // 说明书是功能的唯一出处：功能清单、给 AI 看的目录、导购问什么、聊天助手怎么填、首页卡片、功能页上的填写表单和信，全部从它生成。
@@ -165,10 +166,23 @@ export type ListedFeature = {
   order: number;
 };
 
+/** 说了自己是租客、而这件事只有业主能向协会开口（situations.mjs 的 ASK_OWNER）。 */
+export const asksOwner = (id: string, a: Answers) => a.renter === true && Object.hasOwn(ASK_OWNER, id) && !renterMayAskItself(id, a);
+
+const renterSigns = (id: string, a: Answers) => a.renter === true && (RENTER_LINE.has(id) || renterMayAskItself(id, a));
+
 /** 信里的日期一律写成人话。写信函数各写各的，三十来个功能曾经写成 2027-01-02（2026-12-19），所以在名单这一处统一换。 */
 /** 华盛顿州只引新法的信，在同一处补上这部法管哪些小区（2026-12-23，washington-scope.mjs）。 */
 export const withPlainDates = (m: FeatureManifest): FeatureManifest => ({
   ...m,
-  letter: (a) => withWashingtonScope(humanDates(m.letter(a))),
+  letter: (a) => (asksOwner(m.id, a) ? askOwnerLetter(m.id as keyof typeof ASK_OWNER, a as { name?: string; home?: string }) : renterSigns(m.id, a) ? withRenterLine(withWashingtonScope(humanDates(m.letter(a)))) : withWashingtonScope(humanDates(m.letter(a)))),
+  // 租客的这封是写给业主的：标题和提示跟着换，免得照“发给董事会”的说明寄错人。
+  ...(Object.hasOwn(ASK_OWNER, m.id)
+    ? {
+        subject: (a: Answers, ref: string) => (asksOwner(m.id, a) ? "Something to take up with the association" : typeof m.subject === "string" ? m.subject : m.subject(a, ref)),
+        ...(m.paper ? { paper: (a: Answers) => !asksOwner(m.id, a) && (typeof m.paper === "function" ? m.paper(a) : !!m.paper) } : {}),
+        note: (a: Answers) => (asksOwner(m.id, a) ? "You rent, so this letter goes to the home's owner, not to the board." : (m.note?.(a) ?? null)),
+      }
+    : {}),
   ...(m.second ? { second: (a: Answers) => { const two = m.second?.(a); return two ? { ...two, body: withWashingtonScope(two.body) } : null; } } : {}),
 });

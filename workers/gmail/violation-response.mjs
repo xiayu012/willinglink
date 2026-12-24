@@ -25,6 +25,7 @@
 //   “批准过”和“买来就这样”是同一件事的两半，原来只能选一个。合起来写：批给前任、我买来时就在、不是我装的。
 //   协会让他补申请，不等于他承认没批过；补的那份被驳回，也不能当成把老批准收回。
 //   董事会真在意的可能是材料或旧了：请它说出来，等下次更换时照新标准做。双方都有台阶，内部协商那天就能签字结案。
+import { renterFineLines } from './renter-law.mjs';
 import { APPROVAL } from './situations.mjs';
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
@@ -205,7 +206,7 @@ function dueBefore(/** @type {string} */ closing, /** @type {string} */ today) {
 
 export const childRule = (said = '') => /\b(children|kids?)\b.{0,60}\b(play|playing|ride|riding|swim|swimming|use|allowed|back ?yard)\b|\b(play|playing)\b.{0,60}\b(children|kids?)\b/i.test(said);
 
-export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false, deemed = false, resolvedOn = '', nowAbout = '', inside = false, vendor = false, restore = false, loose = false, defer = '', likeKind = false, toldOk = '', anyOk = false, allows = '', complaints = false, closedOff = false, enters = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', today = fineToday() }) {
+export function violationResponseLetter({ fine = '', stance = '', about = '', since = '', noticeDate = '', side = '', bought = '', approvedOn = '', heard = false, knowsNeighbor = false, claim = false, others = '', earlierOwner = false, reapplied = false, ordered = false, deemed = false, resolvedOn = '', nowAbout = '', inside = false, vendor = false, restore = false, loose = false, defer = '', likeKind = false, toldOk = '', anyOk = false, allows = '', complaints = false, closedOff = false, enters = false, plan = '', closing = '', hold = true, state = '', condo = false, hoaName = '', name = '', home = '', renter = false, today = fineToday() }) {
   const due = human(dueBefore(closing, today));
   const c = t(closing);
   const [a, s] = [String(about ?? '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, ''), sentence(side)];
@@ -295,6 +296,8 @@ export function violationResponseLetter({ fine = '', stance = '', about = '', si
     ...(fixed ? [] : ruleFilingLines(state, condo)),
     ...(fixed ? [] : cameraLines(state, condo, a)),
     ...(fixed ? [] : feeLines(state, condo)),
+    // 租客：本州写明罚租客前要通知本人的，引那一条（renter-law.mjs）。
+    ...(renter && !fixed ? renterFineLines(state, condo, !t(fine)) : []),
     // 有的州写明董事会执行规矩不许任意（enforcement-standard.mjs）。
     ...(unproven || ['disagree', 'notme'].includes(stance) ? enforcementLines(state, condo, `${a}. ${s}`) : []),
     // 早就在那里、已经过了起诉期限的：引该州那一条（too-late.mjs）。

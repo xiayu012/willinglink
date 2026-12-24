@@ -30,3 +30,38 @@ export const NOTICE = {
   reached: (/** @type {string} */ how) => `This is how it reached me: ${how}.`,
   howSent: 'Show me how and on what date the notice of the new amount, and each notice that I was behind, was sent to me: by mail, by email or only on a website. If you rely on a website or email, show me where I agreed to get notices that way.',
 };
+
+/** 只有业主能向协会开口的事：租客用了这些功能，信改写给业主，请他去办或同意他代问（2026-12-24：清点发现这些信都按业主口气写）。
+ * 只说事实和请求，不替他断言有什么权利，也不说业主或协会做错了。键是功能编号，值接在 “something that I think you, as the owner, may need to do: ” 后面。 */
+export const ASK_OWNER = {
+  records: 'ask the association for its records',
+  'board-election': 'raise how the board election was run',
+  'rules-vote': 'question a rule the board changed',
+  'assessment-increase': 'ask the board how a dues increase or special assessment was decided',
+  'board-proposal': "put an item on the board's agenda",
+  'open-meetings': 'ask the board to announce and hold its meetings openly',
+  'reserve-study': 'ask the board how it plans to pay for major repairs',
+  'expense-discussion': 'ask the board to tell the owners about this expense before it is spent',
+  'change-request': 'ask the association to approve a change to the home',
+};
+
+export function askOwnerLetter(/** @type {keyof typeof ASK_OWNER} */ id, { name = '', home = '' } = {}) {
+  return [
+    'To the owner of the home I rent',
+    '',
+    `I rent ${String(home).trim() || 'your home'}. I am not its owner. Something has come up with the association that I think you, as the owner, may need to do: ${ASK_OWNER[id]}.`,
+    '',
+    'Could you take this up with the association, or tell me in writing that I may ask on your behalf? I can send you what I have so far.',
+    '',
+    'Thank you,',
+    String(name).trim(),
+  ].join('\n').trim();
+}
+
+/** 租客自己也能写、但得先说清身份的信：开头称呼之后多这一句。 */
+// 不含 board-conduct：那封引的 30 天书面答复和“联署开特别会议”只属于业主，租客版还没想清楚（缺口）。
+export const RENTER_LINE = new Set(['violation-response', 'repair', 'exception-request']);
+
+/** 改建申请里和残疾有关的：租客依联邦公平住房法可以自己向协会提，不转给业主。 */
+export const renterMayAskItself = (/** @type {string} */ id, /** @type {Record<string, unknown>} */ a) => id === 'change-request' && (a.disability === true || a.change === 'service' || a.change === 'animal');
+export const withRenterLine = (/** @type {string} */ body) => body.replace('\n\n', `\n\n${RENTER.who}\n\n`);

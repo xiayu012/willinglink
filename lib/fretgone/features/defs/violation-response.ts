@@ -92,7 +92,7 @@ export const violationResponse: FeatureManifest = {
     if (left) return { title: "To the seller or builder who left it like this", recipient: "Email of the seller, their agent or the builder", subject: "A notice about work done before I bought the home", body: left, watch: false };
     return body ? { title: "To the closing agent, the agents and the lender", recipient: "Emails of your closing agent, both real estate agents and the buyer's lender", subject: "Open association notice before our closing", body, watch: false } : stayOut(a) ?? noiseNote(a);
   },
-  letter: (a) => violationResponseLetter({ ...a, stance: typeof a.stance === "string" ? a.stance : "", ...checks(a, "condo", "heard", "knowsNeighbor", "claim", "inside", "vendor", "restore", "deemed", "loose", "likeKind", "anyOk", "earlierOwner", "reapplied", "ordered", "complaints", "closedOff", "enters") }),
+  letter: (a) => violationResponseLetter({ ...a, stance: typeof a.stance === "string" ? a.stance : "", ...checks(a, "condo", "heard", "knowsNeighbor", "claim", "inside", "vendor", "restore", "deemed", "loose", "likeKind", "anyOk", "earlierOwner", "reapplied", "ordered", "complaints", "closedOff", "enters", "renter") }),
   // 几家都被要求整个换的，信下面出“请邻居一起签”。
   joint: (a) => biggerJointItems(texts(a, "stance", "about", "others")),
   // 信里已经逐项要了的，它换个说法再要一遍就不收（2026-12-23 实测：规则和证据各要了两遍）。要对方留住录像的不算重复。
