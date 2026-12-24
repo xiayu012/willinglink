@@ -31,7 +31,7 @@ import {
   type Stage,
   workRef,
 } from "./format";
-import { settle } from "./spots";
+import { listed } from "./spots";
 
 export type Edits = { dials: Record<string, number>; spots: Spot[] };
 
@@ -208,11 +208,12 @@ const comfy: Workflow = {
     }
     const genome = comfy.restore(stages) as ComfyGenome;
     // 换了种子，画面全变了，原来圈的那几小块就不作数；旋钮是他要的味道，留着。
-    // 已经不作数的旧改动当场删掉，不留在制作方法里。
-    const spots = settle([
-      ...(intent.again ? [] : (genome.spots ?? [])),
-      ...(isSpot(intent.spot) ? [intent.spot] : []),
-    ]).slice(-MAX_SPOTS);
+    const before = intent.again ? [] : (genome.spots ?? []);
+    const spots = (
+      isSpot(intent.spot)
+        ? listed(before, intent.spot, intent.again ? null : intent.of)
+        : before
+    ).slice(-MAX_SPOTS);
     const next = comfy.describe({
       ...genome,
       dials: turnDials(genome.dials, intent.dials ?? {}),
