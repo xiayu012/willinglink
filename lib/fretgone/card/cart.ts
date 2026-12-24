@@ -5,16 +5,21 @@ import { forksFor } from "./forks";
 import { pathFor, type Step } from "./paths";
 import { featuresFor, fits, WHEN } from "./when";
 
-const [R, A, M, , , , , , P, , , , N, I, O] = CARD_CELLS.matter;
+const [R, A, M, G, , D, S, F, P, , , , N, I, O] = CARD_CELLS.matter;
 
-/** 拍照那一步能放的是网页上的实地检查页；它写明不管罚款、漏水、索赔，停车和噪音也没有对口的。 */
-const canPhotograph = (c: Card) => c.matter === A || c.matter === M || (c.matter === R && c.money === "none");
+/** 房东、贷款银行、过户公司：卡上“对方”那一格没有这几个选项，从说话人是谁、事由和走到哪一步看出来。 */
+function outsider(c: Card): boolean {
+  if (c.who === "tenant") return ([R, M, P, N] as Card["matter"][]).includes(c.matter);
+  if (c.who === "buyer" || c.who === "seller") return ([G, D, F] as Card["matter"][]).includes(c.matter);
+  return c.stage === "lien_or_suit" && (c.matter === D || c.matter === S);
+}
 
 /** 董事会以外的另一方，写给他的现成那一样；没有现成的就不放（缺的轮子见 measure.ts 打出来的清单）。 */
 function letterTo(party: Card["also"][number], c: Card): string | null {
   if (party === "neighbor") return c.matter === M || c.matter === I ? "neighbor-leak" : ([N, P, A, R, O] as Card["matter"][]).includes(c.matter) ? "neighbor-letter" : null;
   if (party === "vendor") return "contractor";
-  if (party === "insurer" || party === "developer") return "who-handles";
+  if (party === "insurer") return "third-party-note";
+  if (party === "developer") return "who-handles";
   if (party === "government") return "public-records";
   if (party === "collector_or_law_firm") return "account-dispute";
   if (party === "all_owners") return "ask-owners";
@@ -36,21 +41,23 @@ function stepsFrom(c: Card, fork: string): Step[] {
 
 /** 一步有几样功能时放对得上这张卡的那几样，都对不上放第一样。 */
 function onStep(s: Step, c: Card): string[] {
-  if (s.id === "take-photos") return canPhotograph(c) ? [...s.features] : [];
+  if (s.id === "take-photos") return [...s.features];
   const fit = s.features.filter((id) => WHEN[id]?.some((w) => fits(c, w)));
   return fit.length ? fit : s.features.slice(0, 1);
 }
 
+/** 一辆车最多三样（2026-12-24 总管串：放得多对得就多，不算本事）。先后：最对口的一样、写给另一方的、路上头一步、再其余。 */
+export const MOST = 3;
+
 export function cartFor(c: Card): { now: string[]; later: string[] } {
   const paths = forksFor(c).map((f) => stepsFrom(c, f.id));
-  const now = new Set(featuresFor(c));
+  const table = featuresFor(c);
   // 头一条路的第一步本来就该在车里；从拍照起的，连紧接着那封信一起放。
   const head = paths.find((p) => p.length) ?? [];
-  for (const s of head.slice(0, head[0]?.id === "take-photos" ? 2 : 1)) for (const id of onStep(s, c)) now.add(id);
-  for (const party of [c.other, ...c.also]) {
-    const id = letterTo(party, c);
-    if (id) now.add(id);
-  }
-  const later = new Set(paths.flat().flatMap((s) => onStep(s, c)).filter((id) => !now.has(id)));
-  return { now: [...now], later: [...later] };
+  const first = head.slice(0, head[0]?.id === "take-photos" ? 2 : 1).flatMap((s) => onStep(s, c));
+  const others = [...[c.other, ...c.also].map((party) => letterTo(party, c)), outsider(c) ? "third-party-note" : null].filter((id): id is string => !!id);
+  const all = [...new Set([...table.slice(0, 1), ...others, ...first, ...table.slice(1)])];
+  const now = all.slice(0, MOST);
+  const later = [...new Set([...all.slice(MOST), ...paths.flat().flatMap((s) => onStep(s, c))])].filter((id) => !now.includes(id));
+  return { now, later: later.slice(0, MOST - now.length) };
 }

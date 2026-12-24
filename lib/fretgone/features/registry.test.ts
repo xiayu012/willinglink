@@ -97,6 +97,8 @@ const NOTHING_TO_ASK: Record<string, string> = {
   emergency: "the page builds the plan itself; nothing the person said is entered on it",
   "bank-access": "the page only shows a package to download",
   inspection: "a camera page; nothing to fill in",
+  "photo-log": "the page asks what it is about, state and email, then mails a private camera link",
+  "third-party-note": "the page builds the letter from its own short form",
   letters: "a link to the letters page, not a tool with fields",
   "decide-without-meeting": "the director lists the items on the page itself",
 };

@@ -4,6 +4,7 @@ import { recordStep } from "@/lib/fretgone/funnel";
 import { mailbox } from "@/lib/fretgone/settlement/store";
 import { evidenceMail, evidenceStartMail, witnessMail } from "@/workers/gmail/urgent-stop-mail.mjs";
 import { harassmentStartMail, harassmentWitnessMail } from "@/workers/gmail/harassment-mail.mjs";
+import { photoLogStartMail } from "@/workers/gmail/photo-log-mail.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { newCaseRef } from "@/workers/gmail/violation-link.mjs";
 import { Refused } from "./actions";
@@ -11,6 +12,7 @@ import { addPerson, type Case, eventsOf, mail, note, overLimit, patchCase, peopl
 
 // 请法院叫停工程的证据册（2026-12-23）：用违规案现成的私人链接、取景框和照片指纹，不另造一套。
 // 先只给业主自己发信；他在自己的页面上点了，邻居才会收到。邻居写的话归邻居本人，业主改不了，只能整份用或不用。
+// 2026-12-24：停车、噪音、罚款这些只想攒带时间的照片的业主也用这一本（evidenceFor: record）：不请邻居、不提法院，照片可存下附进他自己的信。
 // 同一本也给申请禁止骚扰令的人用（evidenceFor: harassment）：措辞换成警察和法院，不写对方名字，照片能加说明（在哪、几点、写了什么）。
 const EMAIL = /^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/;
 type Body = Record<string, unknown>;
@@ -23,18 +25,19 @@ export async function startEvidence(body: Body, ip: string, team: boolean) {
   const state = text(a.state, 40);
   if (!(MEETING_STATES as readonly string[]).includes(state)) throw new Refused("Choose your state first.");
   const harass = body.kind === "harassment";
+  const record = body.kind === "record";
   const act = harass ? text(body.about, 200) : text(a.act, 600);
-  if (!act) throw new Refused(harass ? "Write what your neighbors should see as the subject." : "Write above what is about to be done.");
+  if (!act) throw new Refused(record ? "Write what the photos are about." : harass ? "Write what your neighbors should see as the subject." : "Write above what is about to be done.");
   // 对方的名字不进发给邻居的信：先拦下来，让他改一句中性的。
   const words = (x: string) => x.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2);
   const other = new Set(words(text(a.other, 100)));
   if (harass && words(act).some((w) => other.has(w))) throw new Refused("Leave the other person's name out of the line your neighbors will see.");
   const name = text(body.name, 100) || text(a.name, 100);
-  if (!name) throw new Refused("Enter your name, so your neighbors know who is asking.");
+  if (!name) throw new Refused(record ? "Enter your name." : "Enter your name, so your neighbors know who is asking.");
   const email = text(body.email, 254).toLowerCase();
   if (!okEmail(email)) throw new Refused("Check your email address.");
   const ref = newCaseRef();
-  const data = { rule: "", section: "", observed: act, observedOn: "", unit: text(a.home, 200), name, role: "", evidence: true, ...(harass ? { evidenceFor: "harassment" } : {}) };
+  const data = { rule: "", section: "", observed: act, observedOn: "", unit: text(a.home, 200), name, role: "", evidence: true, ...(harass ? { evidenceFor: "harassment" } : record ? { evidenceFor: "record" } : {}) };
   const hoa = text(a.hoaName, 200) || null;
   const id = await withDb(async (sql) => {
     if (await overLimit(sql, `ip:${ip}`, team ? 50 : 5) || await overLimit(sql, `from:${email}`, team ? 50 : 5)) throw new Refused("Please try again tomorrow.");
@@ -44,11 +47,11 @@ export async function startEvidence(body: Body, ip: string, team: boolean) {
       return addPerson(db, ref, "owner", name, email);
     });
   });
-  if ((await mail(email, (harass ? harassmentStartMail : evidenceStartMail)({ ref, data, hoa_name: hoa }, id))) === "failed") {
+  if ((await mail(email, (record ? photoLogStartMail : harass ? harassmentStartMail : evidenceStartMail)({ ref, data, hoa_name: hoa }, id))) === "failed") {
     await withDb((sql) => sql`delete from fretgone.violation_case where ref=${ref} and stage='evidence'`).catch(() => {});
     throw new Refused("We could not send the email. Check your address and try again.");
   }
-  await recordStep(harass ? "harassment_order" : "urgent_stop", "evidence_started", ref, state);
+  await recordStep(record ? "photo_log" : harass ? "harassment_order" : "urgent_stop", "evidence_started", ref, state);
 }
 
 /** 照片的说明只有拍的人能写能改；写在照片旁边，不改照片本身。 */
@@ -73,7 +76,7 @@ export async function askerAct(sql: Sql, c: Case, me: Person, b: Body) {
     if (!p) throw new Refused("You can only show neighbors your own photos.");
     return {};
   }
-  if (b.action !== "witnesses") throw new Refused("Unknown action.");
+  if (b.action !== "witnesses" || c.data.evidenceFor === "record") throw new Refused("Unknown action.");
   if (c.stage === "closed") throw new Refused("This matter is closed.");
   const list = [...new Set(text(b.emails, 3000).split(/[\s,;]+/).map((x) => x.toLowerCase()).filter(Boolean))];
   if (!list.length || list.length > 10 || !list.every(okEmail)) throw new Refused("Enter up to 10 email addresses.");
@@ -119,7 +122,7 @@ export async function loadEvidence(key: string) {
     const nameOf = (id: string) => { const p = everyone.find((x) => x.id === id); return p?.name || p?.email || "A neighbor"; };
     const said = new Map(events.filter((e) => e.kind === "saw" && e.person_id && (!mine || e.person_id === me.id)).map((e) => [e.person_id as string, e]));
     return {
-      role: me.role as "asker" | "witness", harass: c.data.evidenceFor === "harassment", closed: c.stage === "closed", today: today(), state: c.state,
+      role: me.role as "asker" | "witness", harass: c.data.evidenceFor === "harassment", record: c.data.evidenceFor === "record", closed: c.stage === "closed", today: today(), state: c.state,
       hoa: c.hoa_name || "the association", about: c.data.observed, asker: c.data.name, myName: me.name ?? "",
       myWords: mine ? said.get(me.id)?.text ?? "" : "",
       asked: mine ? [] : everyone.filter((p) => p.role === "neighbor").map((p) => ({ who: p.name || p.email || "", answered: said.has(p.id) || photos.some((x) => x.person_id === p.id) })),

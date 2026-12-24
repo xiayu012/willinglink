@@ -39,7 +39,8 @@ const FEATURE: Record<string, K[]> = {
   ...to(["homes", "meet"], "petition"),
   ...to(["meet", "them"], "idr"),
   ...to(["meet", "gov"], "adr"),
-  ...to(["evidence"], "inspection"),
+  ...to(["evidence"], "inspection", "photo-log"),
+  ...to(["other"], "third-party-note"),
   ...to(["court"], "court-records", "injunctive-relief", "urgent-stop", "harassment-order", "end-receivership"),
   ...to(["gov"], "public-records", "report-hazard", "county-complaints", "binding-order"),
   ...to(["other"], "contractor", "contractor-bill", "shop-insurance", "compare-bids", "vendor-refund", "before-you-buy", "bought-before-assessment"),
@@ -47,10 +48,11 @@ const FEATURE: Record<string, K[]> = {
   ...to(["them", "other"], "contest-lien", "resale-docs"),
 };
 
+const reach = (f: string): K[] => FEATURE[f] ?? ["them"];
 function plan(c: Card) {
   const cart = cartFor(c);
-  const kinds = (ids: string[]) => ids.flatMap((f) => FEATURE[f] ?? (["them"] as K[]));
-  return { first: new Set(kinds(cart.now)), all: new Set(kinds([...cart.now, ...cart.later])) };
+  const items = [...cart.now, ...cart.later];
+  return { items, first: new Set(cart.now.flatMap(reach)), all: new Set(items.flatMap(reach)) };
 }
 // 读帖人写格子时不完全照选项写，同义的归回来；仍认不出的卡不计。
 const SAME: Record<string, Record<string, string>> = {
@@ -65,6 +67,7 @@ const SAME: Record<string, Record<string, string>> = {
 const HAS: Record<string, string> = { notice: "written_notice", ccrs: "governing_docs", ccr: "governing_docs", bylaws: "governing_docs", budget: "governing_docs", correspondence: "emails", video: "photos" };
 const fix = (cell: string, v: string) => SAME[cell]?.[v] ?? v;
 const n = { total: 0, invalid: 0, noSteps: 0, full: 0, later: 0, wrong: 0, nothing: 0 };
+const put = { items: 0, right: 0, cards: 0 };
 const miss = new Map<string, { posts: string[]; situation: string; missing: string; wrongFirst: number }>();
 for (const line of raw.split("\n")) {
   const parts = line.split("|"); const [post, who, other, decides, direction, matter, stage, clock, state, housing, money, together, has] = parts; const also = parts.length >= 15 ? parts[13] : ""; const steps = parts.at(-1);
@@ -77,6 +80,8 @@ for (const line of raw.split("\n")) {
   for (const s of (steps ?? "").split(";")) { const [w, to = ""] = s.split(">"); const k = kind(w, to, who); if (k && want.at(-1) !== k) want.push(k); }
   if (!want.length) { n.noSteps++; continue; }
   const p = plan(c);
+  // 第四个数：放进车的每一样，它写给的那一类对象读帖的路里有没有。只按大类比，读帖记的步骤里没有功能名。
+  put.items += p.items.length; put.cards++; put.right += p.items.filter((f) => reach(f).some((k) => want.includes(k))).length;
   if (!p.all.size) n.nothing++;
   const firstOk = p.first.has(want[0]);
   const gap = !firstOk ? want[0] : want.find((k) => !p.all.has(k));
@@ -92,6 +97,7 @@ for (const line of raw.split("\n")) {
 const top = [...miss.values()].sort((a, b) => b.posts.length - a.posts.length);
 const used = n.full + n.later + n.wrong;
 console.log(n, "used", used, "full", (100 * n.full / used).toFixed(1), "later", (100 * n.later / used).toFixed(1), "wrong", (100 * n.wrong / used).toFixed(1), "nothing", (100 * n.nothing / used).toFixed(1));
+console.log("放对的比例", (100 * put.right / put.items).toFixed(1), "平均放几样", (put.items / put.cards).toFixed(2));
 console.log("groups", top.length);
 for (const r of top.slice(0, 20)) console.log(r.posts.length, r.situation, "→", r.missing, "(第一步就错", r.wrongFirst, ")");
 if (process.argv[3]) fs.writeFileSync(process.argv[3], JSON.stringify(top.slice(0, 20).map((r) => ({ situation: r.situation, missing: r.missing, posts: r.posts.length, wrong_first: r.wrongFirst, sample: r.posts.slice(0, 5) }))));

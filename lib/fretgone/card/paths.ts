@@ -27,7 +27,7 @@ export type Path = {
 
 /** 看得见摸得着的事（违规、维修、外观、噪音、停车）：动笔前先拍照（读帖人记的第一步里这一下很多）。 */
 const SEEN: readonly Card["matter"][] = ["rules_fines_or_selective_enforcement", "repair_or_maintenance_responsibility", "architectural_fence_landscape", "noise_or_neighbor_conduct", "parking_or_towing"];
-const photos = (next: string): Step => ({ id: "take-photos", does: "先拍带日期的现场照片，附在信上", wheels: [], features: ["inspection"], done: next, ignored: next, gap: "实地检查页只管房子本身合不合标准；停车、噪音、罚款的照片没有收的地方" });
+const photos = (next: string): Step => ({ id: "take-photos", does: "先拍带日期的现场照片，附在信上", wheels: ["photo-log-mail"], features: ["photo-log"], done: next, ignored: next, gap: "照片存得下带时间的记录；噪音和气味照片证明不了" });
 const court: Step = { id: "court", does: "要记录的走法院强制交出；其他事内部程序和调解都不成后请法院下命令", wheels: ["court-records"], features: ["court-records", "injunctive-relief"], done: null, ignored: null, gap: "只接了记录和禁令两样，留置、起诉应对不在这条路上" };
 
 export const PATHS: readonly Path[] = [

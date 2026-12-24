@@ -15,7 +15,7 @@ export type Decision = { found: boolean; on: string; amount: number; per: string
 export type CaseData = {
   evidence?: boolean;
   /** 证据册为哪种申请收集；不写就是请法院叫停工程。 */
-  evidenceFor?: "harassment";
+  evidenceFor?: "harassment" | "record";
   rule: string; section: string; observed: string; observedOn: string; unit: string; name: string; role: string; cureDays?: string; adopted?: boolean; fineAmount?: string; manager?: string; contact?: string;
   recordedCounty?: string; recordedOn?: string; recordedNo?: string; boughtOn?: string; challenged?: boolean;
   noticedOn?: string; fixedPhoto?: string; fixedPhotoOn?: string; fixedOn?: string; askedTime?: string; askedHearing?: string;
