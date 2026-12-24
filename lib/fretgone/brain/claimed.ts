@@ -6,6 +6,8 @@ export type Written = { id: string; body?: string; missing: string[] };
 
 const DONE = /\bI(?:'ve|’ve| have)?\s+(?:also\s+|now\s+|already\s+|just\s+)?(?:put|added|placed|written|wrote|drafted|prepared|filed|submitted|requested|started)\b[^.!?\n]*\b(?:letters?|requests?|demand|notice|dispute|reply|complaint|memo|inquiry|cart)\b/i;
 const READY = /\b(?:your|the)\s+(?:letter|request|draft|reply|notice)\s+(?:is|has been)\s+(?:now\s+)?(?:ready|written|drafted|on your screen)\b/i;
+// “the street-parking letter is in your cart”（线上 g70lg0）：没用“我”，一样是在说信有了。
+const THERE = /\bletters?\s+(?:(?:is|are)\s+(?:now\s+|already\s+)?)?in (?:your|the) cart\b/i;
 // 聊天里从来不会把东西发出去（发送要他自己点），有没有草稿都不能这么说。
 const SENT = /\bI(?:'ve|’ve| have)?\s+(?:also\s+|now\s+|already\s+|just\s+)?(?:sent|emailed|mailed|delivered)\b/i;
 const DONE_ZH = /我(?:也|还)?(?:已经?|刚刚?)[^。！？\n]{0,20}(?:放进|放到|加进|加到|写好|写了|起草|提出|提交)[^。！？\n]{0,20}|(?:信|函|申请|通知)[^。！？\n]{0,8}(?:已经?)(?:写好|准备好|放进|加进)/;
@@ -15,7 +17,7 @@ const SENT_ZH = /我(?:已经?|刚刚?)[^。！？\n]{0,12}(?:发出|发给|发�
 export type Claim = "written" | "sent";
 export function claimOf(sentence: string): Claim | undefined {
   if (SENT.test(sentence) || SENT_ZH.test(sentence)) return "sent";
-  if (DONE.test(sentence) || READY.test(sentence) || (DONE_ZH.test(sentence) && DONE_ZH_WHAT.test(sentence))) return "written";
+  if (DONE.test(sentence) || READY.test(sentence) || THERE.test(sentence) || (DONE_ZH.test(sentence) && DONE_ZH_WHAT.test(sentence))) return "written";
 }
 
 const split = (text: string) => text.split(/(?<=[.!?])(?=\s)|(?<=[。！？\n])/);
