@@ -190,3 +190,12 @@ assert.match(repairLetter({ problem: 'It smells. I get headaches', where: 'my ba
   assert.equal(repairJointItems(a).length, 4);
   assert.ok(hasLawyer('My lawyer asked for records') && hasLawyer('I hired a lawyer') && !hasLawyer('the association\'s lawyer wrote to me'));
 }
+
+// 明尼苏达 515B.3-107：引责任条文并索要书面维护计划，别的州不出现（读帖 1li6f3n）。
+{
+  const mn = repairLetter({ state: 'Minnesota', condo: true, problem: 'water comes through the outside wall', damage: 'the drywall is stained' });
+  assert.match(mn, /§515B\.3-107\(a\) makes the association responsible/);
+  assert.match(mn, /for communities created on or after August 1, 2017/);
+  assert.match(mn, /preventative maintenance plan.*§515B\.3-107\(b\)/s);
+  assert.doesNotMatch(repairLetter({ state: 'Ohio', condo: true, problem: 'water comes through the outside wall' }), /515B/);
+}
