@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { approvalSaid, closingSaid, reachedSaid, paidSaid } from "./said-facts";
+import { approvalSaid, closingSaid, reachedSaid, paidSaid, askedSaid } from "./said-facts";
 import { MANIFESTS } from "./defs";
 
 assert.equal(paidSaid("I paid $300 on May 2, but they still show it."), "$300 on May 2");
@@ -40,4 +40,7 @@ assert.equal(approvalSaid("The board approved it last year, now they fined me"),
 assert.equal(approvalSaid("I have written approval for the fence"), "yes");
 for (const no of ["I never got written approval", "The board has not approved it", "The fine was approved at the meeting", "I need written approval"]) assert.equal(approvalSaid(no), "", no);
 extra(["fine-dispute"], { approvalSaid: "yes" }, "I have an approval for this");
+assert.equal(askedSaid("I emailed the board on March 3 and they never replied."), "March 3");
+for (const no of ["I emailed the board on March 3", "They never replied", "My neighbor emailed them on March 3, no answer"]) assert.equal(askedSaid(no), "", no);
+extra(["account-dispute", "assessment-increase", "rules-vote", "exception-request", "fine-dispute"], { askedSaid: "March 3" }, "I asked about this before");
 console.log("said-facts ok");

@@ -128,3 +128,6 @@ export const REACHED_LINE = { ids: new Set(['fine-dispute', 'violation-response'
 
 /** 手里有批准。 */
 export const APPROVED_LINE = { ids: new Set(['fine-dispute']), text: (/** @type {string} */ _said) => APPROVAL.held, dup: (/** @type {string} */ p) => /I have an approval|approval is dated|I attach a copy/i.test(p) };
+
+/** 之前问过没回：只照实说。 */
+export const ASKED_LINE = { ids: new Set(['account-dispute', 'assessment-increase', 'rules-vote', 'exception-request', 'fine-dispute']), text: (/** @type {string} */ when) => `I asked about this before, on ${when}, and have not had an answer.`, dup: (/** @type {string} */ p) => /I asked|have not (?:had|received) (?:an?|any) (?:answer|reply|response)/i.test(p) };
