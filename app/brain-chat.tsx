@@ -242,8 +242,9 @@ export function BrainChat() {
     };
   }, [talked, busy]);
   const mic = useMic(setText, (words) => say(words, true));
-  // 界面跟着用户最近一句话的语言走（以前整段里夹过一个中文字，标题就一直是中文）。
-  const zh = /[\u4e00-\u9fff]/.test(chat.lines.filter((l) => l.who === "you").at(-1)?.text ?? "");
+  // 界面语言按用户第一句话定，整场不变（2026-12-24 手机界面检查：中文对话到后几轮按钮突然变英文）。只传了文件没打字的不算一句。
+  const first = chat.lines.find((l) => l.who === "you" && l.text.replace(/^Attached: .*$/gm, "").trim());
+  const zh = /[\u4e00-\u9fff]/.test(first?.text ?? "");
   // 信出来后自动滚到信的开头：手机上信在输入框下面，不滚就看不到“打开邮件发送”（2026-12-22 手机挑刺：信和发送按钮要手动往下找）。
   const lettersBox = useRef<HTMLDivElement>(null);
   const seenLetters = useRef(chat.drafts.length);
