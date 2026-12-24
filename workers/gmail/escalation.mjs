@@ -8,6 +8,7 @@
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { everyHomeUrl } from './every-home-link.mjs';
 import { matterLine } from './matter-link.mjs';
+import { noteEvent } from './note-event.mjs';
 import { countNode } from './path-node.mjs';
 import { asksForRecords } from './received-records.mjs';
 import { cleanSubject, mailtoHref, parseSentLetter, stripQuoted } from './sent-letter.mjs';
@@ -206,6 +207,9 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
     // 线上有人回复全部（带着我们的地址和标签）：每个人第一次回复时告诉业主一声。
     // 不自动停提醒：邻居、律师也在线上，我们分不出“这是不是董事会的答复”，由业主回 DONE 来停。
     if (sender !== existing.owner_email) {
+      const fromAddressee = (existing.recipients || []).includes(sender);
+      const auto = isAutoReply(body);
+      await noteEvent(db, 'reply_received', ref, { from: sender, addressee: fromAddressee, auto, kind: fromAddressee && !auto ? replyKind(body) : '', stage: existing.stage, subject: existing.subject || '', text: ownWords(body).slice(0, 2000) });
       if (existing.stage === 'waiting' || existing.stage === 'reminded') {
         const [seen] = await db`select 1 as seen from fretgone.funnel_event where flow='escalation' and step='reply' and ref=${ref} and detail=${sender}`;
         if (!seen) {
@@ -265,6 +269,7 @@ export async function escalationClock({ db, send, today = fineToday() }) {
     // 业主没回 DONE，也可能是对方回了、他还没说：有别人回过信的，不算不理。
     const [answered] = await db`select 1 as seen from fretgone.funnel_event where flow='escalation' and step='reply' and ref=${c.reference} limit 1`.catch(() => [true]);
     if (!answered) await countNode(db, 'letter/first', 'ignored', c.reference);
+    await noteEvent(db, 'follow_due', c.reference, { sent_on: c.sent_on, to: c.recipients || [], subject: c.subject, replied: !!answered });
     await countNode(db, 'letter/second', 'reached', c.reference);
   }
   return due.length;

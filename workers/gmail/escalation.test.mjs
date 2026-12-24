@@ -33,7 +33,7 @@ assert.ok(href.startsWith('mailto:board@oak.org?cc=contact%40fretgone.com&subjec
 
 // 假数据库：按语句里的关键字走
 function fakeDb() {
-  const cases = []; const events = []; const replies = [];
+  const cases = []; const events = []; const replies = []; const noted = [];
   const db = async (strings, ...values) => {
     const q = strings.join('?').replace(/\s+/g, ' ');
     if (/^select 1 as seen/.test(q)) return replies.some((r) => r.ref === values[0] && r.detail === values[1]) ? [{ seen: 1 }] : [];
@@ -54,14 +54,15 @@ function fakeDb() {
     }
     if (/^select detail from fretgone.funnel_event/.test(q)) return events.filter((e) => e[0] === values[0] && e.length === 2).slice(-1).map((e) => ({ detail: e[1] }));
     if (/^insert into fretgone.funnel_event/.test(q)) { if (/'reply'/.test(q)) replies.push({ ref: values[0], detail: values[1] }); else events.push(values); return []; }
+    if (/^insert into fretgone.case_event/.test(q)) { noted.push({ event: values[0], ref: values[1], facts: values[2] }); return []; }
     throw new Error('unexpected query: ' + q);
   };
   db.array = (x) => x;
-  return { db, cases, events };
+  return { db, cases, events, noted };
 }
 
 async function main() {
-  const { db, cases, events } = fakeDb();
+  const { db, cases, events, noted } = fakeDb();
   const mails = [];
   const send = async (to, mail) => { mails.push({ to, ...mail }); };
   const mail = { db, send, subject: 'Fence request [FG-ES-abc12345]', body, sender: 'ana@example.com', recipients: ['board@oak.org', 'contact@fretgone.com'], today: '2026-12-01' };
@@ -99,6 +100,19 @@ async function main() {
   assert.equal(await escalationClock({ db, send, today: '2026-12-30' }), 0);
   assert.equal(mails.length, 2);
   assert.equal(cases[0].stage, 'reminded');
+  // 到期记一条真事，带谁、哪天寄的、有没有人回过
+  assert.deepEqual(noted.map((n) => [n.event, n.ref, n.facts.sent_on, n.facts.replied]), [['follow_due', 'abc12345', '2026-12-01', false]]);
+  // 对方回信记一条；记库失败（表还没建）不影响原来的处理
+  await handleEscalationMail({ ...mail, sender: 'board@oak.org', subject: 'Re: Fence request [FG-ES-abc12345]', body: 'We will look at it.' });
+  assert.deepEqual([noted[1].event, noted[1].facts.from, noted[1].facts.addressee, noted[1].facts.stage], ['reply_received', 'board@oak.org', true, 'reminded']);
+  mails.length = 2;
+  const broken = fakeDb();
+  await handleEscalationMail({ ...mail, db: broken.db, send: async () => {} });
+  const without = async (strings, ...values) => { if (strings[0].includes('case_event')) throw new Error('relation does not exist'); return broken.db(strings, ...values); };
+  without.array = broken.db.array;
+  let told = 0;
+  assert.equal(await handleEscalationMail({ ...mail, db: without, send: async () => { told++; }, sender: 'board@oak.org', body: 'No.' }), true);
+  assert.equal(told, 1);
 
   // 业主回 DONE：关掉，之后时钟不发
   const t = fakeDb();
