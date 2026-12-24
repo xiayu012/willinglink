@@ -156,7 +156,7 @@ export function protestLines(c) {
   ];
 }
 
-export const CA_NEXT = 'If this is not resolved, I will pay the disputed amounts under protest and ask the small claims court to order them returned (Civil Code §5658(a)).';
+export const CA_NEXT = 'If this is not resolved and the disputed amount is within the small claims limit, I may pay it and all other amounts levied under protest and ask the small claims court to decide (Civil Code §5658(a)).';
 
 const KIND_LABEL = { hoa: 'HOA', condo: 'condo' };
 const subjectFor = (ref, what) => `${what} [FG-FN-${ref}]`;

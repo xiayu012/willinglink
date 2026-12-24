@@ -61,7 +61,9 @@ assert.match(ca, /§5910/);
 assert.match(ca, /§5725\(a\)/);
 assert.match(ca, /common area or part of my separate unit/);
 assert.match(ca, /§5665/);
-assert.match(ca, /§5658/);
+assert.match(ca, /all other amounts levied under protest[\s\S]*§5658\(a\)/);
+/* §5658 原文只有附异议交款和小额法庭，没有“书面异议、董事会须书面答复”。 */
+assert.doesNotMatch(ca, /dispute this debt in writing/);
 const tx = letterText({ state: 'Texas', kind: 'hoa', ...p, problems: ['plan'] });
 assert.match(tx, /at least three months/);
 assert.match(tx, /§209\.0064/);
