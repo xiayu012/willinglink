@@ -16,7 +16,7 @@ export const dueWords = (letter: string, days?: number) => `${dueNotice(days)}\n
 export const REPLY_NOTICE = "This is an automatic notice, not typed by the person: someone they sent the letter below to has replied.";
 export const REPLY_LABEL = "Their reply, as received:";
 export const replyWords = (letter: string, reply: string) => `${REPLY_NOTICE}\n\n${letter}\n\n${REPLY_LABEL}\n\n${reply.slice(0, 2000)}`;
-/** 照片记录添了照片那一步给模型读的两行（新字，等 jimmy 批）。排法：第一行、原信、第二行、照片记录。 */
+/** 照片记录添了照片那一步给模型读的两行。jimmy 2026-12-24 20:32 回“行”批准的原句：一个字不改、不加。排法：第一行、原信、第二行、照片记录。 */
 export const PHOTO_NOTICE = "This is an automatic notice, not typed by the person: they have added photos to their photo record. The letter from this conversation and the record are below.";
 export const PHOTO_LABEL = "Their photo record, times in US Pacific:";
 export const photoWords = (letter: string, photos: string) => `${PHOTO_NOTICE}\n\n${letter}\n\n${PHOTO_LABEL}\n\n${photos.slice(0, 2000)}`;
