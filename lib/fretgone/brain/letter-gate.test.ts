@@ -21,6 +21,13 @@ assert.ok(letterSentences(outside).includes(made));
 assert.ok(ownLetter(gateLetters(outside, "x", "", new Set([made])).text));
 assert.deepEqual(letterSentences("No letter here. I paid $5."), []);
 
+// 抬头行尾没标点、只用一行占位收尾的信也要认出来（q1nk9m：替人认了残疾的那封，原来 0 句送审）。
+const claim = "I am a person with a disability.";
+const bare = `To the Board of Directors and the manager\n\n${claim} Please reply.\n\n[Your name, address, date]`;
+assert.ok(letterSentences(bare).includes(claim));
+assert.ok(!gateLetters(bare, "My HOA wants my dog gone.", "", new Set([claim])).text.includes(claim));
+assert.deepEqual(letterSentences("To the board this would be a surprise. Send it anyway."), []);
+
 // 日期、钱、名字仍由代码核对，只换那个词。
 const three = run("President Smith told me the fee is $1,000.\nPlease ask the president to answer by January 7, 2027.", "I am the new treasurer.");
 assert.ok(!/Smith|1,000|January|resident\b/.test(three.text.replace(/\[[^\]]*\]/g, "")), three.text);

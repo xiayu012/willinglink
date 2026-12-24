@@ -90,7 +90,7 @@ function gateText(text: string, said: string, law: string, flagged: Set<string>)
 }
 
 /** 没落款时只认明确的信头，免得把聊天话当信。 */
-const UNSIGNED = /^[ \t>*]*(?:subject\*{0,2}[ \t]*:|dear\b|hello\b[^\n]{0,40},|hi [^\n]{0,40},|to (?:the )?(?:board|management|association|hoa)\b[^\n]{0,60}[,:][ \t*]*$)/im;
+const UNSIGNED = /^[ \t>*]*(?:subject\*{0,2}[ \t]*:|dear\b|hello\b[^\n]{0,40},|hi [^\n]{0,40},|to (?:the )?(?:board|management|association|hoa)\b[^\n.?!]{0,90}$)/im;
 
 /** 回话里自己写的每封信在哪儿（从后往前找落款的；认不出落款的从称呼查到末尾）。信外面的话不动。 */
 function letters(reply: string): { start: number; end: number }[] {
