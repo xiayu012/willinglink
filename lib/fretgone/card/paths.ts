@@ -1,0 +1,68 @@
+import type { Card } from "./card";
+
+// 路：轮子的先后和岔口（2026-12-24）。先接三个“要发到每一户”的岔口（forks.ts），全用现成的轮子，不造新的。
+// 一步做完走 done，对方或邻居不理走 ignored；null 是这条路到头了。缺口照实写在 gap 里，不假装接上了。
+// 只是数据和查法：网站现在不用它，AI 也看不到它。轮子是 workers/gmail/ 里的模块名，paths.test.ts 对着仓库查。
+
+export type Outcome = "done" | "ignored";
+export type Step = {
+  id: string;
+  /** 这一步做什么 */
+  does: string;
+  wheels: readonly string[];
+  /** 现在从哪个功能用得到 */
+  features: readonly string[];
+  done: string | null;
+  ignored: string | null;
+  /** 现成轮子做不到的部分 */
+  gap?: string;
+};
+export type Path = {
+  /** forks.ts 里的岔口 */
+  fork: string;
+  /** 从哪一步起（看卡） */
+  start: (c: Card) => string;
+  steps: readonly Step[];
+};
+
+export const PATHS: readonly Path[] = [
+  {
+    fork: "put-it-to-every-home",
+    start: () => "ask-every-home",
+    steps: [
+      { id: "ask-every-home", does: "两三个方案和每户要出的钱、后果发到每一户，按户表态，没回的自动催", wheels: ["owner-survey", "every-home-link"], features: ["ask-owners"], done: "take-back", ignored: "take-back" },
+      { id: "take-back", does: "按户结果（连没回的户数）带回董事会", wheels: ["owner-survey"], features: ["ask-owners"], done: null, ignored: "call-meeting" },
+      { id: "call-meeting", does: "董事会不接：联名够数，要求开业主大会表决", wheels: ["special-meeting"], features: ["petition"], done: null, ignored: null, gap: "开会要求也被不理之后，州机构或法院那一步没有接" },
+    ],
+  },
+  {
+    fork: "others-have-it-too",
+    // 对方不止一个、各说是别人的事：先让各方逐项认领。
+    start: (c) => (c.also.length ? "each-side-claims" : "ask-neighbors"),
+    steps: [
+      { id: "each-side-claims", does: "几方各拿一个链接，逐项认下并写日期，或说为什么不归自己", wheels: ["who-handles"], features: ["who-handles"], done: null, ignored: "ask-neighbors" },
+      { id: "ask-neighbors", does: "一个链接传给邻居，先数清有几户同样遇到", wheels: ["owner-survey"], features: ["ask-owners"], done: "joint-letter", ignored: "joint-letter", gap: "链接现在只能选项和留言：收不了各户的事实日期和材料，也不能匿名凑够再亮名（wheel_need 第 1 条）" },
+      { id: "joint-letter", does: "凑够的几户合成一封联名信，各用自己的邮箱签", wheels: ["group-action"], features: ["group-action"], done: null, ignored: "call-meeting" },
+      { id: "call-meeting", does: "董事会不理联名信：凑法定比例要求开业主大会", wheels: ["special-meeting"], features: ["petition"], done: null, ignored: null, gap: "开会要求也被不理之后，州机构或法院那一步没有接" },
+    ],
+  },
+  {
+    fork: "run-the-vote",
+    start: () => "get-the-rules",
+    steps: [
+      { id: "get-the-rules", does: "书面要选举规则、业主名单、提名期限和点票安排", wheels: ["board-election"], features: ["board-election"], done: "collect-homes", ignored: "collect-homes" },
+      { id: "collect-homes", does: "按户记谁亲自来、谁签委托票、谁寄选票，追没投的；人数不够改期接着数", wheels: ["election-votes", "special-meeting"], features: ["petition"], done: null, ignored: "challenge", gap: "封存选票、监票没有轮子" },
+      { id: "challenge", does: "结果或程序有问题：要求保存并查看选票，指出违反的规则", wheels: ["board-election"], features: ["board-election", "hold-election"], done: null, ignored: null },
+    ],
+  },
+];
+
+export const pathFor = (fork: string): Path | null => PATHS.find((p) => p.fork === fork) ?? null;
+
+/** 走完这一步、结果是这样，下一步是哪一步；null 是到头了。 */
+export function nextStep(path: Path, stepId: string, outcome: Outcome): Step | null {
+  const step = path.steps.find((s) => s.id === stepId);
+  if (!step) throw new Error(`${path.fork}: no step ${stepId}`);
+  const to = step[outcome];
+  return to ? (path.steps.find((s) => s.id === to) ?? null) : null;
+}
