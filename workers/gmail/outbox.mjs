@@ -134,7 +134,20 @@ async function deliver({ sql, send, text }, key, row) {
   const to = addressOf(key);
   // 修理公司是小区以外的人：对外不报 FretGone 名字。
   const [vendor] = await sql`select 1 from fretgone.emergency_plan where lower(array_to_string(vendors, ' ')) like ${`%${to}%`} limit 1`;
-  return send(to, { subject: row.subject || SUBJECT, body: `${row.body}\n\n${vendor ? 'Automated assistant' : 'FretGone AI assistant'}` });
+  return send(to, { subject: row.subject || SUBJECT, body: `${row.body}${vendor ? '' : await letterFor(sql, row)}\n\n${vendor ? 'Automated assistant' : 'FretGone AI assistant'}` });
+}
+
+/** 事件那一步的话说的是对话里那封信（“发之前附上照片”）：邮件里看不到对话，把信接在话后面，排法同 email-ai.mjs。
+ * 信从那条待办里取（lib/fretgone/brain/due-step.ts）；话里已经带着信就不接。取不到照旧发。 */
+async function letterFor(sql, row) {
+  const rows = await sql`select detail from fretgone.funnel_event where flow = 'due_step' and step = ${row.person_key} order by id desc limit 8`.catch(() => []);
+  for (const r of rows) {
+    let got;
+    try { got = JSON.parse(String(r.detail)); } catch { continue; }
+    const letter = String(got.letter || '').trim();
+    if (got.words === row.body && letter) return row.body.includes(letter.slice(0, 80)) ? '' : `\n\n----- Your letter -----\n\n${letter}`;
+  }
+  return '';
 }
 
 /** “走通的一串”里记发件这一步：哪条渠道、离写下这句话几分钟、结果（path-run.mjs，只追加到团队测试开过的行）。 */

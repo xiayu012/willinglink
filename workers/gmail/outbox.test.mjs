@@ -24,7 +24,7 @@ assert.equal(await available(null, 'email:t@agentmail.to'), true);
 }
 
 /** 内存里的几张表，只认 outbox.mjs 用到的那几句。 */
-function world({ rows, bindings = [], heard = [], turns = [] }) {
+function world({ rows, bindings = [], heard = [], turns = [], dues = [] }) {
   const out = { mail: [], web: [], waits: [], spend: [] };
   const sql = async (strings, ...v) => {
     const q = strings.join('?').replace(/\s+/g, ' ').trim();
@@ -40,6 +40,7 @@ function world({ rows, bindings = [], heard = [], turns = [] }) {
     }
     if (q.includes("flow = 'plate'")) return turns.filter((t) => t.key === v[0] && t.created_at > v[1]);
     if (q.includes('emergency_plan')) return [];
+    if (q.includes("flow = 'due_step'")) return dues.filter((d) => d.key === v[0]);
     if (q.startsWith('insert into fretgone.funnel_event')) { out.web.push(v); return []; }
     const row = rows.find((r) => r.id === v.at(q.includes('attempts = attempts + 1') ? -3 : q.includes("'replied'") || q.includes("'failed'") ? -2 : -1));
     if (q.includes("status = 'replied'")) Object.assign(row, { status: 'replied', replied_at: v[0] });
@@ -137,5 +138,14 @@ const bindings = [{ a: 'email:t@agentmail.to', b: 'web:v1' }];
   const keepAlive = setTimeout(() => {}, 2000);
   assert.equal((await once(hangs, { timeout: 20 })).key, 'email:t@agentmail.to');
   clearTimeout(keepAlive);
+}
+// 事件那一步走邮件：信接在话后面；网页不接。
+{
+  const letter = 'Dear Board,\n\nPlease stop the parking.\n\nSincerely,\nAna';
+  const dues = [{ key: 'email:t@agentmail.to', detail: JSON.stringify({ letter, words: 'The 14 days are up.' }) }];
+  const rows = [row({ person_key: 'email:t@agentmail.to', created_at: at(9000) })];
+  const w = world({ rows, dues });
+  await outboxClock({ ...w, now: at(9001), choose: () => ({ key: 'email:t@agentmail.to' }) });
+  assert.equal(w.out.mail[0].body, `The 14 days are up.\n\n----- Your letter -----\n\n${letter}\n\nFretGone AI assistant`);
 }
 console.log('outbox ok');
