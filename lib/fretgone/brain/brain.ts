@@ -1171,6 +1171,9 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const courtAsked = /\bcourt\b|\bsu(e|ing)\b|lawsuit|\bjudge\b|injunction|restraining|法院|起诉|禁令/i.test(theirWords(state));
     const calm = picked.ids.filter((id) => courtAsked || (id !== "injunctive-relief" && id !== "urgent-stop"));
     const main = calm.length ? calm : picked.ids;
+    // 董事催一户欠费：卡怎么填都不放征求每户意见。
+    const duesChase = needsDuesChase(theirWords(state));
+    if (duesChase) card = { ...card, now: card.now.filter((id) => id !== "ask-owners") };
     added = card.now.filter((id) => usable(id) && ADDS.has(id));
     for (const id of [...new Set([...splitCart(main.filter(usable), card.now.filter(usable)), ...main.slice(1)])]) {
       const f = listed.find((x) => x.id === id);

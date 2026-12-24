@@ -56,9 +56,11 @@ export function cartFor(c: Card): { now: string[]; later: string[] } {
   const head = paths.find((p) => p.length) ?? [];
   const first = head.slice(0, head[0]?.id === "take-photos" ? 2 : 1).flatMap((s) => onStep(s, c));
   const others = [...[c.other, ...c.also].map((party) => letterTo(party, c)), outsider(c) ? "third-party-note" : null].filter((id): id is string => !!id);
-  const all = [...new Set([...table.slice(0, 1), ...others, ...first, ...table.slice(1)])];
+  // 向某一户提要求（董事催一户欠费）不是全体业主的事：不放征求每户意见（2026-12-24 线上二十题）。
+  const oneHome = c.direction === "i_demand_of_them" && (c.other === "neighbor" || c.other === "other") && !c.also.includes("all_owners");
+  const all = [...new Set([...table.slice(0, 1), ...others, ...first, ...table.slice(1)])].filter((id) => !(oneHome && id === "ask-owners"));
   const now = all.slice(0, MOST);
-  const later = [...new Set([...all.slice(MOST), ...paths.flat().flatMap((s) => onStep(s, c))])].filter((id) => !now.includes(id));
+  const later = [...new Set([...all.slice(MOST), ...paths.flat().flatMap((s) => onStep(s, c))])].filter((id) => !now.includes(id) && !(oneHome && id === "ask-owners"));
   return { now, later: later.slice(0, MOST - now.length) };
 }
 
