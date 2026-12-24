@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { FINE_RULES, FINE_STATES, fineRule, hasSeparateCondoRule } from './fine-dispute-states.mjs';
 import {
-  addDays, buildFineDisputeEmail, fineDisputeReference, followUpEmail, hearingReminder,
+  addDays, buildFineDisputeEmail, fineDisputeReference, followUpEmail, hearingReminder, letterText,
   parseFineDisputeBody, parseFineDisputeSubject, parseFineReply,
 } from './fine-dispute.mjs';
 
@@ -225,4 +225,5 @@ console.log('fine follow-up tests passed');
   assert.deepEqual(parseDirectFineLetter(t).fines, ['A fine for a dying bush']);
   assert.doesNotMatch(letterText({ state: 'California', kind: 'hoa', renter: true }), /5915|5658/);
   assert.match(letterText({ state: 'California', kind: 'hoa' }), /5915/);
+assert.doesNotMatch(letterText({ state: 'Illinois', kind: 'condo', fines: ['$250 fine'], hearing: 'later' }), /I asked for a hearing/);
 }

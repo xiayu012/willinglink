@@ -198,7 +198,7 @@ export function letterText({ state, kind, fines = /** @type {string[]} */ ([]), 
     // 规则他自己念得出来、字面上就许可（1vorf0r：章程准放“保养良好、压得住风的庭院家具”，石桌却被罚）：把那句话摆进信里，请对方说清是哪几个字没做到。
     ...(quote ? ['', `The rule I have reads: "${quote}"`] : []),
     // 听证给了，却说开会前罚款照算（同一帖）。
-    ...(hearing === 'later' ? ['', `I asked for a hearing and you agreed to one${day ? ` on ${day}` : ''}, but the fine was charged first.`] : []),
+    ...(hearing === 'later' ? ['', `You offer a hearing${day ? ` on ${day}` : ''}, but the fine was charged first.`] : []),
     ...(hearing === 'refused' ? ['', said ? `You have refused to hold a hearing. Your words were: "${said}"` : 'I have not been given a hearing.'] : []),
     // 有的州只有公寓有这条法：没有法可引时整句省掉。
     ...(rule.basis && !rule.none ? ['', hearing === 'done' ? heardBasis(rule.basis) : rule.basis] : []),
