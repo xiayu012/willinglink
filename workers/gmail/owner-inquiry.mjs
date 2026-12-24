@@ -55,6 +55,11 @@ export function splitQuestions(x) {
   return parts.map((p) => (/[.!?]$/.test(p) ? p : `${p}.`));
 }
 
+/** 他说过在等答复、没听到决定。 @param {string} said */
+export function waitingSaid(said) {
+  return boardNeverAnswers(said) || /\b(no (decision|answer|response|reply)|haven['’]?t heard|have not heard|still waiting|not (yet )?(heard|decided|responded|answered)|never (heard back|answered|responded))\b/i.test(String(said ?? ''));
+}
+
 /** 他说过写信、发邮件没人回（要是他自己去问的，不是董事会不理别人）。 @param {string} said */
 export function boardNeverAnswers(said) {
   const s = String(said ?? '').replace(/[\u2018\u2019]/g, "'");
