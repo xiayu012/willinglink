@@ -1,0 +1,35 @@
+// 跑法：npx tsx lib/fretgone/card/cart.test.ts
+import assert from "node:assert/strict";
+import { ALL_FEATURES } from "@/lib/fretgone/features/registry";
+import { CARD_CELLS, checkCard } from "./card";
+import { cartFor } from "./cart";
+import { CARD_SCHEMA, cartFromFill } from "./fill";
+
+const base = {
+  who: "owner", other: "board", decides: "board", direction: "i_demand_of_them", matter: "repair_or_maintenance_responsibility",
+  stage: "asked_no_answer", clock: "none", state: "unknown", housing: "condo", money: "small", has: ["none"], together: "alone",
+};
+const card = checkCard(base).card!;
+const cart = cartFor(card);
+assert.ok(cart.now.includes("repair") && cart.now.includes("inspection"), cart.now.join());
+assert.ok(cart.later.length, "a path gives later steps");
+assert.ok(cartFor({ ...card, also: ["neighbor"] }).now.includes("neighbor-leak"));
+assert.ok(!cartFor({ ...card, matter: "parking_or_towing" }).now.includes("inspection"));
+
+// 每个格子、每个选项凑出来的卡：放进车里的都是真功能，一样不重两遍。
+const known = new Set(ALL_FEATURES.map((f) => f.id));
+for (const [cell, values] of Object.entries(CARD_CELLS)) for (const v of values) for (const matter of CARD_CELLS.matter) {
+  const got = cartFor({ ...card, matter, [cell]: v, also: ["neighbor", "vendor", "insurer", "government"] });
+  const all = [...got.now, ...got.later];
+  assert.equal(new Set(all).size, all.length);
+  for (const id of all) assert.ok(known.has(id), `${cell}=${v}: no feature ${id}`);
+}
+
+assert.deepEqual(Object.keys(CARD_SCHEMA.properties.cards.items.properties).sort(), [...Object.keys(CARD_CELLS), "also", "has", "state"].sort());
+assert.ok(!JSON.stringify(CARD_SCHEMA).includes("description"));
+const filled = { ...base, occupancy: "unknown", vulnerable: "unknown", membership: "unknown", also: [] };
+const got = cartFromFill({ cards: [filled, { ...filled, matter: "parking_or_towing", clock: "danger_now" }] });
+assert.ok(got.cards && got.cards[0].matter === "parking_or_towing" && got.now.includes("repair"));
+assert.equal(cartFromFill({ cards: [{ ...filled, who: "nobody" }] }).cards, null);
+assert.equal(cartFromFill(null).cards, null);
+console.log("cart ok");
