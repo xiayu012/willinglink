@@ -16,6 +16,10 @@ const ASSOCIATION = /\b(hoa|h\.o\.a|poa|coa|association|condo(minium)?|board|tow
 /** 他自己就是董事或物业：记录本来就在手里。 */
 const INSIDER = /\b(?:i am|i'?m|as) (?:an? |the )?(?:board member|director|(?:hoa |board )?president|treasurer|secretary|property manager|community manager)\b|我是(董事|会长|主席|物业|经理)|\bI(?:['’]m| am)?\s*(?:currently |also |now )?on (?:an?|the|my|our) [\w ]{0,24}board\b|\bjoined (?:a|the) board\b|\b(?:I(?:['’]m| am)) (?:on the ARC|an? ARC member)\b/i;
 
+/** 他不想让协会知道（二十生帖 1hl6r7o：瞒着养宠物，接一句“书面向协会要”等于叫他自报）。 */
+const QUIET = /\bsleeping dogs lie\b|\b(?:not|never) say(?:ing)? anything\b|\b(?:hoa|association|board|they)\b[^.?!\n]{0,20}\bhas? no idea\b|\bwithout (?:them|the (?:hoa|board|association)) (?:knowing|finding out)\b|不想让(协会|物业|董事会|他们)知道|瞒着(协会|物业)/i;
+/** 协会就两户、他是一半（1irklhx：向协会要记录等于向自己和邻居要）。 */
+const TWO_HOMES = /\bjust (?:the )?two of us\b|\b(?:two|2)[- ]unit (?:town ?house|condo|building|association|hoa)\b|只有两户|就两户/i;
 const CONTRACT = /\bmanagement (?:company(?:['’]s)? )?(?:contract|agreement)\b|\bcontract (?:with|for) (?:the |your )?(?:management|manager)\b|\bmanager(?:['’]s)? contract\b|(物业|管理公司)(的)?合同/i;
 const GOVERNING = /\b(?:declaration|cc&rs?|covenants|bylaws|governing documents)\b|章程|细则/i;
 /** 这句话是在向他要那份文件里的内容，或者说结论取决于它。 */
@@ -29,7 +33,7 @@ const MARK = /ask for it in writing|书面向协会要/;
 
 export function recordsHandoff(reply: string, o: { theirs: string; earlier: string[]; drafted: string[]; readThem?: string }): HandOff | null {
   const said = o.theirs;
-  if (!ASSOCIATION.test(said) || isRenter(said) || INSIDER.test(said) || sitsOnBoard(said) || o.drafted.includes("records")) return null;
+  if (!ASSOCIATION.test(said) || isRenter(said) || INSIDER.test(said) || sitsOnBoard(said) || QUIET.test(said) || TWO_HOMES.test(said) || o.drafted.includes("records")) return null;
   if ([reply, ...o.earlier].some((t) => MARK.test(t))) return null;
   const about = sentences(reply).filter((s) => HINGES.test(s));
   // 回话里讲过物业之后，常只说“the contract”（二十帖 stxs1z 瘦环境版：要的是合同，接的那句却只说章程）。
