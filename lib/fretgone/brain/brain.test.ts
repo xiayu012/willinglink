@@ -1145,3 +1145,9 @@ console.log("brain ok");
   assert.ok(!roof.includes("injunctive-relief") && roof[0] === "repair", roof.join());
   console.log("ok: card adds outrank fill");
 })();
+
+(async () => {
+  const r = await talk(undefined, "I'm a director on our HOA board in Colorado. One owner hasn't paid dues in eight months.", { call: script({ content: "Ok." }), pick: (async () => ({ ok: true, ids: ["board-dues-notice"], top: "", usd: 0 })) as never, fill: (async () => ({ cards: [{}], now: ["board-dues-notice", "ask-owners"], usd: 0, ms: 0 })) as never });
+  assert.deepEqual(r!.offers!.map((o) => o.id), ["board-dues-notice"]);
+  console.log("ok: no every-home survey for one owner's dues");
+})();
