@@ -146,9 +146,10 @@ const SECTIONS: [string, ReactNode][] = [
         refundable, because it was sent straight to them and we never had it.
         Money from our free {dollars(GIFT)} is not paid back in cash. If a
         picture isn't drawn, we don't charge for it, and if you were charged by
-        mistake we give the amount back. None of this limits rights the law
-        gives you. You are paying for the file, not for a copyright, and other
-        people can download the same picture.
+        mistake we give the amount back. The {dollars(SCENE_FEE)} for making a
+        picture with the clapperboard is not refundable once it is drawn. None
+        of this limits rights the law gives you. You are paying for the file,
+        not for a copyright, and other people can download the same picture.
       </p>
     </>,
   ],
