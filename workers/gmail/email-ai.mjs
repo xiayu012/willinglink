@@ -6,12 +6,20 @@ import { escalationTag, newEscalationRef } from './thread-tags.mjs';
 import { guardReply, onlyCommand, spendDay } from './brain.mjs';
 import { factsFor, findingsFor, profileLink } from './memory.mjs';
 import { communityFor } from './intake.mjs';
+import { HOTLINE } from './emergency-intake.mjs';
 import { collectAttachmentParts } from './mail-parts.mjs';
 import { MAX_FILE_BYTES, MAX_FILES, readFiles } from './read-files.mjs';
 import { buildsFor, requestBuild } from './feature-pipeline.mjs';
 
 const WAIT_SECONDS = 90; // 让固定流程先发完，像 HR：系统邮件先到，人再跟一句。
 const DAILY_PER_PERSON = 6; // 也防两个机器人对聊
+// 只认这两个确切地址（我们自己的测试信箱），不按前缀认。
+const UNLIMITED = new Set(['fg-owner1@agentmail.to', 'fg-vendor1@agentmail.to']);
+// 到上限不能一声不吭（2026-12-24）：当天第一次超限回这一封固定的话，不调模型。
+const OVER_LIMIT = {
+  en: `We have already answered six of your emails today, so we will not answer this one. Please write to us again tomorrow. If anyone is in danger or water, fire or gas is damaging a home right now, call 911, or call or text our emergency line at ${HOTLINE}.`,
+  zh: `今天我们已经回复过您六封邮件，这一封不再回复，请您明天再写信给我们。如果现在有人有危险，或者水、火、燃气正在损坏房屋，请拨 911，或者打电话、发短信到我们的紧急热线 ${HOTLINE}。`,
+};
 export const NOT_A_PERSON = /no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?@|@fretgone\.com$/i;
 
 const SITE = 'https://fretgone.com';
@@ -127,8 +135,15 @@ async function answerOne(row, deps) {
   // 广告看 Gmail 自己分的类。原来看“退订”标记，经群发服务发出的正常来信也带，被当广告丢了（2026-12-21 真发一封才发现）。
   if ((msg.labelIds || []).includes('CATEGORY_PROMOTIONS')) return 'advertising';
   if (!String(h.get('to') || '').toLowerCase().includes(mailbox.toLowerCase())) return 'not addressed to us';
-  const [{ n }] = await sql`select count(*)::int as n from fretgone.funnel_event where flow = 'ai_email' and ref = ${email} and created_at > now() - interval '1 day'`;
-  if (n >= DAILY_PER_PERSON) return 'daily limit';
+  const [{ n }] = await sql`select count(*)::int as n from fretgone.funnel_event where flow = 'ai_email' and step = 'replied' and ref = ${email} and created_at > now() - interval '1 day'`;
+  if (n >= DAILY_PER_PERSON && !UNLIMITED.has(email)) {
+    const [told] = await sql`select 1 from fretgone.funnel_event where flow = 'ai_email' and step = 'over_limit' and ref = ${email} and created_at > now() - interval '1 day' limit 1`;
+    if (told) return 'daily limit';
+    const own = `${h.get('subject') || ''}\n${String(await bodyOf(msg.payload, row.source_ref)).split(/\n\s*On .{5,80}wrote:|\n>/)[0]}`;
+    await send(email, { subject: `Re: ${String(h.get('subject') || 'your message').replace(/^re:\s*/i, '')}`, body: /[\u4e00-\u9fff]/.test(own) ? OVER_LIMIT.zh : OVER_LIMIT.en });
+    await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_email', 'over_limit', ${email})`;
+    return 'daily limit: told them';
+  }
   // 修理公司是小区以外的人：对外不报 FretGone 名字。
   const [vendor] = await sql`select 1 from fretgone.emergency_plan where lower(array_to_string(vendors, ' ')) like ${'%' + email + '%'} limit 1`;
   const message = `${h.get('subject') || ''}\n\n${await bodyOf(msg.payload, row.source_ref)}`;
