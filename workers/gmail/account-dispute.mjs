@@ -124,16 +124,26 @@ const FORECLOSE = {
   Colorado: 'C.R.S. §38-33.3-316(11) allows foreclosure of the association\'s lien only if the balance equals or exceeds six months of common expense assessments and the board has resolved, by a recorded vote, to file a legal action against the specific unit. The board may not delegate that decision to an attorney or a manager, and an action filed without evidence of that vote must be dismissed.',
   Connecticut: 'Conn. Gen. Stat. §47-258(m) bars an action to foreclose the lien unless the unit owner owes a sum equal to at least two months of common expense assessments.',
   Delaware: '25 Del. C. §81-316(m) bars a foreclosure action unless the unit owner owes at least 3 months of common expense assessments and the executive board expressly votes to commence the action against that unit.',
-  Georgia: 'O.C.G.A. §44-3-109(c) and §44-3-232(c) bar a foreclosure action on an assessment lien unless the amount of the lien is at least $2,000.00.',
+  // 2026 年 SB 406（Act 715）2027-01-01 起只改了业主协会法的 §44-3-232(c)，公寓 §44-3-109(c) 没改（读过州长签署版 2026-12-24）。见下面 georgiaForeclosure。
   Maryland: 'Md. Code, Real Prop. §14-204(d)(2) allows a governing body to foreclose only if the damages secured by the lien consist of delinquent assessments and interest plus limited costs and fees, and do not include fines or the fees and costs of recovering fines.',
   Vermont: '27A V.S.A. §3-116(m) bars a foreclosure action unless the unit owner owes at least three months of common expense assessments and the executive board votes to commence the action against that unit.',
   Washington: 'RCW 64.90.485(22) bars a foreclosure action unless the owner owes at least the greater of three months of assessments or $2,000 of assessments, and the board approves the action specifically against that unit.',
   'North Carolina': 'N.C. Gen. Stat. §47F-3-116(f) (and §47C-3-116(f) for condominiums) bars foreclosure unless the executive board votes to commence the proceeding against the specific lot or unit.',
 };
+function georgiaForeclosure(kind, today) {
+  const condo = 'O.C.G.A. §44-3-109(c) bars a foreclosure action on an assessment lien unless the amount of the lien is at least $2,000.00.';
+  if (kind === 'condo') return condo;
+  const raised = 'the lesser of $4,000.00 or 12 months of regular assessments, and not less than $2,000.00, without counting fines or other fees';
+  const poa = 'If this community is under the Georgia Property Owners\' Association Act: ';
+  return today >= '2027-01-01'
+    ? `${poa}O.C.G.A. §44-3-232(c), as amended by Senate Bill 406 (2026), bars a foreclosure action on the lien unless it reaches ${raised}.`
+    : `${poa}O.C.G.A. §44-3-232(c) bars a foreclosure action on an assessment lien unless the amount of the lien is at least $2,000.00. From January 1, 2027, Senate Bill 406 (2026) raises that to ${raised}.`;
+}
+
 /** 起诉或止赎时，该州法律要求协会先满足的条件（没读到原句的州返回空串）。 */
-export function foreclosureConditions(state, kind = 'hoa') {
+export function foreclosureConditions(state, kind = 'hoa', today = fineToday()) {
   const v = FORECLOSE[state];
-  const text = typeof v === 'string' ? v : v?.[kind === 'condo' ? 'condo' : 'hoa'];
+  const text = state === 'Georgia' ? georgiaForeclosure(kind, today) : typeof v === 'string' ? v : v?.[kind === 'condo' ? 'condo' : 'hoa'];
   return text ? `If the association is seeking to foreclose on its lien: ${text} Please confirm in writing that it has met that condition.` : '';
 }
 
@@ -403,7 +413,7 @@ export function letterText(p) {
   // 要一张写明「付清这个数就结案」的书面结清单，每一笔律师费和成本都列出来。
   if (problems.includes('collection')) asks.push('Send me a written payoff statement: the total that closes my account, with every attorney fee and cost listed separately, and a written confirmation that paying it ends the collection.');
   if (problems.includes('lawsuit')) asks.push('A court case has been filed. Show how every payment I made was credited, and tell me in writing what you will file to end the case and to release any lien or lis pendens once the correct amount is paid.');
-  if (problems.includes('lawsuit') && foreclosureConditions(p.state, p.kind)) asks.push(foreclosureConditions(p.state, p.kind));
+  if (problems.includes('lawsuit') && foreclosureConditions(p.state, p.kind)) asks.push(foreclosureConditions(p.state, p.kind, p.today));
   // 欠的里头有罚款，又走到律师、留置或法院：罚款是怎么来的、能不能拿来拍卖房子，一并问清（fine-debt.mjs，2026-12-23 读帖 1xt8kcc）。
   if (finesOwed(p)) asks.push(...fineDebtAsks({ state: p.state, condo: p.kind === 'condo', details: p.details }));
   if (problems.includes('collection') || problems.includes('lawsuit')) asks.push(...boardVoteAsks(p.state));
