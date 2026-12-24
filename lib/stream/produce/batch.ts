@@ -15,6 +15,7 @@ import { dispatch, enqueueBatch, IMPORT_OWNER } from "../queue";
 import { type Gpu, GPUS, MAX_WORKERS } from "./batch-plan";
 import { forgetGpuSetting, gpuSetting } from "./gpu-setting";
 import { screenPrompt } from "./import";
+import { markScreened } from "./screened";
 export { gpuSetting } from "./gpu-setting";
 
 export const IMPORT_FLOW = COMFY_FLOWS.anime;
@@ -115,11 +116,12 @@ export async function runRows(rows: Row[]) {
   );
   const passed = items.filter((_, i) => verdicts[i] === "draw");
   if (passed.length > 0) {
+    const ids = passed.map(() => randomUUID());
     await enqueueBatch(
       IMPORT_OWNER,
       COMFY_FACTORY,
-      passed.map((p) => ({
-        id: randomUUID(),
+      passed.map((p, n) => ({
+        id: ids[n],
         genome: {
           ...freshComfy(p.positive, Math.random),
           flow: IMPORT_FLOW,
@@ -129,6 +131,10 @@ export async function runRows(rows: Row[]) {
         maker: null,
         parents: [],
       }))
+    );
+    // 记不上也不算排单失败：打开首页时会补查（./screened.ts）
+    await markScreened(ids, "pass").catch((error) =>
+      console.error("[stream/batch]", error)
     );
     await dispatch().catch((error) => console.error("[stream/batch]", error));
   }
