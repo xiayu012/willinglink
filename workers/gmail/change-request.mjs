@@ -101,7 +101,8 @@ const law = (say, sweep) => ({ say, law: { cite: cited(say), sweep } });
  * @type {import('./knowledge.mjs').Entry[]} */
 export const CHANGE_ENTRIES = [
   { slot: 'tx', when: { state: ['Texas'] }, not: { rule: true, interior: true }, ...law(MODIFICATION_TX, 'architectural') },
-  { slot: 'hearing', when: { state: ['Texas'], denied: true }, not: { rule: true, interior: true }, ...law('I request that hearing now, under §209.00505. Please send me its date, time and place.', 'architectural') },
+  // §209.00505 不适用于开发期（见 law-notes.mjs）：开发商还管着时不替业主主张这项听证（读帖 2026-12-24，1nb4qsj）。
+  { slot: 'hearing', when: { state: ['Texas'], denied: true }, not: { rule: true, interior: true, developer: true }, ...law('I request that hearing now, under §209.00505. Please send me its date, time and place.', 'architectural') },
   { slot: 'fl', when: { state: ['Florida'] }, not: { rule: true, interior: true }, ...law(MODIFICATION_FL, 'architectural') },
   ...Object.entries(SOLAR_DEADLINE).map(([state, say]) => /** @type {import('./knowledge.mjs').Entry} */ ({ slot: 'deadline', when: { change: ['solar'], state: [state] }, ...law(say, 'solar-deemed-approval') })),
   { slot: 'ca', when: { state: ['California'] }, not: { change: ['service'] }, ...law(MODIFICATION_CA, 'architectural') },
@@ -221,7 +222,7 @@ function changeRequestText({ forNeighbor = false, theirHome = '', change = 'othe
   const rule = change === 'animal' || change === 'service';
   // 替邻居写的（2026-12-23，1la2iwr）：说清是替谁、她同意了；没说是谁就写“我的邻居”。
   const helps = forNeighbor && disability;
-  const f = { state, change, denied: Boolean(denied), rule, interior, disability };
+  const f = { state, change, denied: Boolean(denied), rule, interior, disability, developer: Boolean(developer || noBoard) };
   const yard = change === 'exterior' || change === 'other' ? yardKinds(`${t(details)} ${t(alternatives)}`) : [];
   const who = /^my [a-z][a-z '’-]{1,40}$/i.test(t(person)) ? t(person).toLowerCase() : helps ? 'my neighbor' : '';
   const aid = disability && rule && keepsAidDownstairs(details);
