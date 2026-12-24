@@ -30,10 +30,47 @@ const RULES: Rule[] = [
   { says: /(?=[\s\S]*certified mail)(?=[\s\S]*30[- ]day|[\s\S]*30 days)/i, only: "condo", mustKnow: true, state: "florida", ownersOnly: true },
 ];
 
+// 引错法的三处（2026-12-24 新路轻测）：条号和期限的闸只查“读到过没有”，不查“说的是不是这回事”。原文核过的才写在这里。
+// 麻省 G.L. c.183B 标题是 Real Estate Time-Shares（分时度假），回话拿它当 HOA 法。
+const timeShareOnly = (sentence: string, said: string) =>
+  /\b(chapter|ch\.|c\.)\s*183B\b|\b183B\s*,?\s*§/i.test(sentence) &&
+  (stateNamed(said).some((s) => /massachusetts/i.test(s)) || /massachusetts|M\.?G\.?L/i.test(sentence)) &&
+  !/time[- ]?shar|分时/i.test(`${sentence}\n${said}`);
+
+/**
+ * 德州 §209.0056 是选举和成员表决的通知（NOTICE OF ELECTION OR ASSOCIATION VOTE）；董事会开会是 §209.0051（OPEN BOARD MEETINGS）。
+ * 拿 0056 讲董事会开会的，换成 0051；同一句在讲表决、成员会议或两条都提到的不动。
+ */
+export const rightSection = (sentence: string) =>
+  /209\.0056/.test(sentence) && /\bboard meetings?\b|董事会(会议|开会)/i.test(sentence) &&
+  !/209\.0051|\belection|\bvot(e|es|ing)\b|\b(member|owner)s?['’]?\s+meetings?\b|meetings? of (the )?(members|owners)|选举|表决|成员大?会/i.test(sentence)
+    ? sentence.replace(/209\.0056/g, "209.0051")
+    : sentence;
+
+// 北卡 47F-3-107.1、47C-3-107.1 开头都是 “Unless a specific procedure … is provided for in the declaration”，然后才是要开听证。
+const SAYS_HEARING = /\b(requires?|required|must|entitled to|right to|gets?)\b[^.]{0,80}\bhearing\b|\bhearing\b[^.]{0,40}\b(is required|must|before)\b|(必须|应当|要求|有权)[^。]{0,30}听证/i;
+const HAS_EXCEPTION = /\b(declaration|CC&Rs?)\b[^.]{0,100}\bprocedure|\bprocedure\b[^.]{0,100}\b(declaration|CC&Rs?)\b|章程[^。]{0,20}程序/i;
+
+/** 回话说北卡要开听证、整段没提“章程另有程序的除外”，就在那一句后面补上。只补一次。 */
+export function withException(text: string, said: string): string {
+  if (HAS_EXCEPTION.test(text) || !/\bfin(e|es|ed|ing)\b|suspen|罚/i.test(text)) return text;
+  const inState = stateNamed(said).some((s) => /north carolina/i.test(s));
+  let done = false;
+  return sentences(text).map((s) => {
+    if (done || !SAYS_HEARING.test(s) || /\b(no|not|without)\b[^.]{0,30}hearing|n['’]t\b[^.]{0,30}hearing/i.test(s)) return s;
+    if (!inState && !/north carolina|47[CF]-|北卡/i.test(s)) return s;
+    done = true;
+    const zh = /[\u4e00-\u9fff]/.test(s);
+    const note = zh ? "（章程另外写了罚款程序的，按章程）" : " (unless the declaration sets out its own procedure for this, which then applies)";
+    return s.replace(/([.!?。！？:;]?["”]?\s*)$/, (end) => `${note}${end}`);
+  }).join("");
+}
+
 /** 这一句说的法管不管他。他的话里认房子和身份；句子自己写明“如果是公寓/小区”的照放。 */
 export function misapplied(sentence: string, said: string): boolean {
   const kind = homeKind(said);
   const states = stateNamed(said).map((s) => s.toLowerCase());
+  if (timeShareOnly(sentence, said)) return true;
   return RULES.some((r) => {
     if (!r.says.test(sentence)) return false;
     if (r.state && !states.includes(r.state) && !new RegExp(r.state, "i").test(sentence)) return false;
@@ -62,7 +99,8 @@ export const leftOut = (zh: boolean) => (zh
   : "I left out part of this because the rule behind it may not cover your kind of home or your situation. Ask me to check which law covers yours and I will.");
 
 /** 去掉说错对象的句子和靠它才读得通的句子，别的原样留着。 */
-export function onlyHis(text: string, said: string): string {
+export function onlyHis(input: string, said: string): string {
+  const text = withException(sentences(input).map(rightSection).join(""), said);
   const kept: string[] = [];
   let dropped = false;
   let justDropped = false; // 同一段里上一句刚删掉
