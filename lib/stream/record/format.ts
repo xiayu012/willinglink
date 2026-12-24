@@ -67,7 +67,12 @@ export type Spot = {
   how: SpotHow;
   /** 加进来的东西后来只换了衣服、颜色：人还是那个人，加完以后在它身上再改这一下 */
   look?: Pick<Spot, "find" | "draw" | "box"> & { how: "change" | "replace" };
+  /** 整张换时间时的一块（天、树、路）：整张里找到它、照原轮廓刷。排在清单最前，整组一起换 */
+  light?: true;
 };
+
+/** 整张换时间：新的光线用词，和画面里要刷的几大块 */
+export type Light = { words: string; parts: string[] };
 
 /** 为什么要改一张作品：有人留下了它（要几张变体），或者有人对着它说了一句话。 */
 export type Intent =
@@ -86,6 +91,8 @@ export type Intent =
       dials?: Record<string, number>;
       /** 只重画一小块 */
       spot?: Spot | null;
+      /** 整张换时间（变成晚上） */
+      light?: Light | null;
       /** 这一小块是清单上第几样改过的东西（从 1 数）；null 是清单上没有的 */
       of?: number | null;
     };

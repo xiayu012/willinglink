@@ -76,6 +76,7 @@ for (const s of ["Send this:\n\nSubject: Roof leak\n\nI have sent photos before.
   assert.equal(calls, 1);
   const short = (async () => ({ ok: true, json: async () => ({ answers: [] }) })) as unknown as typeof fetch;
   assert.equal((await judgeSentences("x", ["y"], { request: short, key: "k" })).ok, false);
+  assert.deepEqual(letterSentences("Dear Board,\nBoard meeting.\nContracts and invoices.\nRead-only export only.\n董事会会议。\nI paid the whole assessment.\n我上周已经交清了会费。\n\nSincerely,\n[Your name]"), ["I paid the whole assessment.", "我上周已经交清了会费。"]);
   console.log("ok: letter-gate");
   process.exit(0);
 })();

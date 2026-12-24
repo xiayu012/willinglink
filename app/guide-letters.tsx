@@ -157,13 +157,13 @@ export function OwnLetter({ subject, body, blanks = 0, check = [], unchecked = f
     <details className={`${styles.idrDraftWrap} ${styles.letterCard}`} open>
       <summary style={{ minHeight: 48, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 700, fontSize: 16, lineHeight: 1.35 }}>{zh ? "写好了：您的信" : "Ready: your letter"}</summary>
       <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : "Who it goes to (email)"} aria-label={zh ? "收信人邮箱" : "Who it goes to (email)"} value={to} onChange={(e) => setTo(e.target.value)} />
-      <input type="text" className={styles.idrTo} aria-label={zh ? "邮件标题" : "Email subject"} placeholder={zh ? "邮件标题" : "Email subject"} value={title} onChange={(e) => setTitle(e.target.value)} />
+      <AutoGrow className={styles.idrTo} label={zh ? "邮件标题" : "Email subject"} value={title} onChange={(v) => setTitle(v.replace(/\n/g, " "))} />
       <AutoGrow className={styles.idrDraft} label="Editable letter" value={text} onChange={setText} />
       {unchecked && <p style={{ margin: "6px 0 0", fontSize: 15, fontWeight: 700 }}>{zh ? "这封信里的事实这次没能核对，寄出前请您自己看一遍。" : "We could not check the facts in this letter this time. Please read them over before you send it."}</p>}
       {check.filter((x) => text.includes(x)).length > 0 && (
         <div style={{ margin: "6px 0 0", fontSize: 15 }}>
           <p style={{ margin: 0, fontWeight: 700 }}>{zh ? "寄出前请核对信里这几句。这些您没有跟我们说过，不对的请改掉或删掉：" : "Before you send it, please check these lines in the letter. You did not tell us them, so change or delete any that are not true:"}</p>
-          <ul style={{ margin: "4px 0 0", paddingLeft: 20 }}>{check.filter((x) => text.includes(x)).map((x) => <li key={x}>{x}</li>)}</ul>
+          <ul style={{ margin: "4px 0 0", paddingLeft: 22, listStyle: "disc" }}>{check.filter((x) => text.includes(x)).map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
       )}
       {left > 0 && <p style={{ margin: "6px 0 0", fontSize: 15 }}>{zh ? `信里还有 ${left} 处 [ ] 要您按实际情况填，用不上的整行删掉。` : `The letter still has ${left} blank${left > 1 ? "s" : ""} in [ ]. Fill in what is true, or delete the line.`}</p>}
