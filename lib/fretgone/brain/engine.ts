@@ -11,7 +11,7 @@ import type { GatewayMessage } from "./gateway";
 export const ENGINE_MODEL = process.env.FRETGONE_ENGINE_MODEL?.trim() || "anthropic/claude-haiku-5.5";
 
 type Spec = { function: { name: string; description?: string; parameters?: unknown } };
-type Args = { system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; unfinished?: (text: string, again?: boolean) => string | undefined | Promise<string | undefined>; /** 我们自己测试时换模型（只由带 team 标记的测试请求设）。 */ model?: string };
+type Args = { system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; unfinished?: (text: string, again?: boolean) => string | undefined | Promise<string | undefined>; /** 我们自己测试时换模型（只由带 team 标记的测试请求设）。 */ model?: string; /** 瘦环境：连引擎自带的记事工具也不给。 */ bare?: boolean };
 
 const HANDS = "\n\nHow to see yourself: you are the AI in this person's hands, a tool they use. Do not call yourself an assistant, and do not speak as someone with a will or a stake of your own. Anything that goes to other people is written as the person in their role, not as you. Say each thing once: never repeat an answer you have already written.";
 
@@ -91,7 +91,7 @@ export const unsaid = (block: string, said: string) => block.trim().split(/\n{2,
 /** 收尾检查叫它“重写”：前面那版作废，换成新的。叫它“接着做”的（补信、补按钮）不算，前面的话照留。 */
 export const replacesReply = (reason: string) => reason.startsWith("Reviewer:") || isRedoNote(reason) || /\bRewrite the reply\b/.test(reason);
 
-export async function runEngine({ system, note, history, message, tools, use, onText, unfinished, model }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
+export async function runEngine({ system, note, history, message, tools, use, onText, unfinished, model, bare }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
   const began = Date.now();
   const timing: Timing = { tools: [] };
   let text = "";
@@ -139,7 +139,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
         model: model || ENGINE_MODEL, env, cwd: "/tmp", pathToClaudeCodeExecutable: binary(), abortController: stop, persistSession: false,
         systemPrompt: system.includes(BASICS) ? system : `${system}${HANDS}\n\n${BASICS}`, includePartialMessages: true,
         mcpServers: { fg: server }, strictMcpConfig: true, settingSources: [],
-        tools: ["TodoWrite"], allowedTools: ["mcp__fg__*", "TodoWrite"], permissionMode: "dontAsk", maxTurns: 24,
+        tools: bare ? [] : ["TodoWrite"], allowedTools: bare ? ["mcp__fg__*"] : ["mcp__fg__*", "TodoWrite"], permissionMode: "dontAsk", maxTurns: 24,
         // 收尾前看一眼：该做的没做完，就让它接着做。每一种只叫一次（unfinished 自己记着），免得没完没了。
         ...(unfinished ? { hooks: { Stop: [{ hooks: [async (h) => {
           const reason = h.hook_event_name === "Stop" ? await unfinished(text || (h.last_assistant_message ?? ""), h.stop_hook_active) : undefined;

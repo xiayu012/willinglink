@@ -118,7 +118,12 @@ const SMS_MODEL = "openai/gpt-6.1-sol";
 const listed = ALL_FEATURES.filter((f) => !f.hidden);
 // 目录带每个功能能做什么（2026-12-20 jimmy：限制太多，放开）。系统提示逐字不变，有缓存。
 // “什么时候挑它”也放进目录（2026-12-21 实测：原来要点开功能才看得到，挑错的时候根本没点开对的那个）。
-const DIRECTORY = listed.map((f) => `${f.id}: ${f.title}${f.audience === "board" ? " (for boards)" : ""}. ${f.what}${f.pickNote ? ` ${f.pickNote}` : ""}`).join("\n");
+const directoryLine = (f: (typeof listed)[number]) => `${f.id}: ${f.title}${f.audience === "board" ? " (for boards)" : ""}. ${f.what}${f.pickNote ? ` ${f.pickNote}` : ""}`;
+const DIRECTORY = listed.map(directoryLine).join("\n");
+// 瘦环境（2026-12-24 jimmy：先别换大模型，小模型的工作环境太糟；目前只给带 team 标记的测试请求）：只少给，不加字。
+// 目录只留这一轮挑出的前 5 样加卡认出的、车里摆着的（路点名的在里面）、写过的那几样（其余仍可用 read_feature 读）；工具只留办这一轮用得上的。
+// 查自己代码、上网搜、记招、交开发、收反馈这些在回一个普通来问时用不上。章程样本只在眼前确有贴近的段落时给。
+const SLIM_TOOLS = new Set(["read_feature", "read_law", "state_office", "offer_feature", "draft_letter", "pass_on"]);
 
 // 2026-12-21 jimmy 看过 8 题实答后定：用户是“一进一出”，回话只给结果和下一步，查到什么、怎么想的不说出来。
 // 原来的提示词在教它分析和讲解，所以它把过程全摆出来。改这里先拿同样的问题看实答，别靠读提示词判断。
@@ -954,7 +959,7 @@ function readLetter(state: BrainState, id: string) {
 // 仓库和构建日志是公开的：交过去的是一段去掉个人信息的需求，不是原话。
 const BUILD_TOOL = { type: "function" as const, function: { name: "hand_to_dev", description: "Hand a new feature to the people who build FretGone. Use it in two cases: this person really wants us to do something we do not do (a passing question, a stock phrase or a test line is not a request); or, while helping them, you found a law or a move that clearly helps cases like theirs and none of our features carries it (put the law and its source link in the request, and go on helping them now). First check the features, and the project if unsure, that we do not already do it. Write the request in English as the builder's whole brief: what should happen, for whom, when, and the situation behind it. It goes into a public code repository, so no names, addresses, emails, phone numbers, community names or amounts that point to a person.", parameters: { type: "object", properties: { request: { type: "string" }, slug: { type: "string", description: "two to four lowercase words naming the feature" } }, required: ["request", "slug"] } } };
 
-export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, testModel, lite = false, shelf, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, pick = pickFeatures, fill = fillCard, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "", form = false }: { /** 只给测试：先让模型填表（form.ts），车和回话由代码照表出。 */ form?: boolean; /** 只给带 team 标记的测试请求用：换引擎模型。 */ testModel?: string; /** 只给测试：用精简版说明。 */ lite?: boolean; /** 这一轮刚放上架子的文件之后的新凭条。 */ shelf?: ShelfRef; /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 挑功能进购物车的那一个。 */ pick?: typeof pickFeatures; /** 填卡查路的那一个（card/fill.ts）。 */ fill?: typeof fillCard; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
+export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, testModel, lite = false, shelf, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, pick = pickFeatures, fill = fillCard, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "", form = false, slim = false }: { /** 只给测试：瘦环境（见 SLIM_TOOLS）。 */ slim?: boolean; /** 只给测试：先让模型填表（form.ts），车和回话由代码照表出。 */ form?: boolean; /** 只给带 team 标记的测试请求用：换引擎模型。 */ testModel?: string; /** 只给测试：用精简版说明。 */ lite?: boolean; /** 这一轮刚放上架子的文件之后的新凭条。 */ shelf?: ShelfRef; /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 挑功能进购物车的那一个。 */ pick?: typeof pickFeatures; /** 填卡查路的那一个（card/fill.ts）。 */ fill?: typeof fillCard; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
   const wrote = [text.slice(0, 6000), attached.slice(0, 16_000)].filter(Boolean).join("\n\n");
   const state: BrainState = { ...before, messages: [...(before?.messages ?? []), { role: "user", content: background ? `${background.slice(0, 9000)}\n\nWhat they just wrote:\n${wrote}` : wrote }], drafts: [...(before?.drafts ?? [])], ...(shelf ? { shelf } : {}) };
   const steps: string[] = [];
@@ -1152,6 +1157,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   // 只有 FRETGONE_CARD_FIRST=1 才走卡优先。
   let byCard = false;
   let added: string[] = [];
+  /** 这一轮挑功能和填卡认出来的几样（瘦环境的目录用）。 */
+  let likely: string[] = [];
   // 点了购物车的“开始”：页面发来的是“好，加上：标题 / Yes, please: 标题”。代码当场按已知的事实把那封信起草好（缺什么就报缺什么），
   // 不再让聊天的 AI 回一句“请点开始”绕回来（2026-12-21 挑刺：点开始后循环）。
   if (channel === "web" && !outsider) {
@@ -1196,6 +1203,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       picked = byCard ? { ok: true, ids: [], top: "", usd: 0 } : await askPick();
     } else [picked, card] = await Promise.all([askPick(), askFill()]);
     whole = !!picked.ok;
+    if (picked.ok) likely = [...picked.ids.slice(0, 5), ...card.now];
     usd += picked.usd + card.usd;
     steps.push(`route:${byCard ? "card" : "fallback"}`);
     if (card.cards) steps.push(`card:${JSON.stringify(card.cards)}`, `cardcart:${card.now.join("+")}`);
@@ -1414,13 +1422,27 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // 填表那一次调用不接进会话：后面这一轮的工具里没有填表工具，历史里出现它，模型就以为自己调了个不存在的工具，
     // 跟用户道歉、更正、说没做成（2026-12-24 线上二十帖里十帖）。表只用来定车和记缺口。
   }
+  // 瘦环境：挑功能没成（likely 为空）就照原样给，免得目录空着。
+  let system = outsider ? OUTSIDER : SYSTEM;
+  const thin = slim && channel === "web" && !outsider && !lite && !filled.length && likely.length > 0;
+  if (thin) {
+    const keep = new Set([...likely, ...offers.map((o) => o.id), ...state.drafts.map((d) => d.id)]);
+    const few = listed.filter((f) => keep.has(f.id));
+    system = SYSTEM.replace(DIRECTORY, () => few.map(directoryLine).join("\n"));
+    const near = (await close).some((x) => x.d < NEAR);
+    for (let i = tools.length - 1; i >= 0; i--) {
+      const name = tools[i].function.name;
+      if (!(SLIM_TOOLS.has(name) || (name === "read_letter" && state.drafts.length) || (name === "read_sample_documents" && near))) tools.splice(i, 1);
+    }
+    steps.push(`slim:${few.length}|${tools.length}`);
+  }
   // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
   if (engine && !filled.length) {
     const near = (await close).filter((x) => x.d < NEAR).slice(0, 5);
     const nearNote = near.length ? ` Passages close to what they wrote, from our library. ${SAMPLES_HOW}\n${near.map((x) => `[${x.name}, ${x.state}] ${x.text.slice(0, 900)}`).join("\n---\n")}\n` : "";
     shown = `${nearNote}\n${cartNote}`;
     const gate = onText && channel === "web" && !lite ? readGate(onText, material, wrongSentence) : undefined;
-    const got = await engine({ model: testModel, system: outsider ? OUTSIDER : lite ? SYSTEM_LITE : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: gate?.push,
+    const got = await engine({ model: testModel, bare: thin, system: lite && !outsider ? SYSTEM_LITE : system, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: gate?.push,
       unfinished: async (t, again) => (again || outsider || channel === "sms" ? undefined : await (async (t) => { const base = (askedForYes(t) || unbacked(t, offers, state.drafts).some((x) => x.claim === "written") || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: letterDone(steps, state.drafts), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } })(t)) ?? redoFor(t) }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
@@ -1462,7 +1484,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   for (let i = 0; i < MAX_STEPS; i++) {
     const enough = i === MAX_STEPS - 1 || Date.now() - began > ANSWER_BY_MS;
     let begun = false;
-    const got = await call({ system: outsider ? OUTSIDER : SYSTEM, urgent, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${filled.length ? cartNote : ""}`, messages: state.messages, tools: enough ? [] : tools, model: model ?? (filled.length ? testModel ?? ENGINE_MODEL : outsider ? undefined : channel === "sms" ? SMS_MODEL : CHAT_MODEL), timeout: Math.max(60_000, 280_000 - (Date.now() - began)), maxTokens: 16_000, effort: outsider || channel === "sms" || filled.length ? undefined : "high", onText: gate && ((piece) => {
+    const got = await call({ system, urgent, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${filled.length ? cartNote : ""}`, messages: state.messages, tools: enough ? [] : tools, model: model ?? (filled.length ? testModel ?? ENGINE_MODEL : outsider ? undefined : channel === "sms" ? SMS_MODEL : CHAT_MODEL), timeout: Math.max(60_000, 280_000 - (Date.now() - began)), maxTokens: 16_000, effort: outsider || channel === "sms" || filled.length ? undefined : "high", onText: gate && ((piece) => {
       // 一轮里分几次说的话，中间空一行。
       if (!begun && spoken) gate.push("\n\n");
       begun = true;
