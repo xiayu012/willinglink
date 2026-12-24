@@ -81,8 +81,10 @@ async function historyWith(email, currentId, { api, bodyOf }) {
     const msg = await api(`/messages/${encodeURIComponent(id)}?format=full`).catch(() => null);
     if (!msg || (msg.labelIds || []).includes('DRAFT')) continue;
     const who = (msg.labelIds || []).includes('SENT') ? 'We sent' : 'They wrote';
-    const body = String(await bodyOf(msg.payload, id)).split(/\n\s*On .{5,80}wrote:|\n>/)[0].trim().slice(0, 600);
-    out.push({ at: Number(msg.internalDate || 0), line: `${who} (${headersOf(msg).get('subject') || 'no subject'}):\n${body}` });
+    // 我们给过信的那封要整封带上：只留开头 600 字，下一封补了新情况时 AI 看不到原信，只能叫他自己往里插一段（2026-12-24 实测）。
+    const body = String(await bodyOf(msg.payload, id)).split(/\n\s*On .{5,80}wrote:|\n>/)[0].trim();
+    const keep = who === 'We sent' && /\n----- (?:Your letter|Letter: )/.test(body) ? 3500 : 600;
+    out.push({ at: Number(msg.internalDate || 0), line: `${who} (${headersOf(msg).get('subject') || 'no subject'}):\n${body.slice(0, keep)}` });
   }
   return out.sort((a, b) => a.at - b.at).map(x => x.line).join('\n---\n').slice(-6000);
 }
