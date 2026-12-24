@@ -39,6 +39,16 @@ export const PATHS: readonly Path[] = [
     ],
   },
   {
+    // 信发了，对方不回、不办或说不清（path_need 第 1、14 类，没有下一步的那两类）。
+    fork: "they-did-not-answer",
+    start: (c) => (c.state === "CA" || c.state === "DE" ? "internal-resolution" : "written-again"),
+    steps: [
+      { id: "written-again", does: "书面要求董事会答复、指出依据的条款、限期，挂号寄", wheels: ["written-answer"], features: ["written-answer"], done: null, ignored: "outside", gap: "查登记找能签收的董事或注册代理人没有轮子；人找不到、不住本单元时也靠这一步" },
+      { id: "internal-resolution", does: "要求内部争议解决（董事当面谈）", wheels: ["written-answer"], features: ["idr"], done: null, ignored: "outside" },
+      { id: "outside", does: "调解；州里有管协会的部门就向它投诉", wheels: ["state-office"], features: ["adr"], done: null, ignored: null, gap: "州机构和法院那一步没有逐州接上" },
+    ],
+  },
+  {
     fork: "put-it-to-every-home",
     start: () => "ask-every-home",
     steps: [
