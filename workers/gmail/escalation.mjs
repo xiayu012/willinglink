@@ -269,7 +269,9 @@ export async function escalationClock({ db, send, today = fineToday() }) {
     // 业主没回 DONE，也可能是对方回了、他还没说：有别人回过信的，不算不理。
     const [answered] = await db`select 1 as seen from fretgone.funnel_event where flow='escalation' and step='reply' and ref=${c.reference} limit 1`.catch(() => [true]);
     if (!answered) await countNode(db, 'letter/first', 'ignored', c.reference);
-    await noteEvent(db, 'follow_due', c.reference, { sent_on: c.sent_on, to: c.recipients || [], subject: c.subject, replied: !!answered });
+    // 这封信是在哪段网页对话里点出去的。取最早那一次：案号印在标题上，收信人之后也看得到，后来的点击不能把对话认到别人头上。
+    const [tap] = await db`select vid from fretgone.funnel_event where flow='letter_ref' and ref=${c.reference} and vid is not null order by id limit 1`.catch(() => []);
+    await noteEvent(db, 'follow_due', c.reference, { sent_on: c.sent_on, to: c.recipients || [], subject: c.subject, replied: !!answered }, tap ? `web:${tap.vid}` : null);
     await countNode(db, 'letter/second', 'reached', c.reference);
   }
   return due.length;

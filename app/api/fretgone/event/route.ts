@@ -7,6 +7,8 @@ export const runtime = "nodejs";
 // 浏览器端检查点，只收白名单流程和步骤。
 const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   board_meeting: { steps: new Set(["draft_open", "draft_click"]), ref: /^[0-9a-f-]{36}$/ },
+  // 2026-12-24：点了发信或“告诉我们一声”（ref 是信上的案号，记下是哪个浏览器，app/webmail-links.tsx）。
+  letter_ref: { steps: new Set(["tap"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-10：联名请愿开特别会议、纠正 HOA 账户、紧急维修值班（detail 只记州或勾选的问题类型）。
   special_meeting: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-13：补齐董事会空位（detail 只记州）。
