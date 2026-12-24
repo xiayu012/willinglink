@@ -1,10 +1,10 @@
 // AI 自己在回话里写的信（2026-12-24 电脑串派活，二号笔记）：不是功能信，没有说明书，只能从文字里认。
 // 认得出头尾才算信：头是主题行或称呼，尾是落款。认不出落款就当没有信，免得把聊天话寄出去。
 
-export const LETTER_STARTS = /^[ \t>*]*(?:subject\*{0,2}[ \t]*:|dear\b|to (?:the|my) |hello\b|hi [^\n]{0,40},|\[[^\]\n]*\],[ \t]*$)/im;
+export const LETTER_STARTS = /^[ \t>*]*(?:subject\*{0,2}[ \t]*:|dear\b|to (?:the |my |\[)|hello\b|hi [^\n]{0,40},|\[[^\]\n]*\],[ \t]*$)/im;
 const SUBJECT = /^[ \t]*\*{0,2}subject\*{0,2}[ \t]*:\*{0,2}[ \t]*(.*?)\*{0,2}[ \t]*$/im;
 const SALUTATION = /^[ \t]*(?:dear\b|hello\b|hi [^\n]{0,40},|\[[^\]\n]*\],[ \t]*$)/i;
-const TO_THE = /^[ \t]*to (?:the|my) /i;
+const TO_THE = /^[ \t]*to (?:the |my |\[)/i;
 const SIGN_OFF = /^[ \t]*(?:sincerely(?: yours)?|(?:best|kind|warm) regards|regards|best|respectfully(?: submitted)?|cordially|thank you|thanks)[,.]?(?:[ \t]*\[[^\]\n]*\])?[ \t]*$/i;
 /** 整行是方括号占位；连着两行以上也算落款。 */
 const PLACEHOLDER = /^[ \t]*(?:\[[^\]\n]*\][,.]?[ \t]*)+$/;
@@ -25,11 +25,23 @@ function boxed(text: string): (Span & { inner: string }) | undefined {
   return found.sort((a, b) => a.start - b.start).pop();
 }
 
+/** 认不出落款：信后面单独一行 “---”，且它前面最后一行带方括号占位（“Reply to [email]. [Name], owner”），那一行就是结尾。 */
+function ruled(lines: ReturnType<typeof linesOf>): Span | undefined {
+  const from = lines.findIndex((l) => SUBJECT.test(l.text) || SALUTATION.test(l.text) || TO_THE.test(l.text));
+  if (from < 0) return;
+  for (let i = from + 1; i < lines.length; i++) {
+    if (!/^[ \t]*---[ \t]*$/.test(lines[i].text)) continue;
+    let last = i - 1;
+    while (last > from && !lines[last].text.trim()) last--;
+    if (last > from && /\[[^\]\n]+\]/.test(lines[last].text)) return { start: lines[from].start, end: lines[last].end };
+  }
+}
+
 /** 直接写在回话里的：最后一个落款往前找最近的那个头。 */
 function plain(text: string): Span | undefined {
   const lines = linesOf(text);
   const off = lines.findLastIndex((l, i) => SIGN_OFF.test(l.text) || (PLACEHOLDER.test(l.text) && !/,[ \t]*$/.test(l.text) && PLACEHOLDER.test(lines[i - 1]?.text ?? "")));
-  if (off < 0) return;
+  if (off < 0) return ruled(lines);
   const before = lines.slice(0, off);
   const subject = before.findLastIndex((l) => SUBJECT.test(l.text));
   let greeting = before.findLastIndex((l) => SALUTATION.test(l.text));

@@ -36,5 +36,9 @@ assert.equal(ownLetter(`Dear Board,\nOld one.\nThank you,\n\nOr send this instea
 assert.equal(ownLetter("Dear Board,\nPlease.\n\nThanks,\n---\nBefore you send:")?.body, "Dear Board,\nPlease.\n\nThanks,");
 // 引用的法条不是信。
 assert.equal(ownLetter("The statute says:\n> The association shall keep records."), undefined);
+// 16zb012：落款是一句带方括号的话，后面跟一行 “---”。
+const dashed = "To [Property Manager] and the [HOA name] Board,\nPlease fix the gate.\n\nReply to [email]. [Name], owner\n---\nSend it by certified mail.";
+assert.equal(ownLetter(`Here it is.\n\n${dashed}`)?.body, "To [Property Manager] and the [HOA name] Board,\nPlease fix the gate.\n\nReply to [email]. [Name], owner");
+assert.equal(ownLetter("Dear Board,\nPlease fix it.\n---\nMore."), undefined);
 console.log("ok: own-letter");
 process.exit(0);
