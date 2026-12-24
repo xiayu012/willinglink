@@ -11,7 +11,7 @@ import { readAloud, useMic } from "./use-mic";
 
 // 唯一的 AI 在网页上的样子：一段看得见来回的对话，它推荐时亮出按钮，写好的信出现在对话下面。
 // 页面只管显示，说什么、推荐什么、问什么全由 AI 定（lib/fretgone/brain）。
-type Line = { who: "you" | "ai"; text: string };
+type Line = { who: "you" | "ai"; text: string; /** 这段话里信的起止位置：下面有信框，气泡里不再整封重复。 */ fold?: [number, number] };
 // 团队自己比两条路用：?old=1 走原来的路，?bare=1 强制走新路（现在是默认）。服务器只认团队 cookie，普通访客带了也无效。
 const trial = () => {
   if (typeof window === "undefined") return {};
@@ -164,7 +164,7 @@ export function BrainChat() {
           } else if (d.t === "done") {
             finished = true;
             if (spokenAloud) readAloud(d.text || spoken);
-            keep({ lines: [...lines, { who: "ai", text: d.text || spoken }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, own: d.own ?? before.own, hotline: d.hotline ?? before.hotline });
+            keep({ lines: [...lines, { who: "ai", text: d.text || spoken, ...(d.own?.at ? { fold: d.own.at } : {}) }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, own: d.own ?? before.own, hotline: d.hotline ?? before.hotline });
           }
         }
         if (done) break;
@@ -280,7 +280,7 @@ export function BrainChat() {
           l.who === "ai" ? (
             <div key={i} className={styles.askGuide}>
               <span className={styles.askGuideMark} aria-hidden="true">AI</span>
-              <p style={{ whiteSpace: "pre-line" }}>{l.text}</p>
+              <p style={{ whiteSpace: "pre-line" }}>{l.fold ? `${l.text.slice(0, l.fold[0]).trimEnd()}\n\n${zh ? "（信在下面的框里。）" : "(The letter is in the box below.)"}\n\n${l.text.slice(l.fold[1]).trimStart()}`.trim() : l.text}</p>
             </div>
           ) : (
             <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#445f50", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>
