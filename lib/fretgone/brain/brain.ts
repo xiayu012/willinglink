@@ -40,7 +40,9 @@ import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/o
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { earlierWorkSaid, isMissingPart } from "@/workers/gmail/missing-part.mjs";
 import { throughSaid } from "@/workers/gmail/through-home.mjs";
-import { asksSignLink, needsRecall, needsDuesChase, needsOverdueMeeting, asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, needsPresuitOffer, needsRestart, STANDING_ID, needsDuesPlan, DUES_ALL_ID, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsOtherHome, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
+import { asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, needsPresuitOffer, STANDING_ID, DUES_ALL_ID, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, REPAIR_ID, workWasElsewhere } from "./first-step";
+import { readSigns, type Sign } from "./signs";
+import { signHandoffs } from "./handoffs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { settledSaid } from "@/workers/gmail/confirm-agreement.mjs";
 import { longRentedThenBan } from "@/workers/gmail/rental-old-ban.mjs";
@@ -49,7 +51,7 @@ import { doorClosed, neighborCameIn, unprovenNotices } from "@/workers/gmail/unp
 import { earlierApproval, finedAmount } from "@/workers/gmail/violation-response.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
-import { directorTools, leftClosedSession } from "./first-step";
+import { leftClosedSession } from "./first-step";
 import { needsAnswer } from "./ask-rule";
 import { needsEveryHome } from "./every-home";
 import { needsTheRule } from "./show-rule";
@@ -103,7 +105,7 @@ import { type ShelfRef, cleanShelf, shelfSearch } from "./shelf";
 export const PRICE = "Your first use of each feature is free. After that it stays free while your HOA is on our plan: $1 per unit a month, paid by the HOA for all its units, with unlimited use for every homeowner there. We don't take individual payments, it has to be your HOA; “Recommend to my HOA” on the home page drafts that email to your board.";
 
 export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 它在聊天里提出、对方必须回答的问题，已过 also-ask.ts 的把关；页面按它重排正文。 */ alsoAsk?: string[]; /** 信里原本没有法条时，现查本州条文补的一句（引文逐字核过）。 */ lawNote?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
-export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[]; /** 案卷：只给精简版用，AI 自己边聊边写的笔记（已知事实、对方做了什么、试过什么、下一步）。 */ file?: string; /** 用户自己的资料架（章程、细则）的凭条，见 shelf.ts。 */ shelf?: ShelfRef; /** AI 亲手放进购物车、还没写成信的功能编号。 */ cart?: string[]; /** 上一轮车里摆出来的那几样，按摆的顺序：下一轮位置不变。 */ shown?: string[] };
+export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这一轮判断模型认出的处境（signs.ts）。 */ signs?: Sign[]; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[]; /** 案卷：只给精简版用，AI 自己边聊边写的笔记（已知事实、对方做了什么、试过什么、下一步）。 */ file?: string; /** 用户自己的资料架（章程、细则）的凭条，见 shelf.ts。 */ shelf?: ShelfRef; /** AI 亲手放进购物车、还没写成信的功能编号。 */ cart?: string[]; /** 上一轮车里摆出来的那几样，按摆的顺序：下一轮位置不变。 */ shown?: string[] };
 export type Build = { request: string; slug: string };
 export type CartItem = { id: string; title: string; what: string; /** 有现成预填好的页面时，“开始”直接打开它。 */ href?: string; zh?: { title: string; what: string } };
 export type BrainReply = { text: string; offer?: string; /** 这一轮放进购物车的功能。 */ offers?: CartItem[]; /** true：offers 就是整个购物车（每轮按最新情况重算，撤掉的不再显示）。 */ whole?: boolean; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; /** 这一轮读到的材料，给信出口把关核金额用；不发给网页。 */ law?: string; build?: Build; timing?: Timing; /** 这一轮法条闸打回重答过：成品里可能有提“上一版”的话，出口判断据此多问一句。 */ redone?: boolean; /** 只有开了表的测试请求有：模型填回来的几件事。 */ form?: Matter[] };
@@ -983,7 +985,7 @@ function readLetter(state: BrainState, id: string) {
 // 仓库和构建日志是公开的：交过去的是一段去掉个人信息的需求，不是原话。
 const BUILD_TOOL = { type: "function" as const, function: { name: "hand_to_dev", description: "Hand a new feature to the people who build FretGone. Use it in two cases: this person really wants us to do something we do not do (a passing question, a stock phrase or a test line is not a request); or, while helping them, you found a law or a move that clearly helps cases like theirs and none of our features carries it (put the law and its source link in the request, and go on helping them now). First check the features, and the project if unsure, that we do not already do it. Write the request in English as the builder's whole brief: what should happen, for whom, when, and the situation behind it. It goes into a public code repository, so no names, addresses, emails, phone numbers, community names or amounts that point to a person.", parameters: { type: "object", properties: { request: { type: "string" }, slug: { type: "string", description: "two to four lowercase words naming the feature" } }, required: ["request", "slug"] } } };
 
-export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, testModel, lite = false, shelf, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, pick = pickFeatures, fill = fillCard, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "", form = false, slim = false, bare = false, notice = false, inbound = false, lawModel }: { /** 这一轮的话是系统通知，不是他写的：原样进模型，不截断、不挂“他刚写的”标签。 */ notice?: boolean; /** 这一轮带着别人写来的字（对方回信）：只给 INBOUND_TOOLS。 */ inbound?: boolean; /** 只给测试：减到底（见 BARE_TOOLS），代码不挑功能、不放车、不在回话后追加话。 */ bare?: boolean; /** 只给测试：瘦环境（见 SLIM_TOOLS）。 */ slim?: boolean; /** 只给测试：瘦环境里读法条那一步换谁读。 */ lawModel?: string; /** 只给测试：先让模型填表（form.ts），车和回话由代码照表出。 */ form?: boolean; /** 只给带 team 标记的测试请求用：换引擎模型。 */ testModel?: string; /** 只给测试：用精简版说明。 */ lite?: boolean; /** 这一轮刚放上架子的文件之后的新凭条。 */ shelf?: ShelfRef; /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 挑功能进购物车的那一个。 */ pick?: typeof pickFeatures; /** 填卡查路的那一个（card/fill.ts）。 */ fill?: typeof fillCard; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
+export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, testModel, lite = false, shelf, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, signs = readSigns, pick = pickFeatures, fill = fillCard, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "", form = false, slim = false, bare = false, notice = false, inbound = false, lawModel }: { /** 这一轮的话是系统通知，不是他写的：原样进模型，不截断、不挂“他刚写的”标签。 */ signs?: typeof readSigns; notice?: boolean; /** 这一轮带着别人写来的字（对方回信）：只给 INBOUND_TOOLS。 */ inbound?: boolean; /** 只给测试：减到底（见 BARE_TOOLS），代码不挑功能、不放车、不在回话后追加话。 */ bare?: boolean; /** 只给测试：瘦环境（见 SLIM_TOOLS）。 */ slim?: boolean; /** 只给测试：瘦环境里读法条那一步换谁读。 */ lawModel?: string; /** 只给测试：先让模型填表（form.ts），车和回话由代码照表出。 */ form?: boolean; /** 只给带 team 标记的测试请求用：换引擎模型。 */ testModel?: string; /** 只给测试：用精简版说明。 */ lite?: boolean; /** 这一轮刚放上架子的文件之后的新凭条。 */ shelf?: ShelfRef; /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 挑功能进购物车的那一个。 */ pick?: typeof pickFeatures; /** 填卡查路的那一个（card/fill.ts）。 */ fill?: typeof fillCard; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
   const wrote = [notice ? text : text.slice(0, 6000), attached.slice(0, 16_000)].filter(Boolean).join("\n\n");
   const state: BrainState = { ...before, messages: [...(before?.messages ?? []), { role: "user", content: background ? `${background.slice(0, 9000)}\n\nWhat they just wrote:\n${wrote}` : wrote }], drafts: [...(before?.drafts ?? [])], ...(shelf ? { shelf } : {}) };
   const steps: string[] = [];
@@ -994,6 +996,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let spoken = "";
   let searches = 0;
   let ownLawShown = false;
+  // 处境进来时一次认完（signs.ts）；来信的外人不认。
+  const judged = outsider ? { found: [] as Sign[], usd: 0 } : await signs(theirWords(state), text);
+  usd += judged.usd;
+  state.signs = judged.found;
+  const has = (sign: Sign) => judged.found.includes(sign);
   // 这一轮它实际读到的材料：回话里的条号和期限只许从这里来（cited.ts）。自己记的笔记、交出去的话不算读到。
   const toolRead: string[] = [];
   const looked = new Set<string>();
@@ -1211,12 +1218,12 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const f = clicked ? listed.find((x) => x.title === clicked || cardText(x.id, x.title, x.what).zh?.title === clicked) : undefined;
     if (f) steps.push(`cartstart:${f.id}`);
     if (f && !gateFor(state, f.id)) {
-      const every = needsEveryHome(theirWords(state));
+      const every = needsEveryHome(has, theirWords(state));
       if (every?.add === f.id) steps.push(`forkstart:${every.fork}`);
-      const rule = needsTheRule(theirWords(state));
+      const rule = needsTheRule(has, theirWords(state));
       if (rule && (rule.add === f.id || f.id === "violation-response")) steps.push(`forkstart:${rule.fork}`);
-      if (needsAnswer(theirWords(state))?.add === f.id) steps.push("forkstart:ask-the-board");
-      const chase = needsChase(theirWords(state));
+      if (needsAnswer(has, theirWords(state))?.add === f.id) steps.push("forkstart:ask-the-board");
+      const chase = needsChase(has, theirWords(state));
       if (chase && (chase.add as readonly string[]).includes(f.id)) steps.push(`forkstart:${chase.fork}`);
       const story = manifestById(f.id)?.fields.find((x) => x.story)?.key;
       const told = story && !state.drafts.find((x) => x.id === f.id)?.values[story] ? ownStory(state.messages) : "";
@@ -1259,7 +1266,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const calm = picked.ids.filter((id) => courtAsked || (id !== "injunctive-relief" && id !== "urgent-stop"));
     const main = calm.length ? calm : picked.ids;
     // 董事催一户欠费：卡怎么填都不放征求每户意见。
-    const duesChase = needsDuesChase(theirWords(state));
+    const duesChase = has("chase_dues");
     if (duesChase) card = { ...card, now: card.now.filter((id) => id !== "ask-owners") };
     added = card.now.filter((id) => usable(id) && ADDS.has(id));
     for (const id of [...new Set([...splitCart(main.filter(usable), card.now.filter(usable)), ...main.slice(1)])]) {
@@ -1284,20 +1291,20 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       ["county-complaints", county],
       ["authority-request", newGroup],
       [BUY_ID, buyer],
-      [WHO_ID, needsWhoHandles(theirWords(state))],
-      [REPAIR_ID, needsPressureRepair(theirWords(state))],
-      [PRESUIT_ID, needsPresuitOffer(theirWords(state), state.drafts.map((d) => d.values?.state))],
+      [WHO_ID, has("renter_between") && isRenter(theirWords(state))],
+      [REPAIR_ID, has("low_pressure")],
+      [PRESUIT_ID, needsPresuitOffer(has, theirWords(state), state.drafts.map((d) => d.values?.state))],
       // 写给全体董事的那封在这些州本身就是挂号的书面询问，写过它就不再放第二封。
-      [STANDING_ID, needsRestart(theirWords(state))],
-      [DUES_ALL_ID, needsDuesPlan(theirWords(state))],
-      [INQUIRY_ID, needsInquiry(theirWords(state)) && !done.has("board-conduct") && !offers.some((o) => o.id === "board-conduct")],
-      [HAZARD_ID, needsHazardReport(theirWords(state), state.drafts.map((d) => d.values?.state))],
+      [STANDING_ID, has("revive") && !isRenter(theirWords(state))],
+      [DUES_ALL_ID, has("many_unpaid") && !isRenter(theirWords(state))],
+      [INQUIRY_ID, needsInquiry(has, theirWords(state)) && !done.has("board-conduct") && !offers.some((o) => o.id === "board-conduct")],
+      [HAZARD_ID, needsHazardReport(has, theirWords(state), state.drafts.map((d) => d.values?.state))],
       // 下面三样是线上二十题看到的：主要那封信没被挑中或排在后面（first-step.ts）。
-      ["petition", needsRecall(theirWords(state)) && !done.has("petition") && !gateFor(state, "petition")],
-      ["board-dues-notice", needsDuesChase(theirWords(state)) && !gateFor(state, "board-dues-notice")],
-      ["hold-meeting", needsOverdueMeeting(theirWords(state)) && !gateFor(state, "hold-meeting")],
+      ["petition", (has("remove_or_sign") || has("sign_link")) && !done.has("petition") && !gateFor(state, "petition")],
+      ["board-dues-notice", has("chase_dues") && !gateFor(state, "board-dues-notice")],
+      ["hold-meeting", has("no_meeting") && !gateFor(state, "hold-meeting")],
       // 协会还没收到过一封说清“请你们去约那一户”的信，先写它，举报排在后面。
-      [REPAIR_ID, needsOtherHome(theirWords(state))],
+      [REPAIR_ID, has("work_next_door")],
     ];
     for (const [id, yes] of wanted) {
       const first = listed.find((x) => x.id === id);
@@ -1307,7 +1314,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       else offers.unshift({ id, ...cardText(id, first.title, first.what) });
     }
     // 对方找上他、车里却没有回这一下的信：放在最前面；上面代码点名放的几样仍排它前头（show-rule.ts）。
-    const rule = buyer || newGroup ? null : needsTheRule(theirWords(state));
+    const rule = buyer || newGroup ? null : needsTheRule(has, theirWords(state));
     if (rule && !rule.has.some((id) => done.has(id) || offers.some((o) => o.id === id)) && !(county && hoaGone(theirWords(state)))) {
       // 罚款那一封只认写进功能里的州，没说州或不在里面就用回违规通知那一封。
       const f = listed.find((x) => x.id === (gateFor(state, rule.add) ? "violation-response" : rule.add));
@@ -1318,7 +1325,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       }
     }
     // 该到每一户的事，车里却没有那一步：补在他自己那封信后面（every-home.ts）。
-    const every = buyer ? null : needsEveryHome(theirWords(state));
+    const every = buyer ? null : needsEveryHome(has, theirWords(state));
     if (every && !every.has.some((id) => done.has(id) || offers.some((o) => o.id === id)) && !gateFor(state, every.add)) {
       const f = listed.find((x) => x.id === every.add);
       if (f) {
@@ -1327,7 +1334,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       }
     }
     // 写过信没人回：下一步补在他自己那封后面（no-answer.ts）。
-    const chase = buyer || county ? null : needsChase(theirWords(state));
+    const chase = buyer || county ? null : needsChase(has, theirWords(state));
     if (chase && !chase.has.some((id) => done.has(id) || offers.some((o) => o.id === id))) {
       const f = chase.add.map((id) => listed.find((x) => x.id === id)).find((x) => x && !gateFor(state, x.id));
       if (f) {
@@ -1336,7 +1343,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       }
     }
     // 问能不能、凭哪条，车里却是空的：放请协会书面答复那一样（ask-rule.ts）。
-    const ask = buyer || county || newGroup || offers.length || done.size || state.cart?.length ? null : needsAnswer(theirWords(state));
+    const ask = buyer || county || newGroup || offers.length || done.size || state.cart?.length ? null : needsAnswer(has, theirWords(state));
     if (ask) {
       const f = listed.find((x) => x.id === ask.add);
       if (f && !gateFor(state, f.id)) {
@@ -1348,7 +1355,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const noReceiver = !/receiver|接管/i.test(theirWords(state));
     if (noReceiver) offers.splice(0, offers.length, ...offers.filter((o) => o.id !== "receiver-notice"));
     // 排在信后面的：董事账乱缺人时的那几样（缺口清单第 26 条）。
-    for (const id of directorTools(theirWords(state))) {
+    for (const id of [...(has("director_money") ? ["bank-access", "board-manager"] : []), ...(has("empty_seats") ? ["board-seats"] : [])]) {
       const f = listed.find((x) => x.id === id);
       if (f && !done.has(id) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
     }
@@ -1394,16 +1401,24 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       return [letter, note, d.lawNote ?? ""];
     })].join("\n");
   // “信放进车里了”而信没写：换成实话（claimed.ts）。
+  let handed = false;
   const trueToDrafts = (said: string) => {
     if (outsider) return said;
-    // 他要签名链接：这一轮车里一定有那个按钮。没有按钮时，下面的 honest 会把说“放进车里了”的整句删掉，只剩半截话。
-    const sign = channel === "web" && asksSignLink(text) && !gateFor(state, "petition") && !notForDirector("petition", theirWords(state)) && !offers.some((o) => o.id === "petition") ? listed.find((f) => f.id === "petition") : undefined;
-    if (sign) {
-      offers.unshift({ id: sign.id, ...cardText(sign.id, sign.title, sign.what) });
-      offers.splice(3);
-      offer = sign.id;
-      state.shown = [sign.id, ...(state.shown ?? []).filter((x) => x !== sign.id)].slice(0, 3);
-      steps.push("sign-link");
+    // 按处境递的按钮要赶在 honest 前面放进车：车里没有时，说“放进车里了”的整句会被删掉，只剩半截话。
+    // 他直接要签名链接时哪条路都给；新路（stripped）里别的处境也递，递过一次不再递。
+    if (!handed && channel === "web") {
+      handed = true;
+      const usable = (id: string) => listed.some((f) => f.id === id) && !gateFor(state, id) && !notForDirector(id, theirWords(state)) && !state.drafts.some((d) => d.id === id);
+      const asksLink = has("sign_link") && usable("petition");
+      const ids = [...(asksLink ? ["petition"] : []), ...(stripped ? signHandoffs(has, theirWords(state), state.drafts.map((d) => d.values?.state), usable).filter((id) => !(state.shown ?? []).includes(id)) : [])];
+      const add = [...new Set(ids)].filter((id) => !offers.some((o) => o.id === id)).slice(0, 3);
+      if (add.length) {
+        offers.unshift(...add.map((id) => { const f = listed.find((x) => x.id === id)!; return { id, ...cardText(id, f.title, f.what) }; }));
+        offers.splice(3);
+        offer = offers[0].id;
+        state.shown = [...add, ...(state.shown ?? []).filter((x) => !add.includes(x))].slice(0, 3);
+        steps.push(`signs:${add.join("+")}`);
+      }
     }
     const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")), bare && channel === "web");
     if (reply !== said && !steps.includes("overclaimed")) steps.push("overclaimed");

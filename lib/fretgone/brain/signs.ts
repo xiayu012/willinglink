@@ -1,12 +1,13 @@
 // 认处境的问话（2026-12-24 电脑串派活，jimmy 19:28：判断模型别只用在一个小点）。给判断模型读的字，新增或改动先问 jimmy。
 // 这里只写“处境是否成立”；州、公寓还是独栋、租客还是业主、闸门这些确定信息，仍由调用处的代码判。
-// 还没接进网站 AI：先过 scripts/signs-exam.ts 的新老对照。
+// 每轮进来时用 readSigns 一次问完；改了句子先跑 scripts/signs-exam.ts。FRETGONE_SIGNS=0 关掉（关了代码就不按处境递东西）。
+import { judge } from "./judge";
 
 export const SIGNS = {
   repair_now: "Water, sewage, gas, or a loss of heat, water or power is harming this person's home right now, at this moment.",
   remove_or_sign: "This person wants to remove or recall board members, or wants a group of owners to sign something together.",
   sign_link: "In their latest message this person asks for a link or page where others can sign.",
-  sued: "The person writing this has already been sued and has to answer in court. It must be the writer themselves, not another owner they mention or someone in a news story.",
+  sued: "A lawsuit against the person writing this is still open and they still have to answer it in court. It must be the writer themselves, not another owner they mention or someone in a news story, and not a suit that has been dropped or finished.",
   wants_suit: "This person wants to sue the association, and has not been sued themselves.",
   got_offer: "The other side has formally offered or demanded pre-suit mediation or dispute resolution.",
   chase_dues: "This person serves on the board and an owner has not paid dues.",
@@ -20,7 +21,7 @@ export const SIGNS = {
   renter_between: "This person rents their home and is caught between the landlord and the association, each pushing a fine or a problem onto the other.",
   director_money: "This person serves on the board, and the association's money or books are wrong, or they cannot get into the bank accounts or records.",
   empty_seats: "This person serves on the board, and board seats are empty because directors resigned or were never filled.",
-  // 下面到 call_meeting 六句不是“什么时候递某个功能”，只改别处行为：jimmy 批之前不接进网站 AI。（do_it_all、shut_out 同列。）
+  // HELD 里的六句不是“什么时候递某个功能”，只改别处行为：jimmy 批之前不问、不接。
   dug_elsewhere: "The digging or construction this person complains about is on someone else's lot, not on their own home or on common property.",
   shut_out: "This person is a director and was made to leave, or was kept out of, a closed board session.",
   do_it_all: "In their latest message this person asks us to handle or write everything for them.",
@@ -38,3 +39,16 @@ export const SIGNS = {
 } as const;
 
 export type Sign = keyof typeof SIGNS;
+
+const HELD: readonly Sign[] = ["dug_elsewhere", "shut_out", "do_it_all", "election", "removing", "call_meeting"];
+const ASKED = (Object.keys(SIGNS) as Sign[]).filter((k) => !HELD.includes(k));
+
+export type Seen = { found: Sign[]; usd: number };
+export type Has = (sign: Sign) => boolean;
+
+/** said 是他说过的全部话，latest 是这一轮这句。没问成就当什么处境都没有（宁可少递）。 */
+export async function readSigns(said: string, latest: string, ask = judge): Promise<Seen> {
+  if (process.env.FRETGONE_SIGNS === "0" || !said.trim()) return { found: [], usd: 0 };
+  const got = await ask(`What the person said:\n${said.slice(-12_000)}\n\nLatest message:\n${latest.slice(0, 4000)}`, ASKED.map((k) => SIGNS[k]));
+  return { found: got.p ? ASKED.filter((_, i) => got.p![i] >= 0.5) : [], usd: got.usd };
+}

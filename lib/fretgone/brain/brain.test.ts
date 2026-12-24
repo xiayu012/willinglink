@@ -1020,15 +1020,14 @@ assert.equal(withScope("NH", [{ url: "u", text: "RSA 356-B:40-a management" }]).
   assert.equal(handsOn("The board hit me with a fine"), false);
   assert.equal(policeSaid("Should I call the police?"), "");
   const { needsInquiry } = await import("./first-step");
-  assert.equal(needsInquiry(said), true);
-  assert.equal(needsInquiry("I live in an HOA of single-family homes in Florida and the board never answers my emails"), false);
-  assert.equal(needsInquiry("Our HOA in Washington ignores my letters"), true);
+  const quiet = (sign: string) => sign === "no_reply";
+  assert.equal(needsInquiry(quiet, said), true);
+  assert.equal(needsInquiry(quiet, "I live in an HOA of single-family homes in Florida and the board never answers my emails"), false);
+  assert.equal(needsInquiry(quiet, "Our HOA in Washington ignores my letters"), true);
 }
 // 协会注销二十年，自己这边在重办，有一户说是自愿的（2026-12-23，tilk0u）：写给每一户，另一封给律师
 {
   const said = "Our 22-home neighborhood in Ohio has CC&Rs, but the HOA was inactive and administratively dissolved 20 years ago. One investor owns 13 homes. The HOA is being reformed and papers are filed. One homeowner tells everyone the new HOA is totally voluntary and has no powers.";
-  const { needsRestart } = await import("./first-step");
-  assert.equal(needsRestart(said), true);
   const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "good-standing", facts: { state: "Ohio", side: "board", status: "administratively dissolved 20 years ago", bigOwner: "One investor owns 13 homes" } })] }, { content: "The letter is on your screen." }) });
   const d = made?.drafts.find((x) => x.id === "good-standing");
   assert.match(d?.body ?? "", /^To every owner[\s\S]*administratively dissolved 20 years ago[\s\S]*One investor owns 13 homes, so/);
@@ -1058,11 +1057,8 @@ assert.equal(withScope("NH", [{ url: "u", text: "RSA 356-B:40-a management" }]).
 }
 // 好几户不交会费，明天开大会（2026-12-23，u9fidx）：购物车里由代码放进“对每一户同一套办法”；自己欠费的人不放
 {
-  const { needsDuesPlan } = await import("./first-step");
   const said = "Two neighbors told me there are some houses that straight up refuse to pay dues ($700/Year). Others pay the dues but not the annual assessment for the pool. The annual meeting is tomorrow. Should I bring it up?";
-  assert.equal(needsDuesPlan(said), true);
-  assert.equal(needsDuesPlan("I refuse to pay my HOA dues until they fix the roof"), false);
-  const made = await talk(undefined, said, { call: script({ content: "Yes, bring it up, without names." }) });
+  const made = await talk(undefined, said, { signs: async () => ({ found: ["many_unpaid"], usd: 0 }), call: script({ content: "Yes, bring it up, without names." }) });
   assert.ok(JSON.stringify(made?.offers ?? made).includes("dues-for-all"));
 }
 // 一投诉就发通知、从不核实，邻居还进后院（2026-12-23，wynsao）：它只填了事由，代码照原话补勾，另出一张给邻居
@@ -1093,7 +1089,7 @@ console.log("brain ok");
 })();
 
 // 卡什么都没给时照旧办法；卡认出来时车只按卡放，不问挑功能，聊天 AI 也加不进去。
-(async () => {
+const cardFirstDone = (async () => {
   process.env.FRETGONE_CARD_FIRST = "1";
   let asked = 0;
   let toolNames: string[] = [];
@@ -1116,6 +1112,7 @@ console.log("brain ok");
 
 // 旧办法（默认）：卡上查出来的步进车，最多三样；车里已有写给协会的具体请求信时，通用的书面答复不再放。
 (async () => {
+  await cardFirstDone; // 上一块开着开关，跑完再关。
   delete process.env.FRETGONE_CARD_FIRST;
   const r = await talk(undefined, "My Texas HOA will not fix the roof leak", {
     call: script({ content: "I hear you." }),
@@ -1130,6 +1127,7 @@ console.log("brain ok");
 
 // 连问三轮：车里的东西位置不变，新的排后面，写成信的才离开。
 (async () => {
+  await cardFirstDone; // 上一块开着开关，跑完再关。
   const turn = (ids: string[]) => ({ call: script({ content: "Ok." }), pick: (async () => ({ ok: true, ids, top: "", usd: 0 })) as never, fill: (async () => ({ cards: null, now: [], usd: 0, ms: 0 })) as never });
   const one = await talk(undefined, "My Texas HOA fined me $100", turn(["fine-dispute", "photo-log"]));
   assert.deepEqual(one!.offers!.map((o) => o.id), ["fine-dispute", "photo-log"]);
@@ -1142,8 +1140,11 @@ console.log("brain ok");
 
 // 2026-12-24 线上二十题的四个毛病。
 (async () => {
+  await cardFirstDone; // 上一块开着开关，跑完再关。
   const quiet = (ids: string[], now: string[] = []) => ({ call: script({ content: "Ok." }), pick: (async () => ({ ok: true, ids, top: "", usd: 0 })) as never, fill: (async () => ({ cards: now.length ? [{}] : null, now, usd: 0, ms: 0 })) as never });
-  const cart = async (said: string, ids: string[], now?: string[]) => (await talk(undefined, said, quiet(ids, now)))!.offers!.map((o) => o.id);
+  // 处境由判断模型认，这里写死。
+  const signs = async (said: string) => ({ found: [/remove our entire/.test(said) && "remove_or_sign", /paid dues/.test(said) && "chase_dues", /annual meeting/.test(said) && "no_meeting"].filter(Boolean) as ("remove_or_sign" | "chase_dues" | "no_meeting")[], usd: 0 });
+  const cart = async (said: string, ids: string[], now?: string[]) => (await talk(undefined, said, { ...quiet(ids, now), signs }))!.offers!.map((o) => o.id);
   // 1. 万能项不顶替具体的信。
   assert.ok(!(await cart("My Texas HOA will not answer", ["written-answer", "public-records"], ["written-answer"])).includes("written-answer"));
   // 2. 罢免：联名在最前，接管通知不放。
@@ -1161,6 +1162,7 @@ console.log("brain ok");
 
 // 补位的不挤掉卡加的拍照；没提法院不放禁令。
 (async () => {
+  await cardFirstDone; // 上一块开着开关，跑完再关。
   const ask = async (said: string, ids: string[], now: string[]) => (await talk(undefined, said, { call: script({ content: "Ok." }), pick: (async () => ({ ok: true, ids, top: "", usd: 0 })) as never, fill: (async () => ({ cards: [{}], now, usd: 0, ms: 0 })) as never }))!.offers!.map((o) => o.id);
   const leak = await ask("I rent a condo in Florida and the ceiling leaks, the manager will not answer.", ["third-party-note", "owner-request", "water-start"], ["written-answer", "third-party-note", "photo-log"]);
   assert.ok(leak.includes("photo-log"), leak.join());
@@ -1170,7 +1172,8 @@ console.log("brain ok");
 })();
 
 (async () => {
-  const r = await talk(undefined, "I'm a director on our HOA board in Colorado. One owner hasn't paid dues in eight months.", { call: script({ content: "Ok." }), pick: (async () => ({ ok: true, ids: ["board-dues-notice"], top: "", usd: 0 })) as never, fill: (async () => ({ cards: [{}], now: ["board-dues-notice", "ask-owners"], usd: 0, ms: 0 })) as never });
+  await cardFirstDone; // 上一块开着开关，跑完再关。
+  const r = await talk(undefined, "I'm a director on our HOA board in Colorado. One owner hasn't paid dues in eight months.", { signs: async () => ({ found: ["chase_dues"], usd: 0 }), call: script({ content: "Ok." }), pick: (async () => ({ ok: true, ids: ["board-dues-notice"], top: "", usd: 0 })) as never, fill: (async () => ({ cards: [{}], now: ["board-dues-notice", "ask-owners"], usd: 0, ms: 0 })) as never });
   assert.deepEqual(r!.offers!.map((o) => o.id), ["board-dues-notice"]);
   console.log("ok: no every-home survey for one owner's dues");
 })();
