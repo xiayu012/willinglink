@@ -48,5 +48,11 @@ const zh = "我在加州，住公寓。通知是 12 月 15 号邮寄的，要交
 assert.equal(run("The notice was mailed on December 15 and states a $12,000 assessment with no resolution or budget attached.", zh).blanks, 0);
 assert.ok(run("I have a disability and my doctor wrote a letter.", zh).text.includes(HAPPENED));
 assert.ok(honest("Send this:\n\nSubject: Roof leak\n\nI emailed you twice. I have sent photos before.", [], [], false, true).includes("I have sent photos before."));
+// 线上实测查出的三处误抹（2026-12-24）：分位、“Under Fla.”、部门名里的 Mobile Homes。
+{
+  const letter = (s: string) => gateLetters(`Subject: x\n\nDear Board,\n\n${s}\n\nSincerely,\n[Your name]`, "I got a $100 fine. I am in Florida.").text.split("\n")[4];
+  for (const s of ["Please withdraw the $100.00 fine.", "Under Fla. Stat. §718.111(12), records are open.", "Send it to the Division of Condominiums, Timeshares, and Mobile Homes."]) assert.equal(letter(s), s);
+  assert.equal(letter("Please refund the $250.00 charge."), "Please refund the [amount] charge.");
+}
 console.log("ok: letter-gate");
 process.exit(0);

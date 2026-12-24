@@ -1,3 +1,4 @@
+import { personSaid, personTurns } from "./own-words";
 import { honest, unbacked } from "./claimed";
 import { ballotSaid } from "@/workers/gmail/vague-ballot.mjs";
 import { oneOwnersIdea } from "@/workers/gmail/owner-idea.mjs";
@@ -279,10 +280,10 @@ export function wrongState(only: readonly string[] | undefined, said: string, no
   if (typeof given === "string" && ok.has(given.trim().toLowerCase())) return "";
   return `This feature is only for ${only.join(", ")}. They have not said which state the home is in: ask that first. If they already told you in another language, call again with state set.`;
 }
-const theirWords = (state: BrainState) => state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
+const theirWords = (state: BrainState) => personSaid(state.messages);
 /** 他讲过的经过，原话：去掉点按钮的那句、问句和向我们求助的话。太短或不是英文的不用（法院的表要英文）。 */
 export function ownStory(messages: { role: string; content?: unknown }[]): string {
-  const told = messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).filter((t) => !/^(好，加上：|Yes, please: )/.test(t)).join("\n");
+  const told = personTurns(messages).map((m) => String(m.content ?? "")).filter((t) => !/^(好，加上：|Yes, please: )/.test(t)).join("\n");
   if (/[\u0400-\u04ff\u0600-\u06ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(told)) return "";
   const kept = (told.replace(/\s+/g, " ").match(/[^.!?]+(?:[.!?]+["”']?|$)/g) ?? []).map((x) => x.trim())
     .filter((x) => x && !/\?["”']?$/.test(x) && !/^(?:(?:so|and|ok|okay|also|please|just),? )*(?:help me|handle (?:it|all|this)|write (?:it|whatever|me|the|a)|draft|thanks?\b|any advice)/i.test(x) && !/\b(?:think(?:ing)? (?:about|of)|consider(?:ing)?|want(?: to)?|would like|need|looking (?:into|at|for)|going to)\b[^.]{0,40}\b(?:restraining|protective|protection|harassment) order/i.test(x) && !/\b(?:CC&Rs?|bylaws)(?![a-z])|\b(?:it's|it is|is) an? (?:[a-z-]+ ){0,2}(?:hoa|condo)/i.test(x));
@@ -539,9 +540,9 @@ export function draftLetter(state: BrainState, id: string, given: Record<string,
   if (id === "amendment-vote" && writtenRoute(theirWords(state))) given = { ...given, written: true };
   if (OWNERS_ONLY.has(id) && isBuyer(theirWords(state))) return draftLetter(state, BUY_ID, { money: true, hoaName: given.hoaName, name: given.name }, channel);
   // 手里有批准的人不写“请通融一次”：那封信开头就认了规矩适用于他（2026-12-23 丙烷罐帖：有开发商合规证书，网站却替他求通融）。他自己要通融才写。
-  if (id === "exception-request" && holdsApproval(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They hold an approval, so this letter would concede the rule. Draft violation-response or change-request instead." };
+  if (id === "exception-request" && holdsApproval(theirWords(state))) return { error: "They hold an approval, so this letter would concede the rule. Draft violation-response or change-request instead." };
   // 租客问不出“我的房子归不归协会、我该不该交会费”：那是业主的信（2026-12-23 内华达租客帖：聊天里说的是问街道停车的权限，写出来却是这一封）。
-  if (id === "authority-request" && isRenter(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They rent the home, so this owner's letter is not theirs to send. For parking on the street, draft street-parking." };
+  if (id === "authority-request" && isRenter(theirWords(state))) return { error: "They rent the home, so this owner's letter is not theirs to send. For parking on the street, draft street-parking." };
   // 州的登记里查不到这个协会，查记录信却按“公司法上的协会”引条文、说五天不给就上法院（2026-12-23，14wwzv0）：先问它是怎么成立的。
   if (id === "records" && notInRegister(theirWords(state)) && !state.drafts.some((d) => d.id === "records")) return { error: "They could not find the association in the state's register, and this letter relies on it being one. Draft authority-request with unregistered true: it asks how the association was set up and what the dues paid for, and a second letter asks the other owners." };
   // 几户邻居后来自己成立的协会：回它的违规通知、请它改规矩，都等于先认了它管得着。通知在“凭什么管我”那封里一起争（2026-12-23，wh8w0q）。已经开了罚款的罚款异议照写。
@@ -556,7 +557,7 @@ export function draftLetter(state: BrainState, id: string, given: Record<string,
   if (id === "unauthorized-work" && workWasElsewhere(theirWords(state))) return { error: `The work was on someone else's lot, so this letter does not fit. ${lostPressure(theirWords(state)) ? "Draft repair to get their water back." : "Draft repair if it broke something of theirs, or records to see who approved it."}` };
   // 只有通知、还没罚款，已经有一封回复通知的信：再写一封罚款异议，就是同一件事向同一个董事会说两遍（2026-12-23，17t465i：一次写了四封）。
   if (id === "fine-dispute" && given.noticeOnly === true && !given.fines && state.drafts.some((d) => d.id === "violation-response")) return { error: "The reply to the notice (violation-response) already disputes it and asks for the rule, the evidence and a hearing. No fine has been charged, so this would be a second letter to the same board about the same notice." };
-  if (id === "authority-request" && onlyStreetQuestion(state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"))) return { error: "They question the association's power over a street, not whether their home belongs to it. Draft street-parking." };
+  if (id === "authority-request" && onlyStreetQuestion(theirWords(state))) return { error: "They question the association's power over a street, not whether their home belongs to it. Draft street-parking." };
   // 搬走的、不交钱的人用旧钥匙进泳池：收信的是管泳池的那一方，先收回、先数清，不写成给自己董事会的泛泛提案（2026-12-23，1lnss16）。
   if (id === "board-proposal" && outsidersUse(theirWords(state))) return { error: "Draft pool-keys instead: it goes to the board that runs the place, asks for the free steps first and for prices side by side, and comes with a note to the family that moved away." };
   // 会费里包的日常服务没做，不是坏了一样东西：不写成报修（2026-12-23，153dcfd）。
@@ -581,7 +582,7 @@ export function draftLetter(state: BrainState, id: string, given: Record<string,
   const facts = Object.fromEntries(Object.entries(given).map(([k, x]) => [k, typeof x === "string" && form?.fields.some((f2) => f2.key === k && f2.kind === "list") ? x.split(/[,;]/).map((y) => y.trim()).filter(Boolean) : x]));
   // 说好的几件分行写，收下时换行会被压成空格，几件就粘成一句：先换成分号（2026-12-23，1cwvxm7）。
   if (id === "confirm-agreement" && facts.agreed) facts.agreed = (Array.isArray(facts.agreed) ? facts.agreed.map(String) : String(facts.agreed).split(/\n+/)).map((x) => x.trim().replace(/[.;]+$/, "")).filter(Boolean).join("; ");
-  const said = state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n");
+  const said = theirWords(state);
   const old = state.drafts.find((d) => d.id === id);
   const got = form ? sane(form, clean(form, stating(form, clean(form, facts), said) as Record<string, unknown>)) : {};
   // 旧流程的截断（160 / 240 字）会把 AI 归纳的长句切在半截，它就反复重写，或把断句留在信里。这里长句原样收，过长的切在句末。
@@ -1002,7 +1003,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   if (form && channel === "web" && !outsider && !/^(?:好，加上：|Yes, please: )/.test(text)) {
     const said = theirWords(state);
     const tool = formTool(listed.filter((f) => !wrongState(f.states, said, [], undefined)));
-    const got = await call({ system: "", note: "", messages: state.messages.filter((m) => m.role === "user").slice(-6), tools: [tool], toolChoice: tool.function.name, model: model ?? testModel ?? ENGINE_MODEL, timeout: 90_000, maxTokens: 8000 });
+    const got = await call({ system: "", note: "", messages: personTurns(state.messages).slice(-6), tools: [tool], toolChoice: tool.function.name, model: model ?? testModel ?? ENGINE_MODEL, timeout: 90_000, maxTokens: 8000 });
     usd += got?.usd ?? 0;
     filled = readForm(got?.message.tool_calls?.[0]?.function.arguments ?? "");
     steps.push(filled.length ? `form:${filled.length}` : "form:failed");
@@ -1139,7 +1140,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         const message = String(args.message ?? "").trim().slice(0, 4000);
         const email = String(args.email ?? "").trim();
         // 邮箱必须是他自己打过的。
-        const typed = state.messages.some((m) => m.role === "user" && email && String(m.content).includes(email));
+        const typed = personTurns(state.messages).some((m) => email && String(m.content).includes(email));
         out = message ? await saveFeedback({ message, contact: typed ? email : undefined }).then(() => ({ passedOn: true }), () => ({ error: "could not save it just now" })) : { error: "empty" };
       } else if (name === "offer_feature" && !byCard) {
         const no = listed.some((f) => f.id === id) ? gateFor(state, id) : "no such feature";
@@ -1227,8 +1228,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   if (channel === "web" && !outsider && !filled.length && !stripped) {
     const done = new Set(state.drafts.map((d) => d.id));
     // 只看最近几句他说的话，后说的算数。
-    const askPick = () => pick(state.messages.filter((m) => m.role === "user").slice(-4).map((m) => String(m.content ?? "")).join("\n\nThen they said:\n"), listed.filter((f) => f.id !== "letters"));
-    const askFill = () => fill(state.messages.filter((m) => m.role === "user").slice(-6).map((m) => String(m.content ?? "")));
+    const askPick = () => pick(personTurns(state.messages).slice(-4).map((m) => String(m.content ?? "")).join("\n\nThen they said:\n"), listed.filter((f) => f.id !== "letters"));
+    const askFill = () => fill(personTurns(state.messages).slice(-6).map((m) => String(m.content ?? "")));
     const cardFirst = process.env.FRETGONE_CARD_FIRST === "1";
     const usable = (id: string) => listed.some((x) => x.id === id) && !done.has(id) && !gateFor(state, id) && !notForDirector(id, theirWords(state));
     // 旧办法两个同时跑；卡做默认时先填卡，卡什么都没给才去挑。
@@ -1373,7 +1374,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       });
     })]);
   };
-  const material = () => [BASICS, soFar, theirWords(state), shown, ...toolRead, ...records(),
+  /* 读过的材料：通知里的信和回信也算读到了，这里要全部 user 消息。 */
+  const material = () => [BASICS, soFar, state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"), shown, ...toolRead, ...records(),
     ...state.drafts.flatMap((d) => {
       const m = manifestById(d.id);
       let letter = d.body ?? "";

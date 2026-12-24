@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { honest } from "./claimed";
-import { ownLetter } from "./own-letter";
+import { letterWatch, ownLetter } from "./own-letter";
+import { replyBy } from "@/workers/gmail/thread-tags.mjs";
 
 // 信里业主说自己做过的事，不是 AI 吹牛（二号笔记的两个样例句）。
 const letter = "Subject: Gate fob\n\nDear Board,\nOn May 3 I emailed you about my gate fob.\nI have filed a written request and had no answer.\n\nThank you,\n[Your name]\nUnit 4";
@@ -42,3 +43,21 @@ assert.equal(ownLetter(`Here it is.\n\n${dashed}`)?.body, "To [Property Manager]
 assert.equal(ownLetter("Dear Board,\nPlease fix it.\n---\nMore."), undefined);
 console.log("ok: own-letter");
 process.exit(0);
+
+// 发信按钮给谁直接抄送带案号。
+assert.equal(letterWatch("Dear Board of Directors,\nPlease fix it."), true);
+assert.equal(letterWatch("Dear Property Manager,\nPlease fix it."), true);
+assert.equal(letterWatch("Dear Mr. Lee,\nPlease fix it.", "management_company"), true);
+assert.equal(letterWatch("Dear Neighbor,\nPlease stop.", "board"), "remind");
+assert.equal(letterWatch("Dear County Code Board,\nPlease inspect.", "government"), "remind");
+assert.equal(letterWatch("Dear Mr. Lee,\nPlease fix it.", "vendor"), "remind");
+assert.equal(letterWatch("Hello,\nPlease fix it."), "remind");
+
+// 信里写明的答复日期。
+assert.equal(replyBy("Please reply in writing by January 7.", "2026-12-24"), "2027-01-07");
+assert.equal(replyBy("Please send me the records by Friday, January 15th, 2027.", "2026-12-24"), "2027-01-15");
+assert.equal(replyBy("You fined me and said it is due by January 7.", "2026-12-24"), "");
+assert.equal(replyBy("Please reply by December 25.", "2026-12-24"), "");
+assert.equal(replyBy("Please reply by June 1.", "2026-12-24"), "");
+assert.equal(replyBy("Please reply by February 30.", "2026-12-30"), "");
+assert.equal(replyBy("Please reply within 10 days.", "2026-12-24"), "");

@@ -4,9 +4,9 @@ import { leftOut } from "./applies";
 import { letterDone, type talk } from "./brain";
 import { footer, sentences } from "./cited";
 import { LETTER_STARTS } from "./own-letter";
+import { SELF_LINE } from "./own-words";
 
-/** 电脑串线上试过的那一句，原样，不改写不加别的。 */
-export const SELF_LINE = "Write out the message I should send.";
+export { SELF_LINE };
 
 type Reply = NonNullable<Awaited<ReturnType<typeof talk>>>;
 
