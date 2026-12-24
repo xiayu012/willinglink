@@ -18,7 +18,7 @@ import { talk } from "./brain";
   assert.equal(seen[0].bare, true);
   assert.match(seen[0].note, /^Channel: [^.]*[\s\S]*Today: \d{4}-\d\d-\d\d\.$/);
   // 车里只有它自己放的；代码不追加查路那一句；没起草的信不许说写了。
-  assert.deepEqual(got.offers.map((o) => o.id), ["records"]);
+  assert.deepEqual((got.offers ?? []).map((o) => o.id), ["records"]);
   assert.ok(!got.text.includes("parcel map") && !/I wrote you a letter/.test(got.text));
   // 不带开关的照旧：目录在。
   await talk(undefined, post, { channel: "web", engine, pick: async () => ({ ok: true, ids: [], top: "", usd: 0 }), fill: async () => ({ cards: null, now: [], usd: 0, ms: 0 }) });
