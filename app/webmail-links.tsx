@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { escalationTag, groupTag, newEscalationRef, newGroupRef, newOutsideRef } from "@/workers/gmail/thread-tags.mjs";
+import { escalationTag, groupTag, newEscalationRef, newGroupRef, newOutsideRef, replyBy } from "@/workers/gmail/thread-tags.mjs";
 
 // 电脑上很多人没有默认邮件程序，mailto 会弹出"你要如何打开"。所以同时给 Gmail / Outlook 网页版写信入口。
 // watch：升级接力（workers/gmail/escalation.mjs）。信抄送 contact@、主题带标签，对方 14 天没回我们给业主发一封写好的第二封。
@@ -31,6 +31,9 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   };
   const tapped = () => { noteTap(); onOpen?.(); };
   if (remind) watch = false;
+  // 信里写了答复日期就照它说（收信程序用同一个算法定到期日）。
+  const by = ready && tracked ? replyBy(body, new Date().toLocaleDateString("en-CA")) : "";
+  const byDay = by ? new Date(`${by}T12:00:00`).toLocaleDateString(zh ? "zh-CN" : "en-US", { month: "long", day: "numeric" }) : "";
   const cc = watch ? [...new Set([ccIn, "contact@fretgone.com"].filter(Boolean))].join(",") : ccIn;
   const subject = watch ? `${subjectIn} ${watch === "group" ? groupTag(ref) : escalationTag(ref)}` : subjectIn;
   const note = watch ? (
@@ -39,7 +42,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
       <p style={{ margin: "6px 0 0" }}>
       {watch === "group"
         ? zh ? "信会抄送 contact@fretgone.com。请邻居点“回复全部”，7 天后我们把回复数发给您。不想要就删掉抄送。" : "Your email copies contact@fretgone.com. Ask neighbors to Reply all and we email you the totals in 7 days. Remove the copy if you do not want that."
-        : zh ? "信会抄送 contact@fretgone.com：14 天没人回，我们给您写好第二封。不想要就删掉抄送。" : "Your email copies contact@fretgone.com: if no one answers in 14 days we send you a second letter. Remove the copy if you do not want that."}
+        : zh ? `信会抄送 contact@fretgone.com：${byDay ? `到${byDay}` : "14 天"}没人回，我们给您写好第二封。不想要就删掉抄送。` : `Your email copies contact@fretgone.com: if no one answers ${byDay ? `by ${byDay}` : "in 14 days"} we send you a second letter. Remove the copy if you do not want that.`}
       </p>
     </details>
   ) : remind ? (
@@ -47,7 +50,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
       {zh ? "信里没有我们。寄出以后，" : "We are not on this letter. After you send it, "}
       <a style={{ textDecoration: "underline", display: "inline-flex", alignItems: "center", minHeight: 44 }}
         onClick={() => !disabled && noteTap()} href={disabled ? undefined : `mailto:contact@fretgone.com?subject=${e(`${subjectIn} ${escalationTag(ref)}`)}&body=${e(`${to ? `To: ${to}\n\n` : ""}${body}`)}`}>
-        {zh ? "告诉我们一声，14 天后提醒您" : "tell us, and we remind you in 14 days"}
+        {zh ? `告诉我们一声，${byDay || "14 天后"}提醒您` : `tell us, and we remind you ${byDay ? `on ${byDay}` : "in 14 days"}`}
       </a>
     </p>
   ) : null;

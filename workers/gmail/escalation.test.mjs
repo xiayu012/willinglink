@@ -8,7 +8,7 @@ assert.equal(escalationReference('no tag here'), null);
 assert.equal(cleanSubject('Fwd: Request for the reason [FG-ES-abc12345]'), 'Request for the reason');
 
 // 业主发出的信：收信人去掉发件人和我们；引用部分去掉
-const body = `Dear Board,\n\nI am writing about the fence denial. Please give me the reason in writing and a review.\n\nPlease reply by December 31.\n\nAna\n\nOn Mon, Dec 1, 2026 at 9:00 AM Someone wrote:\n> old text`;
+const body = `Dear Board,\n\nI am writing about the fence denial. Please give me the reason in writing and a review.\n\nPlease reply in writing.\n\nAna\n\nOn Mon, Dec 1, 2026 at 9:00 AM Someone wrote:\n> old text`;
 const sent = parseSentLetter({ subject: 'Fence request [FG-ES-abc12345]', body, sender: 'ana@example.com', recipients: ['board@oak.org', 'ana@example.com', 'contact@fretgone.com', 'Mgr <mgr@oak.org>'] });
 assert.deepEqual(sent.to, ['board@oak.org', 'mgr@oak.org']);
 assert.equal(sent.subject, 'Fence request');
@@ -269,4 +269,17 @@ main().catch((e) => { console.error(e); process.exit(1); });
   assert.match(r(out, { ...c, subject: 'Final request: refund owed to our association' }).body, /Tell the other directors/);
   assert.match(sentAck(out, { sentOn: '2026-12-01', due: '2026-12-15', hasRecipients: true }).body, /You told us you sent/);
   console.log('ok: outsider follow-up');
+}
+
+// 到期日按信里的日期走时，第二封里的天数跟着实际天数。
+assert.match(reminderEmail('abc12345', { subject: '', letter: 'x'.repeat(50), sent_on: '2026-12-01', follow_due: '2026-12-08', to: [], today: '2026-12-08' }).subject, /^7 days have passed/);
+
+// 信里写明了答复日期：就用那天当到期日。
+{
+  const { db, cases } = fakeDb();
+  const mails = [];
+  await handleEscalationMail({ db, send: async (to, mail) => { mails.push(mail); }, subject: 'Fence request [FG-ES-dated001]', body: body.replace('Please reply in writing.', 'Please reply in writing by December 31.'), sender: 'ana@example.com', recipients: ['board@oak.org', 'contact@fretgone.com'], today: '2026-12-01' });
+  assert.equal(cases[0].follow_due, '2026-12-31');
+  assert.match(mails[0].subject, /in 30 days/);
+  assert.match(mails[0].body, /December 31, 2026/);
 }
