@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         information when you use the WillingLink website and related services.
       </p>
 
-      <p className="text-muted-foreground">Updated December 20, 2026</p>
+      <p className="text-muted-foreground">Updated December 24, 2026</p>
 
       <h2 className="mt-4 font-semibold text-lg">1. Information We Collect</h2>
       <p>
@@ -47,10 +47,10 @@ export default function PrivacyPage() {
           words you type to make pictures
         </li>
         <li>
-          If you write to Help on the picture feed: what you write or say,
-          which we send through Vercel AI Gateway to OpenAI to answer you. We
-          keep feedback word for word so we can read it and fix things; for
-          other messages we keep only that you sent one, to limit use
+          If you write to Help on the picture feed: what you write or say, which
+          we send through Vercel AI Gateway to OpenAI to answer you. We keep
+          feedback word for word so we can read it and fix things; for other
+          messages we keep only that you sent one, to limit use
         </li>
         <li>
           If you tap the microphone on the picture feed: the recording, which we
@@ -149,21 +149,21 @@ export default function PrivacyPage() {
       </p>
 
       <p>
-        Photos sent through a link in a community violation matter are different:
-        we store the original photo, the time, who sent it, and a cryptographic
-        hash, because they are part of that matter&apos;s record. The board can
-        see them. The owner can see their own photos and the ones the board
-        chooses to show them, without the name of the neighbor who took them. We
-        also send each photo to Google Gemini on the same free tier described
-        above, to describe what is visible in it.
+        Photos sent through a link in a community violation matter are
+        different: we store the original photo, the time, who sent it, and a
+        cryptographic hash, because they are part of that matter&apos;s record.
+        The board can see them. The owner can see their own photos and the ones
+        the board chooses to show them, without the name of the neighbor who
+        took them. We also send each photo to Google Gemini on the same free
+        tier described above, to describe what is visible in it.
       </p>
 
       <p>
         If an owner opens an evidence book to ask a court to pause work, the
-        photos and written accounts that neighbors send go to that owner with the
-        neighbor&apos;s name or email. The owner may give them to a lawyer, the
-        court and the association. We keep the same record of time, sender and
-        file hash, and we do not send these photos to Google Gemini.
+        photos and written accounts that neighbors send go to that owner with
+        the neighbor&apos;s name or email. The owner may give them to a lawyer,
+        the court and the association. We keep the same record of time, sender
+        and file hash, and we do not send these photos to Google Gemini.
       </p>
 
       <h2 className="mt-4 font-semibold text-lg">4. SMS Communication</h2>
@@ -244,7 +244,22 @@ export default function PrivacyPage() {
         </li>
       </ul>
 
-      <h2 className="mt-4 font-semibold text-lg">8. Contact Us</h2>
+      <h2 className="mt-4 font-semibold text-lg">
+        8. Tracking Signals and Changes
+      </h2>
+      <p>
+        We don&apos;t use advertising or third-party analytics trackers to
+        follow you across other websites. Because of that, the site does not
+        change what it does when your browser sends a &quot;Do Not Track&quot;
+        signal.
+      </p>
+      <p>
+        If we change this policy, we post the new version on this page and
+        change the date at the top. If the change matters, we also say so on the
+        service before it applies.
+      </p>
+
+      <h2 className="mt-4 font-semibold text-lg">9. Contact Us</h2>
       <p>
         For questions about this Privacy Policy, please contact:{" "}
         <a
