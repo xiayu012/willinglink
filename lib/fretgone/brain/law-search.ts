@@ -54,7 +54,7 @@ export function countyFooter(reply: string): string {
     : "Texas Property Code chapter 204 applies only in some counties: Harris County (Houston) and a few next to it, and not to condominiums. Check which county your home is in before relying on it."}`;
 }
 
-export const withScope = (code: string, found: { url: string; text: string }[]) => {
+export const withScope = (code: string, found: { url: string; text: string; head?: boolean }[]) => {
   const limit = COUNTY_LIMITS[code];
   if (limit) found = found.map((f) => (limit.in.test(`${f.url}\n${f.text}`) ? { url: f.url, text: `${limit.says}\n${f.text}` } : f));
   const s = SCOPE[code];
@@ -63,7 +63,19 @@ export const withScope = (code: string, found: { url: string; text: string }[]) 
 
 let db: ReturnType<typeof postgres> | undefined;
 
-export async function searchLaw(state: string, questions: string[]): Promise<{ url: string; text: string }[]> {
+/** 问法里这些词哪条标题都可能带，拿去对标题只会添噪音。 */
+const PLAIN_WORDS = /^(association|associations|homeowners?|owners?|property|community|communities|condominium|texas|florida|state|statute|what|when|which|where|whether|does|this|that|their|they|them|with|from|have|apply|applies|about|under|must|shall|exceptions?|including|there|would|could)$/;
+export const headWords = (question: string) => [...new Set(question.toLowerCase().match(/[a-z]{4,}/g) ?? [])].filter((w) => !PLAIN_WORDS.test(w)).slice(0, 16);
+
+/** 读法里没提到、标题却对得上的那几条（原文照给）。条号从段首的 “Sec. 22.211.” 这类抬头认。 */
+export function unmentioned(passages: { text: string; head?: boolean }[], reading: string): string[] {
+  return passages.filter((p) => p.head).filter((p) => {
+    const num = p.text.match(/^\s*(?:Sec(?:tion|\.)?|§)?\s*(\d[\w.\-:]*?)[.:]?\s/)?.[1];
+    return num && !reading.includes(num);
+  }).slice(0, 4).map((p) => p.text.slice(0, 1000));
+}
+
+export async function searchLaw(state: string, questions: string[]): Promise<{ url: string; text: string; head?: boolean }[]> {
   const code = stateCode(state);
   const asked = questions.map((q) => q.trim().slice(0, 800)).filter(Boolean).slice(0, 3);
   const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
@@ -75,7 +87,16 @@ export async function searchLaw(state: string, questions: string[]): Promise<{ u
   if (!res.ok) throw new Error(`law embed ${res.status}`);
   const { data } = (await res.json()) as { data: { embedding: number[] }[] };
   db ??= postgres(url, { max: 1, idle_timeout: 5, prepare: false });
-  const found = new Map<string, { url: string; text: string }>();
+  const found = new Map<string, { url: string; text: string; head?: boolean }>();
+  // 标题一路，排在最前（2026-12-24 线上罢免：读法说“没有这条法”，库里有 Bus. Orgs. Code §22.211 REMOVAL OF DIRECTOR，
+  // 按全文词面它排第 60）。只看段首是条号抬头的段落，问法里的词对前 90 个字符。
+  for (const q of asked.slice(0, 2)) {
+    const words = headWords(q);
+    if (!words.length) continue;
+    const tq = words.join(" | ");
+    const rows = await db`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and body ~ '^\\s*(Sec\\.|Section|§|[0-9])' and to_tsvector('english', left(body, 90)) @@ to_tsquery('english', ${tq}) order by ts_rank(to_tsvector('english', left(body, 90)), to_tsquery('english', ${tq})) desc, length(body) limit 4`.catch(() => [] as never);
+    for (const r of rows) found.set(r.id as string, { url: r.url as string, text: (r.body as string).slice(0, 1800), head: true });
+  }
   for (const d of data) {
     const v = d.embedding.slice(0, DIM), n = Math.hypot(...v) || 1;
     const vq = `[${v.map((x) => (x / n).toFixed(4)).join(",")}]`;
@@ -89,7 +110,7 @@ export async function searchLaw(state: string, questions: string[]): Promise<{ u
       byWord = await db`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and to_tsvector('english', body) @@ to_tsquery('english', ${tq}) order by ts_rank_cd(to_tsvector('english', body), to_tsquery('english', ${tq})) desc limit 12`.catch(() => [] as never);
     }
     const rows = [...byVec, ...byWord.slice(0, 3)];
-    for (const r of rows) found.set(r.id as string, { url: r.url as string, text: (r.body as string).slice(0, 1800) });
+    for (const r of rows) if (!found.has(r.id as string)) found.set(r.id as string, { url: r.url as string, text: (r.body as string).slice(0, 1800) });
   }
   return withScope(code, [...found.values()]);
 }
