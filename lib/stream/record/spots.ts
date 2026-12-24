@@ -2,7 +2,7 @@
 // 同一样东西换了新样子是走上另一条分支，不是往上累加：先着火、再被石头压扁，清单上只剩“压扁”。
 // 每次都从原图照着清单重画，所以旧的那条一删，图上也不会有残留。
 // 说的是清单上第几样，由看着图的改图 AI 指出来（produce/direct.ts），这里不猜、不背词表。纯函数。
-import type { Spot } from "./format";
+import type { Light, Spot } from "./format";
 
 export const tagsOf = (words: string) =>
   words
@@ -57,6 +57,19 @@ const union = (a: Spot["box"], b: Spot["box"]): Spot["box"] => [
   Math.max(a[2], b[2]),
   Math.max(a[3], b[3]),
 ];
+
+/**
+ * 整张换时间：不改提示词重画（树和构图全变了，2026-12-24 试画），照原图轮廓一大块一大块刷。
+ * 这几块排在清单最前面，之后加的东西画在它们上面。
+ */
+export const relit = ({ words, parts }: Light): Spot[] =>
+  parts.map((part) => ({
+    find: part,
+    draw: `${part}, ${words}`,
+    box: [0, 0, 1, 1],
+    how: "change",
+    light: true,
+  }));
 
 /** 照清单一下一下画：加进来又换过衣服的，先加、再换 */
 export const steps = (list: Spot[]): Spot[] =>
