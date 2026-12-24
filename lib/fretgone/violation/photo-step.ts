@@ -21,13 +21,17 @@ const stamp = (d: Date) => new Date(d).toLocaleString("en-US", { dateStyle: "med
 export const recordLines = (photos: { at: Date | string; note?: string | null }[]) =>
   photos.map((p, i) => `${i + 1}. ${stamp(new Date(p.at))}${p.note ? ` — ${p.note}` : ""}`).join("\n");
 
+/** 这一张是不是这半小时里的头一张（不是的话，前面那张走过了）。 */
+export const firstOfRun = (photos: { id: string; at: Date | string }[], photoId: string, now = Date.now()) =>
+  !photos.some((p) => p.id !== photoId && now - new Date(p.at).getTime() < 30 * 60_000);
+
 export async function photoStep(c: Case, personId: string, photoId: string) {
   const vid = c.data.vid;
   if (!vid) return;
   const key = `web:${vid}`;
   const photos = await withDb(async (sql) => (await photosOf(sql, c.ref)).filter((p) => p.person_id === personId));
   // 半小时里前面已经拍过的，那一张走过了。
-  if (photos.some((p) => p.id !== photoId && Date.now() - new Date(p.at).getTime() < 30 * 60_000)) return;
+  if (!firstOfRun(photos, photoId)) return;
   await withDb((sql) => noteEvent(sql, "photos_added", c.ref, { photos: photos.length }, key));
   const letter = letterIn(await trialState(key, ""));
   if (!letter) return;
