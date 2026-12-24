@@ -523,7 +523,7 @@ export function towedWhose(said: string): string {
   return m ? `my ${m[1]}` : "";
 }
 
-function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel, alsoAsk?: unknown) {
+export function draftLetter(state: BrainState, id: string, given: Record<string, unknown>, channel: Channel, alsoAsk?: unknown) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { error: "no such feature" };
   const form = formOf(id);
