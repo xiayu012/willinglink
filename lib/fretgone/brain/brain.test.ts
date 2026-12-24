@@ -505,6 +505,7 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(withAlsoAsk("x", []), "x");
   // 问用户的话不许进寄给别人的信
   {
+    assert.deepEqual(keepAsks(["What is the name of the HOA and your name?", "What's the name of your association?", "Tell me your unit number.", "Tell me the name of the association's insurer."], ctx), ["Tell me the name of the association's insurer."]);
     // 要全体业主表决的事，记录信自动带上业主名单；他说不要就不带，别的记录信也不带。
     const wrote = async (said: string) => (await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "records", facts: { state: "New York", need: ["financial"] } })] }, { content: "Ready." }) }))?.drafts[0].body ?? "";
     const vote = "New York. Our board wants all owners to ratify the 1988 bylaws. I want the records first.";
