@@ -639,7 +639,8 @@ export async function handleAccountDisputeMail({ ref, subject, body, sender }, {
     const today = fineToday();
     // 直接发出去的信里认出是哪类事，跟进时用得上；交不进钱的 10 天就跟进。
     const problems = [['fees', /Reverse\s+(the|any)\s+late\s+fees\s+and\s+interest/i], ['collection', /written payoff statement/i], ['lawsuit', /court case has been filed/i], ['nopay', /ready to pay what I owe/i], ['closing', /a sale is closing/i], ['blamed', /I did not do this\. Tell me what connects it to me/i], ['sold', /credited (it )?to the new owners/i], ['otherunit', /charge me for repairs inside another owner's unit/i]].filter(([, re]) => re.test(String(body))).map(([k]) => k);
-    const due = addDays(today, problems.includes('closing') ? 4 : problems.includes('nopay') ? 10 : problems.includes('sold') || problems.includes('blamed') ? 15 : 30);
+    // 有法院案子时信里只给 5 个工作日，跟进不能还等 30 天。
+    const due = addDays(today, problems.includes('closing') ? 4 : problems.includes('sold') || problems.includes('blamed') ? 15 : problems.includes('lawsuit') ? 8 : problems.includes('nopay') ? 10 : 30);
     const hoa = String(body || '').match(/^\s*To the Board of Directors and the manager,\s*(.+)$/im)?.[1]?.trim() || '';
     const created = await db`insert into fretgone.account_dispute_case (reference, owner_email, state, kind, hoa_name, problems, stage, letter_sent_on, follow_due)
       values (${ref}, ${sender}, ${direct.state}, ${direct.kind}, ${/^\[.*\]$/.test(hoa) ? null : hoa.slice(0, 120) || null}, ${db.array(problems)}::text[], 'waiting', ${today}, ${due})

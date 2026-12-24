@@ -133,10 +133,28 @@ function letMeRepair({ due, problem, where, firstReported, timeline, damage, put
   ].join('\n');
 }
 
+/** 信里给董事会几天。页面步骤和收信程序跟它走，别各算各的（2026-12-24 二十帖 1li6f3n：信给 7 天，跟进按 2 天就报没回音）。 */
+export function repairDays({ urgent = false, cannot = '', history = '', damage = '' }) {
+  if (!urgent) return REPAIR_DAYS;
+  const longRunning = !cannot && /\b(\d+(\.\d+)?|a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|several|many)( and a half)?[- ](years?|months?)\b/i.test(`${history} ${damage}`);
+  return longRunning ? 7 : URGENT_DAYS;
+}
+
+// 明尼苏达 §515B.3-107（2026-12-24 二十帖 1li6f3n；原文读自 revisor.mn.gov）。(a) 共用部分归协会修；(b) 董事会须批准书面预防性维护计划并发给全体业主。
+// 适用范围：515B 社区，以及 1994-06-01 前建的公寓（§515B.1-102(b)(2) 点名 3-107）。“没维护造成的损坏”只对 2017-08-01 及以后的社区写明，老社区只写 acts or omissions。
+export function mnUpkeepLaw(damage = '') {
+  return `Minnesota Statutes §515B.3-107(a) makes the association responsible for the maintenance, repair and replacement of the common elements, except as the declaration, that subsection or §515B.3-113 provides otherwise. It applies to communities under chapter 515B, and to condominiums created before June 1, 1994.${damage ? ' The same subsection puts damage caused by the association\'s acts or omissions on the association; for communities created on or after August 1, 2017, that expressly includes damage from a failure to maintain or to make necessary repairs.' : ''}`;
+}
+// 书面维护计划：明州、俄勒冈的条文要求董事会做（56 辖区见 law-sweeps/maintenance-plan.mjs）。俄勒冈 1999-10-23 前登记的要先经决议或请愿才适用。
+const PLAN_LAW = {
+  Minnesota: () => 'Send me the written preventative maintenance plan, maintenance schedule and maintenance budget for the common elements. Minnesota Statutes §515B.3-107(b) requires the board to approve them, and requires the association to give every unit owner a copy or electronic access.',
+  Oregon: (/** @type {boolean} */ condo) => `Send me the maintenance plan for the property the association is responsible for. ORS ${condo ? '100.175(4)' : '94.595(4)'} requires the board to prepare one (for communities recorded before October 23, 1999, this can depend on a board resolution or an owners' petition).`,
+};
+const planAsk = (/** @type {string} */ state, /** @type {boolean} */ condo) => (state === 'Minnesota' || state === 'Oregon') && ((/** @type {number} */ n) => [`${n}. ${PLAN_LAW[state](condo)}`]);
+
 export function repairLetter({ state = '', condo = false, problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', through = '', visit = '', putOff = '', crew = '', plat = '', earlier = '', theirWords = '', readIt = '', ourWords = '', today = fineToday() }) {
   // 拖了几个月、几年的事，又没说生活用不了：标了急也给一周，两天太赶（2026-12-24 二十帖 1li6f3n）。
-  const longRunning = !cannot && /\b(\d+(\.\d+)?|a|one|two|three|several|many)( and a half)?[- ](years?|months?)\b/i.test(`${history} ${damage}`);
-  const due = addDays(today, urgent ? (longRunning ? 7 : URGENT_DAYS) : REPAIR_DAYS);
+  const due = addDays(today, repairDays({ urgent, cannot, history, damage }));
   // 用户填的话末尾可能自带句号（"5 p.m."），统一去掉再由信加标点，避免 ".."。
   const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
   const pest = PEST.test(String(problem));
@@ -173,16 +191,17 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
           `2. Until then, may I have ${other.length && !tempFix ? 'my own technician clear what can be reached from my side, at the association\'s cost? Please answer yes or no.' : `${tempFix ? t(tempFix) : 'my own contractor do a temporary fix'} at the association's cost? Please answer yes or no.`}`,
           '3. Send this request to every board member, and keep it in the association\'s records.',
           REPORT_ASK(4) + (damage && (others || doneAt || firstReported || admitted) ? KNEW_ASK : ''),
-          ...[...other, utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
+          ...[...other, utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && REDO_ASK, unseen && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, !road && planAsk(state, condo), insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
         ]
       : [
           road ? `1. Tell me in writing, by ${due}, who on the board or at the management company is in charge of the roads.` : shell ? shellFirst(human(due))[0] : `1. Tell me in writing, by ${due}, when the repair will be done.`,
           road ? '2. Tell me what road work is planned now, with its dates and contractor. If none is, please say so.' : shell ? shellFirst(human(due))[1] : '2. Tell me who will do it.',
           '3. Send this request to every board member, and keep it in the association\'s records.',
           REPORT_ASK(4) + (damage && (others || doneAt || firstReported || admitted) ? KNEW_ASK : ''),
-          ...[...(road ? roadAsks({ redo, damage, due }) : []), ...(shell ? shellAsks(today) : []), ...other, utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && !road && REDO_ASK, unseen && !road && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
+          ...[...(road ? roadAsks({ redo, damage, due }) : []), ...(shell ? shellAsks(today) : []), ...other, utilityStartAsk(service), pressure && (condo ? RISER_ASK : PRESSURE_ASK), pest && PEST_ASK, admitted && ADMITTED_ASK(t(admitted)), redo && !road && REDO_ASK, unseen && !road && UNSEEN_ASK, passedTo && BLAME_ASK(t(passedTo)), doneAt && ORDER_ASK(t(doneAt)), paidFor && PAID_ASK(t(paidFor).replace(/^(A|An|The|Our|My)\b/, (m) => m.toLowerCase())), noFunds && FUNDS_ASK, waiting && WAITING_ASK, selfDo && SELF_ASK, selling && SELLING_ASK, !road && planAsk(state, condo), insurerAsks].filter(Boolean).flatMap((ask, i) => ask(5 + i)),
         ]),
     ...utilityLawLines(service),
+    ...(state === 'Minnesota' && !road ? ['', mnUpkeepLaw(damage)] : []),
     ...(loss ? lossLawLines(state, loss) : []),
     // 2026-12-18 整堆读“协会说是你的责任”41 帖：多是一句话带过、不给条文。先要条文，说清不给条文就按协会的责任走。
     '',
@@ -229,6 +248,18 @@ export const repairIsRoad = (/** @type {string} */ state) => / \(roads\)$/.test(
 export const repairState = (subject) => String(subject || '').trim().match(/^(?:Urgent )?repair request\s*[—–-]\s*(.+?)\s*\[FG-RP-[a-z0-9]{6,12}\]\s*$/i)?.[1]?.trim() || null;
 export const isUrgentRepair = (subject) => /^\s*urgent repair request/i.test(String(subject || ''));
 const subj = (ref, what) => `${what} [FG-RP-${ref}]`;
+
+// 信末一定有一句 “If I have no date/answer by 某日”。以寄出去的信写的日子为准（业主也可能自己改过）。
+const LAST_DAY = /If I have no (?:answer|dates?) by (\d{4}-\d{2}-\d{2}|(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4})/g;
+/** 邮件正文里的回复期限（YYYY-MM-DD）；认不出、已过去或远得不像的返回 null。 */
+export function dueInLetter(body, today) {
+  const flat = String(body || '').replace(/^[ \t]*>+/gm, '').replace(/\s+/g, ' ');
+  const found = [...flat.matchAll(LAST_DAY)].at(-1)?.[1];
+  if (!found) return null;
+  const at = new Date(/^\d/.test(found) ? `${found}T12:00:00Z` : `${found} 12:00 UTC`);
+  const day = Number.isNaN(at.getTime()) ? '' : at.toISOString().slice(0, 10);
+  return day >= today && day <= addDays(today, 60) ? day : null;
+}
 
 export function repairAck(ref, due) {
   return {
@@ -318,7 +349,7 @@ export async function handleRepairMail({ ref, subject, body, sender }, { db, sen
   const send = (mail) => sendPlain(sender, mail).catch(e => console.error('Repair email failed:', ref, e.message));
   const state = repairState(subject);
   if (state) {
-    const due = addDays(today, isUrgentRepair(subject) ? URGENT_DAYS : REPAIR_DAYS);
+    const due = dueInLetter(body, today) ?? addDays(today, isUrgentRepair(subject) ? URGENT_DAYS : REPAIR_DAYS);
     const created = await db`insert into fretgone.repair_case (reference, owner_email, state, sent_on, due_on, stage)
       values (${ref}, ${sender}, ${state}, ${today}, ${due}, 'waiting') on conflict do nothing returning reference`;
     if (!created.length) return;
@@ -335,7 +366,8 @@ export async function handleRepairMail({ ref, subject, body, sender }, { db, sen
   }
 }
 
+// 信上写 “by 某日”，那一天还算期限内，第二天才说没回音。
 export async function repairClock({ sql, sendPlain, today = fineToday() }) {
-  const due = await sql`update fretgone.repair_case set stage='due_sent' where stage='waiting' and due_on <= ${today} returning *`;
+  const due = await sql`update fretgone.repair_case set stage='due_sent' where stage='waiting' and due_on < ${today} returning *`;
   for (const c of due) await sendPlain(c.owner_email, repairDueEmail(c.reference, c)).catch(e => console.error('Repair due email failed:', c.reference, e.message));
 }

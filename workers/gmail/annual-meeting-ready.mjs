@@ -40,7 +40,10 @@ export function meetingReadyLetter({ item = '', hoaName = '', name = '', home = 
 }
 
 /** 发到每一户的一页。 */
-export function meetingPageForNeighbors({ hoaName = '', name = '', home = '', ...p }) {
+// 纽约 N-PCL §609（2026-12-24 读自 nysenate.gov，二十帖 1n5voi1）：已经交出去的委托书原则上随时能收回。
+const NY_PROXY = 'If you already signed a proxy and want to change your mind: in an association incorporated under New York’s Not-for-Profit Corporation Law, a proxy can be revoked by the member who signed it, except as §609 provides. Tell the association in writing, and give a new proxy or come yourself. Check our bylaws for the form to use.';
+
+export function meetingPageForNeighbors({ hoaName = '', name = '', home = '', state = '', ...p }) {
   const { day, past, running } = facts(p);
   const say = [
     '"I move that two owners who are not candidates count the votes with the secretary, and that the numbers be read aloud and written in the minutes."',
@@ -56,6 +59,7 @@ export function meetingPageForNeighbors({ hoaName = '', name = '', home = '', ..
     ...(running ? ['', `I am running for ${running}, and I would be glad to have your vote.`] : []),
     '',
     'If you cannot come: ask the board today whether a signed proxy is accepted and for the form, and give it to a neighbor you trust. A text or an email saying yes may not count.',
+    ...(state === 'New York' ? ['', NY_PROXY] : []),
     '',
     'At the meeting, any owner can stand up and read one of these. Another owner says "second" after a motion:',
     ...say.map((x, i) => `${i + 1}. ${x}`),

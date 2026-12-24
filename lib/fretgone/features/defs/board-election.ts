@@ -16,7 +16,7 @@ const soon = (a: Answers) => Array.isArray(a.problems) && a.problems.includes("a
 const squeezed = (a: Answers) => Array.isArray(a.problems) && a.problems.includes("squeezed") && !a.problems.includes("recall") && !overdue(a) && !soon(a) && !tossed(a) && !standing(a);
 const recall = (a: Answers) => Array.isArray(a.problems) && a.problems.includes("recall") && !overdue(a);
 const late = (a: Answers) => texts(a, "last", "expired", "offered", "said", "rule", "when", "state", "kind", "hoaName", "name", "home");
-const meeting = (a: Answers) => texts(a, "day", "past", "seats", "rule", "running", "hoaName", "name", "home");
+const meeting = (a: Answers) => texts(a, "day", "past", "seats", "rule", "running", "state", "hoaName", "name", "home");
 const TWO_LAWS = ["Florida", "Ohio"];
 
 // 董事会选举：通知、提名、选票和选举记录（2026-12-17，语义近邻约 1,000 个帖子）。没有后台流程：业主从自己的邮箱发。加州引读过原文的 Civil Code §5105、§5115、§5125、§5145。

@@ -11,6 +11,7 @@ import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
 import { onlyRead, readGate, redoNote, unread } from "./cited";
 import { misapplied, onlyHis } from "./applies";
+import { asksState, dropStateAsk, stateKnownFor } from "./state-ask";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { endingDecided } from "@/workers/gmail/board-manager.mjs";
 import { claimFeeSaid } from "@/workers/gmail/claim-fee.mjs";
@@ -45,11 +46,12 @@ import { doorClosed, neighborCameIn, unprovenNotices } from "@/workers/gmail/unp
 import { earlierApproval, finedAmount } from "@/workers/gmail/violation-response.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
-import { leftClosedSession } from "./first-step";
+import { directorTools, leftClosedSession } from "./first-step";
 import { needsAnswer } from "./ask-rule";
 import { needsEveryHome } from "./every-home";
 import { needsTheRule } from "./show-rule";
 import { needsChase } from "./no-answer";
+import { recordsHandoff } from "./obtain";
 import { boardAfterNoQuorum } from "@/workers/gmail/no-quorum.mjs";
 import { planBroken } from "@/workers/gmail/account-dispute.mjs";
 import { hoaGone, reportedToCounty } from "@/workers/gmail/county-complaints.mjs";
@@ -1284,6 +1286,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // 要罢免董事会的人不是在等接管：没提接管就不放接管通知（2026-12-24 线上）。
     const noReceiver = !/receiver|接管/i.test(theirWords(state));
     if (noReceiver) offers.splice(0, offers.length, ...offers.filter((o) => o.id !== "receiver-notice"));
+    // 排在信后面的：董事账乱缺人时的那几样（缺口清单第 26 条）。
+    for (const id of directorTools(theirWords(state))) {
+      const f = listed.find((x) => x.id === id);
+      if (f && !done.has(id) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
+    }
     offer = offers[0]?.id;
     // AI 上一轮说“放进购物车了”的，没写成信就一直留着：每轮重挑时会把它冲掉（2026-12-23 读帖 1e6l498，“全办”那一轮，
     // 开会通知和公共部分维护两样从车里没了，信也没写）。
@@ -1341,11 +1348,16 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     steps.push(`redo:${missing.join("+").slice(0, 120)}`);
     return redoNote(missing);
   };
+  const stateKnown = () => stateKnownFor(theirWords(state), state.drafts.map((d) => d.values?.state));
+  /** 这一句发出去会错：说的是别人那部法，或他写了州还问。 */
+  const wrongSentence = (s: string) => misapplied(s, theirWords(state)) || (asksState(s) && stateKnown());
   /** 发出去之前：没读到的条号和期限摘掉。 */
   const checked = (said: string) => {
-    // 先拿掉说的是别人那部法的句子（applies.ts），再核条号和期限。
-    const reply = onlyHis(said, theirWords(state));
-    if (reply !== said) steps.push("misapplied");
+    // 先拿掉说的是别人那部法的句子（applies.ts）和多问的州（state-ask.ts），再核条号和期限。
+    const asked = stateKnown() ? dropStateAsk(said) : said;
+    if (asked !== said) steps.push("state-ask");
+    const reply = onlyHis(asked, theirWords(state));
+    if (reply !== asked) steps.push("misapplied");
     if (!unread(reply, "").length) return reply;
     const read = material();
     const missing = unread(reply, read);
@@ -1353,6 +1365,23 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     steps.push(`unread:${missing.join("+").slice(0, 120)}`);
     console.warn("unread citation held back", missing.join(", ").slice(0, 200));
     return onlyRead(reply, read);
+  };
+  /** 回话里反问他一样自己拿得到的东西时，把拿它的那一步递出来并放进车（obtain.ts）。返回要接在回话后面的话。 */
+  const handOver = (reply: string, fit: () => void) => {
+    if (outsider || channel === "sms" || !reply) return "";
+    const got = recordsHandoff(reply, { theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")), drafted: state.drafts.map((d) => d.id) });
+    if (!got) return "";
+    const f = listed.find((x) => x.id === got.id);
+    if (!f || gateFor(state, got.id)) return "";
+    steps.push(`handoff:${got.id}`);
+    if (channel === "web") {
+      if (!offers.some((o) => o.id === f.id)) offers.push({ id: f.id, ...cardText(f.id, f.title, f.what) });
+      asked.push(f.id);
+      state.cart = [...(state.cart ?? []).filter((x) => x !== f.id), f.id].slice(-6);
+      offer ??= f.id;
+    }
+    fit();
+    return offers.some((o) => o.id === f.id) ? `${got.line} ${got.inCart}` : got.line;
   };
   // 表填出来了：车照表装（老办法挑功能不跑，聊天 AI 也不往车里加），然后这一轮照常办：读功能、查法条、写信都在。
   // 走老循环而不是引擎：引擎里没法把一次现成的工具调用接进会话。模型、系统提示、给它的备注和引擎那条路一样。
@@ -1379,7 +1408,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const near = (await close).filter((x) => x.d < NEAR).slice(0, 5);
     const nearNote = near.length ? ` Passages close to what they wrote, from our library. ${SAMPLES_HOW}\n${near.map((x) => `[${x.name}, ${x.state}] ${x.text.slice(0, 900)}`).join("\n---\n")}\n` : "";
     shown = `${nearNote}\n${cartNote}`;
-    const gate = onText && channel === "web" && !lite ? readGate(onText, material, (s) => misapplied(s, theirWords(state))) : undefined;
+    const gate = onText && channel === "web" && !lite ? readGate(onText, material, wrongSentence) : undefined;
     const got = await engine({ model: testModel, system: outsider ? OUTSIDER : lite ? SYSTEM_LITE : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: gate?.push,
       unfinished: async (t, again) => (again || outsider || channel === "sms" ? undefined : await (async (t) => { const base = (askedForYes(t) || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: letterDone(steps, state.drafts), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } })(t)) ?? redoFor(t) }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
@@ -1405,6 +1434,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       if (rest) { got.text += `\n\n${rest}`; if (!lite) onText?.(`\n\n${rest}`); }
       const more = outsider ? "" : nuisanceAsk(got.text, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
       if (more) { got.text += `\n\n${more}`; if (channel === "web" && !lite) onText?.(`\n\n${more}`); }
+      const hand = more ? "" : handOver(got.text, fitCart);
+      if (hand) { got.text += `\n\n${hand}`; if (channel === "web" && !lite) onText?.(`\n\n${hand}`); }
       fitCart();
       keepDrafted();
       got.text = trueToDrafts(got.text);
@@ -1413,7 +1444,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     }
     usd += got?.usd ?? 0;
   }
-  const gate = onText && readGate(onText, material, (s) => misapplied(s, theirWords(state)));
+  const gate = onText && readGate(onText, material, wrongSentence);
   const first = state.messages.length;
   let rejected: { said: string; messages: GatewayMessage[] } | undefined;
   let answered = false;
@@ -1486,6 +1517,12 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (channel === "web") onText?.(`\n\n${more}`);
   }
   // 开表时车就是表定的那几样，不再按直接程度重排。
+  const hand = more ? "" : handOver(spoken, filled.length ? () => { if (offers.length > 3) offers.splice(2, offers.length - 3); } : fitCart);
+  if (hand) {
+    spoken += `\n\n${hand}`;
+    state.messages.push({ role: "assistant", content: hand });
+    if (channel === "web") onText?.(`\n\n${hand}`);
+  }
   if (!filled.length) fitCart();
   keepDrafted();
   spoken = trueToDrafts(spoken);

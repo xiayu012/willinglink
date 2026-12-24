@@ -404,6 +404,8 @@ export function recordsRequestLetter({ need = /** @type {string[]} */ ([]), whic
     // 弗吉尼亚和示范非营利法都要业主说明用途；只写用户自己说的理由，不替他编。
     ...(t(purpose) ? ['', `Why I am asking: ${t(purpose)}.`] : []),
     ...(before || got ? ['', [before ? `I have asked before: ${before}.` : '', got].filter(Boolean).join(' ')] : []),
+    // 纽约 N-PCL §621(e-1)（2026-12-24 读自 nysenate.gov，1n5voi1）：房主协会会员还能看账单、账户和合同。
+    ...(state === 'New York' && !condo && (picked.includes('financial') || (!picked.length && !which) || /invoice|contract|bank|ledger|money|spend|budget|dues/i.test(which)) ? ['', 'If our association is incorporated under New York’s Not-for-Profit Corporation Law, §621(e-1) also lets members of a homeowners association review, on request to the board, invoices, ledgers, bank accounts, reconciliations, contracts and any documents related to the spending of dues. Please include these.'] : []),
     '',
     'Please:',
     // 德州要求申请里写明是先看还是直接要副本（§82.1141(d)）。

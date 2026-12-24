@@ -112,3 +112,11 @@ assert.match(recordsRequestLetter({ asked: 'by email on March 3', answer: 'none'
   assert.match(x, /do not claim it is on the statute/);
   assert.match(recordsRequestLetter({ state: 'California', which: 'the 2023 roof contract' }), /- the 2023 roof contract/);
 }
+
+// 纽约房主协会：查账信带上 N-PCL §621(e-1)；公寓和别的州不带。
+{
+  const ny = recordsRequestLetter({ need: ['financial'], state: 'New York', house: true });
+  assert.match(ny, /§621\(e-1\)/);
+  assert.doesNotMatch(recordsRequestLetter({ need: ['financial'], state: 'New York', condo: true }), /621\(e-1\)/);
+  assert.doesNotMatch(recordsRequestLetter({ need: ['financial'], state: 'Ohio' }), /621/);
+}

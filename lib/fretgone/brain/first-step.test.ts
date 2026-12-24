@@ -1,7 +1,9 @@
 import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
+import { dropStateAsk, stateKnownFor } from "./state-ask";
+import { stateNamed } from "./states";
 import { MANIFEST_BY_ID } from "@/lib/fretgone/features/defs";
-import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, petitionMode, lostPressure, needsOtherHome, needsPressureRepair, workWasElsewhere } from "./first-step";
+import { asksForAll, HAZARD_ID, needsHazardReport, needsPresuitOffer, needsWhoHandles, PRESUIT_ID, petitionMode, lostPressure, needsOtherHome, needsPressureRepair, workWasElsewhere, directorTools } from "./first-step";
 
 const yes = [
   "I'm in Florida and our HOA keeps denying my patio cover. I want to sue them.",
@@ -86,7 +88,27 @@ assert.equal(needsOtherHome("My upstairs neighbor needs to have their part of th
 assert.equal(needsOtherHome("The HOA needs access to my unit to clean the vents."), false);
 assert.equal(needsOtherHome("Water is leaking from upstairs and the plumber needs access to the unit above. The HOA is silent."), false);
 assert.equal(needsOtherHome("My upstairs neighbor is loud and the HOA does nothing."), false);
+// 写了州就认出来，不再反问（缺口第 3 条）。
+assert.deepEqual(stateNamed("I'm currently on an NC HOA Condo Board."), ["north carolina"]);
+assert.deepEqual(stateNamed("[MN] [Condo] Need Some Advice"), ["minnesota"]);
+assert.deepEqual(stateNamed("The NE condo building floods."), []);
+assert.equal(stateKnownFor("Our VA townhouse floods."), true);
+assert.equal(stateKnownFor("I own in MD and my partner is in VA.", ["virginia", "maryland"]), false);
+assert.equal(stateKnownFor("We moved here from Florida."), false);
+assert.equal(dropStateAsk("Hold the meeting and report the books. Which state is your HOA in?"), "Hold the meeting and report the books.");
+assert.equal(dropStateAsk("Which state is your HOA in, and is it a condo?"), "Is it a condo?");
+assert.equal(dropStateAsk("Take photos.\n\nWhat state are you in?"), "Take photos.");
+assert.equal(dropStateAsk("Tell me which state you're in and I'll check the law. Send the letter today."), "Send the letter today.");
+assert.equal(dropStateAsk("先拍照。请问房子在哪个州？"), "先拍照。");
+assert.equal(dropStateAsk("Which state is your HOA in?"), "Which state is your HOA in?");
+assert.equal(dropStateAsk("What state is the roof in?"), "What state is the roof in?");
+assert.equal(dropStateAsk("Write to the state office. Which state agency has your records?"), "Write to the state office. Which state agency has your records?");
+
 console.log("first step ok");
 // 年会选举在即、自己这边有人参选，是去赢选举，不是罢免（si745k）
 assert.equal(petitionMode("We want to vote out the whole board at the annual meeting on March 3. We have five candidates and are collecting proxies"), "election");
 assert.equal(petitionMode("We want to recall the board. We signed a petition and collected proxies before the annual meeting"), "remove");
+// 董事账乱缺人放现成那几样（缺口清单第 26 条，uz6do5 原话）
+assert.deepEqual(directorTools("I'm currently on an NC HOA Condo Board. The president resigned. We are finding money taken from wrong accounts, only 3 of us left now."), ["bank-access", "board-manager", "board-seats"]);
+assert.deepEqual(directorTools("The HOA president spent money without board approval and I am just an owner."), []);
+assert.deepEqual(directorTools("I am on the board of my condo and a neighbor parks in my spot."), []);
