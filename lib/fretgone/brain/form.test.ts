@@ -34,13 +34,13 @@ async function main() {
   assert.equal(sent[0].toolChoice, "form");
   assert.equal(sent[0].messages.length, 1);
   assert.equal(sent[0].messages[0].content, "My HOA billed me and will not show the ledger.");
-  // 第二次：照常办。填的表原样当工具结果接回去，读功能、写信的工具都在，不能自己往车里加。
+  // 第二次：照常办。会话里和工具里都没有填表工具，读功能、写信的工具都在，不能自己往车里加。
   assert.equal(sent.length, 2);
-  assert.equal(sent[1].messages.at(-1)?.role, "tool");
-  assert.equal(sent[1].messages.at(-1)?.content, args);
+  assert.equal(sent[1].messages.some((m) => m.role === "tool" || m.tool_calls?.length), false);
   const names = (sent[1].tools as { function: { name: string } }[]).map((t) => t.function.name);
   assert.ok(names.includes("read_feature") && names.includes("draft_letter") && names.includes("read_law"));
   assert.equal(names.includes("offer_feature"), false);
+  assert.equal(names.includes("form"), false);
   assert.deepEqual(reply?.offers?.map((o) => o.id), ["records"]);
   assert.equal(reply?.text, "Ask for the ledger in writing.");
   console.log("form ok");
