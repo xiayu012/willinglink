@@ -3,7 +3,7 @@ import postgres from "postgres";
 import { pathSteps } from "@/workers/gmail/path-run.mjs";
 import { fillCard } from "@/lib/fretgone/card/fill";
 import { ownLetter } from "./own-letter";
-import { DUE_NOTICE } from "./due-step";
+import { personTurns } from "./own-words";
 import { recordPaid } from "./spend";
 
 type Turn = { channel: string; said: boolean; due?: { case: string }; text: string; steps: string[]; tools?: string[] };
@@ -28,8 +28,8 @@ export function turnSteps({ channel, said, due, text, steps, tools = [] }: Turn)
 
 /** 他本人说过的最近几句：系统通知不算，邮件里我们垫在前面的背景去掉。 */
 export function theirLines(messages: { role: string; content?: unknown }[]): string[] {
-  return messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "").split("\nWhat they just wrote:\n").at(-1)!)
-    .filter((t) => t.trim() && !t.startsWith("[Notice from our system") && !t.startsWith(DUE_NOTICE)).slice(-6);
+  return personTurns(messages).map((m) => String(m.content ?? "").split("\nWhat they just wrote:\n").at(-1)!)
+    .filter((t) => t.trim()).slice(-6);
 }
 
 /** 这段对话第一次出现信时补填一次处境：现成的卡（lib/fretgone/card/fill.ts），一行只填一次，填不出来也不再试。回花了多少美元。 */

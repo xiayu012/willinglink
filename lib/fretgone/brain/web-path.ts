@@ -2,7 +2,8 @@
 // 回退：环境变量 FRETGONE_BARE=0 整个网页回原来的路；团队带 old 只让这一个请求走原来的路。邮件、短信不变。
 import type { BrainState } from "./brain";
 import { gateLetters } from "./letter-gate";
-import { holdsLetter, SELF_LINE } from "./selfstep";
+import { personSaid } from "./own-words";
+import { holdsLetter } from "./selfstep";
 
 type Flags = { test?: unknown; old?: unknown; bare?: unknown; lite?: unknown; form?: unknown; slim?: unknown };
 
@@ -33,7 +34,7 @@ export function maySelfstep(before: BrainState | undefined, words: string, spent
 }
 
 /** 把关时认的证据：他自己打的话和传的文件。代码替他说的那句、系统通知都不算。 */
-export const hisWords = (state: BrainState) => state.messages.filter((m) => m.role === "user" && m.content !== SELF_LINE && !String(m.content ?? "").startsWith("[Notice")).map((m) => String(m.content ?? "")).join("\n");
+export const hisWords = (state: BrainState) => personSaid(state.messages);
 
 /** 回话和会话里这一轮的回话一起过信出口把关：下一轮和记录里不带着编出来的事走。from 是这一轮开始前会话里的条数。 */
 export function gateReply<R extends { text: string; state: BrainState; steps: string[] }>(reply: R, from: number): { reply: R; blanks: number } {
