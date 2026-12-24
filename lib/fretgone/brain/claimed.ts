@@ -5,7 +5,8 @@ export type Card = { id: string; title: string; zh?: { title: string } };
 export type Written = { id: string; body?: string; missing: string[] };
 
 const DONE = /\bI(?:'ve|’ve| have)?\s+(?:also\s+|now\s+|already\s+|just\s+)?(?:put|added|placed|written|wrote|drafted|prepared|filed|submitted|requested|started)\b[^.!?\n]*\b(?:letters?|requests?|demand|notice|dispute|reply|complaint|memo|inquiry|cart)\b/i;
-const READY = /\b(?:your|the)\s+(?:letter|request|draft|reply|notice)\s+(?:is|has been)\s+(?:now\s+)?(?:ready|written|drafted|on your screen)\b/i;
+// “The note to every home is ready on your screen”（2026-12-24 线上抽问）：中间隔着几个词、说的是 note 也算。
+const READY = /\b(?:your|the)\s+(?:[\w-]+\s+){0,2}?(?:letter|request|draft|reply|notice|note)(?:\s+to\s+(?:every|all|each|the)\s+[\w-]+)?\s+(?:is|has been)\s+(?:now\s+)?(?:ready|written|drafted|on your screen)\b/i;
 // “the street-parking letter is in your cart”（线上 g70lg0）：没用“我”，一样是在说信有了。
 const THERE = /\bletters?\s+(?:(?:is|are)\s+(?:now\s+|already\s+)?)?in (?:your|the) cart\b/i;
 // 聊天里从来不会把东西发出去（发送要他自己点），有没有草稿都不能这么说。
