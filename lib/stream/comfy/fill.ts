@@ -57,6 +57,7 @@ export type Recipe = {
  * 一小段工作流。"@image" 是裁下来的那块，"@find"、"@draw" 是找什么、画成什么（可以夹在一句话里），
  * "@others" 是只要一个时的反向词，
  * "@left"、"@top"、"@width"、"@height" 是框在那块图里的位置和大小（整个框重画时用），
+ * "@grow" 是找到的形状往外放多少，
  * 连到 ["@名字", 0] 是这一小段自己的节点，连到别的编号是大工作流里的节点。改好的图从 "@out" 的 0 号口出来。
  */
 export type PartFlow = Record<string, Node>;
@@ -102,15 +103,129 @@ function slashes(value: unknown): unknown {
  * 整个框重画时，那样东西本身的词说重一点，最后两个是背景、不加重。
  * 2026-12-24 试画：不加重，画出来只有背景，人没了；整栋房子也只冒一点火。
  */
-export const strong = (draw: string) => {
-  const tags = draw
+export const strong = (
+  draw: string,
+  skip: (tag: string) => boolean = () => false
+) => {
+  const tags = tagsOf(draw);
+  const cut = Math.max(1, tags.length - 2);
+  // 第一个词就是要画的那样东西，永远留着
+  const keep = (t: string, i: number) => i === 0 || !skip(t);
+  const main = tags.slice(0, cut).filter(keep);
+  const back = tags.slice(cut).filter((t) => !skip(t));
+  return [`(${main.join(", ")}:1.3)`, ...back].join(", ");
+};
+
+const tagsOf = (words: string) =>
+  words
     .replace(/[()]/g, "")
     .split(",")
     .map((t) => t.trim())
     .filter(Boolean);
-  const main = tags.slice(0, Math.max(1, tags.length - 2));
-  return [`(${main.join(", ")}:1.3)`, ...tags.slice(main.length)].join(", ");
+
+/** 一个词说的是什么东西：英文里最后一个字（“burning cabin” 是 cabin） */
+const thing = (tag: string) => tag.toLowerCase().split(/\s+/).at(-1) ?? "";
+
+/** 人有好几种说法（1girl、1person、man），当成一样东西 */
+const PERSON = /^(\d*(girl|boy|person|man|woman|other)s?|people|figure)$/;
+const kind = (tag: string) => {
+  const word = thing(tag);
+  return PERSON.test(word) ? "person" : word;
 };
+
+/**
+ * 挪动以前加进来的东西（“让猫跳起来”）：每次都从原图重画，所以直接不画它原来那一下，
+ * 只画新的样子，就不会留下旧的那只（2026-12-24 试画：跳起来的和坐着的各有一只）。
+ * 后来在它身上改过的（红大衣）并进新的词里。再加一只猫不算：新的框没盖住原来那只。
+ */
+export function settle(spots: Spot[]): Spot[] {
+  let done: Spot[] = [];
+  for (const spot of spots) {
+    if (spot.how !== "add") {
+      done.push(spot);
+      continue;
+    }
+    const names = new Set([spot.find, tagsOf(spot.draw)[0] ?? ""].map(kind));
+    const covers = (box: Spot["box"], by: Spot["box"]) => {
+      const x = (box[0] + box[2]) / 2;
+      const y = (box[1] + box[3]) / 2;
+      return x >= by[0] && x <= by[2] && y >= by[1] && y <= by[3];
+    };
+    const old = done.find(
+      (s) =>
+        s.how === "add" &&
+        names.has(kind(tagsOf(s.draw)[0] ?? "")) &&
+        covers(s.box, spot.box)
+    );
+    if (!old) {
+      done.push(spot);
+      continue;
+    }
+    const from = done.indexOf(old);
+    const worn = done.filter(
+      (s, i) =>
+        i > from &&
+        (s.how === "change" || s.how === "replace") &&
+        covers(s.box, old.box)
+    );
+    done = done.filter((s) => s !== old && !worn.includes(s));
+    const [first, ...rest] = tagsOf(spot.draw);
+    done.push({
+      ...spot,
+      draw: [first, ...worn.map((s) => s.draw), ...rest].join(", "),
+    });
+  }
+  return done;
+}
+
+/** 加新东西的框压到以前改过的一点边：往回缩一点让开。压得多就是有意的（给他戴帽子），不管 */
+const YIELD = 0.6;
+export function aside(given: Spot["box"], taken: Spot["box"][]): Spot["box"] {
+  let box = given;
+  for (const old of taken) {
+    const [l, t, r, b] = box;
+    if (!(l < old[2] && old[0] < r && t < old[3] && old[1] < b)) {
+      continue;
+    }
+    const options: Spot["box"][] = [
+      [old[2], t, r, b],
+      [l, t, old[0], b],
+      [l, old[3], r, b],
+      [l, t, r, old[1]],
+    ];
+    const size = (x: Spot["box"]) =>
+      Math.max(0, x[2] - x[0]) * Math.max(0, x[3] - x[1]);
+    const best = options.sort((x, y) => size(y) - size(x))[0];
+    if (size(best) >= size(box) * YIELD) {
+      box = best;
+    }
+  }
+  return box;
+}
+
+/**
+ * 加新东西时，词里提到的、以前改过的别的东西不要再说：
+ * “河边站个人看着着火的小屋”，说了小屋就会在人旁边再长出一栋（2026-12-24 试画）。
+ */
+export function already(spot: Spot, before: Spot[]) {
+  const old = new Set(
+    before.flatMap((s) => [s.find, ...tagsOf(s.draw).slice(0, -2)]).map(thing)
+  );
+  // 挪动以前加的那样东西，它自己的词要留着
+  old.delete(thing(spot.find));
+  // 只描述样子和姿势的词，两样东西都会用到
+  for (const plain of [
+    "solo",
+    "body",
+    "focus",
+    "midair",
+    "standing",
+    "sitting",
+  ]) {
+    old.delete(plain);
+  }
+  return (tag: string) => old.has(thing(tag));
+}
 
 /** 说了只要一个（solo）：反向词里写上“好几个”。不写，一只猫会画成两只，一个人会画成三个（2026-12-24 试画） */
 const OTHERS =
@@ -155,6 +270,14 @@ export function roomy(
   return box;
 }
 
+/**
+ * 换掉一样东西时，找到的形状往外放多少。原来一律放 36，路中间那个小小的人只换大衣，
+ * 连头和手也一起盖掉重画了（2026-12-24 试画），所以小东西少放一点。
+ */
+const GROW = 36;
+export const grow = (width: number, height: number) =>
+  Math.max(4, Math.min(GROW, Math.round(Math.min(width, height) * 0.12)));
+
 /** 给的框不会刚刚好，四边各多留这么多 */
 const SPOT_MARGIN = 0.06;
 
@@ -165,8 +288,9 @@ const SPOT_MARGIN = 0.06;
 function redraw(
   flow: ApiWorkflow,
   plan: NonNullable<Recipe["spot"]>,
-  spots: Spot[]
+  told: Spot[]
 ) {
+  const spots = settle(told);
   const into = flow[plan.into[0]];
   if (!(flow[plan.from[0]] && into)) {
     throw new Error("workflow has no place to redraw a part");
@@ -181,9 +305,10 @@ function redraw(
     const id = (what: string) => `spot${i}-${what}`;
     // 整个框重画：交整张图，画的时候看得见四周，光线和大小才接得上。别的改法只交裁下来的那块。
     const whole = spot.how === "area" || spot.how === "add";
+    const taken = spots.slice(0, i).map((s) => s.box);
     const area = roomy(
-      spot.box,
-      spots.slice(0, i).map((s) => s.box)
+      spot.how === "add" ? aside(spot.box, taken) : spot.box,
+      taken
     );
     const left = at(area[0], width);
     const top = at(area[1], height);
@@ -192,6 +317,10 @@ function redraw(
       "@top": top,
       "@width": Math.max(64, at(area[2], width) - left),
       "@height": Math.max(64, at(area[3], height) - top),
+      "@grow": grow(
+        (spot.box[2] - spot.box[0]) * width,
+        (spot.box[3] - spot.box[1]) * height
+      ),
     };
     const part = plan.parts[spot.how];
     if (!part) {
@@ -212,6 +341,12 @@ function redraw(
     }
     // 逗号、冒号在找东西的节点里另有意思
     const find = spot.find.replace(/[,:\n]+/g, " ").trim();
+    const skip =
+      spot.how === "add" ? already(spot, spots.slice(0, i)) : undefined;
+    // 原地变样的东西先说它是什么：只说火，小屋会整个没了，剩一堆篝火（2026-12-24 试画）
+    const said = whole
+      ? `${spot.how === "area" && find ? `(${find.replace(/[()]/g, "")}:1.4), ` : ""}${strong(spot.draw, skip)}`
+      : spot.draw;
     const filled = (value: unknown): unknown => {
       if (value === "@image") {
         return whole ? before : [id("crop"), 0];
@@ -228,7 +363,7 @@ function redraw(
         ? value
             .replace("@find", () => find)
             .replace("@others", () => (whole ? others(spot.draw) : ""))
-            .replace("@draw", () => (whole ? strong(spot.draw) : spot.draw))
+            .replace("@draw", () => said)
         : value;
     };
     for (const [name, node] of Object.entries(part)) {
