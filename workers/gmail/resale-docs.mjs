@@ -58,7 +58,7 @@ export const COVER_PROBLEMS = {
   both: 'Both: it lapsed for a time, and now pays only actual cash value',
 };
 
-export function blockedLoanLetter({ refused = 'reserves', state = '', cover = '', property = '', closingDate = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function blockedLoanLetter({ refused = 'reserves', state = '', cover = '', property = '', closingDate = '', buyerName = '', hoaName = '', name = '', home = '', today = fineToday() }) {
   const [, why, need] = REFUSALS[/** @type {keyof typeof REFUSALS} */ (refused)] ?? REFUSALS.reserves;
   const due = addDays(today, 7);
   // 总保险不够（2026-12-23，1hq3vh6）：光要一份报价走不到底，缺的是经纪写明差什么、哪天能换；断过保的话每一户都该知道。
@@ -66,7 +66,7 @@ export function blockedLoanLetter({ refused = 'reserves', state = '', cover = ''
   const gap = { gone: cover === 'lapsed' || cover === 'both', reduced: cover === 'cashvalue' || cover === 'both' };
   const asks = [
     `${need[0].toUpperCase()}${need.slice(1)}.`,
-    ...(short ? [...coverAsks({ ...gap, agenda: false }), 'Your permission for the insurance agent to answer the lenders of sellers and buyers here directly.'] : []),
+    ...(short ? [...coverAsks({ ...gap, agenda: false }), 'Your permission for the insurance agent to answer lenders for homes here directly.'] : []),
     'The date of the board meeting where this will be taken up. Please put it on the agenda.',
     ...(refused === 'list' || refused === 'repairs' ? ['Who at the association is working with the lender on this, and what will be done by what date.'] : []),
   ];
@@ -74,8 +74,10 @@ export function blockedLoanLetter({ refused = 'reserves', state = '', cover = ''
   return [
     hoaName ? `To the Board of Directors, the manager and the owners of ${hoaName}` : 'To the Board of Directors, the manager and the owners',
     '',
-    `The loan for the sale of my home${property ? ` at ${t(property)}` : ''} has been refused because ${why}.${closingDate ? ` Closing is scheduled for ${t(closingDate)}.` : ''}`,
-    'This is not only my sale. A lender looking at any other home here will look at the same association, so it affects anyone who wants to sell or refinance.',
+    // 卖房和再贷款走同一封信（2026-12-24 读帖 1j4a6df：再贷款的业主照发，信里说他在卖房，是假话）。
+    // 只有填了买家名字才能确定是卖房；其余一律写“这套房的贷款”，两种人说的都是实话。
+    `${t(buyerName) ? `The loan for the sale of my home${property ? ` at ${t(property)}` : ''} to ${t(buyerName)} has been refused` : `A lender has refused a loan on my home${property ? ` at ${t(property)}` : ''}`} because ${why}.${closingDate ? ` Closing is scheduled for ${t(closingDate)}.` : ''}`,
+    'This is not only about my home. A lender looking at any other home here will look at the same association, so it affects anyone who wants to sell or refinance.',
     '',
     `To the board and manager, please send by ${due}:`,
     ...asks.map((x, i) => `${i + 1}. ${x}`),
