@@ -1024,6 +1024,14 @@ assert.equal(withScope("NH", [{ url: "u", text: "RSA 356-B:40-a management" }]).
   const d = made?.drafts.find((x) => x.id === "good-standing");
   assert.match(d?.body ?? "", /^To every owner[\s\S]*administratively dissolved 20 years ago[\s\S]*One investor owns 13 homes, so/);
 }
+// 加州协会被税务局停权，模型在记录那一栏没写是哪一家（1q6rl8a）：代码补上，信不引州务卿那条
+{
+  const said = "California condo. I found our HOA has been suspended by the FTB since April 2024.";
+  const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "good-standing", facts: { state: "California", side: "owner", status: "suspended since April 2024" } })] }, { content: "The letter is on your screen." }) });
+  const d = made?.drafts.find((x) => x.id === "good-standing");
+  assert.match(d?.body ?? "", /§23305[\s\S]*certificate of revivor/);
+  assert.doesNotMatch(d?.body ?? "", /5008\.6/);
+}
 // 章程允许签字的书面文件通过（2026-12-23，10s72ec）：它挑了业主联署，代码改成每户一张同意书
 {
   const said = "Florida HOA. Our committee rewrote parts of the CC&Rs. They may be amended by a vote of 67% OR by a written instrument signed by 67%.";

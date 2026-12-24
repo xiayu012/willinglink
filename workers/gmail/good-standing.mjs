@@ -23,7 +23,8 @@ export const STANDING = {
   Alaska: { cite: 'AS §10.20.325', url: 'https://www.commerce.alaska.gov/web/cbpl/Corporations/ReinstateDissolvedEntity', kind: 'new', law: 'Under AS §10.20.325, Alaska can dissolve a nonprofit corporation that does not file its biennial report. The state\'s Division of Corporations says a dissolved nonprofit corporation cannot be reinstated and has to file new articles of incorporation.' },
   Arizona: back('A.R.S. §10-11422', hopb('arizona-nonprofit-corporation-act-title-10-chapters-24-40'), { years: 6 }),
   Arkansas: back('Ark. Code §4-33-1422', hopb('arkansas-nonprofit-corporation-act-of-1993-title-4-chapter-33'), { years: 2 }),
-  California: own('Corp. Code §5008.6', hopb('california-nonprofit-mutual-benefit-corporation-law'), 'a nonprofit corporation that does not file its statement of information can have its corporate powers suspended. It can still file the missing statement, and may then be relieved from the suspension unless the Franchise Tax Board holds it for taxes.', { kind: 'suspended' }),
+  /* 加州停权分两条线，处理办法不同（2026-12-24 读帖 1q6rl8a：被税务局停权，信引的却是州务卿那条）。没说是哪一家时两条都写明。 */
+  California: { cite: 'Corp. Code §5008.6', url: hopb('california-nonprofit-mutual-benefit-corporation-law'), kind: 'suspended', law: 'California suspends a corporation on two separate tracks, and the state\'s record says which. The Secretary of State can suspend it for a missing statement of information (Corp. Code §5008.6). The Franchise Tax Board can suspend it over unpaid taxes (Rev. & Tax. Code §23301) or missing returns (§23301.5), and lifting that takes a certificate of revivor from that board (§23305).' },
   Colorado: own('C.R.S. §7-90-1005', hopb('colorado-revised-nonprofit-corporation-act-title-7-articles-121-137'), 'once an entity is reinstated, its existence is treated as having continued without interruption. People who relied on the dissolution before they had notice of the reinstatement keep their rights.'),
   Connecticut: back('Conn. Gen. Stat. §33-1183', 'https://www.cga.ct.gov/current/pub/chap_602.htm'),
   Delaware: valid('8 Del. C. §312(e)', 'https://delcode.delaware.gov/title8/c001/sc12/'),
@@ -78,7 +79,24 @@ export const STANDING = {
 };
 export const STANDING_STATES = Object.keys(STANDING);
 /** @returns {Standing | null} */
-export const standingRule = (/** @type {unknown} */ state) => STANDING[String(state ?? '')] ?? null;
+const FTB_SAID = /\bFTB\b|franchise\s+tax/i;
+const SOS_SAID = /secretary\s+of\s+state|statement\s+of\s+information/i;
+export const ftbSaid = (/** @type {unknown} */ x) => FTB_SAID.test(String(x ?? ''));
+/* 条文原句（california.public.law，2026-12-24 读）：§23305 "may be relieved therefrom upon making application therefor in writing to the Franchise Tax Board"、
+ * "upon the filing of all tax returns required under this part, and the payment of the tax, ... penalties, interest"、"certificate of revivor"；
+ * §23304.1(a) 停权期间订的合同 "voidable at the request of any party to the contract other than the taxpayer", subject to §23304.5（23304.5 没读，只照写“受其限制”）。 */
+const CA_FTB = { cite: 'Rev. & Tax. Code §23305', url: 'https://california.public.law/codes/revenue_and_taxation_code_section_23305', kind: /** @type {const} */ ('suspended'), ftb: true, law: 'Under Rev. & Tax. Code §23305, a corporation suspended by the Franchise Tax Board can apply to it in writing to be relieved. All required tax returns must be filed and the taxes, penalties and interest due must be paid, and the board then issues a certificate of revivor.' };
+const CA_VOIDABLE = 'Until then, under §23304.1(a), a contract it makes while suspended can be voided at the request of the other party, subject to §23304.5.';
+const CA_SOS = { cite: 'Corp. Code §5008.6', url: hopb('california-nonprofit-mutual-benefit-corporation-law'), kind: /** @type {const} */ ('suspended'), law: 'Under Corp. Code §5008.6, a nonprofit corporation that does not file its statement of information can have its corporate powers suspended. It can still file the missing statement, and may then be relieved from the suspension unless the Franchise Tax Board holds it for taxes.' };
+/** 第二个参数是“州里记录怎么写的”：只有加州用得上。 @returns {Standing & { ftb?: boolean } | null} */
+export const standingRule = (/** @type {unknown} */ state, /** @type {unknown} */ status = '') => {
+  if (state === 'California') {
+    const [ftb, sos] = [ftbSaid(status), SOS_SAID.test(String(status ?? ''))];
+    if (ftb && !sos) return CA_FTB;
+    if (sos && !ftb) return CA_SOS;
+  }
+  return STANDING[String(state ?? '')] ?? null;
+};
 
 export const STANDING_SIDES = { owner: 'I am an owner: ask the board to fix it', board: 'I am on the board: get the directors to approve the fix' };
 
@@ -99,17 +117,17 @@ const record = (/** @type {StandingFacts} */ p) => {
 const sign = (/** @type {StandingFacts} */ p) => { const s = [line(p.name), line(p.role), line(p.home)].filter(Boolean); return s.length ? ['', ...s] : []; };
 
 function ownerLetter(/** @type {StandingFacts} */ p) {
-  const r = standingRule(p.state);
+  const r = standingRule(p.state, p.status);
   const due = human(addDays(p.today || fineToday(), 14));
   const fresh = r?.kind === 'new';
   return [
     `To the Board of Directors${line(p.hoaName) ? `, ${line(p.hoaName)}` : ''}`, '',
     `${record(p)} Any owner, bank, insurer or buyer can see this.`, '',
-    ...(lawLines(r) ? [`${fresh ? 'This needs to be fixed.' : 'This can be fixed.'} ${lawLines(r)}`, ''] : ['This can be fixed with the state office that keeps the record.', '']),
+    ...(lawLines(r) ? [`${fresh ? 'This needs to be fixed.' : 'This can be fixed.'} ${lawLines(r)}${r?.ftb ? ` ${CA_VOIDABLE}` : ''}`, ''] : ['This can be fixed with the state office that keeps the record.', '']),
     `Please do three things by ${due}:`,
-    fresh ? '1. File the new articles of incorporation, and tell owners how the association\'s accounts and contracts will move to the new corporation.' : '1. File what is missing, pay the fees and confirm the registered agent, so that the association is back in good standing.',
-    '2. Send all owners the state\'s confirmation.',
-    '3. Tell owners when the record lapsed, and who will file the report every year from now on.', '',
+    fresh ? '1. File the new articles of incorporation, and tell owners how the association\'s accounts and contracts will move to the new corporation.' : r?.ftb ? '1. File the missing tax returns, pay what is due to the Franchise Tax Board and apply for a certificate of revivor, so that the association is back in good standing.' : '1. File what is missing, pay the fees and confirm the registered agent, so that the association is back in good standing.',
+    r?.ftb ? '2. Send all owners the certificate of revivor.' : '2. Send all owners the state\'s confirmation.',
+    r?.ftb ? '3. Tell owners when the suspension began, and who will file the tax returns every year from now on.' : '3. Tell owners when the record lapsed, and who will file the report every year from now on.', '',
     'I am not saying that past dues or decisions are void. But while the record stays this way, a contract, an insurance claim or a court filing in the association\'s name can be questioned, and all owners would carry that cost.', '',
     `If I have no date from you by ${due}, I will send the state's record to the other owners and ask that this be put on the agenda of the next owners' meeting.`, '',
     'Please reply to this email.', ...sign(p),
@@ -117,19 +135,20 @@ function ownerLetter(/** @type {StandingFacts} */ p) {
 }
 
 function boardLetter(/** @type {StandingFacts} */ p) {
-  const r = standingRule(p.state);
+  const r = standingRule(p.state, p.status);
   const due = human(addDays(p.today || fineToday(), 7));
   const filer = line(p.filer) || 'The president, or another person the board names,';
   const again = line(p.filer) || 'The same person';
   return [
     'To the directors', '',
     `${record(p)} We should fix this now.`, '',
-    ...(lawLines(r) ? [lawLines(r), ''] : []),
+    ...(lawLines(r) ? [`${lawLines(r)}${r?.ftb ? ` ${CA_VOIDABLE}` : ''}`, ''] : []),
     r?.kind === 'new' ? 'Before we file, one short question for a lawyer: how do our accounts, contracts and property move to the new corporation?'
       : r?.kind === 'gap' ? 'We should also ask a lawyer about what we signed in between.'
+        : r?.ftb ? 'This takes the missing tax returns, the money due to the Franchise Tax Board and an application for a certificate of revivor. It needs one person with the board\'s approval.'
         : 'This is mostly paperwork: the missing reports, the fees and a current registered agent. It needs one person with the board\'s approval.', '',
     'I ask the board to adopt this decision:', '',
-    `1. ${filer} is authorized to ${r?.kind === 'new' ? 'file new articles of incorporation' : 'sign and file every missing report and the request to put the association back in good standing'}, and to pay the state's fees and penalties from the association's account.`,
+    `1. ${filer} is authorized to ${r?.kind === 'new' ? 'file new articles of incorporation' : r?.ftb ? 'file every missing tax return and apply to the Franchise Tax Board for a certificate of revivor' : 'sign and file every missing report and the request to put the association back in good standing'}, and to pay the state's fees and penalties from the association's account.`,
     `2. ${line(p.agent) ? `${line(p.agent)} is the association's registered agent` : 'The same person confirms or names the registered agent'}.`,
     '3. The state\'s confirmation goes to every director, and all owners get a short notice.',
     `4. ${again} files the report every year from now on, and the filing date goes in the minutes.`, '',
@@ -141,7 +160,7 @@ function boardLetter(/** @type {StandingFacts} */ p) {
 /** 答复提出这事的业主。只说已经提给董事会，不说已经办好。 */
 export function standingReply(/** @type {StandingFacts} */ p) {
   if (p.side !== 'board' || !p.told) return null;
-  const r = standingRule(p.state);
+  const r = standingRule(p.state, p.status);
   return {
     title: 'Tell the owner who raised it',
     recipient: 'The owner\'s email',
@@ -164,12 +183,12 @@ export const standingSubject = (/** @type {unknown} */ side) => (side === 'board
 
 /** 页面上和网站 AI 读到的那几句。 */
 export function standingNote(/** @type {StandingFacts} */ p) {
-  const r = standingRule(p.state);
+  const r = standingRule(p.state, p.status);
   if (!r) return null;
   if (!r.law) return `We found no nonprofit reinstatement law for ${p.state}, so the letter cites none. Ask the office that keeps the business record what it needs.`;
   return [
     lawLines(r),
-    r.kind === 'suspended' ? 'If the state tax agency also suspended it, that has to be cleared separately.' : '',
+    r.ftb ? CA_VOIDABLE : r.kind === 'suspended' && p.state !== 'California' ? 'If the state tax agency also suspended it, that has to be cleared separately.' : '',
     r.kind === 'gap' || r.kind === 'new' ? 'Ask a lawyer about contracts signed in between.' : 'A lapsed record alone does not mean past dues are void.',
     r.years && !r.late && r.kind !== 'gap' ? 'If more time has passed, call the state office first and ask what is still possible.' : '',
   ].filter(Boolean).join(' ');

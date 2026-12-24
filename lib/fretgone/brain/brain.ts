@@ -21,6 +21,7 @@ import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
 import { feeOnMyAccount, payTerms } from "@/workers/gmail/pay-terms.mjs";
 import { asksToResign, leavesAtTermEnd, wantsPeople } from "@/workers/gmail/board-seats.mjs";
 import { boardNeverAnswers } from "@/workers/gmail/owner-inquiry.mjs";
+import { ftbSaid } from "@/workers/gmail/good-standing.mjs";
 import { restartingHoa } from "@/workers/gmail/hoa-restart.mjs";
 import { paidCollector } from "@/workers/gmail/account-cleared.mjs";
 import { petAllowedWhenBought } from "@/workers/gmail/pet-bought.mjs";
@@ -747,6 +748,8 @@ export function draftLetter(state: BrainState, id: string, given: Record<string,
   if (id === "board-conduct" && !got.police && !old?.values.police && policeSaid(said)) got.police = policeSaid(said);
   // 是他们自己在把多年没人管的协会办起来：没有董事可写，写给每一户（2026-12-23，tilk0u）。
   if (id === "good-standing" && restartingHoa(said)) got.side = "restart";
+  // 说了是税务局停的权，记录那一栏里却没带上：加州两条线处理办法不同，补上（2026-12-24，1q6rl8a）。
+  if (id === "good-standing" && ftbSaid(said) && !ftbSaid(got.status ?? old?.values.status)) got.status = [String(got.status ?? old?.values.status ?? "").trim(), "suspended by the Franchise Tax Board"].filter(Boolean).join(", ");
   if (id === "written-answer" && got.silent === undefined && old?.values.silent === undefined && boardNeverAnswers(said)) got.silent = true;
   // 没说过自己收到通知，信里就不能写“我收到一份通知”。
   if (id === "equal-enforcement" && !citedMyself(said)) { got.uncited = true; if (/\b(?:cited|notice|fined)\b/i.test(String(got.cited ?? ""))) got.cited = "how residents use the property"; }
