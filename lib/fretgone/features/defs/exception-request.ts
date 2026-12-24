@@ -1,4 +1,4 @@
-import { EXCEPTION_KINDS, exceptionJointItems, exceptionRequestLetter } from "@/workers/gmail/exception-request.mjs";
+import { EXCEPTION_KINDS, exceptionAboutMoney, exceptionJointItems, exceptionRequestLetter } from "@/workers/gmail/exception-request.mjs";
 import { STATE } from "../common";
 import { checks, choicesOf, SIGN, texts, type FeatureManifest } from "../types";
 
@@ -6,15 +6,15 @@ import { checks, choicesOf, SIGN, texts, type FeatureManifest } from "../types";
 export const exceptionRequest: FeatureManifest = {
   id: "exception-request",
   title: "Ask the board for an exception",
-  what: "The rule is clear but your situation is different: ask the board in writing for an exception (a variance), more time to comply, a payment plan, or to confirm an approval you were given earlier, with what you offer in return, and to hold fines while it decides.",
+  what: "The rule is clear but your situation is different, or you cannot pay an assessment or dues right now: ask the board in writing for an exception (a variance), more time, a payment plan with the late fee waived once, or to confirm an approval you were given earlier, with what you offer in return, and to hold fines while it decides.",
   example: "Our HOA bans vehicles over 20 feet overnight, but I drive a 22 foot work truck for my job and have nowhere else to park it. I'd like an exception to park it in my own driveway until June 2027, and I will keep it clean and off the street. I'm Marcus Hill, 48 Cedar Court, Cedar Ridge HOA.",
-  pickNote: "Never when they already hold an approval and the board now disputes or has no record of it (use change-request). Anything needed because of a disability (even a bin or a parking space), or a demand for medical records about it: use change-request with disability ticked, which carries the fair housing law. When the person accepts that the rule or the amount exists and wants the board to make an exception, give more time, allow payments over time, or honor an earlier informal approval; also when their documents contain a hardship or variance clause, even if they already applied and got no decision. Not when they say the rule or charge is wrong, and not for a change to the home that needs approval (use the approval tool).",
+  pickNote: "Never when they already hold an approval and the board now disputes or has no record of it (use change-request). Anything needed because of a disability (even a bin or a parking space), or a demand for medical records about it: use change-request with disability ticked, which carries the fair housing law. When the person accepts that the rule or the amount exists and wants the board to make an exception, give more time, allow payments over time, or honor an earlier informal approval; also when their documents contain a hardship or variance clause, even if they already applied and got no decision. Also when they cannot pay a special assessment or dues right now and need more time, payments over time or a late fee waived, even if they also have questions about the amount. Otherwise not when they say the rule or charge is wrong, and not for a change to the home that needs approval (use the approval tool).",
   audience: "owner",
   card: { group: "approvals", button: "Ask for an exception", text: "The rule is clear, but your situation is different? Ask the board for an exception, more time, or a payment plan, in writing, and for its decision by a date." },
   steps: [
     { title: "Say what you ask for and why", text: "One request, the reason, and how long you need it. Boards say yes more easily to a request with an end date." },
     { title: "Offer something in return", text: "Say what you will do so that the exception bothers nobody. The letter asks the board to decide and to answer in writing. If your documents have a hardship or variance clause with a time limit, the letter quotes it and holds the board to its own time. Attach what proves your reason, such as a transfer letter from work." },
-    { title: "If the board says no", text: "The letter asks for the reason and whether a different arrangement would work. It does not dispute the rule. A Texas payment plan request cites the Texas payment plan law." },
+    { title: "If the board says no", text: "The letter asks for the reason and whether a different arrangement would work. It does not dispute the rule. If it is money you cannot pay yet, the letter also asks for the late fee to be waived once, asks what happens if you pay late, and asks for the written payment and late fee policy. A Texas payment plan request cites the Texas payment plan law." },
   ],
   recipient: "Board email",
   fields: [
@@ -32,7 +32,7 @@ export const exceptionRequest: FeatureManifest = {
     { ...STATE, required: false, ask: undefined, label: "Your state (optional; Texas owners asking for a payment plan get the Texas payment plan law)" },
     ...SIGN,
   ],
-  subject: "Request to the board: an exception for my situation",
+  subject: (a) => exceptionAboutMoney(texts(a, "kind", "what")) ? "Request to the board: time to pay" : "Request to the board: an exception for my situation",
   letter: (a) => exceptionRequestLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "denied", "managerSaid", "hold") }),
   joint: (a) => exceptionJointItems(texts(a, "kind", "what")),
   // 问的是他自己家客人的打算（“朋友哪天到”），董事会答不了，不进信（2026-12-23，fjsgzi 线上实测）。
