@@ -19,7 +19,6 @@ const CLAUSE = /\b((?:Section|Article|Rule|Paragraph) )(\d+(?:\.\d+)*(?:\([a-z0-
 const OWN_PAPERS = /CC&Rs?|bylaws?|declaration|covenants?|rules and regulations|governing documents/i;
 const OFFICERS = "President|Vice President|Treasurer|Secretary|Chairman|Chairwoman|Chairperson|Director|Manager";
 const TITLED = new RegExp(`\\b(?:(${OFFICERS})|Mr\\.|Mrs\\.|Ms\\.|Dr\\.) ((?:[A-Z][a-z'-]+(?: [A-Z][a-z'-]+)?)|\\[[^\\]\\n]*\\])`, "g");
-const OFFICER_ALONE = /\b(president|treasurer|chairman|chairwoman|chairperson)\b/gi;
 /** 大写但不是人名的词（只给带头衔的称呼用）。连着两个大写词就当人名的认法删了：同 10 帖误伤 10 处主题行和机构名（“Reasonable Accommodation”“Formal Complaint”），没拦到一个真名字。 */
 const NOT_A_NAME = new Set(("Under Fla Mobile Homes Timeshares Division Board Directors Director Association Owners Owner Homeowners Homeowner Manager Management Property Community Condominium Committee Architectural Review Statutes Statute Code Civil Revised Act Fair Housing Department Urban Development Attorney General Court Small Claims United States Postal Service Certified Mail Return Receipt Dear Sir Madam To The Of Re Subject Section Article Rule Declaration Bylaws Rules Regulations Covenants Restrictions Governing Documents Sincerely Thank Thanks Regards Best Kind Warm Respectfully Cordially Hello Hi Please If I We You My Our Your This That Florida California Texas Virginia Washington Arizona Nevada Colorado Carolina North South New York Jersey Illinois Georgia Massachusetts Maryland Oregon Ohio Michigan Pennsylvania Hawaii Utah Tennessee Alabama County City Disabilities Americans Federal Law Annual Special Meeting Email Phone Address Name Date January February March April May June July August September October November December Monday Tuesday Wednesday Thursday Friday Saturday Sunday HOA").split(" "));
 
@@ -98,13 +97,14 @@ function gateText(text: string, said: string, law: string, flagged: Set<string>)
     .replace(UNIT, (m, a, b, n) => (numbers.has(digits(n)) ? m : `${a}${b}${blank("[number]")}`))
     .replace(CASE_NO, (m, a, n) => (theyWrote(n) ? m : `${a}${blank("[number]")}`))
     .replace(CLAUSE, (m, a, n) => (!OWN_PAPERS.test(s) || theyWrote(n) ? m : `${a}${blank("[number]")}`))
-    .replace(TITLED, (m, title, name) => (!name.startsWith("[") && theyWrote(name) ? m : name.startsWith("[") && title && theyWrote(title) ? m : NOT_A_NAME.has(name.split(" ")[0]) ? m : blank("[name]")))
-    .replace(OFFICER_ALONE, (m) => (theyWrote(m) ? m : blank("[title]")));
+    // 单独一个 president、treasurer 不再换成 [title]：称呼和抄送行里的“Board President”被挖掉（2026-12-24 手机走查）。
+    .replace(TITLED, (m, title, name) => (!name.startsWith("[") && theyWrote(name) ? m : name.startsWith("[") && title && theyWrote(title) ? m : NOT_A_NAME.has(name.split(" ")[0]) ? m : blank("[name]")));
   const check: string[] = [];
   const lines = text.split("\n").flatMap((line) => {
     const { lead, rest, judged } = lineParts(line);
     if (!judged) return [/^I left out /.test(rest) || !rest.trim() ? line : lead + facts(rest)];
-    for (const x of judged) if (flagged.has(x.trim()) && !check.includes(x.trim())) check.push(x.trim());
+    // 带方括号的句子本来就要他填，不再列出来请他核对（手机走查：列出来的几乎全是待填的空）。
+    for (const x of judged) if (flagged.has(x.trim()) && !/\[[^\]\n]*\]/.test(x) && !check.includes(x.trim())) check.push(x.trim());
     return [lead + judged.map(facts).join("")];
   });
   const out = lines.join("\n");
