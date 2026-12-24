@@ -15,6 +15,8 @@ const SHORT = [
   /\[\s*([A-Z]{2})\s*\]/g,
   /\b(?:[Ii]n|[Ff]rom)\s+([A-Z]{2})\b(?!['’&-])/g,
   /\b[A-Z][a-z]+,\s*([A-Z]{2})\b(?!['’&-])/g,
+  // “on an NC HOA Condo Board”“our VA townhouse”（2026-12-24 读帖 uz6do5）。NE 在这里多半是“东北”，不认。
+  /(?<![\w.])(?!NE\b)([A-Z]{2})\s+(?:HOA|[Cc]ondo(?:minium)?s?|[Tt]own(?:home|house)s?|[Hh]omeowners?)\b/g,
 ];
 // “in OR out”“in LA”（洛杉矶）“in ID”这类本身是词或别的意思：只在方括号里才算州。
 const WORDS = new Set(["IN", "OR", "OK", "HI", "ME", "LA", "ID"]);
