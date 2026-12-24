@@ -41,6 +41,14 @@ assert.equal(ownLetter("The statute says:\n> The association shall keep records.
 const dashed = "To [Property Manager] and the [HOA name] Board,\nPlease fix the gate.\n\nReply to [email]. [Name], owner\n---\nSend it by certified mail.";
 assert.equal(ownLetter(`Here it is.\n\n${dashed}`)?.body, "To [Property Manager] and the [HOA name] Board,\nPlease fix the gate.\n\nReply to [email]. [Name], owner");
 assert.equal(ownLetter("Dear Board,\nPlease fix it.\n---\nMore."), undefined);
+// 法院答辩状不给发送框；写给协会、提到官司的信照给。
+for (const court of [
+  "IN THE [COURT NAME] COURT OF [COUNTY] COUNTY\n\nANSWER AND DEFENSES\n\nDear Clerk,\nI deny it.\n\nSincerely,\n[Your name]",
+  "Dear Clerk of Court,\nThis is my response.\n\nSincerely,\n[Your name]",
+  "Subject: Answer to complaint\n\nDear Sir,\nI deny it.\n\nThank you,",
+  "To the Court,\n1. Denied.\nWHEREFORE, Defendant asks for dismissal.\n\nRespectfully,\n[Your name]",
+]) assert.equal(ownLetter(court), undefined, court);
+assert.ok(ownLetter("Dear Board,\nI was served with your lawsuit. Please agree to more time to answer and send me the ledger.\n\nSincerely,\n[Your name]"));
 console.log("ok: own-letter");
 process.exit(0);
 
