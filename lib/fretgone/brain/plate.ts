@@ -58,11 +58,15 @@ export function mentioned(text: string): string[] {
   return [...new Set([...emails, ...phones])].slice(0, 3);
 }
 
-const lines = (rows: { detail: string | null; created_at: Date }[]) =>
-  rows.reverse().flatMap((r) => {
+// 他自己的记录里，最近一轮要整段带上（连车里写的信）：信常排在回话八百字以后，只留前 700 字，隔天来问就看不到那封信（2026-12-24 线上实测）。
+/** rows 从旧到新。whole：最近一轮不截短。 */
+export const lines = (rows: { detail: string | null; created_at: Date }[], whole = false) =>
+  rows.flatMap((r, i) => {
     try {
       const t = JSON.parse(r.detail ?? "") as Turn;
-      return [`${new Date(r.created_at).toISOString().slice(0, 10)} by ${t.c} — They: ${t.u.slice(0, 1500)}\n  You: ${t.a.slice(0, 700)}${t.x ? `\n  You corrected this later: ${t.x.slice(0, 700)}` : ""}`];
+      const last = whole && i === rows.length - 1;
+      const letters = last ? (t.l ?? []).map((x) => `\n  ${x.body.slice(0, 3000)}`).join("") : "";
+      return [`${new Date(r.created_at).toISOString().slice(0, 10)} by ${t.c} — They: ${t.u.slice(0, 1500)}\n  You: ${t.a.slice(0, last ? 4000 : 700)}${letters}${t.x ? `\n  You corrected this later: ${t.x.slice(0, 700)}` : ""}`];
     } catch {
       return [];
     }
@@ -83,13 +87,13 @@ export const recall = (key: string, said: string, ip: string, channel: string, f
   withDb("", async (sql) => {
     const own = key ? await sql<{ detail: string | null; ref: string | null; created_at: Date }[]>`select detail, ref, created_at from fretgone.funnel_event where flow = 'plate' and step = ${key}
       and created_at > now() - interval '180 days' order by created_at desc limit 14` : [];
-    const mine = lines(fresh ? [...own] : own.filter((r) => !String(r.detail).startsWith(`{"c":"${channel}"`)));
+    const mine = lines((fresh ? [...own] : own.filter((r) => !String(r.detail).startsWith(`{"c":"${channel}"`))).reverse(), true);
     const typed = mentioned(said).filter((k) => k !== key);
     const maybe = typed.length || (ip && !own.length)
       ? await sql<{ step: string; detail: string | null; created_at: Date }[]>`select step, detail, created_at from fretgone.funnel_event where flow = 'plate' and step <> ${key || "-"}
           and (step in ${sql(typed.length ? typed : ["-"])} or (${!own.length} and ref = ${ip || "-"})) and created_at > now() - interval '180 days' order by created_at desc limit 6`
       : [];
-    const other = lines(maybe.filter((r) => typed.includes(r.step) || sameNetworkFits(said, r.detail, fresh)));
+    const other = lines(maybe.filter((r) => typed.includes(r.step) || sameNetworkFits(said, r.detail, fresh)).reverse());
     const how = key.startsWith("email:") ? "their own email address" : key.startsWith("sms:") ? "their own phone number" : "the same web browser as before";
     const last = own[0];
     let before = "";
