@@ -17,7 +17,7 @@ const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
 
 // 漏点已经修好、剩下的是这边的损坏（2026-12-24 读帖 17q8xpp）：原来照样请对方“让水管工进来”“修好前关水”，事实不对。
 // 只认他自己在“查到了什么”“看到什么”里写明修好了的；写了“没修好”“还没修”的不算。
-export const sourceFixed = (/** @type {string} */ said) => /\b((?:has|have|had)(?: since)?(?: already)? been|was|were|is now|already|since)\s+(?:been\s+)?(repaired|fixed|replaced|stopped)\b/i.test(said) && !/\b(not|never|n't|until)\b[^.]{0,30}\b(repaired|fixed|replaced|stopped)\b|n['’]t (?:been )?(repaired|fixed|replaced|stopped)/i.test(said);
+export const sourceFixed = (/** @type {string} */ said) => /\b((?:has|have|had)(?: (?:now|since|already|finally))* been|was|were|is now|already|since|(?:they|he|she|neighbou?r)(?: (?:has|have|finally))*|got (?:(?:it|the|their|his|her)\s+)(?:[\w-]+\s+){0,3})\s*(?:been\s+)?(repaired|fixed|replaced|stopped)\b/i.test(said) && !/\b(not|never|n't|until)\b[^.]{0,30}\b(repaired|fixed|replaced|stopped)\b|n['’]t (?:been )?(repaired|fixed|replaced|stopped)/i.test(said);
 
 /** 用户只说得出“隔壁”“楼上”时，不写成 “the owner of next door”。 */
 const homeOf = (/** @type {string} */ unit) => {

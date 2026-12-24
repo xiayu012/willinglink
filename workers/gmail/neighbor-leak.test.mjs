@@ -68,3 +68,5 @@ assert.match(notYet, /my plumber to go in/);
 assert.doesNotMatch(neighborBoardLetter({ found: 'the pipe was repaired', today: '2026-12-24' }), /ask for access|right to enter/);
 assert.match(neighborBoardLetter({ found: 'a slow leak', today: '2026-12-24' }), /1\. Contact the owner and ask for access/);
 console.log('neighbor leak fixed-source ok');
+for (const found of ['the tub spout has now been fixed', 'your neighbor fixed it', 'she got the bathtub spout fixed', 'they have replaced the valve']) assert.match(neighborLeakLetter({ found, today: '2026-12-24' }), /handle the damage/, found);
+for (const found of ['she never fixed it', 'the valve needs to be replaced', 'he has not repaired the pipe']) assert.doesNotMatch(neighborLeakLetter({ found, today: '2026-12-24' }), /handle the damage/, found);
