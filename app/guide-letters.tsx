@@ -156,7 +156,7 @@ export function OwnLetter({ subject, body, blanks = 0, check = [], unchecked = f
     <details className={`${styles.idrDraftWrap} ${styles.letterCard}`} open>
       <summary style={{ minHeight: 48, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 700, fontSize: 16, lineHeight: 1.35 }}>{zh ? "写好了：您的信" : "Ready: your letter"}</summary>
       <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : "Who it goes to (email)"} aria-label={zh ? "收信人邮箱" : "Who it goes to (email)"} value={to} onChange={(e) => setTo(e.target.value)} />
-      <input type="text" className={styles.idrTo} aria-label={zh ? "邮件标题" : "Email subject"} placeholder={zh ? "邮件标题" : "Email subject"} value={title} onChange={(e) => setTitle(e.target.value)} />
+      <AutoGrow className={styles.idrTo} label={zh ? "邮件标题" : "Email subject"} value={title} onChange={(v) => setTitle(v.replace(/\n/g, " "))} />
       <AutoGrow className={styles.idrDraft} label="Editable letter" value={text} onChange={setText} />
       {unchecked && <p style={{ margin: "6px 0 0", fontSize: 15, fontWeight: 700 }}>{zh ? "这封信里的事实这次没能核对，寄出前请您自己看一遍。" : "We could not check the facts in this letter this time. Please read them over before you send it."}</p>}
       {check.filter((x) => text.includes(x)).length > 0 && (
