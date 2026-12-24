@@ -7,6 +7,7 @@ import type { BrainState, Draft } from "@/lib/fretgone/brain/brain";
 import type { BuildRef } from "@/lib/fretgone/brain/builds";
 import { GuideLetters, OwnLetter } from "./guide-letters";
 import styles from "./home.module.css";
+import { withLang } from "./owner-survey/zh";
 import { readAloud, useMic } from "./use-mic";
 
 // 唯一的 AI 在网页上的样子：一段看得见来回的对话，它推荐时亮出按钮，写好的信出现在对话下面。
@@ -309,7 +310,7 @@ export function BrainChat() {
                   {/* 手机上说明最多三行、14 号字、颜色加深（2026-12-23/24 手机界面检查：九行占半屏；两行又小又淡读不全）。 */}
                   <span onClick={() => setWide(wide === x.id ? "" : x.id)} style={wide === x.id ? { display: "block", fontSize: 14, lineHeight: 1.45, opacity: 0.85 } : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 14, lineHeight: 1.45, opacity: 0.85 }}>{(zh && x.zh?.what) || x.what}</span>
                 </div>
-                {x.href ? <a href={x.href} target="_blank" rel="noopener" style={{ flex: "none", minHeight: 44, padding: "8px 16px", display: "inline-flex", alignItems: "center", textDecoration: "none", borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</a> : <button type="button" onClick={() => say(zh ? `好，加上：${x.zh?.title ?? x.title}` : `Yes, please: ${x.title}`)} style={{ flex: "none", minHeight: 44, padding: "8px 16px", border: 0, borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</button>}
+                {x.href ? <a href={withLang(x.href, zh)} target="_blank" rel="noopener" style={{ flex: "none", minHeight: 44, padding: "8px 16px", display: "inline-flex", alignItems: "center", textDecoration: "none", borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</a> : <button type="button" onClick={() => say(zh ? `好，加上：${x.zh?.title ?? x.title}` : `Yes, please: ${x.title}`)} style={{ flex: "none", minHeight: 44, padding: "8px 16px", border: 0, borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</button>}
               </div>
             ))}
           </section>

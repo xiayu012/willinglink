@@ -29,6 +29,7 @@ import { WaterStartPreview } from "./water-start-preview";
 import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
 import { POWERS } from "@/workers/gmail/owner-powers.mjs";
 import { MailOptions } from "./mail-options";
+import { withLang } from "./owner-survey/zh";
 import { DraftLinks } from "./webmail-links";
 
 // 手写页面的功能：原样搬进对话里，答案经 use-prefill 自己填上。页面本身没有 id，放两份不打架。
@@ -128,7 +129,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
           key={i.id}
           className={`${styles.idrDraftWrap} ${styles.letterCard}`}
           style={{ minHeight: 48, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, fontWeight: 600, textDecoration: "none" }}
-          href={i.href}
+          href={withLang(i.href, zh)}
           onClick={() => {
             onOpen(i.id);
             try {
