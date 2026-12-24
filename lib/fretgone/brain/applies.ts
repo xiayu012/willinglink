@@ -99,7 +99,7 @@ export const leftOut = (zh: boolean) => (zh
   : "I left out part of this because the rule behind it may not cover your kind of home or your situation. Ask me to check which law covers yours and I will.");
 
 /** 去掉说错对象的句子和靠它才读得通的句子，别的原样留着。 */
-export function onlyHis(input: string, said: string): string {
+export function onlyHis(input: string, said: string, cut?: string[]): string {
   const text = withException(sentences(input).map(rightSection).join(""), said);
   const kept: string[] = [];
   let dropped = false;
@@ -113,6 +113,7 @@ export function onlyHis(input: string, said: string): string {
       if (last && !/\n\s*$/.test(last) && LEAD_IN.test(last)) kept.pop();
       // 换行留着，段落和信的版式不塌。
       if (paragraphEnds) kept.push(s.match(/\n\s*$/)![0]);
+      cut?.push(s.trim());
       dropped = true;
       justDropped = !paragraphEnds;
       continue;

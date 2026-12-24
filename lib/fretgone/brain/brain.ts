@@ -1441,8 +1441,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   /** 发出去之前：没读到的条号和期限摘掉。 */
   const checked = (said: string) => {
     // 先拿掉说的是别人那部法的句子（applies.ts），再核条号和期限。
-    const reply = onlyHis(said, theirWords(state));
+    const cut: string[] = [];
+    const reply = onlyHis(said, theirWords(state), cut);
     if (reply !== said) steps.push("misapplied");
+    // 删掉的原句记下来，查删得对不对用（只进 steps 和服务器日志）。
+    for (const s of cut) { steps.push(`cut:${s.slice(0, 300)}`); console.warn("sentence cut", s.slice(0, 300)); }
     if (!unread(reply, "").length) return countyFooter(reply);
     const read = material();
     const missing = unread(reply, read);
