@@ -5,7 +5,7 @@ import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/pl
 import { hashIp, signWho } from "@/workers/gmail/who.mjs";
 import { buildNote, buildStatuses, signedBuild, startBuild } from "@/lib/fretgone/brain/builds";
 import { logOpen } from "@/app/open/log";
-import { recordStep } from "@/lib/fretgone/funnel";
+import { recordFork, recordStep } from "@/lib/fretgone/funnel";
 import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { logIntake } from "@/lib/fretgone/intake";
 import { recordPaid } from "@/lib/fretgone/brain/spend";
@@ -166,6 +166,11 @@ export async function POST(request: Request) {
         const { cid, turns, cost } = s;
         note = async () => {
           await recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`);
+          // 我们自己的抽查不记。
+          for (const x of team ? [] : reply.steps) {
+            const [kind, fork] = x.split(":");
+            if (kind === "fork" || kind === "forkstart") await recordFork(kind === "fork" ? "cart" : "start", cid, fork, vid);
+          }
           if (!done) await remember(key, where, channel, text || words, reply.text, on, { letters: reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)), team });
         };
         // 说过的就记下，页面不再催第二遍。

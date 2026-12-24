@@ -40,6 +40,7 @@ import { earlierApproval, finedAmount } from "@/workers/gmail/violation-response
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
 import { leftClosedSession } from "./first-step";
+import { needsEveryHome } from "./every-home";
 import { boardAfterNoQuorum } from "@/workers/gmail/no-quorum.mjs";
 import { planBroken } from "@/workers/gmail/account-dispute.mjs";
 import { hoaGone, reportedToCounty } from "@/workers/gmail/county-complaints.mjs";
@@ -1078,6 +1079,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const clicked = text.match(/^(?:好，加上：|Yes, please: )(.+)$/s)?.[1]?.trim();
     const f = clicked ? listed.find((x) => x.title === clicked || cardText(x.id, x.title, x.what).zh?.title === clicked) : undefined;
     if (f && !gateFor(state, f.id)) {
+      const every = needsEveryHome(theirWords(state));
+      if (every?.add === f.id) steps.push(`forkstart:${every.fork}`);
       const story = manifestById(f.id)?.fields.find((x) => x.story)?.key;
       const told = story && !state.drafts.find((x) => x.id === f.id)?.values[story] ? ownStory(state.messages) : "";
       // 州也一样：他只说过一个州，就填上，不再问。
@@ -1135,6 +1138,15 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       const at = offers.findIndex((o) => o.id === id);
       if (at >= 0) offers.unshift(...offers.splice(at, 1));
       else offers.unshift({ id, ...cardText(id, first.title, first.what) });
+    }
+    // 该到每一户的事，车里却没有那一步：补在他自己那封信后面（every-home.ts）。
+    const every = buyer ? null : needsEveryHome(theirWords(state));
+    if (every && !every.has.some((id) => done.has(id) || offers.some((o) => o.id === id)) && !gateFor(state, every.add)) {
+      const f = listed.find((x) => x.id === every.add);
+      if (f) {
+        offers.splice(Math.min(1, offers.length), 0, { id: f.id, ...cardText(f.id, f.title, f.what) });
+        steps.push(`fork:${every.fork}`);
+      }
     }
     offer = offers[0]?.id;
     // AI 上一轮说“放进购物车了”的，没写成信就一直留着：每轮重挑时会把它冲掉（2026-12-23 读帖 1e6l498，“全办”那一轮，
