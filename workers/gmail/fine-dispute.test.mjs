@@ -227,3 +227,17 @@ console.log('fine follow-up tests passed');
   assert.match(letterText({ state: 'California', kind: 'hoa' }), /5915/);
 assert.doesNotMatch(letterText({ state: 'Illinois', kind: 'condo', fines: ['$250 fine'], hearing: 'later' }), /I asked for a hearing/);
 }
+// “买房时就这样”只说一遍（2026-12-24 邮件实测）：他复述的整句去掉，带别的事实的照留。
+{
+  const { unretold } = await import('./violation-response.mjs');
+  const cut = (side, bought = '2021') => unretold({ stance: 'before', bought, side }).side;
+  assert.equal(cut('The fence was there when I bought the house in 2021.'), '');
+  assert.equal(cut('When we moved in, it was already like this. I did not build it.'), '');
+  assert.equal(cut('The fence was there when I bought the house in 2021. My neighbor has the same one.'), 'My neighbor has the same one.');
+  assert.match(cut('The fence was there when I bought the house in 2019.'), /2019/);
+  assert.match(cut('The fence was there when I bought the house in 2021.', ''), /2021/);
+  assert.match(cut('The fence was there when I bought the house and the seller had a permit.'), /permit/);
+  assert.match(unretold({ stance: 'notme', side: 'It was there when I bought the house.' }).side, /there when/);
+  assert.equal(unretold({ stance: 'before', bought: 'March 2021', since: '2021' }).since, '');
+  assert.equal(unretold({ stance: 'before', bought: '2021', since: '2015' }).since, '2015');
+}
