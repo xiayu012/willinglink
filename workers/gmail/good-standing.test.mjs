@@ -46,4 +46,13 @@ assert.doesNotMatch(standingReply({ side: 'board', told: true, state: 'North Dak
 assert.match(standingLetter({ side: 'owner', state: 'Arkansas', today }), /The law gives 2 years/);
 assert.equal(standingRule('Nowhere'), null);
 assert.equal(standingNote({}), null);
+// 加州两条线：税务局停的权不能引州务卿那条（1q6rl8a）
+for (const side of ['owner', 'board']) {
+  const ftb = standingLetter({ side, state: 'California', status: 'suspended by the Franchise Tax Board since April 2024', today });
+  assert.match(ftb, /§23305[\s\S]*certificate of revivor[\s\S]*§23304\.1\(a\)[\s\S]*(?:1\.|authorized)/);
+  assert.doesNotMatch(ftb, /5008\.6|statement of information/);
+  assert.doesNotMatch(standingLetter({ side, state: 'California', status: 'suspended by the Secretary of State', today }), /23305|revivor/);
+  assert.match(standingLetter({ side, state: 'California', today }), /5008\.6[\s\S]*23301[\s\S]*23305/);
+}
+assert.doesNotMatch(standingReply({ side: 'board', told: true, state: 'California', status: 'FTB suspended' }).body, /voided/);
 console.log('good standing tests passed');
