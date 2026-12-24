@@ -1,5 +1,5 @@
 // 州里哪个部门受理业主对协会的投诉（2026-12-21）。起因：线上实测“第二步”，业主被协会无视以后，AI 说不出还能去找谁。
-// 56 个辖区的查证记录在 law-sweeps.mjs（“州级受理业主对协会投诉的部门”）；这里只写逐字读过原文的 10 个辖区，条件、期限、费用都来自条文。
+// 56 个辖区的查证记录在 law-sweeps.mjs（“州级受理业主对协会投诉的部门”）；这里只写逐字读过原文的辖区，条件、期限、费用都来自条文。
 // 自动摘句靠不住的例子：美属维尔京那条（28 V.I.C. 1116）只管分时度假，已去掉；伊利诺伊的摘要说“只给意见”，其实有完整的求助程序（但要双方同意才调解）。
 // 说法要守住：部门能做什么照条文写，不替它承诺结果；要钱、要先走内部程序、过期作废的，都写出来，免得业主白跑。
 export const OFFICES = {
@@ -29,6 +29,16 @@ export const OFFICES = {
     first: 'Send the association written notice by certified mail, return receipt requested, saying what the violation is, any damages and what would correct it, and give it a reasonable chance to fix it. Then file the affidavit on the Division form with proof.',
     deadline: 'Within 1 year after the owner discovered, or reasonably should have discovered, the violation.',
     feature: 'binding-order',
+  },
+  // 2026-12-23 读：46:8B-14(k) 原句“A unit owner may notify the Commissioner of Community Affairs if an association does not comply”和部长可下令提供争议解决程序（findlaw）；
+  // 受理范围与前提照 DCA 投诉材料（nj.gov/dca 的 assoc_pkt.pdf、faq_assoc.pdf）。起因：网站 AI 对一位新州业主说“没有州级部门受理”，是错的。
+  'New Jersey': {
+    office: 'New Jersey Department of Community Affairs, Association Regulation Unit',
+    cite: 'N.J.S.A. 46:8B-14(k) and the unit\'s complaint form',
+    covers: 'Condominiums, homeowners associations and cooperatives. Only an association that does not offer or provide the dispute resolution it must offer, meeting notice and open meetings, and owner access to accounting records and minutes. It does not decide the dispute itself (a repair, a fine or a bill): for that, ask the association for dispute resolution.',
+    can: 'It asks the board president to respond, which often takes months. For a condominium, the commissioner can order the association to provide a fair and efficient dispute procedure. It cannot order the association to follow its documents or remove board members.',
+    first: 'Ask the board in writing for alternative dispute resolution (or for the records or minutes), and keep the request and any answer. Send them with both parts of the unit\'s complaint form.',
+    cost: 'The complaint materials list no filing fee.',
   },
   Virginia: {
     office: 'Virginia Common Interest Community Ombudsman',
