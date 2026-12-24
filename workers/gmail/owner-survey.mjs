@@ -148,7 +148,7 @@ export async function closeSurvey({ db, ref }) {
 }
 
 /** 每 10 分钟：寄排队的信、到期结束、中途和最后一天各提醒一次没回的户。 */
-export async function surveyClock({ db, send, now = new Date() }) {
+export async function surveyClock({ db, send, now = new Date(), step = /** @type {((due: { vid: string, id: number }) => Promise<unknown>) | undefined} */ (undefined) }) {
   await db`update fretgone.owner_survey_mail set status='unsure' where status='sending' and at < now() - interval '1 hour'`;
   const rows = await db`select * from fretgone.owner_survey where (stage in ('draft', 'open') or (stage='closed' and (shared_at is null or (closed_at > now() - interval '1 day' and not ('event' = any(marks)))))) and created_at > now() - interval '150 days'`;
   for (const s of rows) {
@@ -175,6 +175,13 @@ export async function surveyClock({ db, send, now = new Date() }) {
     const [tap] = await db`select vid from fretgone.funnel_event where flow='survey_ref' and ref=${s.ref} and vid is not null order by id limit 1`.catch(() => []);
     const count = countOf(s, homes, answers);
     await noteEvent(db, 'survey_done', `OS:${s.ref}`, { closed: s.stage === 'closed', question: s.question, answered: count.answered, homes: count.homes, result: resultLines(count) }, tap ? `web:${tap.vid}` : null);
+    if (!tap) return;
+    // 和到期、对方回信同一张待办表（lib/fretgone/brain/due-step.ts；这里是收信程序，引不了那边的 queueDue）：叫网站让 AI 在原对话里走一步。
+    // 给它的只有问题、选项和计票，不带任何人的链接、名字和留言。letter 只在原对话里没有它写的信时用。
+    const asked = [s.question, ...s.options.map((o, i) => `${i + 1}. ${o.text}`)].join('\n');
+    const answers = [...resultLines(count), ...(byLink(s) ? [LINK_NOTE] : [])].join('\n');
+    const [made] = await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step', ${`web:${tap.vid}`}, 'waiting', ${JSON.stringify({ case: `OS:${s.ref}`, letter: asked, answers })}) returning id::int as id`.catch((e) => { console.error('Survey step not noted:', s.ref, e.message); return []; });
+    if (made && step) void step({ vid: tap.vid, id: made.id }).catch((e) => console.error('Survey step not run:', s.ref, e.message));
   }
   async function tick(s) {
     await withDues(db, s);

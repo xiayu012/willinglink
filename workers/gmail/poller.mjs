@@ -382,7 +382,7 @@ async function escalationClockTick() {
   await violationClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Violation clock failed:', e.message));
   await assessmentClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Special assessment clock failed:', e.message));
   await consentClock({ db: sql, send: sendPlain }).catch(e => console.error('Board consent clock failed:', e.message));
-  await surveyClock({ db: sql, send: sendPlain }).catch(e => console.error('Owner survey clock failed:', e.message));
+  await surveyClock({ db: sql, send: sendPlain, step: askDueStep }).catch(e => console.error('Owner survey clock failed:', e.message));
   await whoClock({ db: sql, send: sendPlain }).catch(e => console.error('Who handles clock failed:', e.message));
 }
 
