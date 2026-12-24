@@ -19,3 +19,18 @@ export function closingSaid(said: string): string {
   const s = said.replace(/\u2019/g, "'");
   return SELLING.test(s) ? (s.match(CLOSES)?.[1] ?? "") : "";
 }
+
+// 通知是怎么到他手里的：只认贴门上、放车上、短信、电子邮件这几种说得明白的。
+const NOTE = String.raw`\b(?:the |a |this |that )?(?:violation |fine )?(?:notice|letter|warning)\b`;
+const PLACED = new RegExp(String.raw`${NOTE}(?: was| came)? (taped|left|posted|stuck) (on|to|at) (?:my|our) (door|car|windshield|garage)`, "i");
+const SENT = new RegExp(String.raw`(?:${NOTE}(?: was| came| arrived)(?: only)?(?: sent)? (?:to (?:me|us) )?(?:only )?(?:by|via) (text|email)\b|\b(?:they|the hoa|the association|the manager) (?:only )?(texted|emailed) (?:me|us) (?:the |a )(?:violation |fine )?(?:notice|warning)\b)`, "i");
+
+/** 返回能接在 “This is how it reached me: ” 后面的话；说不清返回空。 */
+export function noticeSaid(said: string): string {
+  const s = said.replace(/\u2019/g, "'");
+  const put = s.match(PLACED);
+  if (put) return `it was ${put[1].toLowerCase()} ${put[2].toLowerCase()} my ${put[3].toLowerCase()}`;
+  const by = s.match(SENT);
+  const how = (by?.[1] || by?.[2] || "").toLowerCase();
+  return how.startsWith("text") ? "by text message" : how.startsWith("email") ? "by email" : "";
+}

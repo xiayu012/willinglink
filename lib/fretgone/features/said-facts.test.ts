@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { closingSaid, paidSaid } from "./said-facts";
+import { closingSaid, noticeSaid, paidSaid } from "./said-facts";
 import { MANIFESTS } from "./defs";
 
 assert.equal(paidSaid("I paid $300 on May 2, but they still show it."), "$300 on May 2");
@@ -29,4 +29,10 @@ const extra = (ids: string[], a: Record<string, string>, mark: string) => {
   }
 };
 extra(["fine-dispute", "records", "assessment-increase", "repair"], { closingSaid: "May 2" }, "I am selling this home");
+// 通知怎么到的
+assert.equal(noticeSaid("The violation notice was taped to my door."), "it was taped to my door");
+assert.equal(noticeSaid("They texted me the warning yesterday"), "by text message");
+assert.equal(noticeSaid("The notice came by email"), "by email");
+for (const no of ["I replied to the notice by email", "They emailed me the minutes", "A flyer was taped to my door"]) assert.equal(noticeSaid(no), "", no);
+extra(["fine-dispute", "violation-response"], { noticeSaid: "it was taped to my door" }, "This is how it reached me");
 console.log("said-facts ok");

@@ -75,8 +75,8 @@ import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { fineStory, isSued, moneyStory, recordsWanted } from "./own-facts";
 import { stateNamed } from "./states";
 import { legalBasis, offTopic, searchLaw, searchSamples } from "./law-search";
-import { ASK_OWNER, PAID_LINE, CLOSING_LINE, RENTER_LINE } from "@/workers/gmail/situations.mjs";
-import { closingSaid, paidSaid } from "@/lib/fretgone/features/said-facts";
+import { ASK_OWNER, PAID_LINE, REACHED_LINE, CLOSING_LINE, RENTER_LINE } from "@/workers/gmail/situations.mjs";
+import { closingSaid, noticeSaid, paidSaid } from "@/lib/fretgone/features/said-facts";
 import { homeKind, isBuyer, isRenter, onlyTheirKind, worriedAboutMoney } from "@/lib/fretgone/features/home-kind";
 import { ourLaw } from "./our-law";
 import { FAIR_HOUSING_FEATURES, FHA_COMPLAINT } from "./federal-law";
@@ -766,6 +766,8 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   if (PAID_LINE.has(id) && paidSaid(said)) values.paidSaid = paidSaid(said);
   // 他在卖房、说了过户日：信里写明并请对方在那之前书面答复。
   if (CLOSING_LINE.ids.has(id) && closingSaid(said)) values.closingSaid = closingSaid(said);
+  // 他说了通知怎么到手的（贴门上、短信等）：信里照实写一句。
+  if (REACHED_LINE.ids.has(id) && noticeSaid(said)) values.noticeSaid = noticeSaid(said);
   // 有一户不回话也不肯出钱：另写一封给他本人（2026-12-23，13or285）。
   if (id === "special-assessment-vote" && hasQuietOwner(said)) values.quiet = true;
   const answers = { ...m?.defaults, ...values };

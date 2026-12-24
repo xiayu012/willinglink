@@ -92,3 +92,6 @@ export function withPara(/** @type {string} */ body, /** @type {string} */ text,
   parts.splice(at, 0, text);
   return parts.join('\n\n');
 }
+
+/** 通知怎么到他手里的：只照实说。 */
+export const REACHED_LINE = { ids: new Set(['fine-dispute', 'violation-response']), text: (/** @type {string} */ how) => NOTICE.reached(how), dup: (/** @type {string} */ p) => /how it reached me/i.test(p) };
