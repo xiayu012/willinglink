@@ -1,7 +1,8 @@
 // 网页聊天走哪条路（2026-12-24 起默认“减到底”：bare + 自己接着写 + 自写信框 + 信出口把关）。
 // 回退：环境变量 FRETGONE_BARE=0 整个网页回原来的路；团队带 old 只让这一个请求走原来的路。邮件、短信不变。
 import type { BrainState } from "./brain";
-import { gateLetters } from "./letter-gate";
+import { gateLetters, letterSentences } from "./letter-gate";
+import { judgeSentences } from "./letter-judge";
 import { personSaid } from "./own-words";
 import { holdsLetter } from "./selfstep";
 
@@ -33,14 +34,27 @@ export function maySelfstep(before: BrainState | undefined, words: string, spent
   return !before?.messages.some((m) => m.role === "assistant" && holdsLetter(String(m.content ?? "")));
 }
 
+/** 给用户看的：这封没核对过。 */
+export const UNCHECKED = { en: "I could not check the facts in the letter below this time. Please read them over before you send it.", zh: "下面这封信里的事实这次没能核对，寄出前请您自己看一遍。" };
+
 /** 把关时认的证据：他自己打的话和传的文件。代码替他说的那句、系统通知都不算。 */
 export const hisWords = (state: BrainState) => personSaid(state.messages);
 
-/** 回话和会话里这一轮的回话一起过信出口把关：下一轮和记录里不带着编出来的事走。from 是这一轮开始前会话里的条数。 */
-export function gateReply<R extends { text: string; state: BrainState; steps: string[]; law?: string }>(reply: R, from: number): { reply: R; blanks: number } {
+/** 回话和会话里这一轮的回话一起过信出口把关：下一轮和记录里不带着编出来的事走。from 是这一轮开始前会话里的条数。
+ *  “他说过没有”一次问判断模型（letter-judge.ts）；问不成信照出，前面加一句没核对过（unchecked）。 */
+export async function gateReply<R extends { text: string; state: BrainState; steps: string[]; usd?: number; law?: string }>(reply: R, from: number, judge = judgeSentences): Promise<{ reply: R; blanks: number; unchecked: boolean }> {
   const said = hisWords(reply.state);
-  const { text, blanks } = gateLetters(reply.text, said, reply.law);
-  if (!blanks) return { reply, blanks };
-  reply.state.messages = reply.state.messages.map((m, i) => (i >= from && m.role === "assistant" && m.content ? { ...m, content: gateLetters(m.content, said, reply.law).text } : m));
-  return { reply: { ...reply, text, steps: [...reply.steps, `letter-gate:${blanks}`] }, blanks };
+  const mine = reply.state.messages.filter((m, i) => i >= from && m.role === "assistant" && m.content);
+  const list = [...new Set([reply.text, ...mine.map((m) => String(m.content))].flatMap(letterSentences))];
+  const verdict = await judge(said, list);
+  const gate = (t: string) => gateLetters(t, said, reply.law, verdict.flagged);
+  const { text, blanks } = gate(reply.text);
+  const unchecked = !verdict.ok;
+  const changed = text !== reply.text;
+  if (changed) reply.state.messages = reply.state.messages.map((m, i) => (i >= from && m.role === "assistant" && m.content ? { ...m, content: gate(m.content).text } : m));
+  if (!changed && !unchecked && !verdict.usd) return { reply, blanks, unchecked };
+  const steps = [...reply.steps, ...(blanks ? [`letter-gate:${blanks}`] : []), ...(unchecked ? ["letter-unchecked"] : [])];
+  // 提示放在信前面，免得被当成信的一部分带走。
+  const shown = unchecked ? `${/[\u4e00-\u9fff]/.test(said) ? UNCHECKED.zh : UNCHECKED.en}\n\n${text}` : text;
+  return { reply: { ...reply, text: shown, steps, usd: (reply.usd ?? 0) + verdict.usd }, blanks, unchecked };
 }
