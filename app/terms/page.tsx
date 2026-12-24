@@ -8,6 +8,9 @@ export const metadata: Metadata = {
 const CONTACT_EMAIL = "contact@fretgone.com";
 const BUSINESS_NAME = "FretGone LLC";
 const BRAND_NAME = "WillingLink";
+// 公司的地址（老板 2026-12-24 给的，特拉华州注册地址）。加州要求网上卖东西写明名称和地址
+const BUSINESS_ADDRESS = "16192 Coastal Highway, Lewes, DE 19958";
+// 短信项目的名字跟运营商那边登记的一致，不在这里改
 const PROGRAM_NAME = "FretGone Rental Info Alerts";
 
 export default function TermsPage() {
@@ -16,6 +19,7 @@ export default function TermsPage() {
       <h1 className="font-semibold text-2xl">
         Terms and Conditions – {BRAND_NAME} by {BUSINESS_NAME}
       </h1>
+      <p className="text-muted-foreground">Updated December 24, 2026</p>
       <p>
         By accessing or using this website and our services, you agree to these
         Terms and Conditions and our{" "}
@@ -33,9 +37,15 @@ export default function TermsPage() {
 
       <h2 className="mt-4 font-semibold text-lg">2. Use of Services</h2>
       <p>
-        {BRAND_NAME} helps users discuss housing needs and connect with suitable
-        rental options. You agree to use the site only for lawful purposes and
-        to provide accurate contact information.
+        {BRAND_NAME} helps homeowners, HOA boards and property managers resolve
+        community issues: our AI assistant helps prepare letters and requests,
+        coordinate discussions and follow up. {BRAND_NAME} also runs an AI
+        picture feed, which has its own{" "}
+        <Link className="underline hover:text-foreground" href="/picture-terms">
+          Picture Terms
+        </Link>
+        . You agree to use the site only for lawful purposes and to provide
+        accurate information.
       </p>
 
       <h2 className="mt-4 font-semibold text-lg">3. SMS Program</h2>
@@ -46,15 +56,14 @@ export default function TermsPage() {
         If you provide your phone number and opt in on our contact form, you
         agree to receive{" "}
         <strong>transactional and informational text messages</strong> from{" "}
-        {BUSINESS_NAME} ({BRAND_NAME}) related to your rental inquiry. These
-        messages may include viewing confirmations, landlord contact details,
-        follow-up questions about your housing needs, and related customer-care
-        communications.
+        {BUSINESS_NAME} ({BRAND_NAME}) related to your inquiry or service. These
+        messages may include follow-up questions, discussion arrangements,
+        service updates, and related customer-care communications.
       </p>
       <p>
         This is not a promotional marketing program. We do not send bulk
         advertising blasts unrelated to your inquiry. Message frequency may vary
-        depending on your request and listing activity.
+        depending on your request and service activity.
       </p>
       <p>
         Consent to receive SMS messages is not a condition of purchasing or
@@ -85,15 +94,14 @@ export default function TermsPage() {
         number is submitted.
       </p>
 
-      <h2 className="mt-4 font-semibold text-lg">
-        4. No Guarantee of Listings
-      </h2>
+      <h2 className="mt-4 font-semibold text-lg">4. Not Legal Advice</h2>
       <p>
-        {BUSINESS_NAME} provides information and coordination assistance but
-        does not guarantee the accuracy, safety, availability, or suitability of
-        any rental listing. You are responsible for independently verifying
-        listings and exercising caution when contacting landlords or attending
-        viewings.
+        {BUSINESS_NAME} provides information and coordination assistance, not
+        legal advice, and is not a law firm. Letters, summaries and next steps
+        prepared with our help are based on what you tell us and on public rules
+        we can find; they may be incomplete or wrong. You are responsible for
+        what you send and for checking important matters with a lawyer. We do
+        not guarantee any outcome with an HOA, board, manager or other party.
       </p>
 
       <h2 className="mt-4 font-semibold text-lg">5. Intellectual Property</h2>
@@ -108,8 +116,8 @@ export default function TermsPage() {
       <p>
         The site and services are provided on an &quot;as is&quot; basis. To the
         fullest extent permitted by law, {BUSINESS_NAME} is not liable for
-        damages arising from your use of the website, reliance on listing
-        information, or interactions with third-party landlords.
+        damages arising from your use of the website, reliance on information we
+        provide, or your dealings with other parties.
       </p>
 
       <h2 className="mt-4 font-semibold text-lg">7. Governing Law</h2>
@@ -120,7 +128,8 @@ export default function TermsPage() {
 
       <h2 className="mt-4 font-semibold text-lg">8. Contact</h2>
       <p>
-        For questions regarding these Terms, please contact:{" "}
+        {BUSINESS_NAME}, {BUSINESS_ADDRESS}. For questions regarding these
+        Terms, please contact:{" "}
         <a
           className="underline hover:text-foreground"
           href={`mailto:${CONTACT_EMAIL}`}
@@ -131,7 +140,7 @@ export default function TermsPage() {
       </p>
 
       <p className="mt-4 text-muted-foreground">
-        <strong>Service provider:</strong> {BUSINESS_NAME}
+        <strong>Service provider:</strong> {BUSINESS_NAME}, {BUSINESS_ADDRESS}
       </p>
     </main>
   );
