@@ -209,7 +209,7 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
       pathname
     ) ||
     // 联名请愿的邻居签名页，和选举的委托票、报名书下载：靠链接里的随机编号，不用账号。
-    /^\/petition\/[a-z0-9]{6,12}(\/(proxy|candidate))?$/.test(pathname) ||
+    /^\/petition\/[a-z0-9]{6,12}(\/(proxy|candidate|revoke))?$/.test(pathname) ||
     // 紧急维修：业主报修页（方案编号）、供应商 / 董事同意 AI 来电页（随机口令）。
     /^\/emergency\/[a-z0-9]{6,12}$/.test(pathname) ||
     /^\/call-consent\/[a-z0-9]{24}$/.test(pathname)
