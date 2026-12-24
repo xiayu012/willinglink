@@ -49,6 +49,7 @@ import { needsAnswer } from "./ask-rule";
 import { needsEveryHome } from "./every-home";
 import { needsTheRule } from "./show-rule";
 import { needsChase } from "./no-answer";
+import { recordsHandoff } from "./obtain";
 import { boardAfterNoQuorum } from "@/workers/gmail/no-quorum.mjs";
 import { planBroken } from "@/workers/gmail/account-dispute.mjs";
 import { hoaGone, reportedToCounty } from "@/workers/gmail/county-complaints.mjs";
@@ -1346,6 +1347,23 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     console.warn("unread citation held back", missing.join(", ").slice(0, 200));
     return onlyRead(reply, read);
   };
+  /** 回话里反问他一样自己拿得到的东西时，把拿它的那一步递出来并放进车（obtain.ts）。返回要接在回话后面的话。 */
+  const handOver = (reply: string, fit: () => void) => {
+    if (outsider || channel === "sms" || !reply) return "";
+    const got = recordsHandoff(reply, { theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")), drafted: state.drafts.map((d) => d.id) });
+    if (!got) return "";
+    const f = listed.find((x) => x.id === got.id);
+    if (!f || gateFor(state, got.id)) return "";
+    steps.push(`handoff:${got.id}`);
+    if (channel === "web") {
+      if (!offers.some((o) => o.id === f.id)) offers.push({ id: f.id, ...cardText(f.id, f.title, f.what) });
+      asked.push(f.id);
+      state.cart = [...(state.cart ?? []).filter((x) => x !== f.id), f.id].slice(-6);
+      offer ??= f.id;
+    }
+    fit();
+    return offers.some((o) => o.id === f.id) ? `${got.line} ${got.inCart}` : got.line;
+  };
   // 表填出来了：车照表装（老办法挑功能不跑，聊天 AI 也不往车里加），然后这一轮照常办：读功能、查法条、写信都在。
   // 走老循环而不是引擎：引擎里没法把一次现成的工具调用接进会话。模型、系统提示、给它的备注和引擎那条路一样。
   if (filled.length) {
@@ -1397,6 +1415,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       if (rest) { got.text += `\n\n${rest}`; if (!lite) onText?.(`\n\n${rest}`); }
       const more = outsider ? "" : nuisanceAsk(got.text, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
       if (more) { got.text += `\n\n${more}`; if (channel === "web" && !lite) onText?.(`\n\n${more}`); }
+      const hand = more ? "" : handOver(got.text, fitCart);
+      if (hand) { got.text += `\n\n${hand}`; if (channel === "web" && !lite) onText?.(`\n\n${hand}`); }
       state.messages.push({ role: "assistant", content: got.text });
       fitCart();
       keepDrafted();
@@ -1477,6 +1497,12 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (channel === "web") onText?.(`\n\n${more}`);
   }
   // 开表时车就是表定的那几样，不再按直接程度重排。
+  const hand = more ? "" : handOver(spoken, filled.length ? () => { if (offers.length > 3) offers.splice(2, offers.length - 3); } : fitCart);
+  if (hand) {
+    spoken += `\n\n${hand}`;
+    state.messages.push({ role: "assistant", content: hand });
+    if (channel === "web") onText?.(`\n\n${hand}`);
+  }
   if (!filled.length) fitCart();
   keepDrafted();
   return { text: spoken, offer, offers, whole, drafts: state.drafts, state, steps, usd, ...(build ? { build } : {}), ...(filled.length ? { form: filled } : {}) };
