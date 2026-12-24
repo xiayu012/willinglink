@@ -6,6 +6,7 @@ import { gateReply, mailBare, maySelfstep, webBare } from "@/lib/fretgone/brain/
 import { letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { linkwheel } from "@/lib/fretgone/brain/linkwheel";
+import { ownSurveyHref } from "@/lib/fretgone/owner-survey/own-draft";
 import { claimDue, dueWords, finishDue, keepsLive, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
 import { cleanBrainState, letterDone, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
 import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/plate";
@@ -199,6 +200,11 @@ export async function POST(request: Request) {
       // 新路里默认开（FRETGONE_LINKWHEEL=0 可关）：这一轮出了信就补填一次处境，多户的事把“问每一户”放进车里（lib/fretgone/brain/linkwheel.ts）。
       let filled: Awaited<ReturnType<typeof linkwheel>>["card"] | undefined;
       if (reply && bare && process.env.FRETGONE_LINKWHEEL !== "0" && (ownFound || letterDone(reply.steps, reply.drafts))) ({ reply, card: filled } = await linkwheel(reply, theirLines(reply.state.messages)));
+      // 这一轮递上了“问每一户”、又有自写信：按钮直接打开按信的主题预填好的发起页。
+      if (reply && ownFound && reply.steps.includes("linkwheel:ask-owners")) {
+        const href = await ownSurveyHref(ownFound.subject);
+        if (href) reply = { ...reply, offers: reply.offers?.map((o) => (o.id === "ask-owners" ? { ...o, href } : o)) };
+      }
       // 自写信的发信按钮要不要直接抄送带案号：看称呼行和卡上的对方是谁。
       const own = ownFound ? { ...ownFound, blanks, watch: letterWatch(ownFound.body, filled?.cards?.[0]?.other) } : undefined;
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + shelfUsd + (filled?.usd ?? 0);
