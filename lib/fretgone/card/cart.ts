@@ -55,7 +55,8 @@ export function cartFor(c: Card): { now: string[]; later: string[] } {
   // 头一条路的第一步本来就该在车里；从拍照起的，连紧接着那封信一起放。
   const head = paths.find((p) => p.length) ?? [];
   const first = head.slice(0, head[0]?.id === "take-photos" ? 2 : 1).flatMap((s) => onStep(s, c));
-  const others = [...[c.other, ...c.also].map((party) => letterTo(party, c)), outsider(c) ? "third-party-note" : null].filter((id): id is string => !!id);
+  // 由全体业主决定的事：把数字和后果交到每一户（2026-12-24，读帖 1j4a6df、997zis：征求意见现成没接上）。
+  const others = [...[c.other, ...c.also].map((party) => letterTo(party, c)), c.decides === "all_owners" ? "ask-owners" : null, outsider(c) ? "third-party-note" : null].filter((id): id is string => !!id);
   // 向某一户提要求（董事催一户欠费）不是全体业主的事：不放征求每户意见（2026-12-24 线上二十题）。
   const oneHome = c.direction === "i_demand_of_them" && (c.other === "neighbor" || c.other === "other") && !c.also.includes("all_owners");
   const all = [...new Set([...table.slice(0, 1), ...others, ...first, ...table.slice(1)])].filter((id) => !(oneHome && id === "ask-owners"));
