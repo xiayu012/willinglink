@@ -12,14 +12,17 @@ const known = new Set(ALL_FEATURES.map((f) => f.id));
 for (const id of Object.keys(WHEN)) assert.ok(known.has(id), `${id}: no such feature`);
 assert.equal(new Set(cards.map((c) => c.post)).size, cards.length, "a post is listed twice");
 
-function measure(before: boolean) {
+// 最早那十个功能单独守底线：其余的条件是 2026-12-24 照功能简介填的，还没有读帖人照它们标过。
+const FIRST = ["violation-response", "fine-dispute", "change-request", "repair", "records", "open-meetings", "board-election", "account-dispute", "insurance-request", "neighbor-rules"];
+function measure(before: boolean, only?: readonly string[]) {
   const r = { cards: 0, wanted: 0, found: 0, offered: 0, off: [] as string[] };
   for (const row of cards.filter((c) => c.before === before)) {
     const { card, problems } = checkCard(row.card);
     assert.ok(card, `${row.post}: ${problems.join("; ")}`);
     for (const id of row.took) assert.ok(known.has(id), `${row.post}: no feature ${id}`);
-    const table = featuresFor(card);
-    const reader = (row.took as string[]).filter((id) => WHEN[id]);
+    const keep = (id: string) => (only ? only.includes(id) : !!WHEN[id]);
+    const table = featuresFor(card).filter(keep);
+    const reader = (row.took as string[]).filter(keep);
     const both = table.filter((id) => reader.includes(id)).length;
     r.cards++;
     r.wanted += reader.length;
@@ -37,5 +40,7 @@ for (const [name, r] of [["seen while writing the table", seen], ["not seen befo
   console.log(r.off.join("\n"));
 }
 // 只防倒退：现在的水平是底线，不是目标。
-assert.ok(seen.found / seen.wanted >= 0.8 && seen.found / seen.offered >= 0.8);
-assert.ok(fresh.found / fresh.wanted >= 0.65 && fresh.found / fresh.offered >= 0.75);
+const a = measure(true, FIRST);
+const b = measure(false, FIRST);
+assert.ok(a.found / a.wanted >= 0.8 && a.found / a.offered >= 0.8);
+assert.ok(b.found / b.wanted >= 0.65 && b.found / b.offered >= 0.75);

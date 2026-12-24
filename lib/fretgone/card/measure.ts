@@ -2,6 +2,8 @@
 // 用法：npx tsx lib/fretgone/card/measure.ts <导出.json> [缺步输出.json]
 // 导出是帖子库里合格的卡（post_chain_check why_is_verbatim 且非 redo），每行一帖：
 // post_id|who|other|decides|direction|matter|stage|clock|state|housing|money|together|has|[also|]wheel>to;...
+// 两种口径：默认是功能表加路（代码手里有的全部）；加 --cart 只算功能表 featuresFor 给得出的东西（能放进购物车的），
+// 路上写了、购物车给不出的步（拍照等）不算。注意线上购物车现在不读卡（它看原话），两种都是“接上读卡以后能给什么”。
 // 只比“对外的动作”（写给谁、发各户、开会、机关、法院、拍照、认领）；读文件、查法条、计时不比。
 import fs from "node:fs";
 import { CARD_HAS, checkCard, type Card } from "@/lib/fretgone/card/card";
@@ -9,6 +11,7 @@ import { forksFor } from "@/lib/fretgone/card/forks";
 import { pathFor } from "@/lib/fretgone/card/paths";
 import { featuresFor } from "@/lib/fretgone/card/when";
 
+const CART = process.argv.includes("--cart");
 const raw = JSON.parse(fs.readFileSync(process.argv[2], "utf8")).data.rows[0].d as string;
 type K = "them" | "neighbor" | "homes" | "meet" | "gov" | "court" | "evidence" | "claims" | "other";
 const NAME: Record<K, string> = { them: "写给董事会或物业", neighbor: "写给某个邻居", homes: "发到各户（表态、联名、征集）", meet: "开会、听证或当面", gov: "找政府机关", court: "律师或法院", evidence: "拍照取证", claims: "几方逐项认领", other: "写给第三方（房东、商家、保险、开发商等）" };
@@ -32,7 +35,17 @@ function kind(wheel: string, to: string, who: string): K | null {
   if (wheel === "各方逐项认领") return "claims";
   return null; // 读文件、查法条、计时、记录：写信时代码自己做，或是系统步骤，不比
 }
-const FEATURE: Record<string, K[]> = { "neighbor-rules": ["neighbor"] };
+const to = (k: K[], ...ids: string[]) => Object.fromEntries(ids.map((id) => [id, k]));
+const FEATURE: Record<string, K[]> = {
+  ...to(["neighbor"], "neighbor-rules", "neighbor-letter", "neighbor-leak", "two-home-repair", "encroachment", "board-violation-notice", "entry-request"),
+  ...to(["homes"], "ask-owners", "group-action", "petition", "board-seats", "set-monthly-dues", "special-assessment-vote", "amendment", "amendment-vote", "owner-contact", "board-snow-plan"),
+  ...to(["claims"], "who-handles"),
+  ...to(["court"], "court-records", "injunctive-relief", "urgent-stop", "harassment-order", "end-receivership"),
+  ...to(["gov"], "public-records", "report-hazard", "county-complaints", "binding-order"),
+  ...to(["other"], "contractor", "contractor-bill", "shop-insurance", "compare-bids", "vendor-refund", "before-you-buy", "bought-before-assessment"),
+  ...to(["other", "gov"], "tow-notice"),
+  ...to(["them", "other"], "contest-lien", "resale-docs"),
+};
 const STEP: Record<string, K[]> = { "take-photos": ["evidence"], "ask-in-writing": ["them"], court: ["court"], "ask-for-the-rule": ["them"], "answer-what-they-sent": ["them"], chase: ["them"], outside: ["gov", "meet"], "written-again": ["them"], "internal-resolution": ["meet", "them"], "ask-every-home": ["homes"], "take-back": ["them"], "call-meeting": ["homes", "meet"], "each-side-claims": ["claims"], "ask-neighbors": ["homes", "neighbor"], "joint-letter": ["homes", "them"], "get-the-rules": ["them"], "collect-homes": ["homes", "meet"], "watch-count": ["claims"], challenge: ["them"] };
 
 function plan(c: Card) {
@@ -40,7 +53,7 @@ function plan(c: Card) {
   const feats = featuresFor(c);
   feats.forEach((f, i) => { for (const k of FEATURE[f] ?? (["them"] as K[])) { all.add(k); if (i === 0) first.add(k); } });
   let firstFork = true;
-  for (const f of forksFor(c)) {
+  for (const f of CART ? [] : forksFor(c)) {
     const p = pathFor(f.id); if (!p) continue;
     const seen = new Set<string>(); const todo = [p.start(c)];
     while (todo.length) {
@@ -97,4 +110,4 @@ const used = n.full + n.later + n.wrong;
 console.log(n, "used", used, "full", (100 * n.full / used).toFixed(1), "later", (100 * n.later / used).toFixed(1), "wrong", (100 * n.wrong / used).toFixed(1), "nothing", (100 * n.nothing / used).toFixed(1));
 console.log("groups", top.length);
 for (const r of top.slice(0, 20)) console.log(r.posts.length, r.situation, "→", r.missing, "(第一步就错", r.wrongFirst, ")");
-if (process.argv[3]) fs.writeFileSync(process.argv[3], JSON.stringify(top.slice(0, 20).map((r) => ({ situation: r.situation, missing: r.missing, posts: r.posts.length, wrong_first: r.wrongFirst, sample: r.posts.slice(0, 5) }))));
+if (process.argv[3] && !CART) fs.writeFileSync(process.argv[3], JSON.stringify(top.slice(0, 20).map((r) => ({ situation: r.situation, missing: r.missing, posts: r.posts.length, wrong_first: r.wrongFirst, sample: r.posts.slice(0, 5) }))));
