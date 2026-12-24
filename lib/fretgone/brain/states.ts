@@ -29,10 +29,13 @@ const CITIES: Record<string, string> = {
 };
 const HOME_CITY = new RegExp(`(?:\\b(?:[Mm]y|[Oo]ur|[Aa]n?|[Tt]he|[Tt]his)\\b[^.!?\\n]{0,40}\\b(?:condos?|condominiums?|HOA|association|building|community|complex|townhouses?|townhomes?|triple[- ]decker|subdivision)|\\b(?:[Ww]e|I)(?:['’](?:re|m)| are| am| live| own)(?: located)?)(?: (?:just|right))? (?:in|near|outside|around|outside of|north of|south of)(?: (?:downtown|greater|the))? (${Object.keys(CITIES).join("|")})\\b`, "g");
 
+// “I live in a Chicago condo”“our Seattle townhouse”：城市放在房子前面当形容词（2026-12-24 读帖抽查：芝加哥公寓仍被反问在哪个州）。
+const CITY_HOME = new RegExp(`(?:\\b(?:[Mm]y|[Oo]ur)|\\b(?:[Ww]e|I)(?:['’](?:re|m)| are| am)? (?:live|own|rent|have|bought)(?: in)? an?)(?: [\\w-]+){0,2}? (${Object.keys(CITIES).join("|")})(?: [\\w-]+){0,2}? (?:condos?|condominiums?|apartment|HOA|building|complex|townhouses?|townhomes?|co-?op)\\b`, "g");
+
 /** 一段话里提到的州（小写）。 */
 export const stateNamed = (text: string) => {
   const named = statesWritten(text);
-  return named.length ? named : [...new Set([...text.matchAll(HOME_CITY)].map((m) => CITIES[m[1]]))];
+  return named.length ? named : [...new Set([...text.matchAll(HOME_CITY), ...text.matchAll(CITY_HOME)].map((m) => CITIES[m[1]]))];
 };
 const statesWritten = (text: string) => [
   ...new Set([
