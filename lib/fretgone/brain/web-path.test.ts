@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { SELF_LINE } from "./selfstep";
-import { gateReply, hisWords, maySelfstep, webBare } from "./web-path";
+import { gateReply, hisWords, mailBare, maySelfstep, webBare } from "./web-path";
 
 // 真用户默认走新路；回退开关和 old 各管各的；邮件短信不动。
 assert.ok(webBare("web", false, {}, undefined));
@@ -10,6 +10,10 @@ assert.ok(webBare("web", false, { old: true, test: true }, undefined), "访客�
 assert.ok(webBare("web", true, { test: true, bare: true }, "0"));
 assert.ok(!webBare("web", true, { test: true, lite: true }, undefined));
 assert.ok(!webBare("email", false, {}, undefined) && !webBare("sms", true, { test: true, bare: true }, undefined));
+
+assert.ok(mailBare("email", true, { test: true, bare: true }, undefined));
+assert.ok(!mailBare("email", false, { test: true, bare: true }, undefined), "现在真来信不走");
+assert.ok(!mailBare("email", true, { test: true, bare: true, outsider: true }, undefined) && !mailBare("email", true, { test: true, bare: true }, "0"));
 
 const post = "My HOA turned off my gate fob and nobody answers my emails.";
 assert.ok(maySelfstep(undefined, post, 5_000));
