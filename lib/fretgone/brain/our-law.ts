@@ -1,5 +1,7 @@
 import { MANIFESTS } from "@/lib/fretgone/features/defs";
 import { stateOffice } from "@/workers/gmail/state-office.mjs";
+import { YARD_ENTRIES, yardKinds } from "@/workers/gmail/change-request.mjs";
+import { sayEntries } from "@/workers/gmail/knowledge.mjs";
 import TOWING from "@/workers/gmail/law-sweeps/towing.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 
@@ -65,6 +67,8 @@ export function ourLaw(state: string, question: string): string {
   if (docs) found.unshift(`Changing the governing documents, ${full} §${docs.section.replace(/^§\s*/, "")} as we read it (often the condominium act only; the documents may set their own vote): ${docs.text}`);
   const meet = MEET.test(question) ? (SECTIONS.meetings as Record<string, { section: string; text: string }>)[full] : undefined;
   if (meet) found.unshift(`Meetings, voting and removal, ${full} §${meet.section.replace(/^§\s*/, "")} as we read it (one section only, often the condominium act; other points may sit elsewhere): ${meet.text}`);
+  // 节水院子、人造草、看不见的后院：信里按细节才写的那几句，问到时一样翻出来（默认答案的信里没有它们）。
+  found.unshift(...sayEntries(YARD_ENTRIES, "yard", { state: full, yard: yardKinds(question) }));
   const tow = TOW.test(question) ? (TOWING.where as Record<string, { has?: string; url: string }>)[full] : undefined;
   if (tow?.has) found.unshift(`Towing, ${full}: the section that covers it is ${tow.has} at ${tow.url} . Open it with open_page before saying what it requires.`);
   type One = Record<string, { section: string; text: string }>;
