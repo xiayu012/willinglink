@@ -140,11 +140,15 @@ const SECTIONS: [string, ReactNode][] = [
         We never hold the creator's part.
       </p>
       <p className="mt-2">
-        If a picture isn't drawn, we don't charge for it. If you were charged by
-        mistake, or a file is missing or broken, write to {mail} within 30 days
-        and we will give the amount back. Otherwise downloads are not
-        refundable, unless the law says so. You are paying for the file, not for
-        a copyright, and other people can download the same picture.
+        You can have our {dollars(LINK_FEE)} connection fee back at any time,
+        for any reason: write to {mail} and tell us which download and which
+        wallet. The {dollars(CREATOR_FEE)} that went to a creator is not
+        refundable, because it was sent straight to them and we never had it.
+        Money from our free {dollars(GIFT)} is not paid back in cash. If a
+        picture isn't drawn, we don't charge for it, and if you were charged by
+        mistake we give the amount back. None of this limits rights the law
+        gives you. You are paying for the file, not for a copyright, and other
+        people can download the same picture.
       </p>
     </>,
   ],
@@ -242,7 +246,7 @@ export default function PictureTermsPage() {
       <h1 className="font-semibold text-2xl leading-tight">
         WillingLink picture terms
       </h1>
-      <p className="mt-1 text-sm opacity-70">Updated December 21, 2026</p>
+      <p className="mt-1 text-sm opacity-70">Updated December 24, 2026</p>
       {sections.map(([title, body], i) => (
         <section className="mt-7" key={title}>
           <h2 className="mb-1 font-semibold text-lg">
