@@ -8,6 +8,8 @@ import {
   type ApiWorkflow,
   fillWorkflow,
   type Recipe,
+  roomy,
+  strong,
 } from "../lib/stream/comfy/fill";
 import {
   COMFY_FACTORY,
@@ -283,17 +285,30 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
   );
   const near = (n: number, size: number) => Math.round((n * size) / 8) * 8;
   const [w, h] = plan.size;
+  const box = roomy(area.box);
   assert.deepEqual(flow["spot1-out"].inputs, {
     image: ["spot0-paste", 0],
-    x: near(area.box[0], w),
-    y: near(area.box[1], h),
-    w: Math.max(64, near(area.box[2], w) - near(area.box[0], w)),
-    h: Math.max(64, near(area.box[3], h) - near(area.box[1], h)),
+    x: near(box[0], w),
+    y: near(box[1], h),
+    w: Math.max(64, near(box[2], w) - near(box[0], w)),
+    h: Math.max(64, near(box[3], h) - near(box[1], h)),
     prompt: `(${area.draw}:1.3)`,
   });
   assert.deepEqual(flow["12"].inputs.images, ["spot1-out", 0]);
   assert.ok(!flow["spot1-crop"] && !flow["spot1-paste"]);
   assert.throws(() => fillWorkflow(full, able, g, "x.png"));
+}
+// 框放大但不出画面，太小的放到够用；东西本身加重，最后两个背景词不加重
+{
+  const [l, t, r, b] = roomy([0.9, 0.95, 0.98, 1]);
+  assert.ok(l >= 0 && t >= 0 && r <= 1.0001 && b <= 1.0001);
+  assert.ok(r - l > 0.239 && b - t > 0.239);
+  assert.deepEqual(roomy([0, 0, 1, 1]), [0, 0, 1, 1]);
+  assert.equal(
+    strong("cat, sitting, path, leaves"),
+    "(cat, sitting:1.3), path, leaves"
+  );
+  assert.equal(strong("cat"), "(cat:1.3)");
 }
 // 接着改很多次：前面改过的一块都不丢
 {
