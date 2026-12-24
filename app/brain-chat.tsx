@@ -5,14 +5,14 @@ import { ArrowRight, Mic, Paperclip, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BrainState, Draft } from "@/lib/fretgone/brain/brain";
 import type { BuildRef } from "@/lib/fretgone/brain/builds";
-import { GuideLetters } from "./guide-letters";
+import { GuideLetters, OwnLetter } from "./guide-letters";
 import styles from "./home.module.css";
 import { readAloud, useMic } from "./use-mic";
 
 // 唯一的 AI 在网页上的样子：一段看得见来回的对话，它推荐时亮出按钮，写好的信出现在对话下面。
 // 页面只管显示，说什么、推荐什么、问什么全由 AI 定（lib/fretgone/brain）。
 type Line = { who: "you" | "ai"; text: string };
-type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; hotline?: string };
+type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写在回话里的信（只有团队测试请求会带回）。 */ own?: { subject: string; body: string }; hotline?: string };
 const KEY = "fg-brain";
 // 等的时候告诉人它在干什么（2026-12-21 实测：难题要查二三十秒，屏幕上只有三个点）。只写它真的正在做的事。
 const DOING: Record<string, [string, string]> = {
@@ -157,7 +157,7 @@ export function BrainChat() {
           } else if (d.t === "done") {
             finished = true;
             if (spokenAloud) readAloud(d.text || spoken);
-            keep({ lines: [...lines, { who: "ai", text: d.text || spoken }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, hotline: d.hotline ?? before.hotline });
+            keep({ lines: [...lines, { who: "ai", text: d.text || spoken }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, own: d.own ?? before.own, hotline: d.hotline ?? before.hotline });
           }
         }
         if (done) break;
@@ -316,7 +316,7 @@ export function BrainChat() {
           {fileNote && <p className={styles.askSearchHint}>{fileNote}</p>}
         </div>
       )}
-      <div ref={lettersBox}><GuideLetters zh={zh} fresh={fresh} items={letters} onOpen={(id) => beacon("chat_letter", id)} /></div>
+      <div ref={lettersBox}><GuideLetters zh={zh} fresh={fresh} items={letters} onOpen={(id) => beacon("chat_letter", id)} />{chat.own && <OwnLetter key={chat.own.body} zh={zh} {...chat.own} onOpen={() => beacon("chat_letter", "own")} />}</div>
       <script dangerouslySetInnerHTML={{ __html: EARLY }} />
       <form
         className={styles.askSearchBox}
