@@ -7,6 +7,7 @@
 // 不引法条，不威胁：第二封只说“请求排议程”“抄送每位董事”，都是业主本来就能做的事。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { everyHomeUrl } from './every-home-link.mjs';
+import { bindCaseMail } from './binding.mjs';
 import { matterLine } from './matter-link.mjs';
 import { noteEvent } from './note-event.mjs';
 import { countNode } from './path-node.mjs';
@@ -199,7 +200,7 @@ const isReopen = (body) => /^\s*reopen\b/i.test(stripQuoted(body).split('\n').fi
 const isDone = (body) => /^\s*done\b/i.test(stripQuoted(body).split('\n').find((l) => l.trim()) || '');
 
 /** 收到带标签的邮件：业主发出的信 → 记个案；业主回 DONE → 关。返回 true 表示这封邮件归我们处理。 */
-export async function handleEscalationMail({ db, send, subject, body, sender, recipients, mailbox = 'contact@fretgone.com', today = fineToday() }) {
+export async function handleEscalationMail({ db, send, subject, body, sender, recipients, mailbox = 'contact@fretgone.com', today = fineToday(), signed = false }) {
   const ref = escalationReference(subject);
   if (!ref || !sender || sender === mailbox) return false;
   const [existing] = await db`select reference, owner_email, stage, recipients, subject from fretgone.escalation_case where reference=${ref}`;
@@ -250,6 +251,8 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
   const created = await db`insert into fretgone.escalation_case (reference, owner_email, recipients, subject, letter, stage, sent_on, follow_due)
     values (${ref}, ${sender}, ${db.array(sent.to)}::text[], ${sent.subject}, ${sent.letter}, 'waiting', ${today}, ${due}) on conflict do nothing returning reference`;
   if (created.length) {
+    // 这封信立了案，发件人就是业主：邮箱和点出这封信的浏览器记成同一个人（发件邮箱核验过才记）。
+    if (signed) await bindCaseMail(db, ref, sender);
     await send(sender, sentAck(ref, { sentOn: today, due, hasRecipients: sent.to.length > 0 })).catch((e) => console.error('Escalation ack failed:', e.message));
     await db`insert into fretgone.funnel_event (flow, step, ref) values ('escalation', 'letter_seen', ${ref})`.catch(() => {});
     await countNode(db, 'letter/first', 'reached', ref);

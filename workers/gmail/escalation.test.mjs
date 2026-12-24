@@ -77,6 +77,14 @@ async function main() {
   assert.equal(mails[0].to, 'ana@example.com');
   assert.match(mails[0].body, /We never send anything to the board for you/);
   assert.match(mails[0].body, /December 15, 2026/);
+  // 核验过发件邮箱的立案信：把点出它的浏览器和邮箱记成同一个人；没核验的不记
+  for (const signed of [true, false]) {
+    const f = fakeDb(); const bound = [];
+    const spy = async (s, ...v) => (s[0].startsWith('select vid') ? [{ vid: 'abc12345' }] : s[0].startsWith('insert into fretgone.binding') ? (bound.push(v), []) : f.db(s, ...v));
+    spy.array = f.db.array;
+    await handleEscalationMail({ ...mail, db: spy, send: async () => {}, signed });
+    assert.deepEqual(bound, signed ? [['email:ana@example.com', 'web:abc12345', 'case_mail']] : []);
+  }
   // 同一封信再来一次（重复投递）：不重复记、不重复回
   await handleEscalationMail(mail);
   assert.equal(cases.length, 1);
