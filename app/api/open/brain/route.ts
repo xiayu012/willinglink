@@ -188,7 +188,7 @@ export async function POST(request: Request) {
       const began = Date.now();
       let reply = await talk(start, said, options).catch(() => null);
       // 没出信就替他追加一句再走一轮（selfstep.ts）。追加的那句不是他说的：这一轮不下开发单、不记反馈。
-      if (reply && !notice && bare && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, { ...options, mayBuild: false, saveFeedback: undefined }).catch(() => null); });
+      if (reply && !notice && bare && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, { ...options, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null); });
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
       let blanks = 0;
       if (reply && bare) ({ reply, blanks } = gateReply(reply, start?.messages.length ?? 0));
