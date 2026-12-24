@@ -1706,6 +1706,8 @@ a.brand {
 }
 .letterCard textarea {
   font-family: inherit;
+  /* 发送按钮在框外面，框底不用给它留 70px（2026-12-24 手机界面检查：框比内容高）。 */
+  padding-bottom: 10px;
 }
 /* 聊天里展开的整页功能：按内容高，不留一大块空白（2026-12-23 手机挑刺：只有一个下拉框，下面空了 400 像素）。 */
 .letterCard .idrPanel {

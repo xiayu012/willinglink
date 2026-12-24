@@ -242,8 +242,9 @@ export function BrainChat() {
     };
   }, [talked, busy]);
   const mic = useMic(setText, (words) => say(words, true));
-  // 界面跟着用户最近一句话的语言走（以前整段里夹过一个中文字，标题就一直是中文）。
-  const zh = /[\u4e00-\u9fff]/.test(chat.lines.filter((l) => l.who === "you").at(-1)?.text ?? "");
+  // 界面语言按用户第一句话定，整场不变（2026-12-24 手机界面检查：中文对话到后几轮按钮突然变英文）。只传了文件没打字的不算一句。
+  const first = chat.lines.find((l) => l.who === "you" && l.text.replace(/^Attached: .*$/gm, "").trim());
+  const zh = /[\u4e00-\u9fff]/.test(first?.text ?? "");
   // 信出来后自动滚到信的开头：手机上信在输入框下面，不滚就看不到“打开邮件发送”（2026-12-22 手机挑刺：信和发送按钮要手动往下找）。
   const lettersBox = useRef<HTMLDivElement>(null);
   const seenLetters = useRef(chat.drafts.length);
@@ -291,10 +292,11 @@ export function BrainChat() {
           <section aria-label={zh ? "购物车" : "Your cart"} style={{ margin: "0 0 12px", border: "2px solid var(--teal)", borderRadius: 16, background: "#fff", overflow: "hidden" }}>
             <header style={{ padding: "8px 14px", background: "var(--teal)", color: "#fff", fontSize: 14, fontWeight: 600 }}>🛒 {zh ? `购物车 · ${items.length} 样` : `Your cart · ${items.length}`}</header>
             {items.map((x, i) => (
-              <div key={x.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 14px", borderTop: i ? "1px solid #e3e9e3" : 0 }}>
+              <div key={x.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "8px 14px", borderTop: i ? "1px solid #e3e9e3" : 0 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <strong style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}>{(zh && x.zh?.title) || x.title}</strong>
-                  <span style={{ display: "block", fontSize: 13, lineHeight: 1.45, opacity: 0.7 }}>{(zh && x.zh?.what) || x.what}</span>
+                  {/* 手机上说明最多两行（2026-12-23 手机界面检查：一项说明九行，购物车占掉半屏）。 */}
+                  <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 13, lineHeight: 1.45, opacity: 0.7 }}>{(zh && x.zh?.what) || x.what}</span>
                 </div>
                 <button type="button" onClick={() => say(zh ? `好，加上：${x.zh?.title ?? x.title}` : `Yes, please: ${x.title}`)} style={{ flex: "none", minHeight: 44, padding: "8px 16px", border: 0, borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</button>
               </div>
