@@ -291,9 +291,10 @@ function redraw(
     const old =
       spot.how === "add" ? already(spot, earlier) : undefined;
     // “solo” 是画人的词：沉船剩一根 “wooden pole, solo”，海里画出一个人（2026-12-24 试画两次）。
-    // 不写进正向词；“只要一个”照旧靠反向词（others）。
+    // 画东西时不写进正向词；画人和动物照旧写，不写一只猫会画成两只（同一天）。
+    const living = /\b(1girl|1boy|1other|animal focus)\b/i.test(spot.draw);
     const skip = (tag: string) =>
-      tag.toLowerCase() === "solo" || (old?.(tag) ?? false);
+      (!living && tag.toLowerCase() === "solo") || (old?.(tag) ?? false);
     // 原地变样的东西先说它现在是什么（清单里第一个词）：只说火，小屋会整个没了，剩一堆篝火（2026-12-24 试画）
     const said = whole
       ? `${spot.how === "area" ? `(${tagsOf(spot.draw)[0]}:1.4), ` : ""}${strong(spot.draw, skip)}`
