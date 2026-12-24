@@ -22,7 +22,8 @@ const TAG = /\[FG-ES-([a-z0-9]{6,12})\]/i;
 
 export const escalationReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
 export { escalationTag, newEscalationRef, newOutsideRef } from './thread-tags.mjs';
-import { escalationTag, groupTag, newGroupRef, OUTSIDE_PREFIX } from './thread-tags.mjs';
+import { escalationTag, groupTag, newGroupRef, OUTSIDE_PREFIX, replyBy } from './thread-tags.mjs';
+const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 864e5) || ESCALATION_DAYS;
 const isOutside = (ref) => String(ref).startsWith(OUTSIDE_PREFIX);
 const longDate = (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
@@ -44,8 +45,9 @@ export function secondLetter({ letter, sentOn, subject = '', today = fineToday()
 
 /** 业主发出信之后，我们回他的一句话。 */
 export function sentAck(ref, { sentOn, due, hasRecipients }) {
+  const days = daysBetween(sentOn, due);
   if (isOutside(ref)) return {
-    subject: `We will check on your letter in ${ESCALATION_DAYS} days ${escalationTag(ref)}`,
+    subject: `We will check on your letter in ${days} days ${escalationTag(ref)}`,
     body: [
       `You told us you sent your letter on ${longDate(sentOn)}. The other side never sees us.`,
       '',
@@ -56,7 +58,7 @@ export function sentAck(ref, { sentOn, due, hasRecipients }) {
     ].join('\n'),
   };
   return {
-    subject: `We will check on your letter in ${ESCALATION_DAYS} days ${escalationTag(ref)}`,
+    subject: `We will check on your letter in ${days} days ${escalationTag(ref)}`,
     body: [
       `We saw your letter, sent on ${longDate(sentOn)}.`,
       '',
@@ -140,6 +142,7 @@ export const nextSteps = (subject, sentOn, groupRef = newGroupRef(), every = '')
 export function reminderEmail(ref, c) {
   const subject = `Second request — ${c.subject || 'my earlier letter'} ${escalationTag(ref)}`;
   const outside = isOutside(ref);
+  const days = c.follow_due ? daysBetween(c.sent_on, c.follow_due) : ESCALATION_DAYS;
   // 对方回过信（c.answered）：第二封不能再说“没收到回复”。
   const body = secondLetter({ letter: c.letter, sentOn: c.sent_on, subject: c.subject, today: c.today, outside, answered: !!c.answered });
   // 小区以外的收信人：第二封里没有我们，主题也不带编号。
@@ -150,9 +153,9 @@ export function reminderEmail(ref, c) {
   if (c.answered) {
     const after = stepsAfterReply(c.kind, { to: c.to || [], subject: c.subject, every: asksForRecords(c.letter) ? everyHomeUrl(`ES:${ref}`) : '' });
     return {
-      subject: `${ESCALATION_DAYS} days have passed. They replied: your next step ${escalationTag(ref)}`,
+      subject: `${days} days have passed. They replied: your next step ${escalationTag(ref)}`,
       body: [
-        `It has been ${ESCALATION_DAYS} days since your letter of ${longDate(c.sent_on)}, and they have written back. If that settled it, reply with the single word DONE and we will close this.`,
+        `It has been ${days} days since your letter of ${longDate(c.sent_on)}, and they have written back. If that settled it, reply with the single word DONE and we will close this.`,
         '',
         ...(after.length ? [...after, '', 'Or, if the matter is simply still open, send this second letter.'] : ['If the matter is still open, here is a second letter for you to send. It asks what will be done and by what date.']),
         '',
@@ -166,9 +169,9 @@ export function reminderEmail(ref, c) {
     };
   }
   return {
-    subject: `${ESCALATION_DAYS} days have passed. Here is your second letter ${escalationTag(ref)}`,
+    subject: `${days} days have passed. Here is your second letter ${escalationTag(ref)}`,
     body: [
-      `It has been ${ESCALATION_DAYS} days since your letter of ${longDate(c.sent_on)}. If they have not answered, here is a second letter for you to send. It quotes your first letter${outside ? ' and gives them 7 more days.' : ', gives them 7 more days, and says you will ask for the matter to go on the agenda of the next open board meeting and send it to each director.'}`,
+      `It has been ${days} days since your letter of ${longDate(c.sent_on)}. If they have not answered, here is a second letter for you to send. It quotes your first letter${outside ? ' and gives them 7 more days.' : ', gives them 7 more days, and says you will ask for the matter to go on the agenda of the next open board meeting and send it to each director.'}`,
       '',
       `Send it in one tap: ${href}`,
       '',
@@ -247,7 +250,8 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
   const sent = parseSentLetter({ subject, body, sender, recipients, mailbox });
   if (isOutside(ref)) sent.letter = sent.letter.replace(/^\s*To:.*\n+/, ''); // “寄了”那封开头的 To: 行只是告诉我们寄给了谁
   if (sent.letter.length < 40) return true; // 不是一封信（空的、只有一句），不记
-  const due = addDays(today, ESCALATION_DAYS);
+  // 信里写了明确的答复日期就用那天（thread-tags.mjs replyBy），否则 14 天。
+  const due = replyBy(sent.letter, today) || addDays(today, ESCALATION_DAYS);
   const created = await db`insert into fretgone.escalation_case (reference, owner_email, recipients, subject, letter, stage, sent_on, follow_due)
     values (${ref}, ${sender}, ${db.array(sent.to)}::text[], ${sent.subject}, ${sent.letter}, 'waiting', ${today}, ${due}) on conflict do nothing returning reference`;
   if (created.length) {
@@ -264,7 +268,7 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
 export async function escalationClock({ db, send, today = fineToday(), step = /** @type {((due: { vid: string, id: number }) => Promise<unknown>) | undefined} */ (undefined) }) {
   const due = await db`update fretgone.escalation_case set stage='reminded', updated_at=now()
     where stage='waiting' and follow_due <= ${today}
-    returning reference, owner_email, recipients, subject, letter, to_char(sent_on,'YYYY-MM-DD') as sent_on`;
+    returning reference, owner_email, recipients, subject, letter, to_char(sent_on,'YYYY-MM-DD') as sent_on, to_char(follow_due,'YYYY-MM-DD') as follow_due`;
   for (const c of due) {
     const [got] = await db`select detail from fretgone.funnel_event where flow='escalation' and step='answered' and ref=${c.reference} order by created_at desc limit 1`.catch(() => []);
     await send(c.owner_email, reminderEmail(c.reference, { ...c, to: c.recipients || [], today, answered: !!got, kind: got?.detail || '' })).catch((e) => console.error('Escalation reminder failed:', c.reference, e.message));
@@ -277,7 +281,8 @@ export async function escalationClock({ db, send, today = fineToday(), step = /*
     await noteEvent(db, 'follow_due', c.reference, { sent_on: c.sent_on, to: c.recipients || [], subject: c.subject, replied: !!answered }, tap ? `web:${tap.vid}` : null);
     // 认得出对话的记一条待办，叫网站让 AI 在原对话里走一步、得出要说的话（lib/fretgone/brain/due-step.ts，目前只对团队测试生效）。
     // 不等它答完：收信程序别被一次长回答卡住。
-    if (tap) {
+    // 叫 AI 走一步时递给模型的那一句写死了“14 days”（due-step.ts DUE_NOTICE，jimmy 批的原句）：到期天数不是 14 的不叫它，只发提醒信。
+    if (tap && (!c.follow_due || daysBetween(c.sent_on, c.follow_due) === ESCALATION_DAYS)) {
       const [made] = await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step', ${`web:${tap.vid}`}, 'waiting', ${JSON.stringify({ case: c.reference, letter: c.letter })}) returning id::int as id`.catch((e) => { console.error('Due step not noted:', c.reference, e.message); return []; });
       if (made && step) void step({ vid: tap.vid, id: made.id }).catch((e) => console.error('Due step not run:', c.reference, e.message));
     }

@@ -143,8 +143,8 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
   );
 }
 
-/** AI 自己写的信：没有功能说明书，正文和收件人由他改，寄后跟进走通用那条（信里没有我们）。 */
-export function OwnLetter({ subject, body, blanks = 0, zh = false, onOpen }: { subject: string; body: string; blanks?: number; zh?: boolean; onOpen: () => void }) {
+/** AI 自己写的信：没有功能说明书，正文和收件人由他改。写给董事会、经理的直接抄送带案号；写给小区以外的人，信里没有我们（own-letter.ts letterWatch）。 */
+export function OwnLetter({ subject, body, blanks = 0, watch = "remind", zh = false, onOpen }: { subject: string; body: string; blanks?: number; watch?: true | "remind"; zh?: boolean; onOpen: () => void }) {
   const [text, setText] = useState(body);
   const [to, setTo] = useState("");
   return (
@@ -153,7 +153,7 @@ export function OwnLetter({ subject, body, blanks = 0, zh = false, onOpen }: { s
       <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : "Who it goes to (email)"} aria-label={zh ? "收信人邮箱" : "Who it goes to (email)"} value={to} onChange={(e) => setTo(e.target.value)} />
       <AutoGrow className={styles.idrDraft} label="Editable letter" value={text} onChange={setText} />
       {blanks > 0 && <p style={{ margin: "6px 0 0", fontSize: 15 }}>{zh ? `有 ${blanks} 处用 [ ] 留了空，请按实际情况填。` : `We left ${blanks} blank${blanks > 1 ? "s" : ""} in [ ]. Fill in what is true, or delete the line.`}</p>}
-      <DraftLinks zh={zh} watch="remind" className={styles.idrOpenMail} to={to} subject={subject} body={text} onOpen={onOpen} />
+      <DraftLinks zh={zh} watch={watch} className={styles.idrOpenMail} to={to} subject={subject} body={text} onOpen={onOpen} />
     </details>
   );
 }

@@ -81,3 +81,12 @@ export function ownLetter(text: string): OwnLetter | undefined {
   const body = letter.replace(SUBJECT, "").trim();
   return body ? { subject: subject || "A written request", body } : undefined;
 }
+
+/** 收信的是小区里的人（董事会、经理、管理公司）：发信按钮直接抄送我们带案号（watch=true）。其余一律 "remind"，信里没有我们
+ * （jimmy 2026-12-10：小区以外的人不抄送、不报名字）。称呼行写着外人时，不管卡上怎么填都算外人。 */
+export function letterWatch(body: string, other?: string): true | "remind" {
+  const greeting = body.split("\n").find((l) => /^[ \t>*]*(?:dear\b|to\b|hello\b|hi\b|attn|attention)/i.test(l)) ?? "";
+  if (/neighbou?r|county|city of|department|insur|contractor|vendor|attorney|counsel|law (?:firm|office)|collection/i.test(greeting)) return "remind";
+  if (/\b(board|manager|management|directors|president|secretary|treasurer)\b/i.test(greeting)) return true;
+  return ["board", "manager", "management_company"].includes(other ?? "") ? true : "remind";
+}

@@ -3,7 +3,7 @@ import postgres from "postgres";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
 import { gateReply, maySelfstep, webBare } from "@/lib/fretgone/brain/web-path";
-import { ownLetter } from "@/lib/fretgone/brain/own-letter";
+import { letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { linkwheel } from "@/lib/fretgone/brain/linkwheel";
 import { claimDue, dueWords, finishDue, keepsLive, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
@@ -194,12 +194,13 @@ export async function POST(request: Request) {
       let blanks = 0;
       if (reply && bare) ({ reply, blanks } = gateReply(reply, start?.messages.length ?? 0));
       const ownFound = reply && bare ? ownLetter(reply.text) : undefined;
-      const own = ownFound ? { ...ownFound, blanks } : undefined;
       // 只给团队测试：回话定稿后代码把第一样的信起好（lib/fretgone/brain/autodraft.ts）。出错不影响回话。
       if (reply && team && body.test === true && body.autodraft === true) await autodraft(reply, channel).catch((e) => console.warn("autodraft failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"));
       // 新路里默认开（FRETGONE_LINKWHEEL=0 可关）：这一轮出了信就补填一次处境，多户的事把“问每一户”放进车里（lib/fretgone/brain/linkwheel.ts）。
       let filled: Awaited<ReturnType<typeof linkwheel>>["card"] | undefined;
-      if (reply && bare && process.env.FRETGONE_LINKWHEEL !== "0" && (own || letterDone(reply.steps, reply.drafts))) ({ reply, card: filled } = await linkwheel(reply, theirLines(reply.state.messages)));
+      if (reply && bare && process.env.FRETGONE_LINKWHEEL !== "0" && (ownFound || letterDone(reply.steps, reply.drafts))) ({ reply, card: filled } = await linkwheel(reply, theirLines(reply.state.messages)));
+      // 自写信的发信按钮要不要直接抄送带案号：看称呼行和卡上的对方是谁。
+      const own = ownFound ? { ...ownFound, blanks, watch: letterWatch(ownFound.body, filled?.cards?.[0]?.other) } : undefined;
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + shelfUsd + (filled?.usd ?? 0);
       down = !reply;
       const dueCase = letter ? await finishDue(dueKey, due, reply?.text ?? "") : undefined;
