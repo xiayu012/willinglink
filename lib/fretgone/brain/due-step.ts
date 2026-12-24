@@ -20,6 +20,19 @@ export const replyWords = (letter: string, reply: string) => `${REPLY_NOTICE}\n\
 export const PHOTO_NOTICE = "This is an automatic notice, not typed by the person: they have added photos to their photo record. The letter from this conversation and the record are below.";
 export const PHOTO_LABEL = "Their photo record, times in US Pacific:";
 export const photoWords = (letter: string, photos: string) => `${PHOTO_NOTICE}\n\n${letter}\n\n${PHOTO_LABEL}\n\n${photos.slice(0, 2000)}`;
+/** 每户表态收齐或到期那一步给模型读的两行（新字，等 jimmy 批）。排法：第一行、原信、第二行、每个选项一行票数。 */
+export const ANSWERS_NOTICE = "This is an automatic notice, not typed by the person: the homes they asked have answered, or the time to answer has ended. The letter from this conversation and the answers are below.";
+export const ANSWERS_LABEL = "The answers, counted:";
+export const answersWords = (letter: string, answers: string) => `${ANSWERS_NOTICE}\n\n${letter}\n\n${ANSWERS_LABEL}\n\n${answers.slice(0, 2000)}`;
+/** 这段对话里它最近写的那封信；没有就是空的。 */
+export function lastLetter(messages: { role: string; content?: unknown }[]) {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const got = messages[i].role === "assistant" ? ownLetter(String(messages[i].content ?? "")) : undefined;
+    if (got) return got.body;
+  }
+  return "";
+}
+
 /** 回信接着走的开关（默认开，FRETGONE_REPLY_LIVE=0 关）。 */
 export const replyLive = () => process.env.FRETGONE_REPLY_LIVE !== "0";
 
@@ -76,14 +89,14 @@ export const trialState = (key: string, letter: string) =>
 
 /** 认领一条（只认这个浏览器自己的，同时只走一次），返回信的原文；回信那一步连回信一起。 */
 export const claimDue = (key: string, id: number) =>
-  withDb({ letter: "", reply: "", photos: "", days: 14 }, async (sql) => {
+  withDb({ letter: "", reply: "", photos: "", answers: "", days: 14 }, async (sql) => {
     const [r] = await sql`update fretgone.funnel_event set ref = 'told' where flow = 'due_step' and step = ${key} and ref = 'waiting' and id = ${id} returning detail`;
-    const got = parse<{ letter: string; reply: string; photos: string; days: number }>(r?.detail);
-    return { letter: String(got.letter ?? ""), reply: String(got.reply ?? ""), photos: String(got.photos ?? ""), days: Number(got.days) || 14 };
+    const got = parse<{ letter: string; reply: string; photos: string; answers: string; days: number }>(r?.detail);
+    return { letter: String(got.letter ?? ""), reply: String(got.reply ?? ""), photos: String(got.photos ?? ""), answers: String(got.answers ?? ""), days: Number(got.days) || 14 };
   });
 
 /** 给一段网页对话记一条待办（到期、回信以外的事件用；收信程序里的两条在 escalation.mjs，同一张表）。回待办号。 */
-export const queueDue = (key: string, detail: { case: string; letter: string; photos?: string }) =>
+export const queueDue = (key: string, detail: { case: string; letter: string; photos?: string; answers?: string }) =>
   withDb<number | undefined>(undefined, async (sql) => {
     const [r] = await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step', ${key}, 'waiting', ${JSON.stringify(detail)}) returning id::int as id`;
     return Number(r.id);
@@ -94,10 +107,10 @@ export const finishDue = (key: string, id: number, words: string) =>
   withDb<string | undefined>(undefined, async (sql) => {
     const [r] = await sql`select detail from fretgone.funnel_event where flow = 'due_step' and step = ${key} and id = ${id}`;
     if (!r) return undefined;
-    const { case: about, reply, photos } = parse<{ case: string; reply: string; photos: string }>(r.detail);
+    const { case: about, reply, photos, answers } = parse<{ case: string; reply: string; photos: string; answers: string }>(r.detail);
     await sql`update fretgone.funnel_event set ref = ${words ? "said" : "waiting"}, detail = ${JSON.stringify({ ...parse(r.detail), ...(words ? { words } : {}) })} where id = ${id}`;
     // 交给送达层（fretgone.outbox：挑渠道、发、用户回了话才算送达）。这里只记要说的话，不发。同一件事对同一个人只记一条。
-    if (words) await sql`insert into fretgone.outbox (person_key, body, event) values (${key}, ${words}, ${photos ? `photos_added:${about ?? id}:${id}` : reply ? `reply_received:${about ?? id}:${id}` : `follow_due:${about ?? id}`}) on conflict do nothing`;
+    if (words) await sql`insert into fretgone.outbox (person_key, body, event) values (${key}, ${words}, ${answers ? `survey_done:${about ?? id}` : photos ? `photos_added:${about ?? id}:${id}` : reply ? `reply_received:${about ?? id}:${id}` : `follow_due:${about ?? id}`}) on conflict do nothing`;
     return about;
   });
 
