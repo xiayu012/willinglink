@@ -291,10 +291,11 @@ export function BrainChat() {
           <section aria-label={zh ? "购物车" : "Your cart"} style={{ margin: "0 0 12px", border: "2px solid var(--teal)", borderRadius: 16, background: "#fff", overflow: "hidden" }}>
             <header style={{ padding: "8px 14px", background: "var(--teal)", color: "#fff", fontSize: 14, fontWeight: 600 }}>🛒 {zh ? `购物车 · ${items.length} 样` : `Your cart · ${items.length}`}</header>
             {items.map((x, i) => (
-              <div key={x.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 14px", borderTop: i ? "1px solid #e3e9e3" : 0 }}>
+              <div key={x.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "8px 14px", borderTop: i ? "1px solid #e3e9e3" : 0 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <strong style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}>{(zh && x.zh?.title) || x.title}</strong>
-                  <span style={{ display: "block", fontSize: 13, lineHeight: 1.45, opacity: 0.7 }}>{(zh && x.zh?.what) || x.what}</span>
+                  {/* 手机上说明最多两行（2026-12-23 手机界面检查：一项说明九行，购物车占掉半屏）。 */}
+                  <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 13, lineHeight: 1.45, opacity: 0.7 }}>{(zh && x.zh?.what) || x.what}</span>
                 </div>
                 <button type="button" onClick={() => say(zh ? `好，加上：${x.zh?.title ?? x.title}` : `Yes, please: ${x.title}`)} style={{ flex: "none", minHeight: 44, padding: "8px 16px", border: 0, borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</button>
               </div>
