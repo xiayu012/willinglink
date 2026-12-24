@@ -2,7 +2,7 @@ import { after } from "next/server";
 import postgres from "postgres";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
-import { gateReply, mailBare, maySelfstep, webBare } from "@/lib/fretgone/brain/web-path";
+import { gateReply, mailBare, maySelfstep, webBare, newInMail, onlyThanks, withoutLetter } from "@/lib/fretgone/brain/web-path";
 import { letterAt, letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { needsRecall } from "@/lib/fretgone/brain/first-step";
@@ -95,7 +95,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; hadLetter?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -196,17 +196,21 @@ export async function POST(request: Request) {
       const start = before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined);
       const began = Date.now();
       // 罢免董事要的是签名链接（下面 linkwheel 递上），不替他追加那一句：写出来的常是没要的信。
-      const signing = process.env.FRETGONE_LINKWHEEL !== "0" && needsRecall(said);
+      // 邮件也追问、也起自写信（小区外的人不走，mailBare 已经排除）。邮件没有购物车，签名链接那条只管网页。
+      const mail = mailBare(channel, team, body);
+      const signing = !mail && process.env.FRETGONE_LINKWHEEL !== "0" && needsRecall(said);
       // 替他追加的那一句跟这条话一起发，一轮答完（own-words.ts）。FRETGONE_SELF_TWICE=1 回到老办法：第一段没出信再另走一轮（selfstep.ts）。
-      const mayStep = !notice && bare && !signing;
+      // 邮件只看这次新写的话；道谢不追问，这条线上已经给过信的也不追问。
+      const fresh = mail ? newInMail(said) : said;
+      const mayStep = !notice && (bare || mail) && !signing && !(mail && (body.hadLetter === true || onlyThanks(fresh)));
       const twice = process.env.FRETGONE_SELF_TWICE === "1";
-      let reply = await talk(start, said, { ...options, selfLine: mayStep && !twice && maySelfstep(start, said, 0) }).catch(() => null);
-      if (reply && mayStep && twice && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, { ...options, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null); });
+      let reply = await talk(start, said, { ...options, selfLine: mayStep && !twice && maySelfstep(start, fresh, 0) }).catch(() => null);
+      if (reply && bare && mayStep && twice && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, { ...options, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null); });
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
       let blanks = 0, unchecked = false, check: string[] = [];
       // 只有回话里真有信才会问判断模型。
-      if (reply && bare) ({ reply, blanks, unchecked, check } = await gateReply(reply, start?.messages.length ?? 0));
-      const ownFound = reply && bare ? ownLetter(reply.text) : undefined;
+      if (reply && (bare || mail)) ({ reply, blanks, unchecked, check } = await gateReply(reply, start?.messages.length ?? 0));
+      const ownFound = reply && (bare || mail) ? ownLetter(reply.text) : undefined;
       // 只给团队测试：回话定稿后代码把第一样的信起好（lib/fretgone/brain/autodraft.ts）。出错不影响回话。
       if (reply && team && body.test === true && body.autodraft === true) await autodraft(reply, channel).catch((e) => console.warn("autodraft failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"));
       // 新路里默认开（FRETGONE_LINKWHEEL=0 可关）：这一轮出了信就补填一次处境，多户的事把“问每一户”放进车里（lib/fretgone/brain/linkwheel.ts）。
@@ -273,7 +277,7 @@ export async function POST(request: Request) {
         for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing" && (!ready || x.id === ready))) b.told = true;
         logOpen("suggest", request.headers.get("user-agent"), null, [reply.offer, ...reply.drafts.map((d) => d.id)].filter(Boolean).join(","));
       }
-      send(reply ? { t: "done", text: reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: urgent || isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd, ...(reply.form ? { form: reply.form } : {}) } : {}), ...(own ? { own: { ...own, at: letterAt(reply.text) } } : {}) } : { t: "failed" });
+      send(reply ? { t: "done", text: mail && own ? withoutLetter(reply.text) : reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: urgent || isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd, ...(reply.form ? { form: reply.form } : {}) } : {}), ...(own ? { own: { ...own, at: mail ? undefined : letterAt(reply.text) } } : {}) } : { t: "failed" });
       try {
         controller.close();
       } catch {}
