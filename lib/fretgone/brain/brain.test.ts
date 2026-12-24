@@ -7,7 +7,7 @@ import { lettersIn, sameNetworkFits } from "./plate";
 import { ourLaw } from "./our-law";
 import { pickFeatures } from "./picker";
 import { guardReply, sameQuestion } from "./brain";
-import { isBill, legalBasis, withScope } from "./law-search";
+import { countyFooter, isBill, legalBasis, withScope } from "./law-search";
 import { offeredToWrite, askedForYes, wroteItHere, cleanBrainState, stateFromLetters, ownStory, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
 import { isEngineError, replacesReply, streamer, alreadySaid, unsaid, plain, record } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
@@ -644,6 +644,15 @@ assert.ok(!isBill("https://mca.legmt.gov/bills/mca/title_0350/chapter_0020/part_
 // 堪萨斯：2011 年前设立的小区也适用（58-4606(a)），现查结果里固定带上原句。
 assert.match(withScope("KS", [{ url: "u", text: "t" }])[0].text, /created in this state before the effective date of this act/);
 assert.equal(withScope("GA", [{ url: "u", text: "t" }]).length, 1);
+// 得州第 204 章只限部分县：条文带着适用范围走，回话引了却没说限县就补一句（1so96i9）
+{
+  const [a, b] = withScope("TX", [{ url: "https://statutes.capitol.texas.gov/Docs/PR/htm/PR.204.htm", text: "Sec. 204.010. POWERS OF PROPERTY OWNERS' ASSOCIATION." }, { url: "https://statutes.capitol.texas.gov/Docs/PR/htm/PR.202.htm", text: "Sec. 202.006." }]);
+  assert.match(a.text, /^Tex\. Prop\. Code §204\.002\(a\)[\s\S]*3\.3 million[\s\S]*Sec\. 204\.010/);
+  assert.equal(b.text, "Sec. 202.006.");
+  assert.match(countyFooter("Under Tex. Prop. Code §204.010(a)(6), the association may regulate mailboxes."), /applies only in some counties/);
+  assert.equal(countyFooter("In Harris County, §204.010 lets the association regulate mailboxes."), "In Harris County, §204.010 lets the association regulate mailboxes.");
+  assert.equal(countyFooter("Under §202.006 it must be filed."), "Under §202.006 it must be filed.");
+}
 assert.equal(withScope("KS", []).length, 0);
 // 北卡：1999 年前设立的小区，法定人数减半那一条（47F-3-109）不在适用清单里。
 assert.match(withScope("NC", [{ url: "u", text: "t" }])[0].text, /before January 1, 1999/);

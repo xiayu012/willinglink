@@ -36,7 +36,27 @@ const SCOPE: Record<string, { url: string; text: string; when?: RegExp }> = {
   },
 };
 
+/* 只在一部分县适用的整章。得州 Property Code 第 204 章（协会改章程、管外观的那些权力，§204.010）按 §204.002(a) 只适用于特定县的独栋类小区
+ * （2026-12-24 读帖 1so96i9：回话把 §204.010 的权力说成得州全州的规矩）。适用范围跟着每一段条文走：语义检索常常只捞到权力那一段。
+ * 库里查过一遍，按人口限县的适用条款只找到这一处。 */
+const COUNTY_LIMITS: Record<string, { in: RegExp; says: string }> = {
+  TX: {
+    in: /\/PR\.204\.htm|\bSec\.\s*204\.\d|§\s*204\.\d/,
+    says: 'Tex. Prop. Code §204.002(a), which limits all of chapter 204: "This chapter applies only to a residential real estate subdivision, excluding a condominium development governed by Title 7 that is located in whole or in part: (1) in a county with a population of 3.3 million or more; (2) in a county with a population of not less than 315,000 and not more than 351,000 that is adjacent to the Gulf of Mexico and that is adjacent to a county having a population of 3.3 million or more; or (3) in a county with a population of 275,000 or more that: (A) is adjacent to a county with a population of 3.3 million or more; and (B) contains part of a national forest."',
+  },
+};
+
+/** 回话里引了只限部分县的那一章、却没说限县：末尾由代码补一句。 */
+export function countyFooter(reply: string): string {
+  if (!/(?:§+|\b(?:section|sec\.|code|chapter|ch\.))\s*204(?![\d])/i.test(reply) || /\bpopulation\b|\bHarris\b|\bHouston\b|\bcount(?:y|ies)\b|县/i.test(reply)) return reply;
+  return `${reply}\n\n${/[\u4e00-\u9fff]/.test(reply)
+    ? "（得州 Property Code 第 204 章只适用于部分县：人口 330 万以上的县（休斯敦所在的 Harris）和个别相邻县的住宅小区，不含公寓。先确认您在哪个县。）"
+    : "Texas Property Code chapter 204 applies only in some counties: Harris County (Houston) and a few next to it, and not to condominiums. Check which county your home is in before relying on it."}`;
+}
+
 export const withScope = (code: string, found: { url: string; text: string }[]) => {
+  const limit = COUNTY_LIMITS[code];
+  if (limit) found = found.map((f) => (limit.in.test(`${f.url}\n${f.text}`) ? { url: f.url, text: `${limit.says}\n${f.text}` } : f));
   const s = SCOPE[code];
   return s && found.length && (!s.when || found.some((f) => s.when!.test(f.text))) ? [{ url: s.url, text: s.text }, ...found] : found;
 };
