@@ -150,7 +150,7 @@ export const masterPolicyAsk = (/** @type {string} */ state, /** @type {string} 
   // 44-3-107(c)：只管水造成的损坏；请求里要写明送到哪、怎么送，所以这里写“发到我写信用的这个邮箱”。理赔员的联系方式是报案之后才有的义务。
   state === 'Georgia' && kind === 'water'
     ? `${n + 1}. Send me a copy of the association's certificate of insurance for every policy that may apply. Because this involves water damage, O.C.G.A. §44-3-107(c) gives the association five business days from this written request. Once a claim has been submitted, the same deadline applies to the name, address and telephone number of the insurance adjuster, if one has been identified, and I am asking for those too. Please send all of it electronically, to the email address this request comes from.`
-    : `${n + 1}. Send me proof of that insurance: a certificate of insurance with the insurer, the policy number and the deductible, and the name and contact details of the adjuster once there is one.`,
+    : `${n + 1}. Send me proof of that insurance: a certificate of insurance with the insurer, the policy number and the deductible, and the name and contact details of the adjuster once there is one. If the policy or deductible has changed since the damage, send the one that was in force on the date of the damage.`,
 ];
 
 // 不整封附上给协会的信：发信按钮把正文放进网址，太长 Gmail 打不开；理赔员要的是哪天要求过、协会依法该做什么。
