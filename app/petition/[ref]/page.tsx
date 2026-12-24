@@ -19,26 +19,31 @@ export default async function PetitionSignPage({ params }: { params: Promise<{ r
   const { ref } = await params;
   const p = /^[a-z0-9]{6,12}$/.test(ref) ? await loadPublicPetition(ref).catch(() => null) : null;
   if (!p) notFound();
-  if (p.mode === "election") {
+  if (p.mode === "election" || p.mode === "vote") {
+    const vote = p.mode === "vote";
     const { by } = electionMethod(p);
     const holder = p.proxy_holder || p.organizer_name;
     return (
       <main className={styles.page}>
-        <h1>Board election{p.community ? ` at ${p.community}` : ""}</h1>
+        <h1>{vote ? "Owners' vote" : "Board election"}{p.community ? ` at ${p.community}` : ""}</h1>
         {p.meeting_on && <p className={styles.lead}>{human(p.meeting_on)}{p.meeting_place ? `, ${p.meeting_place}` : ""}</p>}
-        <p className={styles.lead}>{turnoutLine(p)}</p>
-        {p.items.length > 0 && (
+        {!vote && <p className={styles.lead}>{turnoutLine(p)}</p>}
+        {vote && p.items.length > 0 && <p className={styles.lead}>The question: {p.items[0]}</p>}
+        {!vote && p.items.length > 0 && (
           <>
             <p className={styles.lead}>{p.organizer_name || "A neighbor"} is asking for your vote for:</p>
             <ul>{p.items.map((i) => <li key={i}>{i}</li>)}</ul>
             <p className={styles.muted}>Others may be running too. You can vote for anyone.</p>
           </>
         )}
-        <ElectionPlan by={by as "proxy" | "ballot"} subject={electionSignSubject(p.reference)} bodies={{ proxy: electionSignBody("proxy"), ballot: electionSignBody("ballot"), come: electionSignBody("come") }} />
+        <ElectionPlan by={by as "proxy" | "ballot"} subject={electionSignSubject(p.reference, p.mode)} bodies={{ proxy: electionSignBody("proxy"), ballot: electionSignBody("ballot"), come: electionSignBody("come") }} />
         {by === "proxy" && p.meeting_on && !electionRule(p.state, p.kind).boardForm && (
           <p className={styles.lead}><a href={`/petition/${p.reference}/proxy`} style={{ textDecoration: "underline" }}>Download the proxy form</a>{holder && !electionRule(p.state, p.kind).oneEach ? ` and give it, signed, to ${holder}.` : "."}</p>
         )}
-        <p className={styles.muted}>Only your name, home and plan are shared with {p.organizer_name || "the organizer"}. Your email stays private. We email you only about this election.</p>
+        {vote && by === "proxy" && (
+          <p className={styles.lead}><a href={`/petition/${p.reference}/revoke`} style={{ textDecoration: "underline" }}>Already signed a proxy and changed your mind? Download the form that takes it back.</a></p>
+        )}
+        <p className={styles.muted}>Only your name, home and plan are shared with {p.organizer_name || "the organizer"}. Your email stays private. We email you only about this vote.</p>
       </main>
     );
   }

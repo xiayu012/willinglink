@@ -11,7 +11,7 @@ import styles from "./home.module.css";
 // 首页浮层：业主联名请愿召开特别会议（2026-12-10，从 Reddit 案例提炼）。
 // 选州 → 显示要多少业主联名 → 给 FretGone 的草稿（[FG-SM-…]），收信程序回一段可以转给邻居的签名邀请。
 type Kind = "hoa" | "condo";
-type Mode = "meeting" | "letter" | "remove" | "election";
+type Mode = "meeting" | "letter" | "remove" | "election" | "vote";
 const REMOVE_ITEM = "- Remove director(s): ";
 type Facts = { cite: string; scope?: string; tip?: string; mechanism: Record<keyof typeof FIELD_LABELS, string> };
 // 2026-12-10 重读案例后加"联名信"：投票前要求暂缓、公开合同、反对预算，不一定要开会。
@@ -43,6 +43,23 @@ const electionTemplate = (seed: Record<string, string>) =>
     `Your home (address or unit): ${seed.home ?? ""}`,
   ].join("\n");
 
+// 对一项提案投票（涨会费、改章程）：按日期倒排，收委托票和撤销书（proposal-vote.mjs）。标签要和 parseElectionBody 认的一致。
+const voteTemplate = (seed: Record<string, string>) =>
+  [
+    "Hello FretGone,",
+    "",
+    `Community name: ${seed.hoaName ?? ""}`,
+    `Number of homes (units or lots): ${seed.homes ?? ""}`,
+    "Proposal being voted on (one line): ",
+    "",
+    `Meeting date (if set): ${seed.meetingDate ?? ""}`,
+    `Meeting time and place: ${seed.meetingPlace ?? ""}`,
+    "Who will carry signed proxies to the meeting: ",
+    "",
+    `Your name: ${seed.name ?? ""}`,
+    `Your home (address or unit): ${seed.home ?? ""}`,
+  ].join("\n");
+
 export function SpecialMeetingPreview() {
   const [state, setState] = useState("");
   const [kind, setKind] = useState<Kind>("hoa");
@@ -52,12 +69,13 @@ export function SpecialMeetingPreview() {
   usePrefill("special-meeting", (v, all) => {
     if (v.state) setState(v.state);
     if (all.kind === "hoa" || all.kind === "condo") setKind(all.kind);
-    if (all.mode === "meeting" || all.mode === "letter" || all.mode === "remove" || all.mode === "election") setMode(all.mode);
+    if (all.mode === "meeting" || all.mode === "letter" || all.mode === "remove" || all.mode === "election" || all.mode === "vote") setMode(all.mode);
     setSeed(v);
   });
   const [reference] = useState(() => Math.random().toString(36).slice(2, 10));
   const election = mode === "election";
-  const split = state ? (election ? splitElectionRule(state) : hasSeparateCondoMeetingRule(state)) : false;
+  const voting = mode === "vote";
+  const split = state ? (election || voting ? splitElectionRule(state) || (voting && state === "New York") : hasSeparateCondoMeetingRule(state)) : false;
   const removing = mode === "remove";
   const rule = state ? (removing ? ruleFor(state, split ? kind : "hoa", [`${REMOVE_ITEM}x`]) : meetingRule(state, split ? kind : "hoa")) : null;
   const facts: Facts | null = removing && !(split && kind === "condo") ? ((REMOVAL_FACTS as unknown as Record<string, Facts>)[state] ?? null) : null;
@@ -66,13 +84,13 @@ export function SpecialMeetingPreview() {
   const [draft, setDraft] = useState(petitionDraft("meeting", { bylaws: true }));
   const needsBylaws = !rule?.pct;
   // 只有模板的字真变了才重铺：换州、重复收到同样的预填，都不冲掉用户在框里改过的字。
-  const base = floridaRecall ? floridaRecallInvite() : election ? electionTemplate(seed) : petitionDraft(mode, { bylaws: needsBylaws, state, seed });
+  const base = floridaRecall ? floridaRecallInvite() : election ? electionTemplate(seed) : voting ? voteTemplate(seed) : petitionDraft(mode, { bylaws: needsBylaws, state, seed });
   useEffect(() => setDraft(base), [base]);
   const vote = { state, kind: split ? kind : ("hoa" as Kind) };
   const byBallot = election && state ? electionMethod(vote).by === "ballot" : false;
   const voteRule = election && state ? electionRule(vote.state, vote.kind) : null;
   const subject = useMemo(
-    () => (state ? `${election ? "Board election votes" : mode === "letter" ? "Joint letter to the board" : "Special meeting petition"} — ${state} ${split && kind === "condo" ? "condo" : "HOA"} [FG-SM-${reference}]` : ""),
+    () => (state ? `${election ? "Board election votes" : voting ? "Owner vote" : mode === "letter" ? "Joint letter to the board" : "Special meeting petition"} — ${state} ${split && kind === "condo" ? "condo" : "HOA"} [FG-SM-${reference}]` : ""),
     [state, split, kind, reference, mode],
   );
 
@@ -102,6 +120,7 @@ export function SpecialMeetingPreview() {
             <option value="remove">Remove directors</option>
             <option value="meeting">Make the board call a meeting</option>
             <option value="election">Win a board election</option>
+            <option value="vote">Count votes on a proposal</option>
             <option value="letter">Send the board a letter many owners sign</option>
           </select>
         </label>
@@ -162,7 +181,27 @@ export function SpecialMeetingPreview() {
               </li>
             </ol>
           )}
-          {!floridaRecall && !election && (
+          {voting && (
+            <ol className={styles.processList}>
+              <li>
+                <h3>Count back from the date</h3>
+                <p>Tell us the meeting date. We give you the days to hand out the form, chase the homes that only promised, and have signed proxies in hand.</p>
+              </li>
+              <li>
+                <h3>Neighbors vote by signed proxy or ballot</h3>
+                <p>Each proxy says For or Against in the neighbor’s own hand. Where we have not read your state’s rule, we ask first whether your documents allow proxies.</p>
+              </li>
+              <li>
+                <h3>A neighbor can change their mind</h3>
+                <p>They get a form that takes an earlier proxy back.</p>
+              </li>
+              <li>
+                <h3>You see who has done it</h3>
+                <p>Homes with a signed form in hand, homes coming in person, and homes that only promised.</p>
+              </li>
+            </ol>
+          )}
+          {!floridaRecall && !election && !voting && (
           <ol className={styles.processList}>
             <li>
               <h3>Who must sign</h3>
