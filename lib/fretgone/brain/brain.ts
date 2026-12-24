@@ -1413,7 +1413,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       state.shown = [sign.id, ...(state.shown ?? []).filter((x) => x !== sign.id)].slice(0, 3);
       steps.push("sign-link");
     }
-    const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")), bare && channel === "web");
+    const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")), bare && (channel === "web" || channel === "email"));
     if (reply !== said && !steps.includes("overclaimed")) steps.push("overclaimed");
     return reply;
   };
