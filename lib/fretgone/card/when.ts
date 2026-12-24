@@ -138,7 +138,8 @@ export const WHEN: Record<string, readonly CardWhen[]> = {
   "county-complaints": [{ who: LIVES_THERE, other: ["government"], direction: HIT }],
   "rental-license": any([R], { other: ["government"] }),
   "contractor": [{ who: LIVES_THERE, other: ["vendor"], direction: WANT }],
-  "contractor-bill": [{ who: LIVES_THERE, other: ["vendor", "collector_or_law_firm"], matter: [M, D], direction: HIT }],
+  // 律师、催收催的是会费时走账目异议，不是工程账单（2026-12-24 线上：协会律师催收函的车里出现了它）。
+  "contractor-bill": [{ who: LIVES_THERE, other: ["vendor"], matter: [M, D], direction: HIT }, { who: LIVES_THERE, other: ["collector_or_law_firm"], matter: [M], direction: HIT }],
   "unpaid-work": [{ who: ["vendor"], direction: WANT }],
   "crew-damage": own([M], { stage: ["done_cost_dispute"], direction: WANT }),
   "fell-on-mine": own([M, I], { money: ["small", "large"], stage: ["done_cost_dispute"] }),

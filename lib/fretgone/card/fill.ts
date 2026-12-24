@@ -44,7 +44,8 @@ function settle(raw: unknown) {
     if (!c || typeof c !== "object") return c;
     const out = { ...(c as Record<string, unknown>) };
     // 没说自己是谁（“我收到罚款通知”）：来这里的默认是业主；租客、董事会自己会说。归到 other 的话一样都查不出（2026-12-24 线上实测）。
-    if (out.who === "unknown") out.who = "owner";
+    // 同一种情况小模型也常填 other（2026-12-24 线上十题：罚款、屋顶两题因此一样都没查出来或只剩通用信）。
+    if (out.who === "unknown" || out.who === "other") out.who = "owner";
     for (const [cell, values] of Object.entries(CARD_CELLS)) if (out[cell] === "unknown" && !(values as readonly string[]).includes("unknown")) out[cell] = "other";
     if (Array.isArray(out.has)) { const has = out.has.filter((h) => h !== "unknown"); out.has = has.length ? has : ["none"]; }
     if (Array.isArray(out.also)) out.also = out.also.filter((h) => h !== "unknown");

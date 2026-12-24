@@ -1095,7 +1095,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   /** 网页的车：最多三样、按直接程度排，多出来的记在 state.cart 里以后再递（card/shelve.ts）。 */
   const fitCart = () => {
     if (channel !== "web" || outsider) return;
-    const { shown: keep, held } = shelve(offers.map((o) => o.id), before?.shown);
+    const { shown: keep, held } = shelve(offers.map((o) => o.id), before?.shown, state.drafts.map((d) => d.id));
     state.shown = keep;
     const byId = new Map(offers.map((o) => [o.id, o]));
     offers.splice(0, offers.length, ...keep.map((id) => byId.get(id)!));

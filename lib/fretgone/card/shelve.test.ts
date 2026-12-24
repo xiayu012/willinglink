@@ -13,3 +13,6 @@ assert.deepEqual(shelve(["fine-dispute", "damage", "idr", "violation-response"],
 assert.deepEqual(shelve(["violation-response", "idr", "fine-dispute"], ["idr", "damage", "fine-dispute"]).shown, ["idr", "fine-dispute", "violation-response"]);
 assert.deepEqual(shelve(["repair", "written-answer", "photo-log"], ["written-answer", "photo-log"]).shown, ["photo-log", "repair"]);
 console.log("ok: shelve");
+
+// 维修信已经写好：通用的书面答复不再进车。
+assert.deepEqual(shelve(["written-answer", "photo-log"], [], ["repair"]).shown, ["photo-log"]);

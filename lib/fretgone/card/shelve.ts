@@ -19,8 +19,9 @@ function asksTheAssociation(id: string): boolean {
 
 const tier = (id: string) => (BACKUP.includes(id) ? 2 : EVIDENCE.includes(id) ? 1 : 0);
 
-export function shelve(ids: string[], before: string[] = []): { shown: string[]; held: string[] } {
-  const specific = ids.some(asksTheAssociation);
+// drafted：已经写成信、不在车里的几样。写过向协会提具体请求的信，通用的那封同样不再放（2026-12-24 线上屋顶题：维修信写好了，车里还摆着“请书面答复”）。
+export function shelve(ids: string[], before: string[] = [], drafted: string[] = []): { shown: string[]; held: string[] } {
+  const specific = [...ids, ...drafted].some(asksTheAssociation);
   const firstGeneric = ids.find((id) => GENERIC.includes(id));
   const kept = [...new Set(ids)].filter((id) => !GENERIC.includes(id) || (!specific && id === firstGeneric));
   const stay = before.filter((id) => kept.includes(id));
