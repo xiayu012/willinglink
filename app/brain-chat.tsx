@@ -300,7 +300,7 @@ export function BrainChat() {
       {(() => {
         const items = busy ? [] : (chat.cart ?? []).filter((x) => !chat.drafts?.some((d) => d.id === x.id));
         return items.length > 0 && (
-          <section aria-label={zh ? "购物车" : "Your cart"} style={{ margin: "0 0 12px", border: "2px solid var(--teal)", borderRadius: 16, background: "#fff", overflow: "hidden" }}>
+          <section aria-label={zh ? "购物车" : "Your cart"} style={{ margin: "0 0 20px", border: "2px solid var(--teal)", borderRadius: 16, background: "#fff", overflow: "hidden" }}>
             <header style={{ padding: "8px 14px", background: "var(--teal)", color: "#fff", fontSize: 14, fontWeight: 600 }}>🛒 {zh ? `购物车 · ${items.length} 样` : `Your cart · ${items.length}`}</header>
             {items.map((x, i) => (
               <div key={x.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "8px 14px", borderTop: i ? "1px solid #e3e9e3" : 0 }}>
@@ -355,7 +355,8 @@ export function BrainChat() {
           placeholder={mic.listening ? (zh ? "正在听…" : "Listening…") : chat.lines.length ? (zh ? "写消息" : "Message") : "What is going on with your HOA?"}
           data-brain-input=""
           aria-label="Talk to our AI assistant"
-          style={{ flex: 1, minWidth: 0, border: 0, background: "transparent", font: "inherit", fontSize: 16, padding: "12px 14px", resize: "none", outline: "none", fieldSizing: "content", maxHeight: 180 } as React.CSSProperties}
+          // width 100%：按内容定大小的输入框在手机上会缩成一条窄竖列，一行六七个字（2026-12-24 手机界面检查）。
+          style={{ flex: 1, minWidth: 0, width: "100%", border: 0, background: "transparent", font: "inherit", fontSize: 16, padding: "12px 14px", resize: "none", outline: "none", fieldSizing: "content", maxHeight: 180 } as React.CSSProperties}
         />
         {mic.can && (
           <button type="button" aria-label={mic.listening ? "Stop listening" : "Talk instead of typing"} onClick={mic.toggle} disabled={busy} style={{ padding: 13, background: mic.listening ? "#b3261e" : "transparent", color: mic.listening ? "#fff" : "var(--teal)" }}>
