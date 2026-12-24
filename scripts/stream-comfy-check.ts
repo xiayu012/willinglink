@@ -14,7 +14,7 @@ import {
   roomy,
   strong,
 } from "../lib/stream/comfy/fill";
-import { settle } from "../lib/stream/record/spots";
+import { listed } from "../lib/stream/record/spots";
 import {
   COMFY_FACTORY,
   COMFY_FLOWS,
@@ -299,7 +299,7 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
     y: near(box[1], h),
     w: Math.max(64, near(box[2], w) - near(box[0], w)),
     h: Math.max(64, near(box[3], h) - near(box[1], h)),
-    prompt: `(${area.find}:1.4), (${area.draw}:1.3)`,
+    prompt: `(${area.draw}:1.4), (${area.draw}:1.3)`,
   });
   assert.deepEqual(flow["12"].inputs.images, ["spot1-out", 0]);
   assert.ok(!flow["spot1-crop"] && !flow["spot1-paste"]);
@@ -367,81 +367,67 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
     strong(jump.draw, already(jump, [cat])),
     "(black cat, solo, jumping:1.3), path, leaves"
   );
-  // 线上真出过的一串：人悬着、加猫、换红大衣、猫跳起来。旧猫不再画，人和大衣都在，新框让开人
-  const floater = {
+  // 清单：一样东西一条。人悬着、加猫、人换红大衣、猫跳起来，最后只有两条
+  const floater: Spot = {
     ...man,
-    box: [0.4, 0.51, 0.6, 0.75] as Spot["box"],
+    box: [0.4, 0.51, 0.6, 0.75],
     draw: "1person, solo, floating, forest path, autumn forest",
   };
-  const sat = { ...cat, box: [0.43, 0.77, 0.58, 0.89] as Spot["box"] };
+  const sat: Spot = { ...cat, box: [0.43, 0.77, 0.58, 0.89] };
   const coat: Spot = {
-    find: "dress",
-    how: "replace",
+    find: "coat",
+    how: "change",
     box: [0.46, 0.61, 0.54, 0.71],
-    draw: "long red coat",
+    draw: "1person, red coat, solo, floating, path, forest",
   };
-  const leap = { ...jump, box: [0.47, 0.7, 0.6, 0.85] as Spot["box"] };
-  assert.deepEqual(settle([floater, sat, coat, leap]), [floater, coat, leap]);
+  const leap: Spot = { ...jump, box: [0.47, 0.7, 0.6, 0.85] };
+  const dressed: Spot = { ...coat, how: "add", box: floater.box };
+  let things = listed([], floater);
+  things = listed(things, sat);
+  things = listed(things, coat, 1);
+  assert.deepEqual(things, [sat, dressed], "人本来就是加的，照新样子再加一次");
+  things = listed(things, leap, 1);
+  assert.deepEqual(things, [dressed, leap], "旧猫不留");
   assert.deepEqual(aside(leap.box, [floater.box]), [0.47, 0.75, 0.6, 0.85]);
-  // 挪动穿了大衣的人，大衣跟着走
-  const sit = {
-    ...floater,
-    find: "person",
-    draw: "1girl, solo, sitting, a, b",
-  };
-  assert.deepEqual(settle([floater, sat, coat, sit]), [
-    sat,
-    { ...sit, draw: "1girl, long red coat, solo, sitting, a, b" },
-  ]);
-  // 在别处再加一只猫：两只都画
-  const second = { ...cat, box: [0.1, 0.77, 0.25, 0.89] as Spot["box"] };
-  assert.equal(settle([sat, second]).length, 2);
-  // 同一样东西换了状态是分支，不是累加：着火再压扁，着火那句不留；蓝屋顶不冲突，留着；救火时修过的跟着走
+  // 没指明是哪一样，就是新东西；编号不对也不会丢掉别的
+  assert.equal(listed([sat], leap).length, 2);
+  assert.equal(listed([sat], leap, 7).length, 2);
+  // 着火再压扁是分支：着火那条不留；不相干的屋顶、站在旁边的人留着；修过火的地方跟着走
   const roof: Spot = {
     find: "roof",
     how: "change",
-    box: [0.47, 0.7, 0.64, 0.78],
+    box: [0.1, 0.4, 0.3, 0.5],
     draw: "blue roof",
   };
-  const mend: Spot = { ...roof, find: "window", how: "fix", draw: "window" };
+  const mend: Spot = {
+    find: "window",
+    how: "fix",
+    box: [0.5, 0.78, 0.56, 0.84],
+    draw: "window",
+  };
+  const near: Spot = { ...man, box: [0.55, 0.75, 0.62, 0.9] };
   const crushed: Spot = {
     ...fire,
     find: "house",
-    draw: "crushed house, giant boulder, flattened, rubble, snow, trees",
+    draw: "giant boulder, broken planks, rubble, snow, trees",
   };
-  assert.deepEqual(settle([roof, fire, mend, crushed]), [roof, crushed]);
-  // 另一栋房子着火，不相干
-  const far = { ...crushed, box: [0.05, 0.4, 0.3, 0.8] as Spot["box"] };
-  assert.equal(settle([fire, far]).length, 2);
-  // 裙子换红大衣，大衣再换蓝的：只留蓝大衣，找的还是原图里的裙子
-  const blue: Spot = {
-    ...coat,
-    find: "coat",
-    how: "change",
-    draw: "blue coat",
-  };
-  assert.deepEqual(settle([floater, coat, blue]), [
-    floater,
-    { ...blue, find: "dress", how: "replace" },
+  assert.deepEqual(listed([roof, fire, mend, near], crushed, 2), [
+    roof,
+    near,
+    { ...crushed, find: "small cabin" },
   ]);
-  // 换大衣不会被当成换人
-  const robot: Spot = {
-    ...floater,
-    find: "person",
+  // 修一修不算换样子，旧的那条还在
+  assert.deepEqual(listed([fire], mend, 1), [fire, mend]);
+  // 原图里的裙子换大衣，大衣再换蓝的：只留蓝大衣，找的还是裙子
+  const gown: Spot = {
+    find: "dress",
     how: "replace",
-    draw: "robot",
+    box: coat.box,
+    draw: "red coat",
   };
-  assert.deepEqual(settle([floater, robot]), [{ ...robot, how: "add" }]);
-  // 存进制作方法时就删掉了，不是画的时候才跳过
-  assert.deepEqual(settle(settle([roof, fire, crushed])), [roof, crushed]);
-  // 线上真出过的：加的时候写 1cat，跳的时候写 black cat，框只压着一角，也是同一只
-  const one: Spot = {
-    ...cat,
-    draw: "1cat, solo, black fur, sitting, path, leaves",
-    box: [0.42, 0.72, 0.58, 0.84],
-  };
-  const up: Spot = { ...jump, box: [0.53, 0.69, 0.65, 0.81] };
-  assert.deepEqual(settle([one, up]), [up]);
+  assert.deepEqual(listed([gown], { ...coat, draw: "blue coat" }, 1), [
+    { ...gown, draw: "blue coat" },
+  ]);
   // 给人戴帽子：框就在人身上，不让开
   assert.deepEqual(
     aside([0.45, 0.51, 0.55, 0.58], [floater.box]),
@@ -462,7 +448,7 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
     now = { ...work, genome };
   }
   // 同一样东西再改一次，换掉它自己那一下，不往上加
-  const again = say(now, { spot: { ...spot, find: "thing9", draw: "last" } });
+  const again = say(now, { spot: { ...spot, draw: "last" }, of: 10 });
   assert.ok(isComfyGenome(again));
   assert.equal(again.spots?.length, 10);
   assert.equal(again.spots?.at(-1)?.draw, "last");

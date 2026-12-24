@@ -84,6 +84,8 @@ export type Intent =
       dials?: Record<string, number>;
       /** 只重画一小块 */
       spot?: Spot | null;
+      /** 这一小块是清单上第几样改过的东西（从 1 数）；null 是清单上没有的 */
+      of?: number | null;
     };
 
 export type Made = { bytes: Uint8Array; mime: string };

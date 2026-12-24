@@ -2,7 +2,7 @@
 // 哪个节点放提示词、哪些是种子、哪些要关掉，写在跟工作流一起存的说明（Recipe）里，
 // 是转换工作流时照着连线认出来的，这里不认识任何具体节点。
 import type { Spot, SpotHow } from "../record/format";
-import { settle, tagsOf, thing } from "../record/spots";
+import { tagsOf, thing } from "../record/spots";
 import type { ComfyGenome, Dial } from "./genome";
 
 /** 节点编号 + 输入名 */
@@ -227,9 +227,8 @@ const SPOT_MARGIN = 0.06;
 function redraw(
   flow: ApiWorkflow,
   plan: NonNullable<Recipe["spot"]>,
-  told: Spot[]
+  spots: Spot[]
 ) {
-  const spots = settle(told);
   const into = flow[plan.into[0]];
   if (!(flow[plan.from[0]] && into)) {
     throw new Error("workflow has no place to redraw a part");
@@ -282,9 +281,9 @@ function redraw(
     const find = spot.find.replace(/[,:\n]+/g, " ").trim();
     const skip =
       spot.how === "add" ? already(spot, spots.slice(0, i)) : undefined;
-    // 原地变样的东西先说它是什么：只说火，小屋会整个没了，剩一堆篝火（2026-12-24 试画）
+    // 原地变样的东西先说它现在是什么（清单里第一个词）：只说火，小屋会整个没了，剩一堆篝火（2026-12-24 试画）
     const said = whole
-      ? `${spot.how === "area" && find ? `(${find.replace(/[()]/g, "")}:1.4), ` : ""}${strong(spot.draw, skip)}`
+      ? `${spot.how === "area" ? `(${tagsOf(spot.draw)[0]}:1.4), ` : ""}${strong(spot.draw, skip)}`
       : spot.draw;
     const filled = (value: unknown): unknown => {
       if (value === "@image") {
