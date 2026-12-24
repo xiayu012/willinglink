@@ -74,10 +74,14 @@ const CASES: [Sign, string[], string[]][] = [
   ["fined", ["My HOA fined me $500 for my fence.", "I was fined by the condo board with no hearing.", "协会罚了我 200 块。"], ["Can my HOA fine me if I put up a shed?", "I haven't received a fine yet but the HOA keeps emailing.", "My neighbor got a fine from the HOA."]],
   ["noticed", ["Today we got a letter from our HOA saying our removable window fans are a violation.", "I received a violation notice from the HOA about my lawn.", "收到小区协会的违规通知，说我的车不能停门口。"], ["My neighbor got a violation letter from the HOA.", "I want to see the HOA's financial records."]],
   ["charged", ["The HOA charged us every time the tree branches hung over the neighbor's yard."], ["My HOA fined me $500 for my fence."]],
+  // 别人的事不算他自己的（真帖上看出来的：董事讲别家被罚、转新闻）。
+  ["fined", [], ["I'm on the board. We fined an owner $500 last week and they are furious.", "News story: an HOA fined a retiree $1,000 over her flag."]],
+  ["noticed", [], ["As board president I sent the owner at lot 7 a violation notice.", "News story: an HOA cited a family for their playhouse and then sued."]],
+  ["sued", [], ["News story: an HOA sued a family for their playhouse."]],
   ["collecting_votes", ["We keep missing quorum at our HOA election and the same directors stay.", "We are trying to recall the HOA president and need to collect proxies from owners.", "我们协会改选总是人数不够。"], ["The board election is next month, can I run?"]],
   ["watch_count", ["Our HOA election is Friday and I want someone to watch the count.", "小区协会选举，我们要监票。"], ["The board election is next month, can I run?"]],
   ["owners_not_asked", ["The board of our Texas HOA passed a $4,000 special assessment without a vote of the owners.", "Our condo board wants to amend the bylaws and every owner has to vote on it.", "董事会没经过业主投票就加收了一笔摊派。", "I live in an HOA in upstate New York, 500+ townhouses. The board sent a letter: WE NEED TO VOTE, PLEASE VOTE 'YES' to approve the 1988 governing documents."], ["I got a late fee on my dues and I paid on time.", "The board denied my application to install solar panels."]],
-  ["others_too", ["Several of us in the condo got the same letter from the board.", "My neighbors are also upset about the HOA's new towing.", "小区协会乱收费，好几户都遇到了。"], ["The HOA fined me for a shed but my neighbors have sheds and weren't fined.", "Several of us at work got the same parking ticket."]],
+  ["others_too", ["Several of us in the condo got the same letter from the board and we want to answer it together.", "My neighbors are also upset about the HOA's new towing and we want to push back as a group.", "小区协会乱收费，好几户都遇到了，我们想一起找协会。"], ["The HOA fined me for a shed but my neighbors have sheds and weren't fined.", "Several of us at work got the same parking ticket."]],
   ["is_it_allowed", ["Can my HOA really make me repaint my front door?", "Is this legal? The board added a new fee without a vote.", "协会不让我装充电桩，这合法吗？"], ["The HOA fined me $200.", "Can you help me write to the board about the roof?"]],
 ];
 
