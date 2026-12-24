@@ -298,6 +298,13 @@ function readFeature(id: string, state: string) {
   return { id, title: f.title, ...letterShape(id, state), what: f.what, when: f.pickNote, onlyIn: f.states, fits: CARDS[id], facts: describeFields(id), how: flowText(id, state), notes: NOTES[id], ...(FAIR_HOUSING_FEATURES.has(id) ? { federalLaw: FHA_COMPLAINT } : {}) };
 }
 
+/** 瘦环境下读功能：开发注释不给（它按功能记，分不出和这一案有没有关系）；信的样子已经单给了就不在步骤里再抄一遍；目录里已有的名目不重复。 */
+export function leanFeature(full: ReturnType<typeof readFeature>, listedAlready: boolean) {
+  if (!("how" in full)) return full;
+  const { notes: _notes, what, when, how, ...rest } = full;
+  return { ...rest, ...(listedAlready ? {} : { what, when }), how: "letterShape" in rest ? how.split("\nThe letter it writes: ")[0] : how };
+}
+
 // 信是以本人名义写的：他没说过的联系方式不许写进去（2026-12-21 线上实测：他只说“没人应”，信里写成“打过电话、发过短信和邮件”）。
 // 只查三种能准确认出来的说法。他用中文、日文、韩文、西班牙文、葡萄牙文、法文、他加禄文讲的，也认得出打电话、发短信、写邮件的说法；
 // 其它文字（俄文、越南文、阿拉伯文等）认不准，不查，免得把真话退回去。
@@ -959,7 +966,7 @@ function readLetter(state: BrainState, id: string) {
 // 仓库和构建日志是公开的：交过去的是一段去掉个人信息的需求，不是原话。
 const BUILD_TOOL = { type: "function" as const, function: { name: "hand_to_dev", description: "Hand a new feature to the people who build FretGone. Use it in two cases: this person really wants us to do something we do not do (a passing question, a stock phrase or a test line is not a request); or, while helping them, you found a law or a move that clearly helps cases like theirs and none of our features carries it (put the law and its source link in the request, and go on helping them now). First check the features, and the project if unsure, that we do not already do it. Write the request in English as the builder's whole brief: what should happen, for whom, when, and the situation behind it. It goes into a public code repository, so no names, addresses, emails, phone numbers, community names or amounts that point to a person.", parameters: { type: "object", properties: { request: { type: "string" }, slug: { type: "string", description: "two to four lowercase words naming the feature" } }, required: ["request", "slug"] } } };
 
-export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, testModel, lite = false, shelf, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, pick = pickFeatures, fill = fillCard, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "", form = false, slim = false }: { /** 只给测试：瘦环境（见 SLIM_TOOLS）。 */ slim?: boolean; /** 只给测试：先让模型填表（form.ts），车和回话由代码照表出。 */ form?: boolean; /** 只给带 team 标记的测试请求用：换引擎模型。 */ testModel?: string; /** 只给测试：用精简版说明。 */ lite?: boolean; /** 这一轮刚放上架子的文件之后的新凭条。 */ shelf?: ShelfRef; /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 挑功能进购物车的那一个。 */ pick?: typeof pickFeatures; /** 填卡查路的那一个（card/fill.ts）。 */ fill?: typeof fillCard; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
+export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, testModel, lite = false, shelf, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, pick = pickFeatures, fill = fillCard, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "", form = false, slim = false, lawModel }: { /** 只给测试：瘦环境（见 SLIM_TOOLS）。 */ slim?: boolean; /** 只给测试：瘦环境里读法条那一步换谁读。 */ lawModel?: string; /** 只给测试：先让模型填表（form.ts），车和回话由代码照表出。 */ form?: boolean; /** 只给带 team 标记的测试请求用：换引擎模型。 */ testModel?: string; /** 只给测试：用精简版说明。 */ lite?: boolean; /** 这一轮刚放上架子的文件之后的新凭条。 */ shelf?: ShelfRef; /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 挑功能进购物车的那一个。 */ pick?: typeof pickFeatures; /** 填卡查路的那一个（card/fill.ts）。 */ fill?: typeof fillCard; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
   const wrote = [text.slice(0, 6000), attached.slice(0, 16_000)].filter(Boolean).join("\n\n");
   const state: BrainState = { ...before, messages: [...(before?.messages ?? []), { role: "user", content: background ? `${background.slice(0, 9000)}\n\nWhat they just wrote:\n${wrote}` : wrote }], drafts: [...(before?.drafts ?? [])], ...(shelf ? { shelf } : {}) };
   const steps: string[] = [];
@@ -1005,6 +1012,10 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     ...(passOn ? [PASS_ON_TOOL] : []),
     ...(mayBuild && !outsider ? [BUILD_TOOL] : []),
   ].filter((t) => lite || !/^(update_case_file|read_my_documents)$/.test(t.function.name));
+  // 瘦环境（只给测试）：少给目录、工具、功能资料；读整段法条这件难事交给大一号的模型。
+  const thin = slim && channel === "web" && !outsider && !lite && !form;
+  /** 瘦目录里列出来的那几样（没瘦目录时是空的）。 */
+  let short = new Set<string>();
   const began = Date.now();
   /** 网页、原文、项目文件这类长内容：会话里只留开头，不然聊两轮就超过会话上限被整段丢掉。 */
   const bulky = new Set<string>();
@@ -1018,7 +1029,14 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       let out: unknown = { error: "unknown tool" };
       if (name === "read_feature") for (const x of Array.isArray(args.ids) ? args.ids : []) looked.add(String(x));
       if (typeof args.state === "string") lookedStates.push(args.state);
-      if (name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => { const no = gateFor(state, String(x), args.state); return no ? { id: String(x), error: no } : readFeature(String(x), String(args.state ?? "")); });
+      if (name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => { const no = gateFor(state, String(x), args.state); if (no) return { id: String(x), error: no };
+        if (!thin) return readFeature(String(x), String(args.state ?? ""));
+        // 州已经知道时，信和步骤按他那个州给。
+        const known = String(args.state || knownFacts(state.drafts).state || "");
+        const named = stateNamed(theirWords(state));
+        const where = known || MEETING_STATES.find((y) => named.length === 1 && y.toLowerCase() === named[0]) || "";
+        return leanFeature(readFeature(String(x), where), short.has(String(x)));
+      });
       else if (name === "state_office") out = stateOffice(String(args.state ?? ""));
       // 这个案子的法条我们已经读过原文：它第一次要搜时先把原文递给它，不真的去搜；上面没有的，再搜一次就放行。
       // 2026-12-21 实测：它拿着原文还去搜，搜到打不开的网页，就叫业主“自己核对”。顺带省一次搜索的钱和几秒钟。
@@ -1047,7 +1065,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         const passages = await searchLaw(String(args.state ?? ""), [String(args.question ?? ""), String(args.legal_wording ?? ""), `Which communities does this law apply to: condominium, homeowners or property owners association, opting in, date of creation, exclusions. ${String(args.question ?? "")}`]).catch((e) => { console.warn("read_law failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return []; });
         // 切蛋糕（2026-12-21 jimmy）：让一个只看得到问题和这几段的小模型读，不背网站那四万字说明。
         // 实测同一道题：干净上下文 6 次两种情况全讲清；网站里直接读常漏掉第二个条件。
-        const read = passages.length ? await call({ system: LAW_READER, note: "", messages: [{ role: "user", content: `${passages.slice(0, 45).map((p) => p.text).join("\n---\n")}\n\nState: ${String(args.state ?? "")}\nQuestion: ${String(args.question ?? "")}` }], tools: [], timeout: 25_000, maxTokens: 1200 }) : null;
+        const read = passages.length ? await call({ system: LAW_READER, note: "", messages: [{ role: "user", content: `${passages.slice(0, 45).map((p) => p.text).join("\n---\n")}\n\nState: ${String(args.state ?? "")}\nQuestion: ${String(args.question ?? "")}` }], tools: [], timeout: thin ? 60_000 : 25_000, maxTokens: 1200, ...(thin ? { model: lawModel ?? CHAT_MODEL } : {}) }) : null;
         usd += read?.usd ?? 0;
         let reading = String(read?.message.content ?? "").trim();
         // 死代码闸（2026-12-22 端到端 24 题里 5 题出现库里没有的条号）：读法里引了不在这几段条文里的条号，整句划掉并注明，不让它当法条讲。
@@ -1056,7 +1074,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         if (unverified.length) reading = reading.split("\n").map((l) => (unverified.some((n) => l.includes(n)) ? `[not in the text we hold, do not state: ${l.slice(0, 60)}...]` : l)).join("\n");
         out = !passages.length ? { passages: [], how: "Nothing found in our library for this state; search the web." }
           : reading ? { reading, sources: [...new Set(passages.map((p) => p.url).filter(Boolean))].slice(0, 4), how: "A careful reading of this state's statute passages from our own library for this question. State it plainly: do not call it a web summary or say you could not open the text. Keep every condition and exception it names, and each case it splits into, even in a short reply. Add no rule it does not give. If it says the passages do not settle the question, search the web." }
-          : { passages, how: "Passages from our copy of this state's law; rely on the statute wording and give its section." };
+          : { passages: thin ? passages.slice(0, 5) : passages, how: "Passages from our copy of this state's law; rely on the statute wording and give its section." };
       }
       else if (name === "read_sample_documents" && !outsider) {
         const passages = await sampled(args);
@@ -1422,27 +1440,33 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // 填表那一次调用不接进会话：后面这一轮的工具里没有填表工具，历史里出现它，模型就以为自己调了个不存在的工具，
     // 跟用户道歉、更正、说没做成（2026-12-24 线上二十帖里十帖）。表只用来定车和记缺口。
   }
-  // 瘦环境：挑功能没成（likely 为空）就照原样给，免得目录空着。
   let system = outsider ? OUTSIDER : SYSTEM;
-  const thin = slim && channel === "web" && !outsider && !lite && !filled.length && likely.length > 0;
   if (thin) {
-    const keep = new Set([...likely, ...offers.map((o) => o.id), ...state.drafts.map((d) => d.id)]);
+    // 挑功能那一步没成时目录照原样给（免得空着），工具和功能资料照样瘦。
+    const keep = new Set(likely.length ? [...likely, ...offers.map((o) => o.id), ...state.drafts.map((d) => d.id)] : []);
     const few = listed.filter((f) => keep.has(f.id));
-    system = SYSTEM.replace(DIRECTORY, () => few.map(directoryLine).join("\n"));
+    short = keep;
+    if (few.length) system = SYSTEM.replace(DIRECTORY, () => few.map(directoryLine).join("\n"));
     const near = (await close).some((x) => x.d < NEAR);
     for (let i = tools.length - 1; i >= 0; i--) {
       const name = tools[i].function.name;
       if (!(SLIM_TOOLS.has(name) || (name === "read_letter" && state.drafts.length) || (name === "read_sample_documents" && near))) tools.splice(i, 1);
     }
-    steps.push(`slim:${few.length}|${tools.length}`);
+    steps.push(`slim:${few.length || "full"}|${tools.length}`);
   }
+  // 每次工具调回来多少字记进步骤（只有瘦环境的测试请求看得到），看涨在哪一样。
+  const measured = async (name: string, args: Record<string, unknown>) => {
+    const out = await useTool(name, args);
+    steps.push(`size:${name}:${JSON.stringify(out)?.length ?? 0}`);
+    return out;
+  };
   // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
   if (engine && !filled.length) {
     const near = (await close).filter((x) => x.d < NEAR).slice(0, 5);
     const nearNote = near.length ? ` Passages close to what they wrote, from our library. ${SAMPLES_HOW}\n${near.map((x) => `[${x.name}, ${x.state}] ${x.text.slice(0, 900)}`).join("\n---\n")}\n` : "";
     shown = `${nearNote}\n${cartNote}`;
     const gate = onText && channel === "web" && !lite ? readGate(onText, material, wrongSentence) : undefined;
-    const got = await engine({ model: testModel, bare: thin, system: lite && !outsider ? SYSTEM_LITE : system, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: gate?.push,
+    const got = await engine({ model: testModel, bare: thin, system: lite && !outsider ? SYSTEM_LITE : system, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: thin ? measured : useTool, onText: gate?.push,
       unfinished: async (t, again) => (again || outsider || channel === "sms" ? undefined : await (async (t) => { const base = (askedForYes(t) || unbacked(t, offers, state.drafts).some((x) => x.claim === "written") || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: letterDone(steps, state.drafts), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } })(t)) ?? redoFor(t) }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
