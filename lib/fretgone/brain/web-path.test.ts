@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { ownWords, withSelfLine } from "./own-words";
 import { SELF_LINE } from "./selfstep";
 import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, webBare } from "./web-path";
 
@@ -25,6 +26,10 @@ assert.ok(!maySelfstep({ drafts: [], messages: [{ role: "assistant", content: "D
 
 const state = { drafts: [], messages: [{ role: "user" as const, content: post }, { role: "user" as const, content: SELF_LINE }, { role: "assistant" as const, content: "Dear Board,\nYou sent me a violation notice.\n\nThank you," }] };
 assert.equal(hisWords(state), post);
+// 那一句跟在他的话后面一起发时，认“他说过的话”照样只剩他自己打的。
+assert.equal(hisWords({ drafts: [], messages: [{ role: "user", content: withSelfLine(post) }] }), post);
+assert.equal(ownWords(`${post}\n\n${SELF_LINE}`), post);
+assert.equal(ownWords(post), post);
 const flag = async (said: string, list: string[]) => { assert.equal(said, post); return { flagged: new Set(list.filter((x) => x.includes("violation"))), usd: 0.001, ok: true }; };
 const fail = async () => ({ flagged: new Set<string>(), usd: 0, ok: false });
 (async () => {

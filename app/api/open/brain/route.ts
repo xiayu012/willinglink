@@ -195,11 +195,13 @@ export async function POST(request: Request) {
       const options: Parameters<typeof talk>[2] = { status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs ? startBuild : undefined, channel, background: resumed ? "" : background, attached, lite, notice: Boolean(letter), inbound: Boolean(theirs), ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare: bare || mailBare(channel, team, body), mayBuild: !theirs && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
       const start = before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined);
       const began = Date.now();
-      let reply = await talk(start, said, options).catch(() => null);
-      // 没出信就替他追加一句再走一轮（selfstep.ts）。追加的那句不是他说的：这一轮不下开发单、不记反馈。
-      // 罢免董事要的是签名链接（下面 linkwheel 递上），不用替他再追加一轮写信：那一轮几乎把用时翻倍（2026-12-24 线上第一轮 171 秒），写出来的还常是没要的信。
+      // 罢免董事要的是签名链接（下面 linkwheel 递上），不替他追加那一句：写出来的常是没要的信。
       const signing = process.env.FRETGONE_LINKWHEEL !== "0" && needsRecall(said);
-      if (reply && !notice && bare && !signing && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, { ...options, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null); });
+      // 替他追加的那一句跟这条话一起发，一轮答完（own-words.ts）。FRETGONE_SELF_TWICE=1 回到老办法：第一段没出信再另走一轮（selfstep.ts）。
+      const mayStep = !notice && bare && !signing;
+      const twice = process.env.FRETGONE_SELF_TWICE === "1";
+      let reply = await talk(start, said, { ...options, selfLine: mayStep && !twice && maySelfstep(start, said, 0) }).catch(() => null);
+      if (reply && mayStep && twice && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, { ...options, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null); });
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
       let blanks = 0, unchecked = false, check: string[] = [];
       // 只有回话里真有信才会问判断模型。
