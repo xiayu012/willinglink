@@ -4,9 +4,10 @@ import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
 import { gateReply, maySelfstep, webBare } from "@/lib/fretgone/brain/web-path";
 import { ownLetter } from "@/lib/fretgone/brain/own-letter";
-import { notePath, turnSteps } from "@/lib/fretgone/brain/path-run";
+import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
+import { linkwheel } from "@/lib/fretgone/brain/linkwheel";
 import { claimDue, dueWords, finishDue, keepsLive, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
-import { cleanBrainState, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
+import { cleanBrainState, letterDone, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
 import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/plate";
 import { hashIp, signWho } from "@/workers/gmail/who.mjs";
 import { buildNote, buildStatuses, signedBuild, startBuild } from "@/lib/fretgone/brain/builds";
@@ -91,7 +92,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown; linkwheel?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -196,7 +197,10 @@ export async function POST(request: Request) {
       const own = ownFound ? { ...ownFound, blanks } : undefined;
       // 只给团队测试：回话定稿后代码把第一样的信起好（lib/fretgone/brain/autodraft.ts）。出错不影响回话。
       if (reply && team && body.test === true && body.autodraft === true) await autodraft(reply, channel).catch((e) => console.warn("autodraft failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"));
-      usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + shelfUsd;
+      // 只给团队测试：这一轮出了信就补填一次处境，多户的事把“问每一户”放进车里（lib/fretgone/brain/linkwheel.ts）。
+      let filled: Awaited<ReturnType<typeof linkwheel>>["card"] | undefined;
+      if (reply && bare && team && body.test === true && body.linkwheel === true && (own || letterDone(reply.steps, reply.drafts))) ({ reply, card: filled } = await linkwheel(reply, theirLines(reply.state.messages)));
+      usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + shelfUsd + (filled?.usd ?? 0);
       down = !reply;
       const dueCase = letter ? await finishDue(dueKey, due, reply?.text ?? "") : undefined;
       // 这段对话的编号在存底稿之前定好：到期那一步、换渠道回话都接着记在同一行。
@@ -214,7 +218,9 @@ export async function POST(request: Request) {
         // 只有团队测试本人的一轮开新行；到期那一步和换渠道回话只往已有的行追加（它们也可能是真用户的）。
         const target = { conversation: path, cid: reply.state.cid, open: !letter && !resumed, ...(dueCase ? { ref: dueCase } : {}) };
         const messages = reply.state.messages;
-        after(() => notePath(target, happened, messages));
+        // 这一轮已经填过卡就直接用那张，不再叫一次模型（花费也已经记过）。
+        const card = filled;
+        after(() => notePath(target, happened, messages, card ? async () => ({ ...card, usd: 0 }) : undefined));
       }
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。
