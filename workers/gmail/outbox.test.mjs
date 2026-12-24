@@ -7,10 +7,22 @@ assert.equal(isAutomatic('Mail Delivery Subsystem <mailer-daemon@googlemail.com>
 assert.equal(isAutomatic('a@agentmail.to', 'Automatic reply: A follow-up'), true);
 assert.equal(isAutomatic('a@agentmail.to', 'Out of Office'), true);
 assert.equal(isAutomatic('a@agentmail.to', 'Re: A follow-up\n\nYes, got it.'), false);
-// 真人邮箱和短信在第一版里都发不出去。
+// 开关没开：真人邮箱和短信都发不出去。
+delete process.env.FRETGONE_OUTBOX_LIVE;
 assert.equal(await available(null, 'email:someone@gmail.com'), false);
 assert.equal(await available(null, 'sms:+14155550100'), false);
 assert.equal(await available(null, 'email:t@agentmail.to'), true);
+// 开关开了：只发给有凭证绑定的邮箱，短信仍关着。
+{
+  process.env.FRETGONE_OUTBOX_LIVE = '1';
+  const asked = [];
+  const db = (found) => async (s, ...v) => { asked.push(v); return found ? [{}] : []; };
+  assert.equal(await available(db(true), 'email:someone@gmail.com'), true);
+  assert.deepEqual(asked[0], ['email:someone@gmail.com', 'email:someone@gmail.com']);
+  assert.equal(await available(db(false), 'email:someone@gmail.com'), false);
+  assert.equal(await available(db(true), 'sms:+14155550100'), false);
+  delete process.env.FRETGONE_OUTBOX_LIVE;
+}
 
 /** 内存里的几张表，只认 outbox.mjs 用到的那几句。 */
 function world({ rows, bindings = [], heard = [], turns = [] }) {
