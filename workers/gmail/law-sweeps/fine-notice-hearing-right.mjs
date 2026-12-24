@@ -29,7 +29,7 @@ export default {
     'Wyoming': { none: true, url: 'https://www.hopb.co/wyoming' },
     'Iowa': { none: true, url: 'https://www.hopb.co/iowa' },
     'Illinois': { has: '765 ILCS 160/1-30(g)', url: 'https://www.hopb.co/illinois' },
-    'Idaho': { has: 'Idaho Code §55-115(2)', url: 'https://www.hopb.co/idaho' },
+    'Idaho': { has: 'Idaho Code §55-3206(1)', url: 'https://legislature.idaho.gov/statutesrules/idstat/title55/t55ch32/sect55-3206/', checked: '2026-12-24', quote: 'Written notice must be provided to the member at least thirty (30) days prior to a meeting at which a vote to impose a fine on the member is to be held.' },
     'Alabama': { has: 'Ala. Code §35-20-11', url: 'https://www.hopb.co/alabama' },
     'Alaska': { has: 'AS 34.08.320(a)(11)', url: 'https://www.hopb.co/alaska' },
     'Arkansas': { none: true, url: 'https://www.hopb.co/arkansas' },
