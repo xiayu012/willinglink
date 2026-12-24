@@ -2,20 +2,19 @@
 // 回话说“I've put a letter in your cart / put in a request”，车里只有功能卡，信一个字没写）。
 // 用代码认这种句子：没有对应草稿就换成实话，不靠提示词劝。
 import { letterOrHead } from "./letter-gate";
+import { ownLetter } from "./own-letter";
 
 export type Card = { id: string; title: string; zh?: { title: string } };
 export type Written = { id: string; body?: string; missing: string[] };
 
-// 哪句在说“写好了、放进车了、发了”由判断模型认（outlet.ts 的问话，2026-12-24 jimmy：全面换掉认句子的正则）。
-// “发出去了”多留一条代码认：聊天里从来不会把东西发出去，有没有草稿都不能这么说，判断模型的那一问分不出“写好”和“发了”。
-const SENT = /\bI(?:'ve|’ve| have)?\s+(?:also\s+|now\s+|already\s+|just\s+)?(?:sent|emailed|mailed|delivered)\b/i;
-const SENT_ZH = /我(?:已经?|刚刚?)[^。！？\n]{0,12}(?:发出|发给|发送|寄出|寄给)/;
-
+// 哪句在说“写好了、放进车了”“我发出去了”由判断模型认（outlet.ts 的两句问话，2026-12-24 jimmy：全面换掉认句子的正则）。
 export type Claim = "written" | "sent";
-/** judged：判断模型认出的句子（去掉首尾空白）。 */
-export function claimOf(sentence: string, judged: ReadonlySet<string> = new Set()): Claim | undefined {
-  if (SENT.test(sentence) || SENT_ZH.test(sentence)) return "sent";
-  if (judged.has(sentence.trim())) return "written";
+/** 判断模型认出的句子（去掉首尾空白）。own：这一轮回话里有自写信。 */
+export type Claims = { sent: ReadonlySet<string>; written: ReadonlySet<string>; own?: boolean };
+const NONE: Claims = { sent: new Set(), written: new Set() };
+export function claimOf(sentence: string, judged: Claims = NONE): Claim | undefined {
+  if (judged.sent.has(sentence.trim())) return "sent";
+  if (judged.written.has(sentence.trim())) return "written";
 }
 
 const LINK_PAGES = new Set(["petition", "ask-owners"]);
@@ -40,18 +39,23 @@ function meant(sentence: string, cards: Card[]) {
 const complete = (d: Written) => Boolean(d.body) || !d.missing.length;
 
 /** 没有草稿撑着的那些句子。 */
-export function unbacked(reply: string, cards: Card[], drafts: Written[], passedOn = false, judged: ReadonlySet<string> = new Set()) {
+export function unbacked(reply: string, cards: Card[], drafts: Written[], passedOn = false, judged: Claims = NONE) {
+  // 回话里自己写的信也是真信。
+  const own = judged.own ?? Boolean(ownLetter(reply));
   return split(reply).flatMap((s) => {
     const claim = claimOf(s, judged);
     if (!claim || (claim === "sent" && passedOn)) return [];
     const card = meant(s, cards);
-    const backed = claim === "written" && (card ? drafts.some((d) => d.id === card.id && complete(d)) : drafts.some(complete));
+    const backed = claim === "written" && (own || (card ? drafts.some((d) => d.id === card.id && complete(d)) : drafts.some(complete)));
     return backed ? [] : [{ sentence: s, claim, card: card ?? cards[0] }];
   });
 }
 
 /** 发出去之前：说过头的句子换成实话。 */
-export function honest(reply: string, cards: Card[], drafts: Written[], passedOn = false, keepLetter = false, judged: ReadonlySet<string> = new Set()): string {
+export function honest(reply: string, cards: Card[], drafts: Written[], passedOn = false, keepLetter = false, judged: Claims = NONE): string {
+  judged = { ...judged, own: judged.own ?? Boolean(ownLetter(reply)) };
+  // 没有要换的句子就一个字不动。
+  if (!unbacked(reply, cards, drafts, passedOn, judged).length) return reply;
   // keepLetter 只在瘦身测试里开，真用户照旧。
   // 回话里自己写的信原样留着：信里“我发过邮件”是业主在说话（2026-12-24 二号笔记）。只查信外面的。
   const at = keepLetter ? letterOrHead(reply) : undefined;

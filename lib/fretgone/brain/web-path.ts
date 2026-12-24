@@ -7,7 +7,7 @@ import { judge } from "./judge";
 import { gateLetters, letterSentences } from "./letter-gate";
 import { judgeSentences } from "./letter-judge";
 import { askCourt, askDid, askLaw, askRedo, chatOf, pieces, type Ask } from "./outlet";
-import { letterSpan } from "./own-letter";
+import { letterSpan, ownLetter } from "./own-letter";
 import { personSaid } from "./own-words";
 import { holdsLetter } from "./selfstep";
 
@@ -64,12 +64,14 @@ export async function gateReply<R extends Gated>(reply: R, from: number, letters
     askLaw(ask, reply.law ?? "", reply.law ? claimsLaw : []),
     askCourt(ask, at ? reply.text.slice(at.start, at.end) : ""),
   ]);
+  // 回话里自己写的信（法院文书不算）也是真信，说“写好了”不换。
+  const claims = { sent: did.sent, written: did.written, own: !court.court && Boolean(ownLetter(reply.text)) };
   const passedOn = reply.steps.some((s) => s.startsWith("pass_on"));
   let dropped = 0, overclaimed = false, blanked = 0;
   const gate = (t: string) => {
     // 打回重答漏出来的话整句拿掉，再查说过头的和信里编的。
     let out = redo.flagged.size ? split(t).map((s) => (redo.flagged.has(s.trim()) ? (dropped++, /\n$/.test(s) ? "\n" : "") : s)).join("").replace(/\n{3,}/g, "\n\n").trim() : t;
-    const fixed = honest(out, reply.offers ?? [], reply.state.drafts, passedOn, true, did.flagged);
+    const fixed = honest(out, reply.offers ?? [], reply.state.drafts, passedOn, true, claims);
     if (fixed !== out) overclaimed = true;
     const letter = gateLetters(fixed, said, reply.law, verdict.flagged);
     blanked = letter.blanks;

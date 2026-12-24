@@ -6,7 +6,8 @@ import { replyBy } from "@/workers/gmail/thread-tags.mjs";
 // 信里业主说自己做过的事，不是 AI 吹牛（二号笔记的两个样例句）。
 const letter = "Subject: Gate fob\n\nDear Board,\nOn May 3 I emailed you about my gate fob.\nI have filed a written request and had no answer.\n\nThank you,\n[Your name]\nUnit 4";
 const reply = `I've sent it to the board.\n\n${letter}\n\nI put a letter in your cart.`;
-const out = honest(reply, [], [], false, true);
+// 认哪句由判断模型做，这里用单子顶替。
+const out = honest(reply, [], [], false, true, { sent: new Set(["I've sent it to the board."]), written: new Set() });
 assert.ok(out.includes(letter), out);
 // 信外面的照查。
 assert.ok(!out.includes("I've sent it") && out.includes("Nothing has been sent yet"));

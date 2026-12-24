@@ -1396,12 +1396,13 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       return [letter, note, d.lawNote ?? ""];
     })].join("\n");
   // “信放进车里了”而信没写：换成实话（claimed.ts）。哪句是这种话问判断模型。
-  const claimed = new Set<string>();
+  const claimed = { sent: new Set<string>(), written: new Set<string>() };
   const askClaims = async (texts: string[]) => {
     if (outsider || (bare && channel === "web")) return;
     const did = await askDid(ask, pieces(texts));
     usd += did.usd;
-    for (const s of did.flagged) claimed.add(s);
+    for (const s of did.sent) claimed.sent.add(s);
+    for (const s of did.written) claimed.written.add(s);
   };
   const trueToDrafts = (said: string) => {
     if (outsider) return said;

@@ -38,7 +38,7 @@ const quiet = async (_: string, qs: string[]) => ({ p: qs.map(() => 0), usd: 0 }
   const asks: string[] = [];
   const ask = async (input: string, qs: string[]) => {
     asks.push(input.slice(0, 12));
-    const yes = (q: string) => (q.includes("correcting, confirming") ? /correct my last/.test(q) : q.includes("already sent something") ? /put a letter/.test(q) : q.includes("statute text above") ? /1 week/.test(q) : /WHEREFORE/.test(input));
+    const yes = (q: string) => (q.includes("correcting, confirming") ? /correct my last/.test(q) : q.includes("placed in the cart") ? /put a letter/.test(q) : q.includes("has itself already sent") ? false : q.includes("statute text above") ? /1 week/.test(q) : /WHEREFORE/.test(input));
     return { p: qs.map((q) => (yes(q) ? 0.9 : 0.1)), usd: 0 };
   };
   const none = async () => ({ flagged: new Set<string>(), usd: 0, ok: true });

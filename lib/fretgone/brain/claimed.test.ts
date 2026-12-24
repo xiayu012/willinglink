@@ -5,15 +5,19 @@ const cards = [
   { id: "rules-vote", title: "Ask how a rule was adopted" },
   { id: "insurance-request", title: "Ask for the insurance policies" },
 ];
-// 认哪句是“写好了”由判断模型做（outlet.ts），这里用单子顶替；“发出去了”另由代码认。
+// 认哪句是“写好了”“发出去了”由判断模型做（outlet.ts），这里用单子顶替。
 const WRITTEN = ["I've put a letter in your cart.", "I've also put in a request for the master policy papers, so you can see what is missing.", "I've also put in a request for the master policy papers."];
-const judged = new Set(WRITTEN);
+const judged = { written: new Set(WRITTEN), sent: new Set(["I've sent it to the board."]) };
 const honest = (reply: string, c: Card[], d: Written[], passedOn = false) => honestWith(reply, c, d, passedOn, false, judged);
 const unbacked = (reply: string, c: Card[], d: Written[]) => unbackedWith(reply, c, d, false, judged);
-const ask = async (_: string, qs: string[]) => ({ p: qs.map((q) => (/I've put a (letter|petition) in your cart/.test(q) ? 1 : 0)), usd: 0 });
+const ask = async (_: string, qs: string[]) => ({ p: qs.map((q) => (q.includes("placed in the cart") && /I've put a (letter|petition) in your cart/.test(q) ? 1 : 0)), usd: 0 });
 for (const s of WRITTEN) assert.equal(claimOf(s, judged), "written", s);
-for (const s of ["I've emailed the board.", "我已经发给董事会了。"]) assert.equal(claimOf(s), "sent", s);
-assert.equal(claimOf("I have not verified that section.", judged), undefined);
+assert.equal(claimOf("I've sent it to the board.", judged), "sent");
+assert.equal(claimOf("Send this to the board today.", judged), undefined);
+// 回话里有自己写的信：说“写好了”不换；“发出去了”照换。
+const own = "I've put a letter in your cart.\n\nDear Board,\nPlease fix the gate.\n\nSincerely,\n[Your name]";
+assert.equal(honestWith(own, cards, [], false, true, judged), own);
+assert.match(honestWith(`I've sent it to the board.\n\n${own}`, cards, [], false, true, judged), /^Nothing has been sent/);
 
 // 没有草稿：换成实话，别的话原样留着
 const out = honest("Not yet. I've put a letter in your cart. It asks the board for the vote count.", cards, []);
