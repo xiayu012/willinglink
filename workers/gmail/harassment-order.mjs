@@ -48,3 +48,11 @@ export function harassmentStatement({ state = '', other = '', relation = '', inc
     ...(guide.length ? ['', '', ...guide] : []),
   ].join('\n');
 }
+
+// 对方是前任、伴侣时走的是另一种命令（家暴 / 约会暴力保护令），不是邻居之间这一种（2026-12-23，读帖 y24loy：
+// 女儿被前男友打伤，线上 AI 推了邻居用的禁止令）。加州法院自助页写明家暴禁止令的对象含交往过的人（selfhelp.courts.ca.gov/DV-restraining-order）；
+// 别州没逐条读，所以页面只说“通常是另一种命令，问法院书记员”。热线号码见 thehotline.org。
+const EX = /\bex[- ]?(boyfriend|girlfriend|husband|wife|partner|fianc)|\bmy ex\b(?![- ](neighbor|president|director|board|boss|tenant|roommate|landlord|manager|friend|business))/i;
+const PARTNER = /^\s*(my |her |his |our )?((daughter|son)(['’]s)? )?(boyfriend|girlfriend|husband|wife|spouse|fianc|ex\b(?!-))/i;
+export const partnerCase = (relation = '', incidents = '') => EX.test(`${relation} ${incidents}`) || PARTNER.test(relation);
+export const PARTNER_NOTE = 'Someone you dated, married or lived with is usually handled by a different order, a domestic violence or dating violence protective order, not the one for neighbors. Ask the court clerk for that one before you file. The National Domestic Violence Hotline, 800-799-7233, helps with it for free.';
