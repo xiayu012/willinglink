@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ALL_FEATURES } from "@/lib/fretgone/features/registry";
 import { CARD_CELLS, checkCard } from "./card";
 import { cartFor } from "./cart";
-import { CARD_SCHEMA, cartFromFill } from "./fill";
+import { CARD_SCHEMA, cartFromFill, fillCard } from "./fill";
 
 const base = {
   who: "owner", other: "board", decides: "board", direction: "i_demand_of_them", matter: "repair_or_maintenance_responsibility",
@@ -36,3 +36,21 @@ assert.ok(got.cards && got.cards[0].matter === "parking_or_towing" && got.now.in
 assert.equal(cartFromFill({ cards: [{ ...filled, who: "nobody" }] }).cards, null);
 assert.equal(cartFromFill(null).cards, null);
 console.log("cart ok");
+
+// 填卡调用：模型读到的只有批的那一句和他本人的话；没说到的填 unknown 归 other，整张不作废；调不通回空车。
+(async () => {
+  let seen: Parameters<NonNullable<NonNullable<Parameters<typeof fillCard>[1]>["call"]>>[0] | undefined;
+  const reply = (args: unknown) => async (a: typeof seen) => { seen = a; return { usd: 0.001, message: { role: "assistant" as const, content: null, tool_calls: [{ id: "c", type: "function" as const, function: { name: "record_matter", arguments: JSON.stringify(args) } }] } }; };
+  const some = { ...filled, decides: "unknown", stage: "unknown", has: ["unknown"], also: ["unknown"] };
+  const r = await fillCard(["My roof leaks and the board will not answer."], { call: reply({ cards: [some] }) as never });
+  assert.ok(r.cards);
+  assert.equal(r.cards[0].decides, "other");
+  assert.deepEqual(r.cards[0].has, ["none"]);
+  assert.ok(r.now.length >= 1 && r.now.length <= 3);
+  assert.equal(seen!.system, "");
+  assert.equal(seen!.note, "");
+  assert.equal((seen!.tools[0] as { function: { description: string } }).function.description, "Record the facts of this person's matter in the fixed slots. Fill only what they have said. Use unknown for anything they have not said.");
+  assert.ok(!JSON.stringify(seen!.tools).includes('"description":"', JSON.stringify(seen!.tools).indexOf('"parameters"')));
+  assert.equal((await fillCard(["hi"], { call: (async () => null) as never })).cards, null);
+  console.log("ok: card fill call");
+})();
