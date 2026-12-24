@@ -2,7 +2,7 @@
 export default {
   topic: '州法是否禁止协会不许业主做节水景观、人造草、原生植物',
   checked: '2026-12-24',
-  citations: [],
+  citations: ['§720.3045', '§720.3075(4)(b)', '§373.185', '§4735(a)', '§202.007(a)(4)', '§38-33.3-106.5(1)', '§116.330(1)', '§64.38.057', '§33-1819'],
   where: {
     "Alabama": { none: true, url: "https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20", why: "协会法、公寓法里没读到节水或原生植物绿化的保护条款；州的水法、财产法没查，不能据此说没有" },
     "Alaska": { none: true, url: "https://www.hopb.co/alaska-uniform-common-interest-ownership-act-title-34-chapter-08", why: "协会法、公寓法里没读到节水或原生植物绿化的保护条款；州的水法、财产法没查，不能据此说没有" },
@@ -14,7 +14,7 @@ export default {
     "Connecticut": { none: true, url: "https://www.hopb.co/connecticut-condominium-act-of-1976-title-47-chapter-825", why: "协会法、公寓法里没读到节水或原生植物绿化的保护条款；州的水法、财产法没查，不能据此说没有" },
     "Delaware": { none: true, url: "https://www.hopb.co/delaware-uniform-common-interest-ownership-act-title-25-chapter-81", why: "协会法、公寓法里没读到节水或原生植物绿化的保护条款；州的水法、财产法没查，不能据此说没有" },
     "District of Columbia": { none: true, url: "https://code.dccouncil.gov/us/dc/council/code/titles/42/chapters/19/subchapters/II", why: "协会法、公寓法里没读到节水或原生植物绿化的保护条款；州的水法、财产法没查，不能据此说没有" },
-    "Florida": { has: "Fla. Stat. §720.3075(4)：HOA 文件不得禁止业主做 Florida-friendly 景观", quote: "may not prohibit or be enforced so as to prohibit any property owner from implementing Florida-friendly landscaping", url: "https://www.flsenate.gov/Laws/Statutes/2026/Chapter720/All" },
+    "Florida": { has: "Fla. Stat. §720.3075(4)：HOA 文件不得禁止业主做 Florida-friendly 景观（定义指向 §373.185）；§720.3045：从临街面、相邻地块和公区看不到的物件（含人造草、菜园）协会不得限制", quote: "may not prohibit or be enforced so as to prohibit any property owner from implementing Florida-friendly landscaping", url: "https://www.flsenate.gov/Laws/Statutes/2026/Chapter720/All" },
     "Georgia": { none: true, url: "https://www.hopb.co/georgia-condominium-act-title-44-chapter-3-title-3", why: "协会法、公寓法里没读到节水或原生植物绿化的保护条款；州的水法、财产法没查，不能据此说没有" },
     "Guam": { none: true, url: "https://col.guamcourts.gov/sites/default/files/21gc_TOC.pdf", why: "协会法、公寓法里没读到节水或原生植物绿化的保护条款；州的水法、财产法没查，不能据此说没有" },
     "Hawaii": { none: true, url: "https://www.hopb.co/hawaii-condominium-property-act-title-28-chapter-514b", why: "协会法、公寓法里没读到节水或原生植物绿化的保护条款；州的水法、财产法没查，不能据此说没有" },

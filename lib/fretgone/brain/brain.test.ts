@@ -197,6 +197,7 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(ourLaw("Arizona", "are board meetings open to owners?"), /33-1248/);
   assert.match(ourLaw("Texas", "they towed my car last night"), /2308\.252[^|]*open_page/);
   assert.match(ourLaw("Texas", "a director has a conflict of interest"), /22\.230/);
+  assert.match(ourLaw("Florida", "can they stop me replacing the back yard grass with native plants?"), /720\.3075\(4\)\(b\)[^|]*\|[^|]*720\.3045|720\.3045[^|]*\|[^|]*720\.3075/);
   assert.equal(plain("1. **Ask** them."), "1. Ask them.");
   assert.ok(record([{ role: "assistant", content: "word ".repeat(300) }]).length < 260);
   assert.equal(plain("A.\n\n[开始](offer_feature: damage)\n\nB."), "A.\n\nB.");

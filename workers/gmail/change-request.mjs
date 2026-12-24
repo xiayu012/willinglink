@@ -108,6 +108,25 @@ export const CHANGE_ENTRIES = [
   { slot: 'ca', when: { state: ['California'], change: ['solar'] }, ...law(SOLAR_CA, 'solar-deemed-approval') },
   { slot: 'ca', when: { state: ['California'], change: ['solar'] }, ...law(SOLAR_CA_DECIDE, 'solar-deemed-approval') },
 ];
+// 院子：节水景观、人造草、看不见的后院（2026-12-24，二十帖 12ze7z4、stxs1z：州法护着，写出的信一句没引）。原句见 law-sweeps/water-wise-landscaping.mjs；
+// 佛州 §720.3045 是 2026-12-24 读的法条库里 flsenate 2026 年第 720 章原文。
+const yardLaw = (/** @type {string} */ state, /** @type {string[]} */ kinds, /** @type {string} */ say) => /** @type {import('./knowledge.mjs').Entry} */ ({ slot: 'yard', when: { state: [state], yard: kinds }, not: { rule: true, interior: true }, ...law(say, 'water-wise-landscaping') });
+export const YARD_ENTRIES = [
+  yardLaw('Florida', ['water-wise'], 'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.3075(4)(b) says its documents may not prohibit, or be enforced so as to prohibit, any property owner from implementing Florida-friendly landscaping, as defined in §373.185, on the owner\'s land. If you say this plan is not Florida-friendly landscaping, tell me which part and why.'),
+  yardLaw('California', ['water-wise', 'turf'], 'Under California Civil Code §4735(a), a provision of the governing documents or architectural or landscaping guidelines is void and unenforceable if it prohibits, or has the effect of prohibiting, low water-using plants as a replacement of existing turf, or the use of artificial turf.'),
+  yardLaw('Texas', ['water-wise'], 'Under Texas Property Code §202.007(a)(4) and (b), a property owners\' association may not include or enforce a restriction that prohibits or restricts an owner from using drought-resistant landscaping or water-conserving natural turf, and such a provision is void.'),
+  yardLaw('Colorado', ['water-wise', 'turf'], 'Under C.R.S. §38-33.3-106.5(1), an association may not prohibit xeriscape, nonvegetative turf grass or drought-tolerant vegetative landscapes as ground covering on property a unit owner is responsible for, although it may adopt design or aesthetic rules for them.'),
+  yardLaw('Nevada', ['water-wise'], 'Under NRS §116.330(1), the governing documents must not prohibit a unit\'s owner from installing or maintaining drought tolerant landscaping in an area the owner has the exclusive right to use, including the front or back yard; the owner first submits a description or plans for architectural review.'),
+  yardLaw('Washington', ['water-wise'], 'If this is a homeowners\' association governed by chapter 64.38 RCW, RCW 64.38.057(1) says its governing documents may not prohibit drought resistant landscaping (which includes stone and landscaping rock), pollinator habitat or wildfire ignition resistant landscaping; rules on placement and appearance must not make it unreasonably costly or effectively infeasible.'),
+  yardLaw('Arizona', ['turf'], 'If this is a planned community that allows natural grass and the developer\'s control period has ended, A.R.S. §33-1819 says the association may not prohibit installing or using artificial turf on a member\'s property, although it may set reasonable rules for it.'),
+  yardLaw('Florida', ['unseen'], 'If this is a homeowners\' association governed by Florida Statutes chapter 720, §720.3045 says that, unless general law or a local ordinance prohibits it, the association may not restrict installing, displaying or storing on a parcel any item that is not visible from the parcel\'s frontage, an adjacent parcel, an adjacent common area or a community golf course, including artificial turf, boats, flags, vegetable gardens, clotheslines and recreational vehicles. If you believe this can be seen from any of those places, tell me from where.'),
+];
+/** 他要弄的是哪一类院子事。 */
+export const yardKinds = (/** @type {string} */ said) => [
+  /\b(?:xeri\w*|drought|native (?:plants?|plantings?|landscap\w*|garden)|low[- ]water|water[- ](?:wise|saving|efficient|conserving)|(?:florida|water)[- ]friendly|pollinator|(?:replac|remov|convert|swap|tear)\w*\b[^.]{0,40}\b(?:lawn|grass|sod)\b)/i.test(said) ? 'water-wise' : '',
+  /\b(?:artificial|synthetic|fake)\s+(?:turf|grass|lawn)\b|\bastroturf\b/i.test(said) ? 'turf' : '',
+  /\b(?:back ?yards?|rear yards?|behind (?:the|my|our) (?:house|home)|(?:not|can(?:not|'t|’t) be) (?:visible|seen))\b/i.test(said) ? 'unseen' : '',
+].filter(Boolean);
 const isDate = (x) => /^.{0,40}$/.test(t(x)) && /\d/.test(t(x));
 // 只有他说过是书面的，信里才写“书面批准”。只给日期的，栏位问的就是书面批准的日子。
 const inWriting = (x) => isDate(x) || /writ|email|e-mail|letter|form|signed|minutes|书面|邮件/i.test(t(x));
@@ -203,6 +222,7 @@ function changeRequestText({ forNeighbor = false, theirHome = '', change = 'othe
   // 替邻居写的（2026-12-23，1la2iwr）：说清是替谁、她同意了；没说是谁就写“我的邻居”。
   const helps = forNeighbor && disability;
   const f = { state, change, denied: Boolean(denied), rule, interior, disability };
+  const yard = change === 'exterior' || change === 'other' ? yardKinds(`${t(details)} ${t(alternatives)}`) : [];
   const who = /^my [a-z][a-z '’-]{1,40}$/i.test(t(person)) ? t(person).toLowerCase() : helps ? 'my neighbor' : '';
   const aid = disability && rule && keepsAidDownstairs(details);
   const whose = who ? `${who}'s` : 'my';
@@ -520,6 +540,9 @@ function changeRequestText({ forNeighbor = false, theirHome = '', change = 'othe
     // 2026-12-18：被拒了不只请求复议，直接要听证——董事会收到要求后必须在 30 天内开（§209.00505(e)）。
     ...sayEntries(CHANGE_ENTRIES, 'hearing', f),
     ...sayEntries(CHANGE_ENTRIES, 'fl', f).flatMap((x) => ['', x]),
+    ...sayEntries(YARD_ENTRIES, 'yard', { ...f, yard }).flatMap((x) => ['', x]),
+    // 佛州 §720.311(2)(a)（法条库里 2026 年版原文）：这类争议告之前要先发诉前调解要求。被拒了才写。
+    ...(state === 'Florida' && denied && !approval && !rule && !interior ? ['', 'If we cannot settle this: if this is a homeowners\' association governed by Florida Statutes chapter 720, §720.311(2)(a) makes a dispute about changes to a parcel the subject of a demand for presuit mediation, served before either side files it in court. I would rather settle it before that.'] : []),
     ...(change === 'solar' && SOLAR_LIMITS[state] ? ['', SOLAR_LIMITS[state]] : []),
     ...sayEntries(CHANGE_ENTRIES, 'deadline', f).flatMap((x) => ['', x]),
     ...(ca && change !== 'service' ? ['', ...sayEntries(CHANGE_ENTRIES, 'ca', f),

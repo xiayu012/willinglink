@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { ENFORCEMENT_ENTRIES } from './enforcement-standard.mjs';
 import { COVER_ENTRIES } from './insurance-lapse.mjs';
-import { CHANGE_ENTRIES } from './change-request.mjs';
+import { CHANGE_ENTRIES, YARD_ENTRIES, changeRequestLetter, yardKinds } from './change-request.mjs';
 import { pickEntries, sayEntries } from './knowledge.mjs';
 import { JURISDICTIONS } from './law-sweeps.mjs';
 import { MEETING_ENTRIES } from './open-meetings.mjs';
@@ -23,7 +23,7 @@ assert.equal(pickEntries(x, {}).length, 3);
 assert.deepEqual(sayEntries([{ slot: 'ask', when: { constructor: true }, say: 'x' }], 'ask', {}), []);
 
 // 新的一组条目加进这里。
-const ALL = { CHANGE_ENTRIES, COVER_ENTRIES, ENFORCEMENT_ENTRIES, MEETING_ENTRIES };
+const ALL = { CHANGE_ENTRIES, COVER_ENTRIES, ENFORCEMENT_ENTRIES, MEETING_ENTRIES, YARD_ENTRIES };
 for (const [name, entries] of Object.entries(ALL)) for (const e of entries) {
   const at = `${name}: ${e.say.slice(0, 60)}`;
   const groups = [e.when ?? {}].flat();
@@ -40,4 +40,15 @@ for (const [name, entries] of Object.entries(ALL)) for (const e of entries) {
   // quote 是抄下的原句；早一些的清查只记了读到的条号（has）和出处。
   for (const s of states) assert.ok((where[s]?.quote || where[s]?.has) && where[s].url, `${at}: nothing read for ${s} in ${e.law.sweep}`);
 }
+const lawn = 'replace the grass in my back yard with shells and native plants';
+assert.deepEqual(yardKinds(lawn), ['water-wise', 'unseen']);
+assert.ok(yardKinds('my side and back yards').includes('unseen'));
+const fl = changeRequestLetter({ change: 'exterior', details: lawn, state: 'Florida' });
+assert.match(fl, /§720\.3075\(4\)\(b\)/);
+assert.match(fl, /§720\.3045/);
+assert.doesNotMatch(fl, /§720\.311/);
+assert.match(changeRequestLetter({ change: 'exterior', details: lawn, state: 'Florida', denied: 'May 2' }), /§720\.311\(2\)\(a\)/);
+assert.doesNotMatch(changeRequestLetter({ change: 'exterior', details: 'paint my front door red', state: 'Florida' }), /3075|3045/);
+assert.match(changeRequestLetter({ change: 'other', details: 'install artificial turf', state: 'Arizona' }), /§33-1819/);
+
 console.log('knowledge tests passed', Object.values(ALL).flat().length);
