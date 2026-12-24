@@ -1089,16 +1089,19 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         const passages = await searchLaw(String(args.state ?? ""), [String(args.question ?? ""), String(args.legal_wording ?? ""), `Which communities does this law apply to: condominium, homeowners or property owners association, opting in, date of creation, exclusions. ${String(args.question ?? "")}`]).catch((e) => { console.warn("read_law failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return []; });
         // 切蛋糕（2026-12-21 jimmy）：让一个只看得到问题和这几段的小模型读，不背网站那四万字说明。
         // 实测同一道题：干净上下文 6 次两种情况全讲清；网站里直接读常漏掉第二个条件。
-        const read = passages.length ? await call({ system: LAW_READER, note: "", messages: [{ role: "user", content: `${passages.slice(0, 45).map((p) => p.text).join("\n---\n")}\n\nState: ${String(args.state ?? "")}\nQuestion: ${String(args.question ?? "")}` }], tools: [], timeout: thin ? 60_000 : 25_000, maxTokens: 1200, ...(thin ? { model: lawModel ?? CHAT_MODEL } : {}) }) : null;
+        const read = passages.length ? await call({ system: LAW_READER, note: "", messages: [{ role: "user", content: `${passages.slice(0, 45).map((p) => p.text).join("\n---\n")}\n\nState: ${String(args.state ?? "")}\nQuestion: ${String(args.question ?? "")}` }], tools: [], timeout: thin ? 60_000 : 25_000, maxTokens: 4000, effort: "low", ...(thin ? { model: lawModel ?? CHAT_MODEL } : {}) }) : null;
         usd += read?.usd ?? 0;
         let reading = String(read?.message.content ?? "").trim();
+        // 读法交了空卷（2026-12-24 线上罢免：6 次查法条有 6 次把 4.5 到 5.9 万字原文整包喂给主模型，每次白等一趟）。
+        // 原来只给 1200 字元，会思考的小模型想完就没地方写了。记一笔，原文只给排在前面的几段。
+        if (passages.length && !reading) console.warn("law reader empty", String(args.state ?? ""), passages.length);
         // 死代码闸（2026-12-22 端到端 24 题里 5 题出现库里没有的条号）：读法里引了不在这几段条文里的条号，整句划掉并注明，不让它当法条讲。
         const held = passages.map((p) => p.text).join("\n");
         const unverified = [...new Set((reading.match(/§+\s?\d[\w.\-:]*/g) ?? []).map((x) => x.replace(/^§+\s?/, "").replace(/[.\-:]+$/, "")))].filter((n) => n.length >= 3 && !held.includes(n));
         if (unverified.length) reading = reading.split("\n").map((l) => (unverified.some((n) => l.includes(n)) ? `[not in the text we hold, do not state: ${l.slice(0, 60)}...]` : l)).join("\n");
         out = !passages.length ? { passages: [], how: "Nothing found in our library for this state; search the web." }
           : reading ? { reading, sources: [...new Set(passages.map((p) => p.url).filter(Boolean))].slice(0, 4), how: "A careful reading of this state's statute passages from our own library for this question. State it plainly: do not call it a web summary or say you could not open the text. Keep every condition and exception it names, and each case it splits into, even in a short reply. Add no rule it does not give. If it says the passages do not settle the question, search the web." }
-          : { passages: thin ? passages.slice(0, 5) : passages, how: "Passages from our copy of this state's law; rely on the statute wording and give its section." };
+          : { passages: passages.slice(0, thin ? 5 : 12), how: "Passages from our copy of this state's law; rely on the statute wording and give its section." };
       }
       else if (name === "read_sample_documents" && !outsider) {
         const passages = await sampled(args);
@@ -1506,13 +1509,48 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const nearNote = near.length ? ` Passages close to what they wrote, from our library. ${SAMPLES_HOW}\n${near.map((x) => `[${x.name}, ${x.state}] ${x.text.slice(0, 900)}`).join("\n---\n")}\n` : "";
     shown = `${nearNote}\n${cartNote}`;
     const gate = onText && channel === "web" && !lite ? readGate(onText, material, wrongSentence) : undefined;
-    const got = await engine({ model: testModel, notice, bare: thin || stripped || leanMail, system: lite && !outsider ? SYSTEM_LITE : system, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${stripped ? startNote() : `${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: thin || stripped || leanMail ? measured : useTool, onText: gate?.push,
-      unfinished: async (t, again) => (stripped ? (again ? undefined : redoFor(t)) : again || outsider || channel === "sms" ? undefined : await (async (t) => { const base = (askedForYes(t) || unbacked(t, offers, state.drafts).some((x) => x.claim === "written") || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: letterDone(steps, state.drafts), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } })(t)) ?? redoFor(t) }).catch((e) => {
+    // 重答不带上一版（2026-12-24 线上罢免：收尾时打回，它开口就是“上次回复里的数字核实过了，再给您一遍完整答案”，用户没见过上一版）。
+    // 不在引擎的会话里打回，另叫一次：他的话、这一轮查到的东西、打回的那一句；被打回的那版不放进去，也不用重查。
+    const engineNote = `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${stripped ? startNote() : `${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`}`;
+    const turns: GatewayMessage[] = [];
+    const run = thin || stripped || leanMail ? measured : useTool;
+    const recorded = async (name: string, args: Record<string, unknown>) => {
+      const out = await run(name, args);
+      const id = `engine_${turns.length}`;
+      turns.push({ role: "assistant", content: "", tool_calls: [{ id, type: "function", function: { name, arguments: JSON.stringify(args) } }] }, { role: "tool", tool_call_id: id, content: JSON.stringify(out) });
+      return out;
+    };
+    const answerAgain = async (redo: string) => {
+      const messages: GatewayMessage[] = [...state.messages, ...turns, { role: "user", content: redo }];
+      // 还要再查就给查，最多两步；历史里有工具记录时工具表不能空着。
+      for (let i = 0; i < 3; i++) {
+        const r = await call({ system, urgent, note: engineNote, messages, tools, model: testModel ?? ENGINE_MODEL, timeout: 60_000, maxTokens: 16_000 });
+        if (!r) return "";
+        usd += r.usd;
+        const calls = r.message.tool_calls ?? [];
+        if (!calls.length) return plain(String(r.message.content ?? "")).trim();
+        messages.push(r.message);
+        for (const c of calls) {
+          let args: Record<string, unknown> = {};
+          try { args = JSON.parse(c.function.arguments || "{}"); } catch {}
+          messages.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(await useTool(c.function.name, args)) });
+        }
+      }
+      return "";
+    };
+    const got = await engine({ model: testModel, notice, bare: thin || stripped || leanMail, system: lite && !outsider ? SYSTEM_LITE : system, note: engineNote, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: recorded, onText: gate?.push,
+      unfinished: async (t, again) => (stripped || again || outsider || channel === "sms" ? undefined : await (async (t) => { const base = (askedForYes(t) || unbacked(t, offers, state.drafts).some((x) => x.claim === "written") || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: letterDone(steps, state.drafts), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } })(t)) }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
     });
     if (got?.text) {
       gate?.flush();
+      const redo = stripped || (!outsider && channel !== "sms") ? redoFor(got.text) : undefined;
+      if (redo) {
+        const from = Date.now();
+        got.text = (await answerAgain(redo)) || got.text;
+        steps.push(`redo-ms:${Date.now() - from}`);
+      }
       got.text = checked(got.text);
       // “全部帮我办”，排在最前的却是联名、罢免、开会那一页，而它没动：代码备好并点名，不留在购物车里等他发现。
       const mode = !stripped && channel === "web" && !outsider && offers[0]?.id === "petition" && asksForAll(text) ? petitionMode(theirWords(state)) : null;
@@ -1579,6 +1617,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       // 这一版不算数：从会话里和要发的话里都拿掉；重答什么也没写时才拿回来（照样过下面的闸）。
       const note: GatewayMessage = { role: "user", content: redo };
       rejected = { said, messages: [got.message, note] };
+      state.messages.pop();
       state.messages.push(note);
       continue;
     }
