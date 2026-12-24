@@ -1,4 +1,4 @@
-// 多户的事由代码把“问每一户”递上（2026-12-24 电脑串派活，先只对团队测试）。
+// 多户的事由代码把“问每一户”递上（2026-12-24 电脑串派活；同日试过 4 帖后新路里默认开，FRETGONE_LINKWHEEL=0 关）。
 // 依据：读帖记的 5036 条步子里，很多户一起的处境 59% 用到“每户一条链接表态”，一个人办的只有 11%。
 import { fillCard } from "@/lib/fretgone/card/fill";
 import type { Card } from "@/lib/fretgone/card/card";
