@@ -582,7 +582,7 @@ export const POWERS = {
         cite: 'Fla. Stat. §718.501',
         scope: 'For condominiums only, not homeowners associations.',
         mechanism: {
-          trigger: 'After the developer has turned over control: financial records and reports, budgets, fines, elections and recall, access to records, how meetings are held, conflicts of interest, removal of directors, reserve studies and milestone inspections. An ordinary repair dispute is not on the list.',
+          trigger: 'After the developer has turned over control, only these: the procedure and records on money matters (financial reports, budgets, reserves, common-expense assessments, fines, mixed funds), elections and recall, access to records, how meetings are held, conflicts of interest, removal of directors, reserve studies and milestone inspections. The list does not name late fees or a dispute over one owner\'s balance, and an ordinary repair dispute is not on it.',
           action: 'File a complaint with the Florida Division of Condominiums, Timeshares, and Mobile Homes.',
           deadline: 'The Division must acknowledge it within 30 days and act on it within 90 days, though it may go on after that.',
           enforcement: 'It can investigate and order the association to stop.',
