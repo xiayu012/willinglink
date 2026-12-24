@@ -1,0 +1,27 @@
+// 购物车收口（2026-12-24，线上五题之后）：整个车最多三样，谁放的都算（卡、挑功能、代码点名、聊天 AI）。
+// 1. “请书面答复”“让经理回话”是通用的信：车里已有一封向协会提具体请求的信，就不再放；两封通用的只留前面那封。
+// 2. 直接办事的信在前，拍照取证其次，通用信和法院调解这类备选最后；同一档保持原来的先后。
+// 3. 超出三样的不丢：调用方记着，前面的办完了再递出来。
+import { manifestById } from "@/lib/fretgone/features/registry";
+import { MOST } from "./cart";
+
+const GENERIC = ["written-answer", "owner-request"];
+const EVIDENCE = ["photo-log", "inspection"];
+const BACKUP = [...GENERIC, "injunctive-relief", "urgent-stop", "court-records", "binding-order", "idr", "adr"];
+// 自己写页面、里面有给协会那封信的功能。
+const PAGES_TO_ASSOCIATION = ["who-handles", "neighbor-rules", "neighbor-leak", "financial-obligations", "court-records"];
+
+function asksTheAssociation(id: string): boolean {
+  if (GENERIC.includes(id)) return false;
+  return PAGES_TO_ASSOCIATION.includes(id) || /^(board|manager|every director)\b/i.test(manifestById(id)?.recipient ?? "");
+}
+
+const tier = (id: string) => (BACKUP.includes(id) ? 2 : EVIDENCE.includes(id) ? 1 : 0);
+
+export function shelve(ids: string[]): { shown: string[]; held: string[] } {
+  const specific = ids.some(asksTheAssociation);
+  const firstGeneric = ids.find((id) => GENERIC.includes(id));
+  const kept = [...new Set(ids)].filter((id) => !GENERIC.includes(id) || (!specific && id === firstGeneric));
+  const ordered = kept.sort((a, b) => tier(a) - tier(b));
+  return { shown: ordered.slice(0, MOST), held: ordered.slice(MOST) };
+}

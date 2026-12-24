@@ -26,7 +26,7 @@ import { keepAsks, withAlsoAsk } from "./also-ask";
 import { cardText } from "./card-text";
 import { pickFeatures } from "./picker";
 import { fillCard } from "@/lib/fretgone/card/fill";
-import { MOST } from "@/lib/fretgone/card/cart";
+import { shelve } from "@/lib/fretgone/card/shelve";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
@@ -1092,6 +1092,15 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       if (!/^(update_case_file|save_move|hand_to_dev|leave_feedback|pass_on)$/.test(name)) toolRead.push(JSON.stringify(out).replace(/\[not in the text we hold, do not state: .*?\.\.\.\]/g, " ").replace(/\\[nrt]/g, " "));
       return out;
   };
+  /** 网页的车：最多三样、按直接程度排，多出来的记在 state.cart 里以后再递（card/shelve.ts）。 */
+  const fitCart = () => {
+    if (channel !== "web" || outsider) return;
+    const { shown: keep, held } = shelve(offers.map((o) => o.id));
+    const byId = new Map(offers.map((o) => [o.id, o]));
+    offers.splice(0, offers.length, ...keep.map((id) => byId.get(id)!));
+    if (held.length) state.cart = [...(state.cart ?? []).filter((x) => !held.includes(x)), ...held].slice(-6);
+    offer = offers[0]?.id;
+  };
   // 网页上先由 Jev 挑功能放进购物车，再让聊天的 AI 照着车里的讲（2026-12-21 jimmy）。
   let cartNote = "";
   let whole = false;
@@ -1211,7 +1220,6 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         steps.push(`fork:${ask.fork}`);
       }
     }
-    if (card.now.length) offers.splice(MOST);
     offer = offers[0]?.id;
     // AI 上一轮说“放进购物车了”的，没写成信就一直留着：每轮重挑时会把它冲掉（2026-12-23 读帖 1e6l498，“全办”那一轮，
     // 开会通知和公共部分维护两样从车里没了，信也没写）。
@@ -1220,6 +1228,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       if (f && !done.has(id) && !(county && hoaGone(theirWords(state)) && ["violation-response", "vehicle-rule"].includes(id)) && !(buyer && OWNERS_ONLY.has(id)) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
     }
     if (picked.top) steps.push(`pick:${picked.top}`);
+    fitCart();
     const zh = /[\u4e00-\u9fff]/.test(text);
     // 2026-12-21 挑刺第一轮：它把卡片又念一遍、中文问话回英文、一次问两件。
     if (offers.length) cartNote += ` Their cart, shown under your reply, already holds: ${offers.map((o) => (zh && o.zh?.title) || o.title).join("; ")}. Each card says what it does and has a Start button, so do not list, describe or announce the cards, do not call offer_feature for them, and do not suggest they write these themselves.`;
@@ -1304,6 +1313,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       const more = outsider ? "" : nuisanceAsk(got.text, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
       if (more) { got.text += `\n\n${more}`; if (channel === "web" && !lite) onText?.(`\n\n${more}`); }
       state.messages.push({ role: "assistant", content: got.text });
+      fitCart();
       return { text: got.text, offer, offers, whole, drafts: state.drafts, state, steps, usd: usd + got.usd, timing: got.timing, ...(build ? { build } : {}) };
     }
     usd += got?.usd ?? 0;
@@ -1380,6 +1390,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     state.messages.push({ role: "assistant", content: more });
     if (channel === "web") onText?.(`\n\n${more}`);
   }
+  fitCart();
   return { text: spoken, offer, offers, whole, drafts: state.drafts, state, steps, usd, ...(build ? { build } : {}) };
 }
 
