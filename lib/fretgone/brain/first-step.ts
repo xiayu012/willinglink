@@ -120,6 +120,8 @@ export const needsWhoHandles = (said: string): boolean => isRenter(said) && LAND
 
 // 下面三样（2026-12-24 线上二十题）：主要那封信挑功能和卡都可能漏掉，只看他本人的话，宁漏不错。
 const RECALL_BOARD = /\brecall(?:ed|ing)?\b[^.?!]{0,40}\b(board|president|directors?|treasurer|officers?)\b|\b(board|president|directors?)\b[^.?!]{0,20}\brecall(?:ed)?\b|\b(remov(?:e|ing)|get rid of|kick(?:ed|ing)? out|vot(?:e|ed|ing) out|oust\w*)\b[^.?!]{0,30}\b(board|president|directors?)\b|罢免/i;
+// 他直接要“能签名的链接”（2026-12-24 线上复问）：按钮由代码放上，不指望模型记得。
+export const asksSignLink = (words: string): boolean => /\b(link|page)\b[^.?!]{0,50}\b(sign|signatures?)\b|\b(sign(?:ature|ing|[- ]up)?|petition)[- ](link|page)\b|签名(链接|页面)|联名(链接|页面)|(链接|网页)[^。？！]{0,10}签名/i.test(words);
 export const needsRecall = (said: string): boolean => RECALL_BOARD.test(said) && petitionMode(said) !== "election";
 const I_SERVE = /\b(i am|i'm|i’m|as)\s+(a |an |the )?([\w-]+ ){0,2}(director|board member|board president|president|treasurer|secretary)\b|\b(i am|i'm|i’m|i serve|i sit) on (the|our) ([\w-]+ )?board\b|我是.{0,6}(董事|理事|会长|财务)/i;
 const OWNER_OWES = /\b(owner|resident|neighbor|neighbour|homeowner|member|unit)s?\b[^.?!]{0,80}(\b(hasn'?t|haven'?t|hasn’t|has not|have not|not) (paid|been paying)\b|\bstopped paying\b|\b(behind|delinquent) (on|in|with)\b|\brefus\w+ to pay\b|\bowes?\b)|(业主|住户).{0,20}(欠|没交|不交|未交).{0,10}费/i;
