@@ -134,7 +134,9 @@ function letMeRepair({ due, problem, where, firstReported, timeline, damage, put
 }
 
 export function repairLetter({ state = '', condo = false, problem = '', where = '', firstReported = '', history = '', damage = '', access = '', name = '', home = '', hoaName = '', urgent = false, cannot = '', tempFix = '', others = '', noFunds = false, waiting = false, selfDo = false, selling = false, redo = false, unseen = false, passedTo = '', doneAt = '', paidFor = '', admitted = '', through = '', visit = '', putOff = '', crew = '', plat = '', earlier = '', theirWords = '', readIt = '', ourWords = '', today = fineToday() }) {
-  const due = addDays(today, urgent ? URGENT_DAYS : REPAIR_DAYS);
+  // 拖了几个月、几年的事，又没说生活用不了：标了急也给一周，两天太赶（2026-12-24 二十帖 1li6f3n）。
+  const longRunning = !cannot && /\b(\d+(\.\d+)?|a|one|two|three|several|many)( and a half)?[- ](years?|months?)\b/i.test(`${history} ${damage}`);
+  const due = addDays(today, urgent ? (longRunning ? 7 : URGENT_DAYS) : REPAIR_DAYS);
   // 用户填的话末尾可能自带句号（"5 p.m."），统一去掉再由信加标点，避免 ".."。
   const t = (x) => String(x || '').trim().replace(/[.\s]+$/, '');
   const pest = PEST.test(String(problem));
@@ -192,7 +194,7 @@ export function repairLetter({ state = '', condo = false, problem = '', where = 
       : road
       ? ['', roadConsequence(due)]
       : damage || urgent || pest
-      ? ['', `If I have no date by ${due}, I will ask ${pest ? 'the city or county health department' : 'city or county code enforcement'} to inspect${loss ? '. My own insurer may also seek recovery from the association' : damage && !hurt ? ', and I will report the damage to my own home insurer, who may seek recovery from the association' : pest || hurt ? '' : '. If my home is damaged, I will also report it to my own home insurer'}.`]
+      ? ['', `If I have no date by ${due}, I will ask ${pest ? 'the city or county health department' : 'city or county code enforcement'} to inspect${loss ? '. If my own home insurer pays for any of this, it may seek recovery from the association' : damage && !hurt ? ', and I may also report the damage to my own home insurer; if it pays, it may seek recovery from the association' : pest || hurt ? '' : '. If my home is damaged, I will also report it to my own home insurer'}.`]
       // 读帖 2026-12-19：蟑螂、大门坏、井盖异响这类没写“损害”的，以前信里没有任何后果。
       : t(theirWords)
       ? ['', `If I have no answer by ${due}, I will ask the other owners who have the same part to join this question, and ask that it be put on the agenda of the next board meeting.`]

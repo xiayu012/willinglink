@@ -5,16 +5,16 @@ import { checks, choicesOf, lists, SIGN, type FeatureManifest } from "../types";
 export const accessCutoff: FeatureManifest = {
   id: "access-cutoff",
   title: "Your gate fob, key or parking permit was shut off or never given",
-  what: "Never got a key, gate fob, gate code or parking permit, or they want a fee for it: ask for it in writing, and for no towing until the permit is there. Or locked out over your account or a dispute: ask in writing to restore the access you need to get into your home, and to see the rule, the notice and hearing, and an itemized balance with any disputed amount shown separately.",
+  what: "Never got a key, gate fob, gate code or parking permit, or they want a fee for it: ask for it in writing, and for no towing until the permit is there. Or locked out over your account or a dispute: ask in writing to restore the access you need to get into your home, and to see the rule, the notice, any hearing, and an itemized balance with any disputed amount shown separately.",
   example: "On May 3 our HOA shut off my garage remote over a $212 balance that I say I paid on April 22. I need my garage access and gate fob restored so I can get into my home, and I want the rule and the notice behind the shutoff. I'm Marcus Hill in Florida at 45 Coral Bay Way, Palm Shores HOA.",
   audience: "owner",
-  card: { group: "money", button: "Ask for access", text: "Never got your key, fob or parking permit? Ask for it in writing, and for no towing until it arrives. Locked out over your account or a dispute? Ask in writing to restore the access you need to get into your home, and to see the rule, the notice and hearing, and an itemized balance with any disputed amount shown separately. It cites no law." },
+  card: { group: "money", button: "Ask for access", text: "Never got your key, fob or parking permit? Ask for it in writing, and for no towing until it arrives. Locked out over your account or a dispute? Ask in writing to restore the access you need to get into your home, and to see the rule, the notice, any hearing, and an itemized balance with any disputed amount shown separately. It cites no law." },
   steps: (a) => a.never === true ? [
     { title: "Ask for it once, completely", text: "Say what you need, when you asked before, and by when. The letter asks them to list anything missing in one reply." },
     { title: "Waiting for a parking permit", text: "It asks them to confirm in writing that your car will not be towed meanwhile. Until they do, park where no permit is needed." },
   ] : [
     { title: "Ask to get back in first", text: "If your building entry, garage or mailbox was shut off, the letter asks the association to restore the access you need to get into your home within 7 days while the rest is sorted out." },
-    { title: "Ask for the basis and the notice", text: "It asks for the rule that allows it, the notice and hearing you were offered, and an itemized statement with any disputed amount shown separately. It cites no law." },
+    { title: "Ask for the basis and the notice", text: "It asks for the rule that allows it, the notice, any hearing you were offered, and an itemized statement with any disputed amount shown separately. It cites no law." },
     { title: "Keep paying what you do not dispute", text: "If part of the balance is right, paying it makes the rest of the discussion easier. The letter does not say you owe or do not owe." },
   ],
   recipient: "Board and manager emails",

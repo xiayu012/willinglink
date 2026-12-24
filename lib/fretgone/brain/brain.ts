@@ -9,6 +9,7 @@ import { finesWithoutPower } from "@/workers/gmail/fining-power.mjs";
 import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
 import { onlyRead, readGate, redoNote, unread } from "./cited";
+import { misapplied, onlyHis } from "./applies";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { endingDecided } from "@/workers/gmail/board-manager.mjs";
 import { claimFeeSaid } from "@/workers/gmail/claim-fee.mjs";
@@ -81,7 +82,7 @@ import { stateNamed } from "./states";
 import { legalBasis, offTopic, searchLaw, searchSamples } from "./law-search";
 import { ASK_OWNER, PAID_LINE, COLLECTOR_LINE, EVIDENCE_LINE, ASKED_LINE, APPROVED_LINE, REACHED_LINE, CLOSING_LINE, RENTER_LINE } from "@/workers/gmail/situations.mjs";
 import { closingSaid, reachedSaid, approvalSaid, askedSaid, evidenceSaid, collectorSaid, paidSaid } from "@/lib/fretgone/features/said-facts";
-import { homeKind, isBuyer, isRenter, onlyTheirKind, worriedAboutMoney } from "@/lib/fretgone/features/home-kind";
+import { homeKind, isBuyer, isRenter, onlyTheirKind, otherHasLawyer, quorumKept, worriedAboutMoney } from "@/lib/fretgone/features/home-kind";
 import { ourLaw } from "./our-law";
 import { FAIR_HOUSING_FEATURES, FHA_COMPLAINT } from "./federal-law";
 import { type BuildRef, signedBuild } from "./builds";
@@ -793,7 +794,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
       if (watch) draft.subject += ` ${watch === "group" ? groupTag(newGroupRef()) : escalationTag(newEscalationRef())}`;
       if (watch || m.cc) draft.cc = [...new Set([m.cc, watch ? "contact@fretgone.com" : ""].filter(Boolean))].join(", ");
     }
-    draft.body = onlyTheirKind(m.letter(answers), kind);
+    draft.body = quorumKept(onlyTheirKind(m.letter(answers), kind), said);
   }
   // 自己写页面的功能（邻居、漏水、联名）也有写信的函数：聊天和邮件里一样当场给全文（2026-12-21 实测：邮件里原来只给一个链接）。
   const own = !m && !gaps.length ? pageLetter(id, values) : null;
@@ -1081,7 +1082,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         out = message ? await saveFeedback({ message, contact: typed ? email : undefined }).then(() => ({ passedOn: true }), () => ({ error: "could not save it just now" })) : { error: "empty" };
       } else if (name === "offer_feature" && !byCard) {
         const no = listed.some((f) => f.id === id) ? gateFor(state, id) : "no such feature";
-        if (!no) offer = id;
+        if (!no) { offer = id; asked.push(id); }
         const item = no ? undefined : listed.find((f) => f.id === id);
         if (item && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, item.title, item.what) });
         if (item) state.cart = [...(state.cart ?? []).filter((x) => x !== id), id].slice(-6);
@@ -1093,10 +1094,14 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       if (!/^(update_case_file|save_move|hand_to_dev|leave_feedback|pass_on)$/.test(name)) toolRead.push(JSON.stringify(out).replace(/\[not in the text we hold, do not state: .*?\.\.\.\]/g, " ").replace(/\\[nrt]/g, " "));
       return out;
   };
+  // 聊天 AI 这一轮自己放进车里的（它的话里会提到，收口时不许挤掉）。
+  const asked: string[] = [];
   /** 网页的车：最多三样、按直接程度排，多出来的记在 state.cart 里以后再递（card/shelve.ts）。 */
   const fitCart = () => {
     if (channel !== "web" || outsider) return;
-    const { shown: keep, held } = shelve(offers.map((o) => o.id), before?.shown, state.drafts.map((d) => d.id), added);
+    // 对方已经请了律师：直接写给对方本人的信不进车（2026-12-24 二十帖 1kv5qlg）。
+    if (otherHasLawyer(theirWords(state))) offers.splice(0, offers.length, ...offers.filter((o) => o.id !== "neighbor-letter"));
+    const { shown: keep, held } = shelve(offers.map((o) => o.id), before?.shown, state.drafts.map((d) => d.id), added, asked);
     state.shown = keep;
     const byId = new Map(offers.map((o) => [o.id, o]));
     offers.splice(0, offers.length, ...keep.map((id) => byId.get(id)!));
@@ -1314,7 +1319,10 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     return redoNote(missing);
   };
   /** 发出去之前：没读到的条号和期限摘掉。 */
-  const checked = (reply: string) => {
+  const checked = (said: string) => {
+    // 先拿掉说的是别人那部法的句子（applies.ts），再核条号和期限。
+    const reply = onlyHis(said, theirWords(state));
+    if (reply !== said) steps.push("misapplied");
     if (!unread(reply, "").length) return reply;
     const read = material();
     const missing = unread(reply, read);
@@ -1328,7 +1336,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const near = (await close).filter((x) => x.d < NEAR).slice(0, 5);
     const nearNote = near.length ? ` Passages close to what they wrote, from our library. ${SAMPLES_HOW}\n${near.map((x) => `[${x.name}, ${x.state}] ${x.text.slice(0, 900)}`).join("\n---\n")}\n` : "";
     shown = `${nearNote}\n${cartNote}`;
-    const gate = onText && channel === "web" && !lite ? readGate(onText, material) : undefined;
+    const gate = onText && channel === "web" && !lite ? readGate(onText, material, (s) => misapplied(s, theirWords(state))) : undefined;
     const got = await engine({ model: testModel, system: outsider ? OUTSIDER : lite ? SYSTEM_LITE : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: gate?.push,
       unfinished: async (t, again) => (again || outsider || channel === "sms" ? undefined : await (async (t) => { const base = (askedForYes(t) || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: letterDone(steps, state.drafts), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } })(t)) ?? redoFor(t) }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
@@ -1361,7 +1369,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     }
     usd += got?.usd ?? 0;
   }
-  const gate = onText && readGate(onText, material);
+  const gate = onText && readGate(onText, material, (s) => misapplied(s, theirWords(state)));
   const first = state.messages.length;
   let rejected: { said: string; messages: GatewayMessage[] } | undefined;
   let answered = false;
@@ -1425,7 +1433,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     return bulky.has(kept.tool_call_id ?? "") && (kept.content?.length ?? 0) > 1500 ? { ...kept, content: `${kept.content?.slice(0, 1500)} …(cut)` } : kept;
   });
   // 记进会话的也是查过的那版，下一轮不带着没读到的条号走。
-  state.messages = state.messages.map((m, i) => (i >= first && m.role === "assistant" && m.content ? { ...m, content: unread(m.content, "").length ? onlyRead(m.content, material()) : m.content } : m));
+  state.messages = state.messages.map((m, i) => (i >= first && m.role === "assistant" && m.content ? { ...m, content: ((mine) => (unread(mine, "").length ? onlyRead(mine, material()) : mine))(onlyHis(m.content, theirWords(state))) } : m));
   spoken = checked(spoken);
   const more = outsider || !spoken ? "" : nuisanceAsk(spoken, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
   if (more) {

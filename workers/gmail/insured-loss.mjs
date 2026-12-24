@@ -133,7 +133,8 @@ const STORM = /\b(storm|hurricane|tornado|hail|lightning|explosion)\w*/i;
 /** 火灾、漏水或风暴造成的损坏；都不是就是空。 */
 export function lossKind(...said) {
   const s = said.filter(Boolean).join(' ').replace(NOT_LOSS, ' ');
-  return FIRE.test(s) ? 'fire' : WATER.test(s) ? 'water' : STORM.test(s) ? 'storm' : '';
+  // 填缝胶、勾缝、砂浆老化渗进来的水是维修没做好，不是保险承保的突发损失（2026-12-24 二十帖 1li6f3n：信里引了只管承保损失的 515B.3-113(h)）。
+  return FIRE.test(s) ? 'fire' : WATER.test(s) && !/\b(caulk\w*|sealant|grout|mortar)\b/i.test(s) ? 'water' : STORM.test(s) ? 'storm' : '';
 }
 
 /** 信里的法律一段；这个州没有可引的条文、或条文只管火灾而这次不是，就是空数组。 */

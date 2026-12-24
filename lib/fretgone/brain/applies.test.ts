@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import { onlyHis, misapplied } from "@/lib/fretgone/brain/applies";
+import { otherHasLawyer, quorumKept } from "@/lib/fretgone/features/home-kind";
+import { shelve } from "@/lib/fretgone/card/shelve";
+const said = "Florida HOA board will screen buyers without a vote. Needs 75% approval of members quorum.";
+const reply = "Your letter is ready on your screen. Send it by certified mail with a return receipt, since that starts Florida's 30-day clock for the board to answer.";
+assert.equal(onlyHis(reply, said), "Your letter is ready on your screen.");
+assert.equal(onlyHis(reply, "I own a condo in Florida."), reply);
+assert.ok(misapplied("Under §718.112 they must answer.", "my single family home in Florida"));
+assert.ok(!misapplied("Under §720.305 they must give notice.", "my single family home in Florida"));
+assert.ok(!misapplied("If it is a condominium, §718.112 applies.", "Florida HOA"));
+assert.ok(otherHasLawyer("We got a letter from the homeowner's attorney last week."));
+assert.ok(!otherHasLawyer("The HOA's attorney sent me a letter."));
+assert.equal(quorumKept("The Declaration requires 75% of members to amend it.", said), "The Declaration requires 75% of a members’ quorum to amend it.");
+assert.deepEqual(shelve(["records", "photo-log", "inspection", "board-manager"], [], [], [], ["board-manager"]).shown.slice(0, 2), ["records", "board-manager"]);
+assert.ok(shelve(["a", "b", "c", "board-manager"], ["a", "b", "c"], [], [], ["board-manager"]).shown.includes("board-manager"));
+console.log("applies ok");

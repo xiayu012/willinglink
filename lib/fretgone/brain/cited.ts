@@ -137,12 +137,13 @@ export function onlyRead(text: string, read: string): string {
 }
 
 /** 边写边给人看的那一路：攒够整句、查过了才放出去；碰到过不了的就停，整段由最后的成品换上。 */
-export function readGate(emit: (piece: string) => void, read: () => string) {
+export function readGate(emit: (piece: string) => void, read: () => string, wrong: (sentence: string) => boolean = () => false) {
   let held = "";
   let stopped = false;
   const release = (n: number) => {
     const ready = sentences(held).slice(0, n).join("");
     if (!ready || stopped) return;
+    if (sentences(ready).some(wrong)) { stopped = true; return; }
     // 没有条号和期限的话不用去备材料。
     if (unread(ready, "").length && unread(ready, read()).length) { stopped = true; return; }
     emit(ready);
