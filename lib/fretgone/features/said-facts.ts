@@ -9,3 +9,13 @@ export function paidSaid(said: string): string {
   const m = said.replace(/\u2019/g, "'").match(PAID);
   return m ? `${m[1].replace(/,$/, "")} on ${m[2]}` : "";
 }
+
+// 他在卖房、说了过户日：“I am selling … closing is on May 2”。买房的人也说 closing，所以必须同时说了在卖。
+const SELLING = /\b(?:i am|i'm|we are|we're) (?:currently |now |in the middle of |trying to )?sell(?:ing)?\b|\b(?:my|our) (?:home|house|condo|unit|townhouse) is (?:under contract|being sold|in escrow)\b/i;
+const CLOSES = new RegExp(String.raw`\b(?:closing(?: date)?(?: is)?(?: (?:set|scheduled))?(?: (?:on|for))?|we close(?: on)?|i close(?: on)?) (${DATE})`, "i");
+
+/** 他正在卖房时说的过户日；说不清返回空。 */
+export function closingSaid(said: string): string {
+  const s = said.replace(/\u2019/g, "'");
+  return SELLING.test(s) ? (s.match(CLOSES)?.[1] ?? "") : "";
+}
