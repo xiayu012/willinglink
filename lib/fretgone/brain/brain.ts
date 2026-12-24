@@ -75,6 +75,7 @@ import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { fineStory, isSued, moneyStory, recordsWanted } from "./own-facts";
 import { stateNamed } from "./states";
 import { legalBasis, offTopic, searchLaw, searchSamples } from "./law-search";
+import { ASK_OWNER, RENTER_LINE } from "@/workers/gmail/situations.mjs";
 import { homeKind, isBuyer, isRenter, onlyTheirKind, worriedAboutMoney } from "@/lib/fretgone/features/home-kind";
 import { ourLaw } from "./our-law";
 import { FAIR_HOUSING_FEATURES, FHA_COMPLAINT } from "./federal-law";
@@ -759,7 +760,7 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   const kind = homeKind(said);
   if (kind) values.homeKind = kind;
   // 罚款信按租客写：不说“我的账户”，问清罚的是谁、业主收到通知没有（页面按同一份答案重排，所以存进答案里）。
-  if (id === "fine-dispute" && isRenter(said)) values.renter = true;
+  if ((id === "fine-dispute" || Object.hasOwn(ASK_OWNER, id) || RENTER_LINE.has(id)) && isRenter(said)) values.renter = true;
   // 有一户不回话也不肯出钱：另写一封给他本人（2026-12-23，13or285）。
   if (id === "special-assessment-vote" && hasQuietOwner(said)) values.quiet = true;
   const answers = { ...m?.defaults, ...values };
