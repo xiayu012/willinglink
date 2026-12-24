@@ -228,3 +228,11 @@ assert.match(repairLetter({ problem: 'It smells. I get headaches', where: 'my ba
   assert.doesNotMatch(repairLetter({ state: 'New Jersey', condo: false, problem: 'the road is broken' }), /46:8B/);
   assert.doesNotMatch(repairLetter({ state: 'New York', condo: true, problem: 'a pipe leaks' }), /46:8B/);
 }
+
+// 自己垫钱止损的业主：信里问是否照付；协会收过的特别摊派不算。
+{
+  assert.match(repairLetter({ state: 'California', problem: 'a pipe burst', damage: 'carpet soaked, so I brought in a plumber and a restoration company' }), /will reimburse it/);
+  assert.match(repairLetter({ problem: 'a pipe burst', history: 'I hired a restoration company on Sunday' }), /will reimburse it/);
+  assert.doesNotMatch(repairLetter({ problem: 'a pipe burst', damage: 'carpet soaked' }), /reimburse it/);
+  assert.doesNotMatch(repairLetter({ problem: 'a roof leak', paidFor: 'a special assessment in March' }), /reimburse it/);
+}
