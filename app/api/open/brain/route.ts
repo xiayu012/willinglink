@@ -167,6 +167,13 @@ export async function POST(request: Request) {
         note = async () => {
           await recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`);
           // 我们自己的抽查不记。
+          // 车走的哪条路、放了什么、点了哪一样开始（flow='cart'，同一段对话用 cid 串；点开写好的信记在 ask_search/chat_letter，用浏览器号对上）。
+          // 看数：select step, count(*) from fretgone.funnel_event where flow = 'cart' group by 1;
+          for (const x of team ? [] : reply.steps) {
+            const [kind, id] = x.split(":");
+            if (kind === "route") await recordStep("cart", id, cid, (reply.offers ?? []).map((o) => o.id).join("+"), vid);
+            if (kind === "cartstart") await recordStep("cart", "start", cid, id, vid);
+          }
           for (const x of team ? [] : reply.steps) {
             const [kind, fork] = x.split(":");
             if (kind === "fork" || kind === "forkstart") await recordFork(kind === "fork" ? "cart" : "start", cid, fork, vid);
