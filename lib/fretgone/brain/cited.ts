@@ -49,7 +49,7 @@ export function citations(sentence: string): Ref[] {
 }
 
 // 只有说成“规矩要求的”期限才查；“三天前”“请他们 14 天内回话”这类不算。
-const RULE = /\b(law|statutes?|act|requires?|required|requirement|entitle[sd]?|legally|deadline|notice|must|shall|at least|you (?:only )?have|gives? you)\b|法律|法规|条文|规定|必须|依法|期限|通知|至少/i;
+export const RULE = /\b(law|statutes?|act|requires?|required|requirement|entitle[sd]?|legally|deadline|notice|must|shall|at least|you (?:only )?have|gives? you)\b|法律|法规|条文|规定|必须|依法|期限|通知|至少/i;
 
 const has = (read: string, r: Ref) => new RegExp(`(?<![\\d.\\-:])0*${r.num.replace(/[.\/]/g, "\\$&")}${r.chapter ? "(?![\\dA-Za-z])" : "(?![\\dA-Za-z]|[.\\-:]\\d)"}`, "i").test(read);
 

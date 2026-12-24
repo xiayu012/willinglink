@@ -6,26 +6,21 @@ import { letterOrHead } from "./letter-gate";
 export type Card = { id: string; title: string; zh?: { title: string } };
 export type Written = { id: string; body?: string; missing: string[] };
 
-const DONE = /\bI(?:'ve|’ve| have)?\s+(?:also\s+|now\s+|already\s+|just\s+)?(?:put|added|placed|written|wrote|drafted|prepared|filed|submitted|requested|started)\b[^.!?\n]*\b(?:letters?|requests?|demand|notice|dispute|reply|complaint|memo|inquiry|cart)\b/i;
-// “The note to every home is ready on your screen”（2026-12-24 线上抽问）：中间隔着几个词、说的是 note 也算。
-const READY = /\b(?:your|the)\s+(?:[\w-]+\s+){0,2}?(?:letter|request|draft|reply|notice|note)(?:\s+to\s+(?:every|all|each|the)\s+[\w-]+)?\s+(?:is|has been)\s+(?:now\s+)?(?:ready|written|drafted|on your screen)\b/i;
-// “the street-parking letter is in your cart”（线上 g70lg0）：没用“我”，一样是在说信有了。
-const THERE = /\bletters?\s+(?:(?:is|are)\s+(?:now\s+|already\s+)?)?in (?:your|the) cart\b/i;
-// 聊天里从来不会把东西发出去（发送要他自己点），有没有草稿都不能这么说。
+// 哪句在说“写好了、放进车了、发了”由判断模型认（outlet.ts 的问话，2026-12-24 jimmy：全面换掉认句子的正则）。
+// “发出去了”多留一条代码认：聊天里从来不会把东西发出去，有没有草稿都不能这么说，判断模型的那一问分不出“写好”和“发了”。
 const SENT = /\bI(?:'ve|’ve| have)?\s+(?:also\s+|now\s+|already\s+|just\s+)?(?:sent|emailed|mailed|delivered)\b/i;
-const DONE_ZH = /我(?:也|还)?(?:已经?|刚刚?)[^。！？\n]{0,20}(?:放进|放到|加进|加到|写好|写了|起草|提出|提交)[^。！？\n]{0,20}|(?:信|函|申请|通知)[^。！？\n]{0,8}(?:已经?)(?:写好|准备好|放进|加进)/;
-const DONE_ZH_WHAT = /信|函|申请|通知|异议|购物车/;
 const SENT_ZH = /我(?:已经?|刚刚?)[^。！？\n]{0,12}(?:发出|发给|发送|寄出|寄给)/;
 
 export type Claim = "written" | "sent";
-export function claimOf(sentence: string): Claim | undefined {
+/** judged：判断模型认出的句子（去掉首尾空白）。 */
+export function claimOf(sentence: string, judged: ReadonlySet<string> = new Set()): Claim | undefined {
   if (SENT.test(sentence) || SENT_ZH.test(sentence)) return "sent";
-  if (DONE.test(sentence) || READY.test(sentence) || THERE.test(sentence) || (DONE_ZH.test(sentence) && DONE_ZH_WHAT.test(sentence))) return "written";
+  if (judged.has(sentence.trim())) return "written";
 }
 
 const LINK_PAGES = new Set(["petition", "ask-owners"]);
 
-const split = (text: string) => text.split(/(?<=[.!?])(?=\s)|(?<=[。！？\n])/);
+export const split = (text: string) => text.split(/(?<=[.!?])(?=\s)|(?<=[。！？\n])/);
 const COMMON = new Set(["letter", "request", "your", "board", "association", "written", "owner", "owners", "that", "with", "from", "about", "before"]);
 const wordsOf = (s: string) => new Set((s.toLowerCase().replace(/polic(?:y|ies)\b/g, "insurance").match(/[a-z]{4,}/g) ?? []).map((w) => w.replace(/(?:ies)$/, "y").replace(/s$/, "")).filter((w) => !COMMON.has(w)));
 
@@ -45,9 +40,9 @@ function meant(sentence: string, cards: Card[]) {
 const complete = (d: Written) => Boolean(d.body) || !d.missing.length;
 
 /** 没有草稿撑着的那些句子。 */
-export function unbacked(reply: string, cards: Card[], drafts: Written[], passedOn = false) {
+export function unbacked(reply: string, cards: Card[], drafts: Written[], passedOn = false, judged: ReadonlySet<string> = new Set()) {
   return split(reply).flatMap((s) => {
-    const claim = claimOf(s);
+    const claim = claimOf(s, judged);
     if (!claim || (claim === "sent" && passedOn)) return [];
     const card = meant(s, cards);
     const backed = claim === "written" && (card ? drafts.some((d) => d.id === card.id && complete(d)) : drafts.some(complete));
@@ -56,15 +51,15 @@ export function unbacked(reply: string, cards: Card[], drafts: Written[], passed
 }
 
 /** 发出去之前：说过头的句子换成实话。 */
-export function honest(reply: string, cards: Card[], drafts: Written[], passedOn = false, keepLetter = false): string {
+export function honest(reply: string, cards: Card[], drafts: Written[], passedOn = false, keepLetter = false, judged: ReadonlySet<string> = new Set()): string {
   // keepLetter 只在瘦身测试里开，真用户照旧。
   // 回话里自己写的信原样留着：信里“我发过邮件”是业主在说话（2026-12-24 二号笔记）。只查信外面的。
   const at = keepLetter ? letterOrHead(reply) : undefined;
   if (at) {
-    const outside = (t: string) => (t.trim() ? honest(t, cards, drafts, passedOn) : "");
+    const outside = (t: string) => (t.trim() ? honest(t, cards, drafts, passedOn, false, judged) : "");
     return [outside(reply.slice(0, at.start)), reply.slice(at.start, at.end).trim(), outside(reply.slice(at.end))].filter(Boolean).join("\n\n");
   }
-  const bad = new Map(unbacked(reply, cards, drafts, passedOn).map((x) => [x.sentence, x]));
+  const bad = new Map(unbacked(reply, cards, drafts, passedOn, judged).map((x) => [x.sentence, x]));
   if (!bad.size) return reply;
   const zh = /[\u4e00-\u9fff]/.test(reply);
   const used = new Set<string>();

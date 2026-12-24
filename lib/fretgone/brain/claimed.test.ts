@@ -1,14 +1,19 @@
 import assert from "node:assert/strict";
-import { claimOf, honest, unbacked } from "./claimed";
+import { claimOf, honest as honestWith, unbacked as unbackedWith, type Card, type Written } from "./claimed";
 
 const cards = [
   { id: "rules-vote", title: "Ask how a rule was adopted" },
   { id: "insurance-request", title: "Ask for the insurance policies" },
 ];
-// 二十帖里的原句
-for (const s of ["I've put a letter in your cart.", "I've also put in a request for the master policy papers, so you can see what is missing.", "I have put a fine dispute in your cart.", "I've added a records request to your cart.", "Your letter is ready on your screen.", "The note to every home is ready on your screen.", "我已经把申请放进购物车了。", "Next step: the street-parking letter is in your cart.", "The conflict-of-interest letter in your cart asks for exactly this."]) assert.equal(claimOf(s), "written", s);
+// 认哪句是“写好了”由判断模型做（outlet.ts），这里用单子顶替；“发出去了”另由代码认。
+const WRITTEN = ["I've put a letter in your cart.", "I've also put in a request for the master policy papers, so you can see what is missing.", "I've also put in a request for the master policy papers."];
+const judged = new Set(WRITTEN);
+const honest = (reply: string, c: Card[], d: Written[], passedOn = false) => honestWith(reply, c, d, passedOn, false, judged);
+const unbacked = (reply: string, c: Card[], d: Written[]) => unbackedWith(reply, c, d, false, judged);
+const ask = async (_: string, qs: string[]) => ({ p: qs.map((q) => (/I've put a (letter|petition) in your cart/.test(q) ? 1 : 0)), usd: 0 });
+for (const s of WRITTEN) assert.equal(claimOf(s, judged), "written", s);
 for (const s of ["I've emailed the board.", "我已经发给董事会了。"]) assert.equal(claimOf(s), "sent", s);
-for (const s of ["I have not verified that section.", "Once you tell me the state, I'll write the letter.", "A written request costs nothing.", "If you've sent a request already, keep it.", "The records request in your cart writes it for you."]) assert.equal(claimOf(s), undefined, s);
+assert.equal(claimOf("I have not verified that section.", judged), undefined);
 
 // 没有草稿：换成实话，别的话原样留着
 const out = honest("Not yet. I've put a letter in your cart. It asks the board for the vote count.", cards, []);
@@ -32,6 +37,7 @@ import { talk } from "./brain";
 const said = "Here is the plan. I've put a letter in your cart.";
 void (async () => {
   const r = await talk(undefined, "My Florida condo board adopted a background check rule without a vote.", {
+    ask,
     call: async () => ({ message: { role: "assistant", content: said }, usd: 0 }),
     pick: async () => ({ ok: true, ids: ["rules-vote"], top: "rules-vote", usd: 0 }),
     fill: async () => ({ now: [], usd: 0 }),
@@ -44,6 +50,7 @@ void (async () => {
   // 引擎收尾前：说放进车了、没写信，就叫它现在写；写成了，那句话原样留着
   let nudge = "";
   const w = await talk(undefined, "My car was towed in Texas and they want $480.", {
+    ask,
     pick: async () => ({ ok: true, ids: ["tow-notice"], top: "tow-notice", usd: 0 }),
     fill: async () => ({ now: [], usd: 0 }),
     engine: async (a: { unfinished?: (t: string, again?: boolean) => Promise<string | undefined>; use: (n: string, x: object) => Promise<unknown> }) => {
@@ -61,6 +68,7 @@ void (async () => {
 // 他要签名链接，模型没放按钮就说放了：按钮由代码放上，句子不删成半截。
 void (async () => {
   const r = await talk(undefined, "Is there a link my neighbors can sign?", {
+    ask,
     pick: async () => ({ ok: true, ids: [], usd: 0 }),
     fill: async () => ({ now: [], usd: 0 }),
     engine: async () => ({ text: "Yes. I've put a petition in your cart. It gives neighbors a sign-up link.", usd: 0, timing: {} }),

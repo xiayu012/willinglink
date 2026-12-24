@@ -201,10 +201,10 @@ export async function POST(request: Request) {
       const signing = process.env.FRETGONE_LINKWHEEL !== "0" && needsRecall(said);
       if (reply && !notice && bare && !signing && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, { ...options, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null); });
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
-      let blanks = 0, unchecked = false;
+      let blanks = 0, unchecked = false, court = false;
       // 只有回话里真有信才会问判断模型。
-      if (reply && bare) ({ reply, blanks, unchecked } = await gateReply(reply, start?.messages.length ?? 0));
-      const ownFound = reply && bare ? ownLetter(reply.text) : undefined;
+      if (reply && bare) ({ reply, blanks, unchecked, court } = await gateReply(reply, start?.messages.length ?? 0));
+      const ownFound = reply && bare && !court ? ownLetter(reply.text) : undefined;
       // 只给团队测试：回话定稿后代码把第一样的信起好（lib/fretgone/brain/autodraft.ts）。出错不影响回话。
       if (reply && team && body.test === true && body.autodraft === true) await autodraft(reply, channel).catch((e) => console.warn("autodraft failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"));
       // 新路里默认开（FRETGONE_LINKWHEEL=0 可关）：这一轮出了信就补填一次处境，多户的事把“问每一户”放进车里（lib/fretgone/brain/linkwheel.ts）。

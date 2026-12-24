@@ -69,22 +69,10 @@ export function letterSpan(text: string): Span | undefined {
 
 export type OwnLetter = { subject: string; body: string };
 
-/** 交给法院的答辩状（2026-12-24 轻测：离答辩期限 10 天时网站自己起草了，照交可能算承认）：jimmy 12-23 定不做答辩，不给发送框。
- *  回话里有诉状的样子就整个不给框，宁可少给。 */
-const PLEADING = [
-  /^[ \t>*#]*IN THE [^\n]{0,100}\bCOURT\b/m,
-  /\bPlaintiff\b[^\n]{0,80}\bv(?:s)?\.[^\n]{0,80}\bDefendant\b/i,
-  /^[ \t>*#]*(?:DEFENDANT'?S )?ANSWER(?: AND (?:AFFIRMATIVE )?DEFENSES| TO (?:THE )?COMPLAINT)?[ \t*:]*$/m,
-  /\bWHEREFORE\b/,
-  /^[ \t>*]*(?:dear|to)(?: the)? (?:clerk|judge|court|honou?rable)\b/im,
-  /^[ \t>*]*subject\b[^\n]*\banswer\b[^\n]*\b(?:complaint|summons|lawsuit|civil action)\b/im,
-];
-export const isPleading = (text: string) => PLEADING.some((r) => r.test(text));
-
 /** 回话里的信：主题和正文。落款后的聊天话、法条闸脚注不进信。 */
 export function ownLetter(text: string): OwnLetter | undefined {
   const at = letterSpan(text);
-  if (!at || isPleading(text)) return;
+  if (!at) return;
   const box = boxed(text);
   const letter = box && box.start === at.start ? box.inner : text.slice(at.start, at.end);
   // 主题行有时写在框外面、紧挨着框。
