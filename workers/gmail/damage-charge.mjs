@@ -47,5 +47,7 @@ export function blamedAsks({ due, law = '' }) {
     `Show me the provision that lets the association bill one owner for this cost, whether it is called a fee, a reimbursement or a fine, and the notices I was sent before it went on my account.${law ? ` ${law}` : ''}`,
     `Send me the board's decision in writing by ${due}. If nothing shows that I did it, take the charge and any interest or late fee on it off my account, and send me a statement that shows this.`,
     'Until then, keep every recording, photo and message about it. Cameras often record over footage within weeks.',
+    // 读帖 16ewldr（布鲁克林喷淋头，向业主收 6.3 万美元）：先看协会自己的保单有没有报案。
+    'If this charge is for damage to property, tell me whether the loss was reported to the association\'s own insurer, the claim number and the deductible, and what the insurer paid. If it was not reported, tell me why.',
   ];
 }

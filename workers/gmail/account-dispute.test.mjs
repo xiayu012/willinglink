@@ -293,3 +293,9 @@ console.log('sold-home refund tests passed');
   const x = t({ state: 'Texas', kind: 'hoa', problems: ['lawsuit', 'plan'], details: 'I will pay before the court date.' });
   if (!/within 5 business days, and before my court date/.test(x) || /within 30 days\.$/m.test(x)) throw new Error('lawsuit reply date');
 }
+
+// “不是我干的”也要问协会自己的保单有没有报案（读帖 16ewldr）。
+{
+  const { blamedAsks } = await import('./damage-charge.mjs');
+  assert.ok(blamedAsks({ due: 'January 7' }).some((x) => /association's own insurer/.test(x)));
+}
