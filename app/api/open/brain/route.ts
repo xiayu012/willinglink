@@ -5,6 +5,7 @@ import { rowsStep, selfstep } from "@/lib/fretgone/brain/selfstep";
 import { gateReply, hisWords, mailBare, maySelfstep, webBare } from "@/lib/fretgone/brain/web-path";
 import { letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
+import { needsRecall } from "@/lib/fretgone/brain/first-step";
 import { linkwheel } from "@/lib/fretgone/brain/linkwheel";
 import { ownSurveyHref } from "@/lib/fretgone/owner-survey/own-draft";
 import { urgentHandoff } from "@/lib/fretgone/brain/urgent";
@@ -197,7 +198,7 @@ export async function POST(request: Request) {
       let reply = await talk(start, said, options).catch(() => null);
       // 没出信就替他追加一句再走一轮（selfstep.ts）。追加的那句不是他说的：这一轮不下开发单、不记反馈。
       // 罢免董事要的是签名链接（下面 linkwheel 递上），不用替他再追加一轮写信：那一轮几乎把用时翻倍（2026-12-24 线上第一轮 171 秒），写出来的还常是没要的信。
-      const signing = process.env.FRETGONE_LINKWHEEL !== "0" && Boolean(reply?.state.signs?.includes("remove_or_sign"));
+      const signing = process.env.FRETGONE_LINKWHEEL !== "0" && needsRecall(said);
       // 团队测试带 rows: true：不再让它自由写第二轮，改成出口把关之后填表写信（下面）。
       const rows = team && body.test === true && body.rows === true;
       const more = Boolean(reply) && !notice && bare && !signing && maySelfstep(start, said, Date.now() - began);
@@ -222,7 +223,7 @@ export async function POST(request: Request) {
       const own = ownFound ? { ...ownFound, blanks, ...(unchecked ? { unchecked } : {}), watch: letterWatch(ownFound.body, filled?.cards?.[0]?.other) } : undefined;
       // 正在漏水这类处境：代码把催维修和紧急维修放进车里，热线跟着这段对话走（lib/fretgone/brain/urgent.ts）。
       let urgent = false;
-      if (reply && channel === "web" && !notice) ({ reply, urgent } = urgentHandoff(reply));
+      if (reply && channel === "web" && !notice) ({ reply, urgent } = urgentHandoff(reply, theirLines(reply.state.messages)));
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + shelfUsd + (filled?.usd ?? 0);
       down = !reply;
       const dueCase = letter ? await finishDue(dueKey, due, reply?.text ?? "") : undefined;

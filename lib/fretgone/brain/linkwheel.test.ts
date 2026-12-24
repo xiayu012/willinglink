@@ -19,7 +19,7 @@ import { linkwheel } from "./linkwheel";
   const assess = (async () => ({ cards: [{ together: "many_owners", matter: "special_assessment_or_reserves" }] as never, now: [], usd: 0, ms: 1 })) as never;
   const levy = await linkwheel({ ...reply(), offers: [{ id: "ask-owners", title: "t", what: "w" }] }, ["we all oppose the $2,400 special assessment"], assess);
   assert.deepEqual([levy.reply.offers?.map((o) => o.id), levy.reply.steps.at(-1)], [["petition"], "linkwheel:petition"]);
-  const recall = await linkwheel({ ...reply(), state: { messages: [], drafts: [], signs: ["remove_or_sign"] } as never }, ["I want to recall the board president"], fill("alone"));
+  const recall = await linkwheel(reply(), ["I want to recall the board president"], fill("alone"));
   assert.deepEqual(recall.reply.offers?.map((o) => o.id), ["records", "petition"]);
   const fewLevy = (async () => ({ cards: [{ together: "few_neighbors", matter: "special_assessment_or_reserves" }] as never, now: [], usd: 0, ms: 1 })) as never;
   const few = await linkwheel(reply(), ["Several neighbors and I want to push back together"], fewLevy);
@@ -27,3 +27,7 @@ import { linkwheel } from "./linkwheel";
   console.log("ok: linkwheel");
   process.exit(0);
 })();
+// 2026-12-24 线上罢免第一轮的原话：没认成罢免，签名链接没递。
+import { needsRecall } from "./first-step";
+assert.ok(needsRecall("A lot of us want the whole board out. They hired a relative for landscaping. How do we remove them?"));
+assert.ok(!needsRecall("I want the board to find out who parked there."));

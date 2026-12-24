@@ -50,7 +50,7 @@ export function joinReplies(first: string, second: string): string {
 /** 同一个时机，换成填表写信（rows-letter.ts）：代码核过的信接在回话后面。 */
 export async function rowsStep(first: Reply, words: string, write = rowsLetter): Promise<Reply> {
   if (!needsStep(first)) return first;
-  const got = await write(words, first.read ?? "");
+  const got = await write(words, (first.lawPassages ?? []).map((p) => p.text).join("\n"));
   const usd = first.usd + got.usd;
   if (!got.block) return { ...first, usd, steps: [...first.steps, "rows:none"] };
   first.state.messages.push({ role: "assistant", content: got.block });
@@ -65,5 +65,5 @@ export async function selfstep(first: Reply, again: (state: Reply["state"], line
   const offers = [...(first.offers ?? []), ...(second.offers ?? []).filter((o) => !(first.offers ?? []).some((x) => x.id === o.id))];
   // 两轮的读入量加在一起报。
   const timing = first.timing && second.timing ? { ...first.timing, tools: [...first.timing.tools, ...second.timing.tools], cacheRead: (first.timing.cacheRead ?? 0) + (second.timing.cacheRead ?? 0), cacheWrite: (first.timing.cacheWrite ?? 0) + (second.timing.cacheWrite ?? 0), fresh: (first.timing.fresh ?? 0) + (second.timing.fresh ?? 0), out: (first.timing.out ?? 0) + (second.timing.out ?? 0), totalMs: (first.timing.totalMs ?? 0) + (second.timing.totalMs ?? 0) } : (second.timing ?? first.timing);
-  return { ...second, text: joinReplies(first.text, second.text), offer: second.offer ?? first.offer, offers, steps: [...first.steps, "selfstep", ...second.steps], usd: first.usd + second.usd, law: [first.law, second.law].filter(Boolean).join("\n"), timing, ...(first.redone || second.redone ? { redone: true } : {}) };
+  return { ...second, text: joinReplies(first.text, second.text), offer: second.offer ?? first.offer, offers, steps: [...first.steps, "selfstep", ...second.steps], usd: first.usd + second.usd, law: [first.law, second.law].filter(Boolean).join("\n"), timing, ...(first.redone || second.redone ? { redone: true } : {}), ...(first.lawPassages || second.lawPassages ? { lawPassages: [...new Map([...(first.lawPassages ?? []), ...(second.lawPassages ?? [])].map((p) => [p.text, p])).values()] } : {}) };
 }
