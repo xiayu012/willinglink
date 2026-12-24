@@ -26,7 +26,7 @@ import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { stateNamed } from "@/lib/fretgone/brain/states";
 import { isRenter } from "@/lib/fretgone/features/home-kind";
 import { approvalSaid, askedSaid, closingSaid, collectorSaid, evidenceSaid, paidSaid, reachedSaid } from "@/lib/fretgone/features/said-facts";
-import { RENTER } from "@/workers/gmail/situations.mjs";
+import { APPROVAL, ASKED_LINE, CLOSING_LINE, COLLECTOR_LINE, EVIDENCE_LINE, PAID, REACHED_LINE, RENTER } from "@/workers/gmail/situations.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 
 const HAIKU = "anthropic/claude-haiku-5.5";
@@ -90,8 +90,8 @@ export async function fillDetail(post: string, matters: string[], { call = gatew
 const ASKS = /^\s*(?:\d+[.)]|[-•])\s+|\bplease\b|\bI (?:ask|request|am asking|demand)\b|^\s*(?:Send|Give|Tell|Show|Provide|Confirm|Correct|Remove|Repair|Stop|Put)\b/i;
 const CITES = /§|\bsection \d|\b(?:MCL|NRS|ORS|RCW|HRS|A\.R\.S\.|C\.R\.S\.)\s?\d/i;
 // “Fla. Stat. §”“Va. Code §”这些缩写后面不断句。
-const ABBR = "Ala|Ariz|Ark|Cal|Colo|Conn|Del|Fla|Ga|Haw|Ill|Ind|Kan|Ky|La|Md|Mass|Mich|Minn|Miss|Mo|Mont|Neb|Nev|Okla|Pa|Tenn|Tex|Va|Vt|Wash|Wis|Wyo|Stat|Ann|Rev|Gen|Civ|Code|No|St|Bus|Prop|Corp|Veh|Comp|Sec|Art|Ch|vs?|[A-Z]";
-const sentences = (line: string) => line.split(new RegExp(`(?<!\\b(?:${ABBR}))\\.\\s+(?=[A-Z(])`)).map((s, i, all) => (i < all.length - 1 ? `${s}.` : s).trim()).filter(Boolean);
+const ABBR = "Or|Me|Gov|Tit|Ala|Ariz|Ark|Cal|Colo|Conn|Del|Fla|Ga|Haw|Ill|Ind|Kan|Ky|La|Md|Mass|Mich|Minn|Miss|Mo|Mont|Neb|Nev|Okla|Pa|Tenn|Tex|Va|Vt|Wash|Wis|Wyo|Stat|Ann|Rev|Gen|Civ|Code|No|St|Bus|Prop|Corp|Veh|Comp|Sec|Art|Ch|vs?|[A-Z]";
+export const sentences = (line: string) => line.split(new RegExp(`(?<!\\b(?:${ABBR}))\\.\\s+(?=[A-Z(])`)).map((s, i, all) => (i < all.length - 1 ? `${s}.` : s).trim()).filter(Boolean);
 const LEGAL_QUESTION = /\b(?:legal|illegal|lawful|law|statute|rights?|allowed to|can (?:they|the (?:hoa|board|association)))\b[^.!?]*\?/i;
 
 // 接线表：卡和第二层小表里的哪一格取哪个值 → 哪个功能的哪个栏位取什么值。to 为 "*" 是凡有这个栏位的功能。
@@ -126,6 +126,23 @@ export async function fillFields(post: string, id: string, done: Record<string, 
   } catch {
     return { fields: null, usd: got?.usd ?? 0 };
   }
+}
+
+/** 知识句：他话里认得出的，或卡上的格子说的（正则漏掉的说法，卡常认得出）。句子全是信里现成的那几句；钱数、日期这类卡上没有的只认原话。 */
+export function knowledge(post: string, cards: { who?: string; has?: readonly string[] }[]): string[] {
+  const has = new Set(cards.flatMap((c) => c.has ?? []));
+  const paid = paidSaid(post), closing = closingSaid(post), reached = reachedSaid(post), asked = askedSaid(post), collector = collectorSaid(post);
+  const evidence = evidenceSaid(post) || [has.has("photos") ? "photos" : "", has.has("emails") ? "the emails" : ""].filter(Boolean).join(" and ");
+  return [
+    isRenter(post) || cards.some((c) => c.who === "tenant") ? RENTER.who : "",
+    paid ? PAID.posted(paid) : "",
+    closing ? CLOSING_LINE.text(closing) : "",
+    reached ? REACHED_LINE.text(reached) : "",
+    approvalSaid(post) || has.has("approval_on_paper") ? APPROVAL.held : "",
+    asked ? ASKED_LINE.text(asked) : "",
+    evidence ? EVIDENCE_LINE.text(evidence) : "",
+    collector ? COLLECTOR_LINE.text(collector) : "",
+  ].filter(Boolean);
 }
 
 type Hooks = { pick?: typeof pickFeatures; fill?: typeof fillCard; detail?: typeof fillDetail; boxes?: typeof fillFields };
@@ -190,8 +207,7 @@ export async function buildPage(post: string, { pick = pickFeatures, fill = fill
 
   // 指路句：线上回话写完后代码往后追加的那些（空壳回话 "ok" 后面多出来的就是），加上按帖子原文认的“记录可以书面要”。
   const paths = [...new Set([reply.text.replace(/^ok\s*/, "").trim(), recordsHandoff(post, { theirs: post, earlier: [], drafted: [] })?.line].filter(Boolean))];
-  const renter = isRenter(post) || !!card?.cards?.some((c) => (c as { who?: string }).who === "tenant");
-  const know = [renter ? RENTER.who : "", ...[paidSaid, closingSaid, reachedSaid, approvalSaid, askedSaid, evidenceSaid, collectorSaid].map((f) => f(post))].filter(Boolean);
+  const know = knowledge(post, card?.cards ?? []);
   const cardText = (card?.cards ?? []).map((c) => Object.entries(c).map(([k, v]) => [k, Array.isArray(v) ? v.join(",") : v]).filter(([, v]) => v && v !== "unknown" && v !== "none").map(([k, v]) => `${k}=${v}`).join("; ")).join("\n");
   const page = [
     `## Situation card\n${cardText || "(none)"}${state ? "" : "\nstate=unknown"}${detailText ? `\n${detailText}` : ""}`,
