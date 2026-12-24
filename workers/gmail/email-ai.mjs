@@ -96,6 +96,10 @@ async function attachmentsOf(msg, id, { sql, api, apiKey, request }) {
 
 export const COUNTED_BY_ITS_OWN_FEATURE = /\[FG-(?:OS|SA|BC|GA)-[a-z0-9]{6,12}\]/i;
 
+// 业主点“告诉我们一声”寄来的那封（编号以 x0x 起，见 thread-tags.mjs）：escalation.mjs 已经回了一句并开始计时。
+// 只认第一封；他在这条线上回信问话（Re:）照常接。
+const ALREADY_ACKNOWLEDGED = /^(?!\s*(?:re|fwd?)\s*:).*\[FG-ES-x0x[a-z0-9]{3,9}\]/i;
+
 async function answerOne(row, deps) {
   const { sql, api, bodyOf, send, apiKey, mailbox, request } = deps;
   const msg = await api(`/messages/${encodeURIComponent(row.source_ref)}?format=full`);
@@ -105,6 +109,7 @@ async function answerOne(row, deps) {
   if ((h.get('auto-submitted') || 'no') !== 'no' || h.has('list-id') || /bulk|list|junk/i.test(h.get('precedence') || '')) return 'automated';
   // 计票类的来信（征询、摊派表决、董事同意书、凑票）各功能自己处理：让 AI 另外回会说出“已记下您的票”这种假话（2026-12-23 真邮件测出）。
   if (COUNTED_BY_ITS_OWN_FEATURE.test(String(h.get('subject') || ''))) return 'handled by the feature';
+  if (ALREADY_ACKNOWLEDGED.test(String(h.get('subject') || ''))) return 'handled by the feature';
   // 广告看 Gmail 自己分的类。原来看“退订”标记，经群发服务发出的正常来信也带，被当广告丢了（2026-12-21 真发一封才发现）。
   if ((msg.labelIds || []).includes('CATEGORY_PROMOTIONS')) return 'advertising';
   if (!String(h.get('to') || '').toLowerCase().includes(mailbox.toLowerCase())) return 'not addressed to us';

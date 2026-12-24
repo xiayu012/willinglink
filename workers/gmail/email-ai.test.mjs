@@ -76,6 +76,16 @@ assert.equal((await run(['promo'], '', { text: 'x' })).siteAsked.length, 0);
   assert.match(siteAsked[0].attached, /notice\.txt[\s\S]*Fine \$150 dated May 3/);
   delete boxes.in1.payload.parts;
 }
+// “告诉我们一声”那封（只发给 contact@ 的寄出信副本）：收信流程已经回了一句并开始计 14 天，AI 不再回第二封（2026-12-24）。
+// 在这条线上回信提问的照常回。
+{
+  boxes.told = mail('Ana <ana@x.com>', 'contact@fretgone.com', 'Fence request [FG-ES-x0xabc123]', 'To: clerk@city.gov\n\nPlease fix the light on our street by June.');
+  boxes.ask = mail('Ana <ana@x.com>', 'contact@fretgone.com', 'Re: We will check on your letter in 14 days [FG-ES-x0xabc123]', 'They called me. What should I say?');
+  const told = await run(['told'], '', { text: 'x' });
+  assert.equal(told.siteAsked.length, 0);
+  assert.equal(told.sent.length, 0);
+  assert.equal((await run(['ask'], '', { text: 'Ask them to put it in writing.' })).sent.length, 1);
+}
 // 它觉得不用回就不回；有人危险先写 911
 assert.equal((await run(['in1'], '', { text: 'NOTHING' })).sent.length, 0);
 console.log('email ai tests passed');
