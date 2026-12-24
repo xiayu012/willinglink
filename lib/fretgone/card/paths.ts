@@ -27,6 +27,18 @@ export type Path = {
 
 export const PATHS: readonly Path[] = [
   {
+    // 对方下通知、称违规或说归你管，起点是“凭什么”（第二批，52 帖）。
+    fork: "show-me-the-rule",
+    // 已经问过、没回或被拒：不再从头要一遍。
+    start: (c) => (c.stage === "asked_no_answer" || c.stage === "refused" ? "chase" : "ask-for-the-rule"),
+    steps: [
+      { id: "ask-for-the-rule", does: "要条款原文和通过记录、核通知和日期、指出程序错误要求重来，不先申请或认账", wheels: ["violation-response", "fine-dispute", "account-dispute"], features: ["violation-response", "fine-dispute", "account-dispute"], done: "answer-what-they-sent", ignored: "chase" },
+      { id: "answer-what-they-sent", does: "读对方回的文件，对不上的日期、金额、条款逐条写第二封", wheels: ["received-records", "read-document"], features: ["records"], done: null, ignored: "chase", gap: "罚款、违规这两类信发出后，对方回的文件还要本人自己交回来读" },
+      { id: "chase", does: "到期没回：第二封，写明期限和后果", wheels: ["escalation", "written-answer"], features: ["written-answer"], done: null, ignored: "outside" },
+      { id: "outside", does: "董事会内部程序或州机构", wheels: ["state-office"], features: ["idr", "adr"], done: null, ignored: null, gap: "小额法庭和法院那一步没有接到这条路上" },
+    ],
+  },
+  {
     fork: "put-it-to-every-home",
     start: () => "ask-every-home",
     steps: [
