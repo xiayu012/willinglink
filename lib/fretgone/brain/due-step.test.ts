@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { DUE_NOTICE, dueWords, pickState, testLetter } from "./due-step";
+import { answering, DUE_NOTICE, dueWords, pickState, testLetter, withSaid, type SentRow } from "./due-step";
 import { promptFor } from "./engine";
 import { askDueStep } from "@/workers/gmail/due-step-call.mjs";
 
@@ -32,6 +32,20 @@ async function main() {
     assert.ok(promptFor("n", past, dueWords("Dear Board"), true).endsWith(`${DUE_NOTICE}\n\nDear Board`));
     assert.ok(promptFor("n", past, "hello").endsWith("What they just wrote:\nhello"));
   }
+  // 换渠道回话：只认最近真发到这个键的；回过话很久的不认
+  const now = Date.parse("2026-12-24T17:00:00Z");
+  const row = (more: Partial<SentRow>): SentRow => ({ person_key: "web:v", body: "Call them.", tried: ["web:v", "email:a@agentmail.to"], sent_at: ["2026-12-24T16:00:00Z", "2026-12-24T16:30:00Z"], status: "sent", replied_at: null, ...more });
+  const key = "email:a@agentmail.to";
+  assert.equal(answering([row({})], key, now).length, 1);
+  assert.equal(answering([row({ status: "replied", replied_at: "2026-12-24T16:39:00Z" })], key, now).length, 1);
+  assert.equal(answering([row({ status: "replied", replied_at: "2026-12-19T00:00:00Z" })], key, now).length, 0);
+  assert.equal(answering([row({ sent_at: ["2026-12-24T16:00:00Z", null] })], key, now).length, 0);
+  assert.equal(answering([row({ sent_at: ["2026-12-01T00:00:00Z", "2026-12-01T00:10:00Z"] })], key, now).length, 0);
+  assert.equal(answering([row({})], "email:other@agentmail.to", now).length, 0);
+  // 那句话接在底稿后面；底稿已经以它结尾就不接两遍
+  const base = { messages: [{ role: "user", content: "hi" }, { role: "assistant", content: "Here." }] };
+  assert.deepEqual(withSaid(base, "Call them.").messages.at(-1), { role: "assistant", content: "Call them." });
+  assert.equal(withSaid(withSaid(base, "Call them."), "Call them.").messages.length, 3);
   console.log("due-step ok");
 }
 main();

@@ -3,7 +3,7 @@ import postgres from "postgres";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
 import { ownLetter } from "@/lib/fretgone/brain/own-letter";
-import { claimDue, dueWords, finishDue, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
+import { claimDue, dueWords, finishDue, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
 import { cleanBrainState, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
 import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/plate";
 import { hashIp, signWho } from "@/workers/gmail/who.mjs";
@@ -134,7 +134,11 @@ export async function POST(request: Request) {
       // 到期那一步：认领待办，用服务器上存的那段对话底稿。没有底稿（不是团队测试的对话）不调模型。
       const dueKey = due && vid && channel === "web" ? `web:${vid}` : "";
       const letter = dueKey ? await claimDue(dueKey, due) : "";
-      const before = cleanBrainState(letter ? await trialState(dueKey, letter) : body.state);
+      // 邮件来话回的是发件表里另一段对话发出的话：接回那段对话（只有团队测试有底稿，别人照旧）。
+      const mailFrom = channel === "email" && typeof body.who === "string" && body.outsider !== true && body.whoSig === signWho(body.who.toLowerCase().slice(0, 200)) ? body.who.toLowerCase().slice(0, 200) : "";
+      const found = mailFrom ? await resumeFor(`email:${mailFrom}`) : undefined;
+      const resumed = found && cleanBrainState(found.state) ? found : undefined;
+      const before = cleanBrainState(letter ? await trialState(dueKey, letter) : resumed ? resumed.state : body.state);
       if (due && !(letter && before)) {
         if (letter) await finishDue(dueKey, due, "");
         send({ t: "failed" });
@@ -174,8 +178,8 @@ export async function POST(request: Request) {
       // 和开发好了的通知一样：不是他说的话，不找记录、不记进他的记录。
       const notice = Boolean(done) || Boolean(letter);
       const said = letter ? dueWords(letter) : words;
-      const known = notice ? "" : await recall(key, said, where, channel, !before, on);
-      const options: Parameters<typeof talk>[2] = { status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, lite, notice: Boolean(letter), ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare: team && body.test === true && body.bare === true, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } };
+      const known = notice || resumed ? "" : await recall(key, said, where, channel, !before, on);
+      const options: Parameters<typeof talk>[2] = { status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background: resumed ? "" : background, attached, lite, notice: Boolean(letter), ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare: team && body.test === true && body.bare === true, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } };
       let reply = await talk(before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined), said, options).catch(() => null);
       // 只给团队测试：没出信就替用户追加一句再走一轮（lib/fretgone/brain/selfstep.ts）。
       if (reply && !letter && team && body.test === true && body.bare === true && body.selfstep === true) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, options).catch(() => null); });
@@ -188,6 +192,8 @@ export async function POST(request: Request) {
       if (letter) await finishDue(dueKey, due, reply?.text ?? "");
       // 团队测试的网页对话在服务器上留一份底稿，到期那一步要用。
       if (reply && vid && channel === "web" && team && body.test === true && body.bare === true) await saveTrialState(`web:${vid}`, reply.state);
+      // 换渠道的这一轮也记回原对话，下一封接着它。
+      if (reply && resumed) await saveTrialState(resumed.origin, reply.state);
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。
         const s = reply.state;

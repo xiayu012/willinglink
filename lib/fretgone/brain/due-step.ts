@@ -94,3 +94,30 @@ export const makeTestDue = (key: string, ref: string) =>
     const [r] = await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step', ${key}, 'waiting', ${JSON.stringify({ case: ref, letter })}) returning id::int as id`;
     return Number(r.id);
   });
+
+// 换渠道回话（2026-12-24 实走：从邮箱回发件表里那句话，后半段扯到这个邮箱以前的另一件事）：
+// 回的是哪句话，就接回那句话来源的那段对话，不混这个渠道自己的旧往来。只有团队测试存了底稿，别人走原路。
+export type SentRow = { person_key: string; body: string; tried: string[]; sent_at: unknown[]; status: string; replied_at: unknown };
+
+const DAY = 864e5;
+const when = (x: unknown) => (x ? new Date(x as string).getTime() : NaN);
+
+/** 发件表里哪几条算“他现在回的可能是它”（新的在前）：7 天内真发到过这个键；已记回过话的，只认 3 天内的。 */
+export const answering = (rows: SentRow[], key: string, now = Date.now()) =>
+  rows.filter((r) => r.tried.some((t, i) => t === key && now - when(r.sent_at[i]) < 7 * DAY) && (r.status !== "replied" || now - when(r.replied_at) < 3 * DAY));
+
+/** 底稿后面接上那句话（到期那一步存的底稿本来就以它结尾，不接两遍）。 */
+export function withSaid<S extends { messages: { role: string; content?: unknown }[] }>(state: S, body: string): S {
+  const last = state.messages.at(-1);
+  return last?.role === "assistant" && String(last.content ?? "").includes(body.trim()) ? state : { ...state, messages: [...state.messages, { role: "assistant", content: body }] };
+}
+
+export const resumeFor = (key: string) =>
+  withDb<{ origin: string; state: unknown } | undefined>(undefined, async (sql) => {
+    const rows = await sql<SentRow[]>`select person_key, body, tried, sent_at, status, replied_at from fretgone.outbox where ${key} = any(tried) order by id desc limit 8`;
+    for (const r of answering([...rows], key)) {
+      const state = await trialState(r.person_key, r.body);
+      if (state) return { origin: r.person_key, state: withSaid(state as { messages: { role: string; content?: unknown }[] }, r.body) };
+    }
+    return undefined;
+  });
