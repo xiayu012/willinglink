@@ -1218,7 +1218,10 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const clicked = text.match(/^(?:好，加上：|Yes, please: )(.+)$/s)?.[1]?.trim();
     const f = clicked ? listed.find((x) => x.title === clicked || cardText(x.id, x.title, x.what).zh?.title === clicked) : undefined;
     if (f) steps.push(`cartstart:${f.id}`);
-    if (f && !gateFor(state, f.id)) {
+    // 新路上写信类的功能不再由代码起模板信（2026-12-24）：这句话当普通的话交给 AI，由它自己写。
+    // 没有 manifest 的是自带页面的功能（联名、问每一户、照片记录等），页面要靠这份草稿递出来，照旧。
+    const aiWrites = f && stripped && manifestById(f.id) && process.env.FRETGONE_BARE_DRAFT !== "1";
+    if (f && !aiWrites && !gateFor(state, f.id)) {
       const every = needsEveryHome(theirWords(state));
       if (every?.add === f.id) steps.push(`forkstart:${every.fork}`);
       const rule = needsTheRule(theirWords(state));
