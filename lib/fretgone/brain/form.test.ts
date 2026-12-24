@@ -19,20 +19,30 @@ assert.deepEqual(readForm("not json"), []);
 
 async function main() {
   const sent: Parameters<typeof gateway>[0][] = [];
+  const args = JSON.stringify(filled);
   const call: typeof gateway = async (a) => {
-    sent.push(a);
-    return { usd: 0.001, message: { role: "assistant", content: null, tool_calls: [{ id: "1", type: "function", function: { name: "form", arguments: JSON.stringify(filled) } }] } };
+    sent.push({ ...a, messages: [...a.messages], tools: [...a.tools] });
+    return sent.length === 1
+      ? { usd: 0.001, message: { role: "assistant", content: null, tool_calls: [{ id: "1", type: "function", function: { name: "form", arguments: args } }] } }
+      : { usd: 0.002, message: { role: "assistant", content: "Ask for the ledger in writing." } };
   };
   const never = async () => { throw new Error("the old pick must not run"); };
   const reply = await talk(undefined, "My HOA billed me and will not show the ledger.", { form: true, call, pick: never as any, fill: never as any, engine: never as any });
-  assert.equal(sent.length, 1);
+  // 第一次：只有表、那一句和他的话。
   assert.equal(sent[0].system, "");
   assert.equal(sent[0].note, "");
   assert.equal(sent[0].toolChoice, "form");
   assert.equal(sent[0].messages.length, 1);
   assert.equal(sent[0].messages[0].content, "My HOA billed me and will not show the ledger.");
+  // 第二次：照常办。填的表原样当工具结果接回去，读功能、写信的工具都在，不能自己往车里加。
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1].messages.at(-1)?.role, "tool");
+  assert.equal(sent[1].messages.at(-1)?.content, args);
+  const names = (sent[1].tools as { function: { name: string } }[]).map((t) => t.function.name);
+  assert.ok(names.includes("read_feature") && names.includes("draft_letter") && names.includes("read_law"));
+  assert.equal(names.includes("offer_feature"), false);
   assert.deepEqual(reply?.offers?.map((o) => o.id), ["records"]);
-  assert.equal(reply?.text, "Ask in writing.\n\nWhich state?\n\nCondo?");
+  assert.equal(reply?.text, "Ask for the ledger in writing.");
   console.log("form ok");
 }
 main();
