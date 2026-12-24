@@ -1099,7 +1099,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const byId = new Map(offers.map((o) => [o.id, o]));
     offers.splice(0, offers.length, ...keep.map((id) => byId.get(id)!));
     if (held.length) state.cart = [...(state.cart ?? []).filter((x) => !held.includes(x)), ...held].slice(-6);
-    offer = offers[0]?.id;
+    if (offer) offer = offers[0]?.id; // 本来没点亮按钮的，收口不替它点亮
   };
   // 网页上先由 Jev 挑功能放进购物车，再让聊天的 AI 照着车里的讲（2026-12-21 jimmy）。
   let cartNote = "";
