@@ -1051,7 +1051,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         for (const c of (Array.isArray(args.closes) ? args.closes : []).slice(0, 6) as { gap?: unknown; feature?: unknown }[]) {
           const fid = String(c?.feature ?? ""), item = listed.find((f) => f.id === fid);
           if (!item || gateFor(state, fid)) { if (fid) refused.push(fid); continue; }
-          if (!offers.some((o) => o.id === fid)) { offer = fid; offers.push({ id: fid, ...cardText(fid, item.title, item.what) }); }
+          if (!byCard && !offers.some((o) => o.id === fid)) { offer = fid; offers.push({ id: fid, ...cardText(fid, item.title, item.what) }); }
           added.push({ gap: String(c?.gap ?? "").slice(0, 160), feature: item.title, does: item.what.slice(0, 200), inCart: true });
         }
         out = { ok: true, ...(added.length ? { inTheirCart: added, say: "Name each of these in the same breath as its gap, by what it does for them." } : {}), ...(refused.length ? { notUsable: refused } : {}) };
@@ -1078,7 +1078,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         // 邮箱必须是他自己打过的。
         const typed = state.messages.some((m) => m.role === "user" && email && String(m.content).includes(email));
         out = message ? await saveFeedback({ message, contact: typed ? email : undefined }).then(() => ({ passedOn: true }), () => ({ error: "could not save it just now" })) : { error: "empty" };
-      } else if (name === "offer_feature") {
+      } else if (name === "offer_feature" && !byCard) {
         const no = listed.some((f) => f.id === id) ? gateFor(state, id) : "no such feature";
         if (!no) offer = id;
         const item = no ? undefined : listed.find((f) => f.id === id);
@@ -1105,11 +1105,15 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   // 网页上先由 Jev 挑功能放进购物车，再让聊天的 AI 照着车里的讲（2026-12-21 jimmy）。
   let cartNote = "";
   let whole = false;
+  // 卡做默认（2026-12-24 电脑串按对比数据定）：卡认出东西的这一轮，车只由 cartFor 和代码里点名必放的几样决定，
+  // 不问挑功能那一步，聊天 AI 也不往车里加。FRETGONE_CARD_FIRST=0 退回两套掺着的旧办法。
+  let byCard = false;
   // 点了购物车的“开始”：页面发来的是“好，加上：标题 / Yes, please: 标题”。代码当场按已知的事实把那封信起草好（缺什么就报缺什么），
   // 不再让聊天的 AI 回一句“请点开始”绕回来（2026-12-21 挑刺：点开始后循环）。
   if (channel === "web" && !outsider) {
     const clicked = text.match(/^(?:好，加上：|Yes, please: )(.+)$/s)?.[1]?.trim();
     const f = clicked ? listed.find((x) => x.title === clicked || cardText(x.id, x.title, x.what).zh?.title === clicked) : undefined;
+    if (f) steps.push(`cartstart:${f.id}`);
     if (f && !gateFor(state, f.id)) {
       const every = needsEveryHome(theirWords(state));
       if (every?.add === f.id) steps.push(`forkstart:${every.fork}`);
@@ -1135,21 +1139,31 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   if (channel === "web" && !outsider) {
     const done = new Set(state.drafts.map((d) => d.id));
     // 只看最近几句他说的话，后说的算数。
-    // 填卡和挑功能同时跑，不多等一轮。
-    const [picked, card] = await Promise.all([
-      pick(state.messages.filter((m) => m.role === "user").slice(-4).map((m) => String(m.content ?? "")).join("\n\nThen they said:\n"), listed.filter((f) => f.id !== "letters")),
-      fill(state.messages.filter((m) => m.role === "user").slice(-6).map((m) => String(m.content ?? ""))),
-    ]);
+    const askPick = () => pick(state.messages.filter((m) => m.role === "user").slice(-4).map((m) => String(m.content ?? "")).join("\n\nThen they said:\n"), listed.filter((f) => f.id !== "letters"));
+    const askFill = () => fill(state.messages.filter((m) => m.role === "user").slice(-6).map((m) => String(m.content ?? "")));
+    const cardFirst = process.env.FRETGONE_CARD_FIRST !== "0";
+    const usable = (id: string) => listed.some((x) => x.id === id) && !done.has(id) && !gateFor(state, id);
+    // 旧办法两个同时跑；卡做默认时先填卡，卡什么都没给才去挑。
+    let picked: Awaited<ReturnType<typeof pickFeatures>>;
+    let card: Awaited<ReturnType<typeof fillCard>>;
+    if (cardFirst) {
+      card = await askFill();
+      byCard = card.now.some(usable);
+      picked = byCard ? { ok: true, ids: [], top: "", usd: 0 } : await askPick();
+    } else [picked, card] = await Promise.all([askPick(), askFill()]);
     whole = !!picked.ok;
     usd += picked.usd + card.usd;
+    steps.push(`route:${byCard ? "card" : "fallback"}`);
     if (card.cards) steps.push(`card:${JSON.stringify(card.cards)}`, `cardcart:${card.now.join("+")}`);
     if (card.ms) steps.push(`cardcost:${card.usd.toFixed(5)}|${card.ms}`);
-    // 挑得最准的那一样在前，接着是卡上查出来的步，再是其余；卡认出来时车里还是最多三样。
+    // 旧办法：挑得最准的那一样在前，接着是卡上查出来的步，再是其余。
     for (const id of [...new Set([...picked.ids.slice(0, 1), ...card.now, ...picked.ids.slice(1)])]) {
       const f = listed.find((x) => x.id === id);
-      if (!f || done.has(id) || gateFor(state, id)) continue;
+      if (!f || !usable(id)) continue;
       offers.push({ id, ...cardText(id, f.title, f.what) });
     }
+    // 聊天 AI 不再自己往车里加：这一轮不给它这个工具。
+    if (byCard) { const at = tools.findIndex((t) => t.function.name === "offer_feature"); if (at >= 0) tools.splice(at, 1); }
     // 想告协会、所在州又规定先发书面要约的：代码直接放进车里最前面，不靠模型想起来。
     // 停水、污水、消防、建筑危险而协会不管的，同样由代码放上去。
     // 租客夹在房东和协会中间的，也由代码放上去。
@@ -1225,7 +1239,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // AI 上一轮说“放进购物车了”的，没写成信就一直留着：每轮重挑时会把它冲掉（2026-12-23 读帖 1e6l498，“全办”那一轮，
     // 开会通知和公共部分维护两样从车里没了，信也没写）。
     // 上一轮摆在车里的也一样留着：只有办完、或上面的规则撤掉的才离开。
-    for (const id of [...(state.shown ?? []), ...(state.cart ?? [])]) {
+    // 卡做主的这一轮不带旧东西回来：车以这一次的卡为准（卡读的是他最近几句话，本身是连续的）。
+    for (const id of byCard ? [] : [...(state.shown ?? []), ...(state.cart ?? [])]) {
       const f = listed.find((x) => x.id === id);
       if (f && !done.has(id) && !(newGroup && ["vehicle-rule", "violation-response", "change-request", "exception-request"].includes(id)) && !(county && hoaGone(theirWords(state)) && ["violation-response", "vehicle-rule"].includes(id)) && !(buyer && OWNERS_ONLY.has(id)) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
     }

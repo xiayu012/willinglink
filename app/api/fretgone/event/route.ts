@@ -60,6 +60,8 @@ export async function POST(request: Request) {
   const rule = FLOWS[flow];
   if (!rule || !rule.steps.has(step) || !rule.ref.test(ref)) return new Response(null, { status: 400 });
   const detail = ["fine_dispute", "board_seats", "special_meeting", "account_dispute", "financial_obligations", "injunctive_relief", "reverse_rule", "hold_meeting", "hold_election", "reject_budget", "hoa_audit", "binding_order"].includes(flow) ? String(body?.detail || "").replace(/[^A-Za-z .,]/g, "").slice(0, 60) || null : null;
-  await recordStep(flow, step, ref, detail, readVid(request.headers));
+  // 聊天里点开写好的信：记是哪个功能的信（只收功能编号的样子）。
+  const letter = flow === "ask_search" && step === "chat_letter" && /^[a-z0-9-]{2,60}$/.test(String(body?.detail || "")) ? String(body.detail) : null;
+  await recordStep(flow, step, ref, detail ?? letter, readVid(request.headers));
   return new Response(null, { status: 204 });
 }
