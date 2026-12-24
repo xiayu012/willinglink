@@ -11,7 +11,7 @@ import { finesWithoutPower } from "@/workers/gmail/fining-power.mjs";
 import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
 import { onlyRead, readGate, redoNote, unread } from "./cited";
-import { misapplied, onlyHis } from "./applies";
+import { misapplied, onlyHis, rightSection } from "./applies";
 import { asksState, dropStateAsk, stateKnownFor } from "./state-ask";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { endingDecided } from "@/workers/gmail/board-manager.mjs";
@@ -1405,7 +1405,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   };
   const stateKnown = () => stateKnownFor(theirWords(state), state.drafts.map((d) => d.values?.state));
   /** 这一句发出去会错：说的是别人那部法，或他写了州还问。 */
-  const wrongSentence = (s: string) => misapplied(s, theirWords(state)) || (asksState(s) && stateKnown());
+  const wrongSentence = (s: string) => misapplied(s, theirWords(state)) || rightSection(s) !== s || (asksState(s) && stateKnown());
   /** 发出去之前：没读到的条号和期限摘掉。 */
   const checked = (said: string) => {
     // 先拿掉说的是别人那部法的句子（applies.ts）和多问的州（state-ask.ts），再核条号和期限。
