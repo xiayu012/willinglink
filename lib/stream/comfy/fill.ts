@@ -117,7 +117,10 @@ export const strong = (
   return [`(${main.join(", ")}:1.3)`, ...back].join(", ");
 };
 
-/** 加新东西的框压到以前改过的一点边：往回缩一点让开。压得多就是有意的（给他戴帽子），不管 */
+/**
+ * 加新东西的框压到以前改过的一点边：往回缩一点让开。压得多就是有意的（给他戴帽子），不管。
+ * 底边不往上缩：东西是落在底边上的（躺在路上的人被抬到半空，画没了，2026-12-24 试画）。
+ */
 const YIELD = 0.6;
 export function aside(given: Spot["box"], taken: Spot["box"][]): Spot["box"] {
   let box = given;
@@ -130,7 +133,6 @@ export function aside(given: Spot["box"], taken: Spot["box"][]): Spot["box"] {
       [old[2], t, r, b],
       [l, t, old[0], b],
       [l, old[3], r, b],
-      [l, t, r, old[1]],
     ];
     const size = (x: Spot["box"]) =>
       Math.max(0, x[2] - x[0]) * Math.max(0, x[3] - x[1]);
