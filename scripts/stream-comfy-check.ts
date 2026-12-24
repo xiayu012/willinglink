@@ -434,6 +434,14 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
   assert.deepEqual(settle([floater, robot]), [{ ...robot, how: "add" }]);
   // 存进制作方法时就删掉了，不是画的时候才跳过
   assert.deepEqual(settle(settle([roof, fire, crushed])), [roof, crushed]);
+  // 线上真出过的：加的时候写 1cat，跳的时候写 black cat，框只压着一角，也是同一只
+  const one: Spot = {
+    ...cat,
+    draw: "1cat, solo, black fur, sitting, path, leaves",
+    box: [0.42, 0.72, 0.58, 0.84],
+  };
+  const up: Spot = { ...jump, box: [0.53, 0.69, 0.65, 0.81] };
+  assert.deepEqual(settle([one, up]), [up]);
   // 给人戴帽子：框就在人身上，不让开
   assert.deepEqual(
     aside([0.45, 0.51, 0.55, 0.58], [floater.box]),

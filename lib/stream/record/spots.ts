@@ -19,11 +19,12 @@ export const thing = (tag: string) =>
 const AFTER = /\s(?:worn|on|in|with|of|at|by|for|under|over|near|behind)\s.*$/i;
 /** 人和房子有好几种说法，各当成一样东西 */
 const SAME: [RegExp, string][] = [
-  [/^(\d*(girl|boy|person|man|woman|other)s?|people|figure)$/, "person"],
+  [/^((girl|boy|person|man|woman|other)s?|people|figure)$/, "person"],
   [/^(house|cabin|hut|cottage|shed|building|home)$/, "house"],
 ];
 const kind = (tag: string) => {
-  const word = thing(tag.replace(AFTER, ""));
+  // 1cat 就是 cat
+  const word = thing(tag.replace(AFTER, "")).replace(/^\d+/, "");
   return SAME.find(([like]) => like.test(word))?.[1] ?? word;
 };
 const names = (s: Spot) => [kind(s.find), kind(tagsOf(s.draw)[0] ?? "")];
@@ -33,6 +34,14 @@ const within = (inner: Spot["box"], outer: Spot["box"]) => {
   const x = (inner[0] + inner[2]) / 2;
   const y = (inner[1] + inner[3]) / 2;
   return x >= outer[0] && x <= outer[2] && y >= outer[1] && y <= outer[3];
+};
+
+/** 叠在一起的部分，占小的那块多少 */
+const overlap = (a: Spot["box"], b: Spot["box"]) => {
+  const wide = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);
+  const tall = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+  const size = (x: Spot["box"]) => (x[2] - x[0]) * (x[3] - x[1]);
+  return wide > 0 && tall > 0 ? (wide * tall) / Math.min(size(a), size(b)) : 0;
 };
 
 /** 新的一下让旧的哪几下不作数了。只看同一样东西、同一个位置的 */
@@ -45,10 +54,11 @@ function outdated(spot: Spot, old: Spot): boolean {
   if (!same) {
     return false;
   }
-  // 挪动它：新的框要盖住原来那只才算，不然就是在别处再加一只
+  // 挪动它：新的框要压着原来那只才算，不然就是在别处再加一只
   if (spot.how === "add") {
     return (
-      (old.how === "add" || old.how === "area") && within(old.box, spot.box)
+      (old.how === "add" || old.how === "area") &&
+      overlap(old.box, spot.box) >= 0.2
     );
   }
   if (!(within(old.box, spot.box) || within(spot.box, old.box))) {
