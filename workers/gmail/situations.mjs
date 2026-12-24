@@ -18,6 +18,8 @@ export const APPROVAL = {
 /** 付过钱：付了不等于认账。what：如 'the $300'；but：如 'my lot must belong or pay'。 */
 export const PAID = {
   notAgreement: (/** @type {string} */ what, /** @type {string} */ but) => `I have paid ${what}. Please do not read that as my agreement that ${but}.`,
+  /** 只说事实、请对方入账和算清；不要求退款。paid：如 '$300 on May 2'。 */
+  posted: (/** @type {string} */ paid) => `I paid ${paid}. Please confirm that it was credited to my account, and show how any balance was calculated.`,
 };
 
 /** 正在过户。 */
@@ -65,3 +67,15 @@ export const RENTER_LINE = new Set(['violation-response', 'repair', 'exception-r
 /** 改建申请里和残疾有关的：租客依联邦公平住房法可以自己向协会提，不转给业主。 */
 export const renterMayAskItself = (/** @type {string} */ id, /** @type {Record<string, unknown>} */ a) => id === 'change-request' && (a.disability === true || a.change === 'service' || a.change === 'animal');
 export const withRenterLine = (/** @type {string} */ body) => body.replace('\n\n', `\n\n${RENTER.who}\n\n`);
+/** 和钱有关、付过了就该写明的信。 */
+export const PAID_LINE = new Set(['account-dispute', 'fine-dispute', 'violation-response', 'assessment-increase']);
+/** 放在最后那段“请回复”之前；没有那一段就放在署名前。信里已经写了这笔钱付过，就不重复。 */
+export function withPaidLine(/** @type {string} */ body, /** @type {string} */ paid) {
+  const amount = paid.split(' ')[0];
+  const parts = body.split('\n\n');
+  if (parts.some((p) => p.includes(amount) && /\bpaid\b/i.test(p))) return body;
+  let at = parts.findLastIndex((p) => /^(?:Please reply|Thank you)/.test(p));
+  if (at < 0) at = parts.length - 1;
+  parts.splice(at, 0, PAID.posted(paid));
+  return parts.join('\n\n');
+}
