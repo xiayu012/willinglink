@@ -36,7 +36,7 @@ export const RETALIATION_LAWS = {
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 const t = (x) => String(x ?? '').trim().replace(/[.\s]+$/, '');
 
-export function boardConductLetter({ kind = '', who = '', what = '', when = '', police = '', director = false, notCondo = false, state = '', hoaName = '', name = '', home = '', today = fineToday() }) {
+export function boardConductLetter({ kind = '', who = '', what = '', when = '', police = '', director = false, notCondo = false, state = '', hoaName = '', name = '', home = '', renter = false, today = fineToday() }) {
   const due = addDays(today, CONDUCT_DAYS);
   // 董事私下指挥员工、物业或承包商的（原来这里的 orders 一种），2026-12-23 搬到 staff-orders.mjs，多附一份能表决的决议。
   // “主席，还有物业在某事里的份”整句塞进“是否得到授权”里读不通：说人的地方只留人（2026-12-23，18df650）。
@@ -47,10 +47,11 @@ export function boardConductLetter({ kind = '', who = '', what = '', when = '', 
   // 动了手：先要不再当面接触、那个人回避，不先问“是不是董事会授权的”（2026-12-23，1q6wn3x）。
   const hands = kind === 'hands';
   // 佛州公寓、华盛顿：同一封信寄挂号就是法定的书面询问，董事会 30 天内必须答，不必另写一封。
-  const legal = mustCertify({ state, notCondo });
+  // 挂号书面询问的 30 天和各州的反报复条文写的是业主，租客版不引（2026-12-24）。
+  const legal = !renter && mustCertify({ state, notCondo });
   const by = legal ? 'within 30 days after you receive this letter' : `by ${due}`;
   const whole = threat && (!t(who) || /\b(the board|board of directors|management|manager|hoa|association|company|attorney|lawyer)\b/i.test(who) && !/president|treasurer|secretary|director /i.test(who));
-  const law = !notCondo && (kind === 'threat' || kind === 'singled') ? RETALIATION_LAWS[/** @type {keyof typeof RETALIATION_LAWS} */ (state)] : '';
+  const law = !renter && !notCondo && (kind === 'threat' || kind === 'singled') ? RETALIATION_LAWS[/** @type {keyof typeof RETALIATION_LAWS} */ (state)] : '';
   return [
     hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
     '',
@@ -88,6 +89,8 @@ export function boardConductLetter({ kind = '', who = '', what = '', when = '', 
     // 董事对外散发董事会内部的事，容易反被说泄密；他能做的是在会上提（2026-12-23，18df650）。
     director
       ? `If I have no answer ${by}, I will raise this at the next open board meeting and ask that my request and the board's answer go into the minutes.`
+      : renter
+      ? `If I have no answer ${by}, I will send this letter to the owner of my home.`
       : `If I have no answer ${by}, I will share this letter with the other owners and collect signatures for a special meeting about it.`,
     '',
     'Please keep this letter in the association\'s records. Please reply to this email.',

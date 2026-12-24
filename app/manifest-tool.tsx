@@ -16,6 +16,7 @@ import { PublicRecordsDate } from "./public-records-date";
 import { HazardFiling } from "./hazard-filing";
 import styles from "./home.module.css";
 import { usePrefill } from "./use-prefill";
+import { ASK_OWNER, RENTER_LINE } from "@/workers/gmail/situations.mjs";
 import { AssessmentStart } from "./assessment-start";
 import { ViolationStart } from "./violation-start";
 import { DraftLinks } from "./webmail-links";
@@ -23,6 +24,9 @@ import { DraftLinks } from "./webmail-links";
 // 说明书功能的通用页面（2026-12-18）：一份说明书（lib/fretgone/features/defs）画出整页——几步说明、收件人、要填的内容、
 // 随填随改的信、打开邮箱。导购或聊天问清的答案自动填进来。以后加功能不再手写页面。
 // 埋点只记“选了州”“点开了邮件”，不记用户写的内容。
+
+const SAID_KEYS = ["renter", "paidSaid", "closingSaid", "reachedSaid", "approvalSaid", "homeKind"];
+const takesRenter = (id: string) => id === "fine-dispute" || RENTER_LINE.has(id) || Object.hasOwn(ASK_OWNER, id);
 
 const beacon = (flow: string, step: string, ref: string, detail?: string) => {
   const data = JSON.stringify({ flow, step, ref, detail });
@@ -59,7 +63,8 @@ export function ManifestTool({ id }: { id: string }) {
 
   // 导购 / 聊天已经问清的内容：按栏位名直接填，认不得的栏位名不收。
   usePrefill(id, (texts, all) => {
-    const known = new Set(m?.fields.map((f) => f.key));
+    // 聊天里从他的话认出的处境（租客、付过钱等）不是页面栏位，也要带过来。
+    const known = new Set([...(m?.fields.map((f) => f.key) ?? []), ...SAID_KEYS]);
     setAnswers((a) => ({ ...a, ...Object.fromEntries(Object.entries(all).filter(([k]) => known.has(k))) }));
     if (texts.to) setTo(texts.to);
   });
@@ -149,6 +154,12 @@ export function ManifestTool({ id }: { id: string }) {
       </ol>
       <div className={styles.recordsNote}>
         {picks.filter((f) => !f.more).map(pickInput)}
+        {takesRenter(id) && (
+          <label style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
+            <input type="checkbox" checked={answers.renter === true} onChange={(e) => set("renter", e.target.checked)} style={{ width: 20, height: 20, flexShrink: 0 }} />
+            <span>I rent this home. I am not its owner.</span>
+          </label>
+        )}
         {note && <p>{note}</p>}
         {mailable && <input type="email" multiple placeholder={m.recipient} aria-label={m.recipient} value={sendTo} onChange={(e) => setTo(e.target.value)} />}
       </div>

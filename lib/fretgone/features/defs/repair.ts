@@ -1,3 +1,6 @@
+import { human } from "@/workers/gmail/dates.mjs";
+import { fineToday } from "@/workers/gmail/fine-dispute.mjs";
+import { landlordRepairNote } from "@/workers/gmail/situations.mjs";
 import { repairInsurerLetter, repairJointItems, repairLetter } from "@/workers/gmail/repair.mjs";
 import { isMissingPart, MISSING_STEPS } from "@/workers/gmail/missing-part.mjs";
 import { hasLawyer, isShellLeak, LAWYER_NOTE, SHELL_STEPS } from "@/workers/gmail/shell-leak.mjs";
@@ -95,6 +98,7 @@ export const repair: FeatureManifest = {
   letter: (a) => repairLetter(facts(a)),
   // 业主自己的保险常在等协会的日期（2026-12-23 bx25n1）：同一天把这份也发给它。
   second: (a) => {
+    if (a.renter === true) return { title: "To your landlord: follow up with the association too", recipient: "Your landlord", subject: "Repair request to the association", body: landlordRepairNote({ ...texts(a, "problem", "firstReported", "name", "home"), date: human(fineToday()) }), watch: false };
     const town = road(a) ? townshipLetter(texts(a, "takeover", "where", "name", "home", "hoaName")) : null;
     if (town) return { title: "To the town or county: what our roads need before it will take them over", recipient: "Town or county road department", subject: "Standards for accepting private roads", body: town, watch: false };
     const body = repairInsurerLetter(facts(a));

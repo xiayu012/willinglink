@@ -105,3 +105,22 @@ export function spendingJointItems({ state = '', condo = false, expense = '' } =
     'Do not sign a contract or pay a deposit before that meeting, and let owners speak before the vote',
   ];
 }
+
+/** 租客版：租客不出这笔钱、也没有表决权，只请求公开讨论并告知日期；不要求暂停签约、不问条款依据、不引联署法条（2026-12-24）。身份那一句由 situations.mjs 统一加。 */
+export function renterSpendingLetter({ expense = '', hoaName = '', name = '', home = '' }) {
+  const what = String(expense).trim().replace(/[.\s]+$/, '');
+  return [
+    hoaName ? `To the Board of Directors, ${hoaName}` : 'To the Board of Directors',
+    '',
+    `I am writing about a purchase the board is planning${what ? `: ${what}` : ''}.`,
+    '',
+    'Could the board please:',
+    '1. Discuss it at an open meeting, and tell residents and owners about it beforehand, with the price.',
+    '2. Tell me the date of that meeting.',
+    '',
+    'I will also tell the owner of my home about it.',
+    '',
+    'Please reply to this email.',
+    ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
+  ].join('\n');
+}

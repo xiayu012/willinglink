@@ -18,8 +18,8 @@ export const boardConduct: FeatureManifest = {
     { title: "Facts and dates only", text: "Say what happened and when. The letter accuses no one of a crime and asks the board to hear both sides." },
     { title: "Ask whether it was the board's decision", text: "It asks whether that person acted with the board's authority, for one written contact from now on, and for the matter to go on the agenda. Where a state law forbids punishing owners for speaking up, the letter cites it." },
   ],
-  paper: (a) => mustCertify(place(a)),
-  note: (a) => (mustCertify(place(a)) ? "Mail this one certified, return receipt: that is what starts the board's 30 days to answer in your state. An email does not." : null),
+  paper: (a) => a.renter !== true && mustCertify(place(a)),
+  note: (a) => (a.renter !== true && mustCertify(place(a)) ? "Mail this one certified, return receipt: that is what starts the board's 30 days to answer in your state. An email does not." : null),
   recipient: "Board email (all directors)",
   fields: [
     { key: "kind", kind: "choice", label: "What is the conduct?", about: "threat if threatened with a lawsuit, fined or charged for complaining, posting, reviewing or speaking; rude if hostile or intimidating; singled if singling the person out or retaliating; alone if acting without a board decision; private if sharing or misusing private information", options: choicesOf(CONDUCT_KINDS as Record<string, string>) },
@@ -33,5 +33,5 @@ export const boardConduct: FeatureManifest = {
     ...SIGN,
   ],
   subject: "To the whole board: the conduct of a board member",
-  letter: (a) => boardConductLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "director", "notCondo"), ...place(a) }),
+  letter: (a) => boardConductLetter({ ...a, kind: typeof a.kind === "string" ? a.kind : "", ...checks(a, "director", "notCondo", "renter"), ...place(a) }),
 };
