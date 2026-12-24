@@ -25,7 +25,7 @@ import { DraftLinks } from "./webmail-links";
 // 随填随改的信、打开邮箱。导购或聊天问清的答案自动填进来。以后加功能不再手写页面。
 // 埋点只记“选了州”“点开了邮件”，不记用户写的内容。
 
-const SAID_KEYS = ["renter", "paidSaid", "closingSaid", "reachedSaid", "approvalSaid", "homeKind"];
+const SAID_KEYS = ["renter", "paidSaid", "closingSaid", "reachedSaid", "approvalSaid", "askedSaid", "evidenceSaid", "collectorSaid", "homeKind"];
 const takesRenter = (id: string) => id === "fine-dispute" || RENTER_LINE.has(id) || Object.hasOwn(ASK_OWNER, id);
 
 const beacon = (flow: string, step: string, ref: string, detail?: string) => {
