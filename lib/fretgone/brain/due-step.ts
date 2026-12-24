@@ -1,9 +1,9 @@
 // 信到期那天，让 AI 在原来那段对话里接着走一步，得出要对用户说的话（2026-12-24）。
 // 只做到“得出这句话”并写进发件表 fretgone.outbox：走哪个渠道送出去归送达层（jimmy 2026-12-24：不能只走网页，用户回了话才算送达）。
-// 目前只有团队测试生效：只有 ?bare=1 加团队 cookie 的对话会在服务器上存底稿，没有底稿就不调模型。
+// 默认只有团队测试生效（?bare=1 加团队 cookie 的对话在服务器上存底稿），没有底稿就不调模型；真用户见下面的 FRETGONE_DUE_LIVE。
 // 借用 fretgone.funnel_event，step 都是 web:<浏览器号>：
 //   flow='due_step'：ref 是 waiting（待走）/ told（正在走）/ said（话得出来了），detail 是 {case, letter, words?}。
-//   flow='trial_state'：团队测试对话的底稿（整段 state）。
+//   flow='trial_state' / 'trial_state_live'：团队测试 / 真用户对话的底稿（整段 state）。
 import postgres from "postgres";
 import { ownLetter } from "./own-letter";
 
@@ -34,9 +34,21 @@ async function withDb<T>(fallback: T, run: (sql: Sql) => Promise<T>): Promise<T>
   }
 }
 
-export const saveTrialState = (key: string, state: unknown) =>
+// “到期自己接着走”开给真用户的开关（默认关）：FRETGONE_DUE_LIVE=1 才在服务器上存真用户网页对话的底稿，
+// 到期那一步才读得到。真用户的底稿单独记在 flow='trial_state_live'，开关一关就读不到，和没开过一样。
+// 底稿保存期限 60 天：只读 60 天以内的。库里的行目前没有自动删除。
+export const dueLive = () => process.env.FRETGONE_DUE_LIVE === "1";
+export const stateFlows = () => (dueLive() ? ["trial_state", "trial_state_live"] : ["trial_state"]);
+/** 这一轮网页对话的底稿要不要按真用户的存：开关开着、不是团队的人、走的是新路。 */
+export const keepsLive = (channel: string, team: boolean, bare: boolean) => dueLive() && channel === "web" && !team && bare;
+
+/** live：真用户的一轮。不带 live 的（团队测试、到期那一步、换渠道回话）接着记在这个键原来的那一类里。 */
+export const saveTrialState = (key: string, state: unknown, live = false) =>
   withDb(undefined, async (sql) => {
-    await sql`insert into fretgone.funnel_event (flow, step, detail) values ('trial_state', ${key}, ${JSON.stringify(state)})`;
+    await sql`insert into fretgone.funnel_event (flow, step, detail) values (coalesce(
+      ${live ? "trial_state_live" : null}::text,
+      (select flow from fretgone.funnel_event where flow in ('trial_state', 'trial_state_live') and step = ${key} order by id desc limit 1),
+      'trial_state'), ${key}, ${JSON.stringify(state)})`;
   });
 
 /** 几份底稿（新的在前）里挑写过这封信的那段；认不出就用最新的。 */
@@ -48,7 +60,7 @@ export function pickState(rows: unknown[], letter: string): unknown {
 
 export const trialState = (key: string, letter: string) =>
   withDb<unknown>(undefined, async (sql) =>
-    pickState((await sql`select detail from fretgone.funnel_event where flow = 'trial_state' and step = ${key} and created_at > now() - interval '60 days' order by id desc limit 8`).map((r) => r.detail), letter));
+    pickState((await sql`select detail from fretgone.funnel_event where flow in ${sql(stateFlows())} and step = ${key} and created_at > now() - interval '60 days' order by id desc limit 8`).map((r) => r.detail), letter));
 
 /** 认领一条（只认这个浏览器自己的，同时只走一次），返回信的原文。 */
 export const claimDue = (key: string, id: number) =>

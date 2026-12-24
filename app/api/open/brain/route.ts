@@ -5,7 +5,7 @@ import { selfstep } from "@/lib/fretgone/brain/selfstep";
 import { gateReply, maySelfstep, webBare } from "@/lib/fretgone/brain/web-path";
 import { ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, turnSteps } from "@/lib/fretgone/brain/path-run";
-import { claimDue, dueWords, finishDue, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
+import { claimDue, dueWords, finishDue, keepsLive, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
 import { cleanBrainState, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
 import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/plate";
 import { hashIp, signWho } from "@/workers/gmail/who.mjs";
@@ -133,7 +133,7 @@ export async function POST(request: Request) {
           controller.enqueue(encoder.encode(`${JSON.stringify(x)}\n`));
         } catch {}
       };
-      // 到期那一步：认领待办，用服务器上存的那段对话底稿。没有底稿（不是团队测试的对话）不调模型。
+      // 到期那一步：认领待办，用服务器上存的那段对话底稿。没有底稿（默认只有团队测试存）不调模型。
       const dueKey = due && vid && channel === "web" ? `web:${vid}` : "";
       const letter = dueKey ? await claimDue(dueKey, due) : "";
       // 邮件来话回的是发件表里另一段对话发出的话：接回那段对话（只有团队测试有底稿，别人照旧）。
@@ -181,7 +181,7 @@ export async function POST(request: Request) {
       const notice = Boolean(done) || Boolean(letter);
       const said = letter ? dueWords(letter) : words;
       const known = notice || resumed ? "" : await recall(key, said, where, channel, !before, on);
-      // 网页默认走新路（web-path.ts）。到期那一步只有团队测试走得到。
+      // 网页默认走新路（web-path.ts）。到期那一步的请求带团队标记（due-step-call.mjs）。
       const bare = webBare(channel, team, body);
       const options: Parameters<typeof talk>[2] = { status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background: resumed ? "" : background, attached, lite, notice: Boolean(letter), ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } };
       const start = before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined);
@@ -203,13 +203,16 @@ export async function POST(request: Request) {
       if (reply) reply.state.cid ??= crypto.randomUUID().replace(/-/g, "").slice(0, 12);
       // 团队测试的网页对话在服务器上留一份底稿，到期那一步要用。
       if (reply && vid && channel === "web" && team && body.test === true && body.bare === true) await saveTrialState(`web:${vid}`, reply.state);
+      // 开了 FRETGONE_DUE_LIVE 时真用户的网页对话也留底稿（默认关）。
+      if (reply && vid && keepsLive(channel, team, bare)) await saveTrialState(`web:${vid}`, reply.state, true);
       // 换渠道的这一轮也记回原对话，下一封接着它。
       if (reply && resumed) await saveTrialState(resumed.origin, reply.state);
       // 团队测试把这一轮发生的事记一笔（workers/gmail/path-run.mjs）。换渠道回来的记在原对话那一行。
       const path = resumed ? resumed.origin : vid && channel === "web" && team && body.test === true && body.bare === true ? `web:${vid}` : "";
       if (reply && path) {
         const happened = turnSteps({ channel, said: !notice, ...(letter ? { due: { case: dueCase ?? "" } } : {}), text: reply.text, steps: reply.steps, tools: reply.timing?.tools });
-        const target = { conversation: path, cid: reply.state.cid, open: true };
+        // 只有团队测试本人的一轮开新行；到期那一步和换渠道回话只往已有的行追加（它们也可能是真用户的）。
+        const target = { conversation: path, cid: reply.state.cid, open: !letter && !resumed, ...(dueCase ? { ref: dueCase } : {}) };
         const messages = reply.state.messages;
         after(() => notePath(target, happened, messages));
       }
