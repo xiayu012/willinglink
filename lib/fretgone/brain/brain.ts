@@ -857,7 +857,7 @@ export function nuisanceAsk(reply: string, o: { tools: string[]; theirs: string;
 }
 
 /** 嘴上说“我可以帮你写”却没亮按钮（2026-12-21 线上：涨会费、要账目两题都只有话没有按钮，人没处点）。 */
-export const offeredToWrite = (text: string) => /\bI (can|could|will|'ll) (also )?(draft|write|prepare|send (this|it|that|them) as)\b|\bthe letter (would|will)\b|我(可以|能)(帮您?你?)?(起草|写)|按钮|\bbutton\b|(功能|流程)[^。\n]{0,12}(帮你|帮您|会)|(走|启动|开始)[^。\n]{0,12}(功能|流程)/i.test(text);
+export const offeredToWrite = (text: string) => /\bI (can|could|will|'ll) (also )?(draft|write|prepare|send (this|it|that|them) as)\b|\bthe letter (would|will)\b|\b(in|into) your cart\b|\byour cart (already )?(has|holds)\b|购物车|我(可以|能)(帮您?你?)?(起草|写)|按钮|\bbutton\b|(功能|流程)[^。\n]{0,12}(帮你|帮您|会)|(走|启动|开始)[^。\n]{0,12}(功能|流程)/i.test(text);
 // 死代码闸（2026-12-21 jimmy：别只靠提示词劝）：检测到下面三种毛病就打回让它重写一次。
 export const CITES_LAW = /§\s?\d|\b\d{1,3}\.\d{2,4}\b[^.\n]{0,20}(Fla|Stat)|Fla\. Stat|O\.C\.G\.A|\bRCW\b|\bNRS\b|\bA\.R\.S\b|Civil Code|Civ\. Code|Prop(erty|\.) Code|\bC\.G\.S\b|\bN\.J\.S\.A\b|\bORS\s?\d/;
 const ASK_STATE = "You cited a statute, but they have not said which state they are in, so that citation may be the wrong state's law. Rewrite the reply without any citation, and ask which state as your one question.";

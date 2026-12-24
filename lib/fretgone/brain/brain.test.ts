@@ -186,7 +186,7 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(unsaid("I can write to the board.\n\nWhen did it start?", "I can write to the board."), "When did it start?");
   assert.equal(unsaid("A new point.", "I can write to the board."), "A new point.");
   assert.match(ourLaw("North Carolina", "they added a late fee, is that allowed?"), /twenty dollars/);
-  for (const s of ["I can draft a written request to the board.", "The letter would ask the board for the budget.", "I can send this as a written records request.", "我可以帮你起草一封信。"]) assert.ok(offeredToWrite(s), s);
+  for (const s of ["I can draft a written request to the board.", "The letter would ask the board for the budget.", "I can send this as a written records request.", "我可以帮你起草一封信。", "I've put a rental request in your cart.", "Your cart already holds the reply."]) assert.ok(offeredToWrite(s), s);
   assert.ok(!offeredToWrite("Which records did you ask for?"));
   assert.match(ourLaw("California", "the board raised our dues 40% with no vote"), /5605/);
   assert.match(ourLaw("California", "my HOA says I cannot put up a flag"), /4710/);
