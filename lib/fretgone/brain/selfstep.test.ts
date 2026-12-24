@@ -10,6 +10,11 @@ const reply = (text: string, more: Partial<R> = {}) => ({ text, steps: [], draft
   assert.ok(holdsLetter(letter));
   assert.ok(!holdsLetter("Write to the board and ask for the rule. Thank you."));
   assert.ok(needsStep(reply("Ask the board in writing for the rule.")));
+  // 线上实测（2026-12-24）：这三种开头的信以前认不出，又追了一封。
+  const long = "We ask the board to send the minutes of that meeting and to pause collection. ".repeat(8);
+  for (const head of ["To: Board of Directors, [HOA name]\nRe: the assessment", "> To: Saguaro Ridge HOA\n> Re: Second Notice", "> Re: Second Notice of Violation", "PETITION TO CALL A SPECIAL MEETING OF MEMBERS"]) {
+    assert.ok(!needsStep(reply(`Here it is.\n\n${head}\n\n${long}`)), head);
+  }
   assert.ok(!needsStep(reply(letter)));
   assert.ok(!needsStep(reply("Which state is the home in?")));
   // 读过法条之后的问句不算缺了就写不了。
