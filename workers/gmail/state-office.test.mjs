@@ -14,6 +14,8 @@ for (const j of JURISDICTIONS) {
 assert.match(stateOffice('Virginia').first, /complaint procedure/);
 assert.match(stateOffice('Illinois').can, /only if both agree/);
 assert.match(stateOffice('Florida').covers, /not homeowners associations/);
+assert.match(stateOffice('New Jersey').office, /Community Affairs/);
+assert.match(stateOffice('New Jersey').covers, /does not decide the dispute/);
 assert.ok(stateOffice('Ohio').none);
 assert.ok(stateOffice('Nowhere').error);
 // 跟进邮件里“还能找谁”：相关的州写明部门，不相干的事和没有部门的州只写回来找我们

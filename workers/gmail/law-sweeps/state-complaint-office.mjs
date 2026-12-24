@@ -2,7 +2,7 @@ export default {
   topic: '州级受理业主对协会投诉的部门（监察员、委员会、房地产局等）：能做什么（调解、听证、命令、罚款或只登记转介）、是否须先走协会自己的投诉程序、期限和费用',
   checked: '2026-12-21',
   // 有：条文写明州级部门受理或调查业主对协会的投诉；没有：两路都没查到，可能只有总检察长的一般消费者投诉，信里不写。用到信里前逐条读原文：部门的权力（能否下令、罚款）差别很大。
-  citations: ['§8216', '§8216(a)', '§514B-61', '§514B-65', '§514B-66', '§54.1-2354.4', '§2544', '§27-30-340', '§718.501', '§§13-79-103', '§§32-2199.01', '§§514B-103', '§§514B-61', '§§54.1-2354.3'],
+  citations: ['§8216', '§8216(a)', '§46:8B-14(k)', '§514B-61', '§514B-65', '§514B-66', '§54.1-2354.4', '§2544', '§27-30-340', '§718.501', '§§13-79-103', '§§32-2199.01', '§§514B-103', '§§514B-61', '§§54.1-2354.3'],
   where: {
     'Alabama': { none: true, url: 'https://www.hopb.co/alabama-alabama-homeowners-association-act-chapter-20' },
     'Alaska': { none: true, url: 'https://www.hopb.co/alaska-horizontal-property-regimes-act-title-34-chapter-34-07' },
@@ -36,7 +36,7 @@ export default {
     'Nebraska': { none: true, url: 'https://www.hopb.co/nebraska-condominium-act-chapter-76' },
     'Nevada': { has: 'NRS 116.625, 116.760', url: 'https://nevada.public.law/statutes/nrs_116.625', read: '2026-12-21 读原文：先寄挂号信通知并给改正机会，发现违规一年内向房地产局交宣誓书（116.760）；监察员协助调解仲裁，适当时调查（116.625）。' },
     'New Hampshire': { none: true, url: 'https://www.hopb.co/new-hampshire-condominium-act-title-xxxi-chapter-356b' },
-    'New Jersey': { none: true, url: 'https://www.hopb.co/new-jersey-condominium-act-chapter-46-8b' },
+    'New Jersey': { has: 'N.J.S.A. 46:8B-14(k)', url: 'https://codes.findlaw.com/nj/title-46-property/nj-st-sect-46-8b-14/', read: '2026-12-23 读原文：业主可在协会不遵守争议解决条款时通知社区事务部部长，部长可下令协会提供公平高效的争议解决程序；DCA 协会监管处投诉材料只受理争议解决、公开会议、账目和纪要查阅。' },
     'New Mexico': { none: true, url: 'https://www.hopb.co/new-mexico-building-unit-ownership-act-chapter-47-article-7' },
     'New York': { none: true, url: 'https://www.nysenate.gov/legislation/laws/RPP/339-AA' },
     'North Carolina': { none: true, url: 'https://www.hopb.co/north-carolina-hoa-laws-condominium-act-chapter-47c' },
