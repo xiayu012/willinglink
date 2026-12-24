@@ -148,6 +148,8 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
 export function OwnLetter({ subject, body, blanks = 0, check = [], unchecked = false, watch = "remind", zh = false, onOpen }: { subject: string; body: string; blanks?: number; /** 信里他没跟我们说过的句子：留在信里，请他核对。 */ check?: string[]; /** 这封信的事实没能核对。 */ unchecked?: boolean; watch?: true | "remind"; zh?: boolean; onOpen: () => void }) {
   const [text, setText] = useState(body);
   const [to, setTo] = useState("");
+  // 信里还剩几处方括号，按他改到现在的字数（原来只报代码换掉的几处，信里实际十几处）。
+  const left = Math.max(blanks > 0 ? 1 : 0, (text.match(/\[[^\]\n]*\]/g) ?? []).length);
   return (
     <details className={`${styles.idrDraftWrap} ${styles.letterCard}`} open>
       <summary style={{ minHeight: 48, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 700, fontSize: 16, lineHeight: 1.35 }}>{zh ? "写好了：您的信" : "Ready: your letter"}</summary>
@@ -160,7 +162,7 @@ export function OwnLetter({ subject, body, blanks = 0, check = [], unchecked = f
           <ul style={{ margin: "4px 0 0", paddingLeft: 20 }}>{check.filter((x) => text.includes(x)).map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
       )}
-      {blanks > 0 && <p style={{ margin: "6px 0 0", fontSize: 15 }}>{zh ? `有 ${blanks} 处用 [ ] 留了空，请按实际情况填。` : `We left ${blanks} blank${blanks > 1 ? "s" : ""} in [ ]. Fill in what is true, or delete the line.`}</p>}
+      {left > 0 && <p style={{ margin: "6px 0 0", fontSize: 15 }}>{zh ? `信里还有 ${left} 处 [ ] 要您按实际情况填，用不上的整行删掉。` : `The letter still has ${left} blank${left > 1 ? "s" : ""} in [ ]. Fill in what is true, or delete the line.`}</p>}
       <DraftLinks zh={zh} watch={watch} className={styles.idrOpenMail} to={to} subject={subject} body={text} onOpen={onOpen} />
       <MailOptions selfOnly letter={text} onPick={onOpen} />
     </details>

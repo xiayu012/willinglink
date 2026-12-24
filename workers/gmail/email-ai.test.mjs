@@ -89,3 +89,17 @@ assert.equal((await run(['promo'], '', { text: 'x' })).siteAsked.length, 0);
 // 它觉得不用回就不回；有人危险先写 911
 assert.equal((await run(['in1'], '', { text: 'NOTHING' })).sent.length, 0);
 console.log('email ai tests passed');
+
+// 自写信放进邮件：给董事会的带追踪编号和抄送，给外人的不带。
+const { ownBlock, askTheBrain: ask } = await import('./email-ai.mjs');
+const toBoard = ownBlock({ subject: 'Gate fob', body: 'Dear Board,\nPlease turn it on.', watch: true, check: ['I paid on May 3.'] });
+assert.match(toBoard, /^Before you send it[\s\S]*- I paid on May 3\.\n\n----- Your letter -----\nSubject: Gate fob \[FG-ES-[a-z0-9]{8}\]\nCc: contact@fretgone\.com\n\nDear Board,/);
+assert.equal(ownBlock({ subject: 'Fence', body: 'Dear neighbor,\nHi.', watch: 'remind' }), '----- Your letter -----\nSubject: Fence\n\nDear neighbor,\nHi.');
+// 超时不重发；别的错照旧重试。
+let calls = 0;
+await ask({ text: 'x', background: '', waits: [0, 0, 0], request: async () => { calls++; throw Object.assign(new Error('slow'), { name: 'TimeoutError' }); } });
+assert.equal(calls, 1);
+calls = 0;
+await ask({ text: 'x', background: '', waits: [0, 0, 0], request: async () => { calls++; throw new Error('down'); } });
+assert.equal(calls, 3);
+console.log('ok: email-ai own letter');

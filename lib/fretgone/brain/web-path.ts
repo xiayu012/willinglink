@@ -3,7 +3,8 @@
 import type { BrainState } from "./brain";
 import { gateLetters, letterSentences } from "./letter-gate";
 import { judgeSentences } from "./letter-judge";
-import { personSaid } from "./own-words";
+import { personTurns } from "./own-words";
+import { letterSpan } from "./own-letter";
 import { holdsLetter } from "./selfstep";
 
 type Flags = { test?: unknown; old?: unknown; bare?: unknown; lite?: unknown; form?: unknown; slim?: unknown };
@@ -38,7 +39,36 @@ export function maySelfstep(before: BrainState | undefined, words: string, spent
 export const UNCHECKED = { en: "I could not check the facts in the letter below this time. Please read them over before you send it.", zh: "下面这封信里的事实这次没能核对，寄出前请您自己看一遍。" };
 
 /** 把关时认的证据：他自己打的话和传的文件。代码替他说的那句、系统通知都不算。 */
-export const hisWords = (state: BrainState) => personSaid(state.messages);
+export const hisWords = (state: BrainState) => personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n");
+
+const MARK = "\nWhat they just wrote:\n";
+
+/** 引用的上一封：行首带 ">" 的，和 “On … wrote:” 那一行。 */
+const unquoted = (t: string) => t.split("\n").filter((l) => !/^[ \t]*>|^[ \t]*On .{5,120}wrote:[ \t]*$/.test(l)).join("\n");
+
+/** 邮件那一条“用户消息”前面垫着我们发过的信和我们查到的情况（email-ai.mjs），那些不是他说的：
+ *  只认往来里他写的几封和这次新写的。网页的话没有这个记号，原样。 */
+export function wroteThemselves(content: string): string {
+  const at = content.lastIndexOf(MARK);
+  if (at < 0) return content;
+  const earlier = content.slice(0, at).split("\n---\n").flatMap((part) => {
+    const m = /(?:^|\n)They wrote \([^\n]*\):\n([\s\S]*)$/.exec(part);
+    return m ? [m[1]] : [];
+  });
+  return [...earlier, unquoted(content.slice(at + MARK.length))].join("\n");
+}
+
+/** 来信里这次新写的部分：第一段是标题（email-ai.mjs 拼的），引用的旧信和签名不算。 */
+export const newInMail = (text: string) => unquoted(text.split("\n\n").slice(1).join("\n\n").split(/\n[ \t]*On .{5,120}wrote:|\n-- ?\n|\n[ \t]*-{3,}[ \t]*Original Message/)[0]).replace(/^sent from my .*$/gim, "").trim();
+
+/** 只是道谢、说收到了：不替他追加那一句。 */
+export const onlyThanks = (t: string) => t.length < 200 && !/[?？]/.test(t) && /\b(thanks?|thank you|got it|received|sounds good|will do|perfect|great|ok(ay)?)\b|谢谢|收到|好的/i.test(t) && !/\b(but|still|again|however|need|want|can you|please)\b|但是|还是|帮我/i.test(t);
+
+/** 回话里去掉自写信那一段，剩下说给他的话：邮件里信要单独放在署名后面。 */
+export function withoutLetter(text: string): string {
+  const at = letterSpan(text);
+  return at ? `${text.slice(0, at.start)}${text.slice(at.end)}`.replace(/^[ \t]*(```|>)[ \t]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim() : text;
+}
 
 /** 回话和会话里这一轮的回话一起过信出口把关：下一轮和记录里不带着编出来的事走。from 是这一轮开始前会话里的条数。
  *  “他说过没有”一次问判断模型（letter-judge.ts）；问不成信照出，前面加一句没核对过（unchecked）。

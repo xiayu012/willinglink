@@ -1,6 +1,5 @@
 import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
-import { dropStateAsk, stateKnownFor } from "./state-ask";
 import { stateNamed } from "./states";
 import { directorUnopposed, notForDirector } from "@/lib/fretgone/features/home-kind";
 import { MANIFEST_BY_ID } from "@/lib/fretgone/features/defs";
@@ -89,21 +88,10 @@ assert.equal(needsOtherHome("My upstairs neighbor needs to have their part of th
 assert.equal(needsOtherHome("The HOA needs access to my unit to clean the vents."), false);
 assert.equal(needsOtherHome("Water is leaking from upstairs and the plumber needs access to the unit above. The HOA is silent."), false);
 assert.equal(needsOtherHome("My upstairs neighbor is loud and the HOA does nothing."), false);
-// 写了州就认出来，不再反问（缺口第 3 条）。
+// 写了州就认出来（缺口第 3 条）。
 assert.deepEqual(stateNamed("I'm currently on an NC HOA Condo Board."), ["north carolina"]);
 assert.deepEqual(stateNamed("[MN] [Condo] Need Some Advice"), ["minnesota"]);
 assert.deepEqual(stateNamed("The NE condo building floods."), []);
-assert.equal(stateKnownFor("Our VA townhouse floods."), true);
-assert.equal(stateKnownFor("I own in MD and my partner is in VA.", ["virginia", "maryland"]), false);
-assert.equal(stateKnownFor("We moved here from Florida."), false);
-assert.equal(dropStateAsk("Hold the meeting and report the books. Which state is your HOA in?"), "Hold the meeting and report the books.");
-assert.equal(dropStateAsk("Which state is your HOA in, and is it a condo?"), "Is it a condo?");
-assert.equal(dropStateAsk("Take photos.\n\nWhat state are you in?"), "Take photos.");
-assert.equal(dropStateAsk("Tell me which state you're in and I'll check the law. Send the letter today."), "Send the letter today.");
-assert.equal(dropStateAsk("先拍照。请问房子在哪个州？"), "先拍照。");
-assert.equal(dropStateAsk("Which state is your HOA in?"), "Which state is your HOA in?");
-assert.equal(dropStateAsk("What state is the roof in?"), "What state is the roof in?");
-assert.equal(dropStateAsk("Write to the state office. Which state agency has your records?"), "Write to the state office. Which state agency has your records?");
 
 // 董事不拿对付自己董事会的那几样（缺口第 45 条）。
 const UZ = "I'm currently on an NC HOA Condo Board. New Board President just resigned and was not following our Bylaws and kept major financials expenses hidden from our Board -- he resigned when he was confronted.";
