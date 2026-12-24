@@ -1116,3 +1116,22 @@ console.log("brain ok");
   assert.deepEqual(three!.offers!.map((o) => o.id), ["fine-dispute", "photo-log", "violation-response"]);
   console.log("ok: cart order stable");
 })();
+
+// 2026-12-24 线上二十题的四个毛病。
+(async () => {
+  const quiet = (ids: string[], now: string[] = []) => ({ call: script({ content: "Ok." }), pick: (async () => ({ ok: true, ids, top: "", usd: 0 })) as never, fill: (async () => ({ cards: now.length ? [{}] : null, now, usd: 0, ms: 0 })) as never });
+  const cart = async (said: string, ids: string[], now?: string[]) => (await talk(undefined, said, quiet(ids, now)))!.offers!.map((o) => o.id);
+  // 1. 万能项不顶替具体的信。
+  assert.ok(!(await cart("My Texas HOA will not answer", ["written-answer", "public-records"], ["written-answer"])).includes("written-answer"));
+  // 2. 罢免：联名在最前，接管通知不放。
+  const recall = await cart("We want to remove our entire HOA board. I'm in Florida.", ["ask-owners"], ["receiver-notice", "board-seats"]);
+  assert.equal(recall[0], "petition");
+  assert.ok(!recall.includes("receiver-notice"));
+  // 3. 起草了的一定在车里。
+  const solar = await talk(undefined, "I applied to my Arizona HOA to install solar panels 60 days ago, no answer.", { ...quiet([]), call: script({ tool_calls: [call("draft_letter", { id: "change-request", facts: { state: "Arizona" } })] }, { content: "Ready." }) });
+  assert.equal(solar!.offers![0]?.id, "change-request");
+  // 4. 董事催欠费、多年不开年会。
+  assert.equal((await cart("I'm a director on our HOA board in Colorado. One owner hasn't paid dues in eight months.", ["written-answer"]))[0], "board-dues-notice");
+  assert.equal((await cart("Our HOA in Georgia hasn't held an annual meeting or an election in four years.", ["open-meetings"]))[0], "hold-meeting");
+  console.log("ok: four faults seen live");
+})();
