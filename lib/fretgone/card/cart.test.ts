@@ -41,10 +41,11 @@ console.log("cart ok");
 (async () => {
   let seen: Parameters<NonNullable<NonNullable<Parameters<typeof fillCard>[1]>["call"]>>[0] | undefined;
   const reply = (args: unknown) => async (a: typeof seen) => { seen = a; return { usd: 0.001, message: { role: "assistant" as const, content: null, tool_calls: [{ id: "c", type: "function" as const, function: { name: "record_matter", arguments: JSON.stringify(args) } }] } }; };
-  const some = { ...filled, decides: "unknown", stage: "unknown", has: ["unknown"], also: ["unknown"] };
+  const some = { ...filled, who: "unknown", decides: "unknown", stage: "unknown", has: ["unknown"], also: ["unknown"] };
   const r = await fillCard(["My roof leaks and the board will not answer."], { call: reply({ cards: [some] }) as never });
   assert.ok(r.cards);
   assert.equal(r.cards[0].decides, "other");
+  assert.equal(r.cards[0].who, "owner");
   assert.deepEqual(r.cards[0].has, ["none"]);
   assert.ok(r.now.length >= 1 && r.now.length <= 3);
   assert.equal(seen!.system, "");
