@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { DUE_NOTICE, dueWords, pickState, testLetter } from "./due-step";
+import { promptFor } from "./engine";
 import { askDueStep } from "@/workers/gmail/due-step-call.mjs";
 
 async function main() {
@@ -24,7 +25,13 @@ async function main() {
   const words = await askDueStep({ vid: "vid-12345", id: 7, request: (async (_: string, init: typeof sent) => { sent = init; return new Response('{"t":"text","piece":"a"}\n{"t":"done","text":"Next step."}\n'); }) as typeof fetch });
   assert.equal(words, "Next step.");
   assert.equal(sent?.headers.cookie, "fg_team=1; fg_vid=vid-12345");
-  assert.deepEqual(JSON.parse(sent!.body), { due: 7, test: true, bare: true, selfstep: true });
+  assert.deepEqual(JSON.parse(sent!.body), { due: 7, test: true, bare: true });
+  // 到期通知不挂“他刚写的”标签；平常的话照旧
+  for (const past of ["", "Them: hi"]) {
+    assert.ok(!promptFor("n", past, dueWords("Dear Board"), true).includes("What they just wrote"));
+    assert.ok(promptFor("n", past, dueWords("Dear Board"), true).endsWith(`${DUE_NOTICE}\n\nDear Board`));
+    assert.ok(promptFor("n", past, "hello").endsWith("What they just wrote:\nhello"));
+  }
   console.log("due-step ok");
 }
 main();
