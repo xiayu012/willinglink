@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { ownWords, withSelfLine } from "./own-words";
 import { SELF_LINE } from "./selfstep";
-import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, webBare } from "./web-path";
+import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, newInMail, onlyThanks, webBare, withoutLetter, wroteThemselves } from "./web-path";
 
 // 真用户默认走新路；回退开关和 old 各管各的；邮件短信不动。
 assert.ok(webBare("web", false, {}, undefined));
@@ -15,6 +15,16 @@ assert.ok(!webBare("email", false, {}, undefined) && !webBare("sms", true, { tes
 assert.ok(mailBare("email", false, {}, undefined));
 assert.ok(mailBare("email", false, { old: true }, undefined) && !mailBare("email", true, { old: true }, undefined), "访客带 old 没用");
 assert.ok(!mailBare("email", false, { outsider: true }, undefined) && !mailBare("email", false, {}, "0") && !mailBare("web", false, {}, undefined));
+
+// 邮件：背景里我们发过的信和查到的情况不算他说的；他以前写的和这次新写的才算。
+const mailed = "What we know about them:\nThe board fined unit 9.\n\nOur emails with them, oldest first:\nThey wrote (Gate):\nMy fob stopped on May 3.\n---\nWe sent (Re: Gate):\nYou were sent a violation notice.\n\nWhat they just wrote:\nRe: Gate\n\nStill off today.\n\nOn Tue, Dec 22, FretGone wrote:\n> You paid $500.";
+const mine = wroteThemselves(mailed);
+assert.ok(mine.includes("May 3") && mine.includes("Still off") && !/fined|violation notice|\$500/.test(mine), mine);
+assert.equal(wroteThemselves("Water is leaking."), "Water is leaking.");
+assert.equal(newInMail("Re: your message about the gate fob that stopped working\n\nThanks!\n\n-- \nDana Reyes, 14 Elm Street\nOn Tue, Dec 22, FretGone wrote:\n> Here is your letter."), "Thanks!");
+assert.ok(onlyThanks("Thank you so much, that is very helpful, I will send it tonight!"));
+assert.ok(!onlyThanks("Thanks, but they still have not fixed it.") && !onlyThanks("Thanks. What do I do next?") && !onlyThanks("My gate fob was turned off and nobody answers."));
+assert.equal(withoutLetter("Send this.\n\nSubject: Gate fob\n\nDear Board,\nPlease turn it on.\n\nThank you,\n[Your name]\n\nKeep a copy."), "Send this.\n\nKeep a copy.");
 
 const post = "My HOA turned off my gate fob and nobody answers my emails.";
 assert.ok(maySelfstep(undefined, post, 5_000));

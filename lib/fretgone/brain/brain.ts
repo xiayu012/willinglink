@@ -12,7 +12,6 @@ import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
 import { onlyRead, readGate, redoNote, unread } from "./cited";
 import { misapplied, onlyHis, rightSection } from "./applies";
-import { asksState, dropStateAsk, stateKnownFor } from "./state-ask";
 import { typedOffers } from "./typed-calls";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { endingDecided } from "@/workers/gmail/board-manager.mjs";
@@ -1414,7 +1413,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       state.shown = [sign.id, ...(state.shown ?? []).filter((x) => x !== sign.id)].slice(0, 3);
       steps.push("sign-link");
     }
-    const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")), bare && channel === "web");
+    const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")), bare && (channel === "web" || channel === "email"));
     if (reply !== said && !steps.includes("overclaimed")) steps.push("overclaimed");
     return reply;
   };
@@ -1428,9 +1427,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     steps.push(`redo:${missing.join("+").slice(0, 120)}`);
     return redoNote(missing);
   };
-  const stateKnown = () => stateKnownFor(theirWords(state), state.drafts.map((d) => d.values?.state));
-  /** 这一句发出去会错：说的是别人那部法，或他写了州还问。 */
-  const wrongSentence = (s: string) => misapplied(s, theirWords(state)) || rightSection(s) !== s || (asksState(s) && stateKnown());
+  /** 这一句发出去会错：说的是别人那部法，或章节号张冠李戴。 */
+  const wrongSentence = (s: string) => misapplied(s, theirWords(state)) || rightSection(s) !== s;
   /** 写成了字的工具调用（typed-calls.ts）：字拿掉，按钮照样递上。 */
   const runTyped = async (said: string) => {
     const { text: cut, ids } = typedOffers(said);
@@ -1442,11 +1440,12 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   };
   /** 发出去之前：没读到的条号和期限摘掉。 */
   const checked = (said: string) => {
-    // 先拿掉说的是别人那部法的句子（applies.ts）和多问的州（state-ask.ts），再核条号和期限。
-    const asked = stateKnown() ? dropStateAsk(said) : said;
-    if (asked !== said) steps.push("state-ask");
-    const reply = onlyHis(asked, theirWords(state));
-    if (reply !== asked) steps.push("misapplied");
+    // 先拿掉说的是别人那部法的句子（applies.ts），再核条号和期限。
+    const cut: string[] = [];
+    const reply = onlyHis(said, theirWords(state), cut);
+    if (reply !== said) steps.push("misapplied");
+    // 删掉的原句记下来，查删得对不对用（只进 steps 和服务器日志）。
+    for (const s of cut) { steps.push(`cut:${s.slice(0, 300)}`); console.warn("sentence cut", s.slice(0, 300)); }
     if (!unread(reply, "").length) return countyFooter(reply);
     const read = material();
     const missing = unread(reply, read);
