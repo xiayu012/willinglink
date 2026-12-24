@@ -403,6 +403,7 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(nuisanceAsk("x", { ...o, theirs: "no HOA here, just a neighbor" }), "");
   assert.equal(nuisanceAsk("x", { ...o, tools: ["records"] }), "");
   assert.equal(nuisanceAsk("x", { ...o, tools: ["violation-response", "neighbor-rules"] }), "");
+  assert.equal(nuisanceAsk("x", { ...o, tools: ["neighbor-rules", "rental-request"] }), "");
   assert.match(nuisanceAsk("x", { ...o, theirs: "邻居天天贴条" }), /滋扰/);
 }
 {
