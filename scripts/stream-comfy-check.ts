@@ -304,6 +304,8 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
   assert.ok(l >= 0 && t >= 0 && r <= 1.0001 && b <= 1.0001);
   assert.ok(r - l > 0.239 && b - t > 0.239);
   assert.deepEqual(roomy([0, 0, 1, 1]), [0, 0, 1, 1]);
+  const house = roomy([0.4, 0.7, 0.6, 0.8]);
+  assert.ok(Math.abs(house[3] - 0.8) < 1e-9 && house[1] < 0.57, "只往上长");
   assert.equal(
     strong("cat, sitting, path, leaves"),
     "(cat, sitting:1.3), path, leaves"

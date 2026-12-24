@@ -46,7 +46,10 @@ export type Recipe = {
     /** 那一步时图有多大 */
     size: [width: number, height: number];
     /** 每种改法各用哪一小段工作流 */
-    parts: Record<Exclude<SpotHow, "area">, PartFlow> & { area?: PartFlow };
+    parts: Record<Exclude<SpotHow, "area" | "add">, PartFlow> & {
+      area?: PartFlow;
+      add?: PartFlow;
+    };
   };
 };
 
@@ -108,7 +111,10 @@ export const strong = (draw: string) => {
   return [`(${main.join(", ")}:1.3)`, ...tags.slice(main.length)].join(", ");
 };
 
-/** 整个框重画：给的框总是偏小，火和人放不下。放大这么多倍，每边至少占整张这么多（同一天试的） */
+/**
+ * 整个框重画：给的框总是偏小，火和人放不下。放大这么多倍，每边至少占整张这么多（同一天试的）。
+ * 高度只往上长：火和烟往上走，往下长会把房子画到下面的水里。
+ */
 const AREA_GROW = 1.3;
 const AREA_MIN = 0.24;
 export function roomy([l, t, r, b]: Spot["box"]): Spot["box"] {
@@ -118,7 +124,9 @@ export function roomy([l, t, r, b]: Spot["box"]): Spot["box"] {
     return [start, start + size];
   };
   const [left, right] = side(l, r);
-  const [top, bottom] = side(t, b);
+  const tall = Math.min(1, Math.max(AREA_MIN, (b - t) * AREA_GROW));
+  const top = Math.max(0, b - tall);
+  const bottom = top + tall;
   return [left, top, right, bottom];
 }
 
@@ -147,7 +155,7 @@ function redraw(
     const y = at(spot.box[1] - SPOT_MARGIN, height);
     const id = (what: string) => `spot${i}-${what}`;
     // 整个框重画：交整张图，画的时候看得见四周，光线和大小才接得上。别的改法只交裁下来的那块。
-    const whole = spot.how === "area";
+    const whole = spot.how === "area" || spot.how === "add";
     const area = roomy(spot.box);
     const left = at(area[0], width);
     const top = at(area[1], height);
