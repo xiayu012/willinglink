@@ -1,6 +1,6 @@
 import { humanDates } from "@/workers/gmail/dates.mjs";
 import { withWashingtonScope } from "@/workers/gmail/washington-scope.mjs";
-import { ASK_OWNER, askOwnerLetter, PAID_LINE, RENTER_LINE, renterMayAskItself, withPaidLine, withRenterLine } from "@/workers/gmail/situations.mjs";
+import { ASK_OWNER, askOwnerLetter, PAID_LINE, CLOSING_LINE, withPara, RENTER_LINE, renterMayAskItself, withPaidLine, withRenterLine } from "@/workers/gmail/situations.mjs";
 
 // 一个功能一份“说明书”（2026-12-18 jimmy：以后功能越来越多，不能到处写死；加功能要能自动带上）。
 // 说明书是功能的唯一出处：功能清单、给 AI 看的目录、导购问什么、聊天助手怎么填、首页卡片、功能页上的填写表单和信，全部从它生成。
@@ -175,6 +175,7 @@ const renterSigns = (id: string, a: Answers) => a.renter === true && (RENTER_LIN
 function withSaid(id: string, a: Answers, body: string) {
   if (renterSigns(id, a)) body = withRenterLine(body);
   if (typeof a.paidSaid === "string" && a.paidSaid && PAID_LINE.has(id)) body = withPaidLine(body, a.paidSaid);
+  if (typeof a.closingSaid === "string" && a.closingSaid && CLOSING_LINE.ids.has(id)) body = withPara(body, CLOSING_LINE.text(a.closingSaid), CLOSING_LINE.dup);
   return body;
 }
 

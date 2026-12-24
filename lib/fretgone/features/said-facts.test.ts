@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { paidSaid } from "./said-facts";
+import { closingSaid, paidSaid } from "./said-facts";
 import { MANIFESTS } from "./defs";
 
 assert.equal(paidSaid("I paid $300 on May 2, but they still show it."), "$300 on May 2");
@@ -15,4 +15,18 @@ for (const id of ["account-dispute", "fine-dispute", "violation-response", "asse
   assert.ok(paid.includes("I paid $300 on May 2. Please confirm"), id);
   assert.equal(paid.replace(/I paid \$300 on May 2\.[^\n]*\n\n/, ""), plain, `${id}: only that sentence is added`);
 }
+// 过户日
+assert.equal(closingSaid("I am selling my home and closing is on May 2."), "May 2");
+assert.equal(closingSaid("We're selling; we close on 6/30/2026"), "6/30/2026");
+for (const no of ["I am buying and closing is on May 2", "I am selling my home", "My neighbor is selling, closing on May 2"]) assert.equal(closingSaid(no), "", no);
+const extra = (ids: string[], a: Record<string, string>, mark: string) => {
+  for (const id of ids) {
+    const m = MANIFESTS.find((x) => x.id === id)!;
+    const base = { ...m.defaults, state: "Florida", name: "Sam Lee", home: "12 Elm St" };
+    const got = m.letter({ ...base, ...a });
+    assert.ok(got.includes(mark), id);
+    assert.equal(got.replace(new RegExp(`${mark}[^\\n]*\\n\\n`), ""), m.letter(base), `${id}: only that sentence is added`);
+  }
+};
+extra(["fine-dispute", "records", "assessment-increase", "repair"], { closingSaid: "May 2" }, "I am selling this home");
 console.log("said-facts ok");

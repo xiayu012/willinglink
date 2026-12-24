@@ -79,3 +79,16 @@ export function withPaidLine(/** @type {string} */ body, /** @type {string} */ p
   parts.splice(at, 0, PAID.posted(paid));
   return parts.join('\n\n');
 }
+
+/** 正在卖房、知道过户日：只说事实和请求，不写法律期限。 */
+export const CLOSING_LINE = { ids: new Set(['fine-dispute', 'records', 'assessment-increase', 'repair']), text: (/** @type {string} */ date) => `I am selling this home and closing is set for ${date}. Please answer in writing before then.`, dup: (/** @type {string} */ p) => /\bclosing\b/i.test(p) };
+
+/** 放在最后那段“请回复”之前；没有那一段就放在署名前。信里已经写过这件事就不重复。 */
+export function withPara(/** @type {string} */ body, /** @type {string} */ text, /** @type {(p: string) => boolean} */ said) {
+  const parts = body.split('\n\n');
+  if (parts.some(said)) return body;
+  let at = parts.findLastIndex((p) => /^(?:Please reply|Thank you)/.test(p));
+  if (at < 0) at = parts.length - 1;
+  parts.splice(at, 0, text);
+  return parts.join('\n\n');
+}
