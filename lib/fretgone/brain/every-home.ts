@@ -16,6 +16,9 @@ const VOTE_TOPIC = /\b(elect\w*|recall\w*|votes?|voting|ballots?|prox(y|ies)|quo
 /** 票凑不够、要一户一户去收。 */
 const CHASING = /\b(collect\w*|gather\w*|round\w* up|chas\w+|need\w*|get(ting)?) (\w+ ){0,3}(prox(y|ies)|ballots|signed votes|more votes|enough (votes|owners|homes|people))\b|\bnot (get(ting)? )?enough (votes|owners|people|prox(y|ies)|ballots)\b|\b(miss(ed|ing)?|no|short of|never (make|made|reach\w*)|(couldn'?t|can'?t|didn'?t|don'?t|failed to) (make|meet|get|reach\w*)) (a |the )?quorum\b|凑.{0,6}(票|人数)|票(数)?不够|人数不够|没到法定人数|收委托票/i;
 
+/** 担心点票做手脚：放各方认领那张单子，上面有现成的监票清单。 */
+const WATCHING = /\b(seal\w*|tamper\w*|observ\w*|watch\w*) (\w+ ){0,3}(ballots?|prox(y|ies)|votes?|count\w*)\b|\b(ballots?|prox(y|ies)|votes?) (\w+ ){0,3}(sealed|tampered|opened early|counted (in secret|privately)|went missing|disappear\w*)\b|监票|封存(选)?票|选票.{0,8}(被拆|不见|做手脚)/i;
+
 const BIG_CHANGE = /\b(special assessments?|assessment increase|(rais\w+|increas\w+) (the |our )?(monthly )?(dues|assessments)|dues increase|amend\w*|governing documents|ratif\w+|declaration|cc&rs?|bylaws|(take|took|taking) (out )?a loan|association loan)\b|摊派|加收|涨会费|改章程|修改章程|章程修正|贷款/i;
 /** 全体的份被跳过了，或正要全体表态。 */
 const EVERY_OWNER = /\b(without (a |an |any )?(owners?['’]? |homeowners?['’]? |member(ship)?s?['’]? )?(vote|approval|consent)|without (asking|consulting|telling|notifying) (the |any |all )?(owners|homeowners|residents|members|us|anyone)|(owners|homeowners|members|residents|we) (never|did not|didn'?t) (get to )?vot\w+|no (owner|homeowner|member(ship)?)s? vote|(need|needs|needed) (the )?(owners|homeowners|members)['’]? ?(to )?(vote|approv\w+)|(all|every) (\d+\+? )?(owners?|homeowners?|homes?|units?|of us)\b[^.!?\n]{0,40}\bvot\w+|we need to vote|vote ['"“”‘’]?(yes|no)\b|if we all vote)|没(有)?(经|问)(过)?业主|业主(都)?没(有)?(投票|表决|同意)|没(有)?(让|经过)(业主|大家)(投票|表决)|(全体|所有)业主.{0,8}(投票|表决|同意)/i;
@@ -27,6 +30,7 @@ const ONLY_ME = /\b(wasn'?t|weren'?t|not|never|nobody|no one( else)?)\b[^.!?\n]{
 export function needsEveryHome(said: string): EveryHome | null {
   if (!ASSOCIATION.test(said) || isRenter(said)) return null;
   if (VOTE_TOPIC.test(said) && CHASING.test(said)) return { fork: "run-the-vote", add: "petition", has: ["petition"] };
+  if (VOTE_TOPIC.test(said) && WATCHING.test(said)) return { fork: "run-the-vote", add: "who-handles", has: ["who-handles", "hold-election"] };
   if (BIG_CHANGE.test(said) && EVERY_OWNER.test(said)) return { fork: "put-it-to-every-home", add: "ask-owners", has: ["ask-owners", "amendment-vote", "special-assessment-vote"] };
   if (said.split(/(?<=[.!?。！？])\s*|\n+/).some((s) => OTHERS.test(s) && !ONLY_ME.test(s))) return { fork: "others-have-it-too", add: "ask-owners", has: ["ask-owners", "group-action", "petition", "who-handles"] };
   return null;

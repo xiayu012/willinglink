@@ -73,7 +73,8 @@ export const PATHS: readonly Path[] = [
     start: () => "get-the-rules",
     steps: [
       { id: "get-the-rules", does: "书面要选举规则、业主名单、提名期限和点票安排", wheels: ["board-election"], features: ["board-election"], done: "collect-homes", ignored: "collect-homes" },
-      { id: "collect-homes", does: "按户记谁亲自来、谁签委托票、谁寄选票，追没投的；人数不够改期接着数", wheels: ["election-votes", "special-meeting"], features: ["petition"], done: null, ignored: "challenge", gap: "封存选票、监票没有轮子" },
+      { id: "collect-homes", does: "按户记谁亲自来、谁签委托票、谁寄选票，追没投的；人数不够改期接着数", wheels: ["election-votes", "special-meeting"], features: ["petition"], done: "watch-count", ignored: "challenge", gap: "监票只有一张各方认领的清单，没有现场封存的办法" },
+      { id: "watch-count", does: "点票前：谁保管封好的票、谁点、谁能看，逐项让董事会、物业、监票人认下", wheels: ["who-handles"], features: ["who-handles"], done: null, ignored: "challenge" },
       { id: "challenge", does: "结果或程序有问题：要求保存并查看选票，指出违反的规则", wheels: ["board-election"], features: ["board-election", "hold-election"], done: null, ignored: null },
     ],
   },
