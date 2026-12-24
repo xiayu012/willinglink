@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import { talk } from "./brain";
+
+// “减到底”测试模式：只拿掉东西。引擎换成记录用的空壳。
+(async () => {
+  const seen: { system: string; note: string; tools: string[]; bare?: boolean }[] = [];
+  const engine = (async (a: { system: string; note: string; tools: { function: { name: string } }[]; bare?: boolean; use: (n: string, x: object) => Promise<unknown> }) => {
+    seen.push({ system: a.system, note: a.note, tools: a.tools.map((t) => t.function.name), bare: a.bare });
+    await a.use("offer_feature", { id: "records" });
+    return { text: "Ask for the records. Is the street public or private? I wrote you a letter.", usd: 0, timing: { tools: [] } };
+  }) as never;
+  const never = (async () => { throw new Error("must not run"); }) as never;
+  const post = "My HOA in Florida towed my car from the street and fined me. I think it is a public road.";
+  const got = await talk(undefined, post, { channel: "web", bare: true, engine, pick: never, fill: never });
+  assert.ok(got);
+  assert.deepEqual(seen[0].tools.sort(), ["draft_letter", "offer_feature", "read_feature", "read_law", "search_project", "state_office"]);
+  assert.ok(!seen[0].system.includes("<features>") && seen[0].system.includes("<priorities>") && seen[0].system.includes("<reply>"));
+  assert.equal(seen[0].bare, true);
+  assert.match(seen[0].note, /^Channel: [^.]*[\s\S]*Today: \d{4}-\d\d-\d\d\.$/);
+  // 车里只有它自己放的；代码不追加查路那一句；没起草的信不许说写了。
+  assert.deepEqual(got.offers.map((o) => o.id), ["records"]);
+  assert.ok(!got.text.includes("parcel map") && !/I wrote you a letter/.test(got.text));
+  // 不带开关的照旧：目录在。
+  await talk(undefined, post, { channel: "web", engine, pick: async () => ({ ok: true, ids: [], top: "", usd: 0 }), fill: async () => ({ cards: null, now: [], usd: 0, ms: 0 }) });
+  assert.ok(seen[1].system.includes("<features>"));
+  const size = (x: (typeof seen)[number]) => x.system.length + x.note.length;
+  console.log("ok: bare", size(seen[0]), size(seen[1]));
+  process.exit(0);
+})();

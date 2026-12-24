@@ -126,6 +126,8 @@ const DIRECTORY = listed.map(directoryLine).join("\n");
 // 目录只留这一轮挑出的前 5 样加卡认出的、车里摆着的（路点名的在里面）、写过的那几样（其余仍可用 read_feature 读）；工具只留办这一轮用得上的。
 // 查自己代码、上网搜、记招、交开发、收反馈这些在回一个普通来问时用不上。章程样本只在眼前确有贴近的段落时给。
 const SLIM_TOOLS = new Set(["read_feature", "read_law", "state_office", "offer_feature", "draft_letter", "pass_on"]);
+/** “减到底”（只给团队测试，2026-12-24 jimmy 点赞批的）：只拿掉东西。目录整段不放，工具只留要用时去拿的这几样（search_project 按词找功能）。 */
+const BARE_TOOLS = new Set(["read_feature", "read_law", "state_office", "offer_feature", "draft_letter", "search_project"]);
 
 // 2026-12-21 jimmy 看过 8 题实答后定：用户是“一进一出”，回话只给结果和下一步，查到什么、怎么想的不说出来。
 // 原来的提示词在教它分析和讲解，所以它把过程全摆出来。改这里先拿同样的问题看实答，别靠读提示词判断。
@@ -975,7 +977,7 @@ function readLetter(state: BrainState, id: string) {
 // 仓库和构建日志是公开的：交过去的是一段去掉个人信息的需求，不是原话。
 const BUILD_TOOL = { type: "function" as const, function: { name: "hand_to_dev", description: "Hand a new feature to the people who build FretGone. Use it in two cases: this person really wants us to do something we do not do (a passing question, a stock phrase or a test line is not a request); or, while helping them, you found a law or a move that clearly helps cases like theirs and none of our features carries it (put the law and its source link in the request, and go on helping them now). First check the features, and the project if unsure, that we do not already do it. Write the request in English as the builder's whole brief: what should happen, for whom, when, and the situation behind it. It goes into a public code repository, so no names, addresses, emails, phone numbers, community names or amounts that point to a person.", parameters: { type: "object", properties: { request: { type: "string" }, slug: { type: "string", description: "two to four lowercase words naming the feature" } }, required: ["request", "slug"] } } };
 
-export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, testModel, lite = false, shelf, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, pick = pickFeatures, fill = fillCard, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "", form = false, slim = false, lawModel }: { /** 只给测试：瘦环境（见 SLIM_TOOLS）。 */ slim?: boolean; /** 只给测试：瘦环境里读法条那一步换谁读。 */ lawModel?: string; /** 只给测试：先让模型填表（form.ts），车和回话由代码照表出。 */ form?: boolean; /** 只给带 team 标记的测试请求用：换引擎模型。 */ testModel?: string; /** 只给测试：用精简版说明。 */ lite?: boolean; /** 这一轮刚放上架子的文件之后的新凭条。 */ shelf?: ShelfRef; /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 挑功能进购物车的那一个。 */ pick?: typeof pickFeatures; /** 填卡查路的那一个（card/fill.ts）。 */ fill?: typeof fillCard; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
+export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, testModel, lite = false, shelf, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, pick = pickFeatures, fill = fillCard, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "", form = false, slim = false, bare = false, lawModel }: { /** 只给测试：减到底（见 BARE_TOOLS），代码不挑功能、不放车、不在回话后追加话。 */ bare?: boolean; /** 只给测试：瘦环境（见 SLIM_TOOLS）。 */ slim?: boolean; /** 只给测试：瘦环境里读法条那一步换谁读。 */ lawModel?: string; /** 只给测试：先让模型填表（form.ts），车和回话由代码照表出。 */ form?: boolean; /** 只给带 team 标记的测试请求用：换引擎模型。 */ testModel?: string; /** 只给测试：用精简版说明。 */ lite?: boolean; /** 这一轮刚放上架子的文件之后的新凭条。 */ shelf?: ShelfRef; /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 挑功能进购物车的那一个。 */ pick?: typeof pickFeatures; /** 填卡查路的那一个（card/fill.ts）。 */ fill?: typeof fillCard; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
   const wrote = [text.slice(0, 6000), attached.slice(0, 16_000)].filter(Boolean).join("\n\n");
   const state: BrainState = { ...before, messages: [...(before?.messages ?? []), { role: "user", content: background ? `${background.slice(0, 9000)}\n\nWhat they just wrote:\n${wrote}` : wrote }], drafts: [...(before?.drafts ?? [])], ...(shelf ? { shelf } : {}) };
   const steps: string[] = [];
@@ -1003,7 +1005,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     steps.push(filled.length ? `form:${filled.length}` : "form:failed");
   }
   // 和挑功能同时跑，不多等。
-  const close = engine && !outsider && channel !== "sms" ? sampled({ state: stateNamed(theirWords(state))[0] ?? "", question: text }) : Promise.resolve([]);
+  const stripped = bare && channel === "web" && !outsider && !lite && !form;
+  const close = engine && !outsider && !stripped && channel !== "sms" ? sampled({ state: stateNamed(theirWords(state))[0] ?? "", question: text }) : Promise.resolve([]);
   // 已写的信带着法条就用那封的；第一次提问还没有信，按他说的州去翻我们读过的。
   const ownLaw = (query: string) => {
     if (soFar.includes("§")) return soFar;
@@ -1214,7 +1217,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         : ` They pressed Start on "${f.title}" and the letter is already on their screen. Say only that it is ready and anything that changes what they do.`;
     }
   }
-  if (channel === "web" && !outsider && !filled.length) {
+  if (channel === "web" && !outsider && !filled.length && !stripped) {
     const done = new Set(state.drafts.map((d) => d.id));
     // 只看最近几句他说的话，后说的算数。
     const askPick = () => pick(state.messages.filter((m) => m.role === "user").slice(-4).map((m) => String(m.content ?? "")).join("\n\nThen they said:\n"), listed.filter((f) => f.id !== "letters"));
@@ -1463,6 +1466,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     }
     steps.push(`slim:${few.length || "full"}|${tools.length}`);
   }
+  if (stripped) {
+    system = SYSTEM.replace(`<features>\n${DIRECTORY}\n</features>\n\n`, "");
+    for (let i = tools.length - 1; i >= 0; i--) if (!BARE_TOOLS.has(tools[i].function.name)) tools.splice(i, 1);
+    steps.push(`bare:${tools.length}`);
+  }
   // 每次工具调回来多少字记进步骤（只有瘦环境的测试请求看得到），看涨在哪一样。
   const measured = async (name: string, args: Record<string, unknown>) => {
     const out = await useTool(name, args);
@@ -1475,8 +1483,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const nearNote = near.length ? ` Passages close to what they wrote, from our library. ${SAMPLES_HOW}\n${near.map((x) => `[${x.name}, ${x.state}] ${x.text.slice(0, 900)}`).join("\n---\n")}\n` : "";
     shown = `${nearNote}\n${cartNote}`;
     const gate = onText && channel === "web" && !lite ? readGate(onText, material, wrongSentence) : undefined;
-    const got = await engine({ model: testModel, bare: thin, system: lite && !outsider ? SYSTEM_LITE : system, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: thin ? measured : useTool, onText: gate?.push,
-      unfinished: async (t, again) => (again || outsider || channel === "sms" ? undefined : await (async (t) => { const base = (askedForYes(t) || unbacked(t, offers, state.drafts).some((x) => x.claim === "written") || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: letterDone(steps, state.drafts), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } })(t)) ?? redoFor(t) }).catch((e) => {
+    const got = await engine({ model: testModel, bare: thin || stripped, system: lite && !outsider ? SYSTEM_LITE : system, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${stripped ? "" : `${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: thin || stripped ? measured : useTool, onText: gate?.push,
+      unfinished: async (t, again) => (stripped ? (again ? undefined : redoFor(t)) : again || outsider || channel === "sms" ? undefined : await (async (t) => { const base = (askedForYes(t) || unbacked(t, offers, state.drafts).some((x) => x.claim === "written") || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: letterDone(steps, state.drafts), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } })(t)) ?? redoFor(t) }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
     });
@@ -1484,7 +1492,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       gate?.flush();
       got.text = checked(got.text);
       // “全部帮我办”，排在最前的却是联名、罢免、开会那一页，而它没动：代码备好并点名，不留在购物车里等他发现。
-      const mode = channel === "web" && !outsider && offers[0]?.id === "petition" && asksForAll(text) ? petitionMode(theirWords(state)) : null;
+      const mode = !stripped && channel === "web" && !outsider && offers[0]?.id === "petition" && asksForAll(text) ? petitionMode(theirWords(state)) : null;
       const home = MEETING_STATES.find((x) => x === knownFacts(state.drafts).state || stateNamed(theirWords(state)).includes(x.toLowerCase()));
       if (mode && home && !state.drafts.some((d) => d.id === "petition") && !(draftLetter(state, "petition", { mode, state: home, ...(mode === "election" ? electionFacts(theirWords(state)) : {}) }, channel) as { error?: string }).error) {
         const main = offers.shift();
@@ -1496,14 +1504,16 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         if (!lite) onText?.(`\n\n${line}`);
       }
       const wroteNow = new Set(steps.filter((x) => x.startsWith("draft_letter:")).map((x) => x.slice(13)));
-      const rest = outsider || channel !== "web" ? "" : alsoReady(got.text, state.drafts.filter((d) => wroteNow.has(d.id)));
+      const rest = outsider || stripped || channel !== "web" ? "" : alsoReady(got.text, state.drafts.filter((d) => wroteNow.has(d.id)));
       if (rest) { got.text += `\n\n${rest}`; if (!lite) onText?.(`\n\n${rest}`); }
-      const more = outsider ? "" : nuisanceAsk(got.text, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
+      const more = outsider || stripped ? "" : nuisanceAsk(got.text, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
       if (more) { got.text += `\n\n${more}`; if (channel === "web" && !lite) onText?.(`\n\n${more}`); }
-      const hand = more ? "" : handOver(got.text, fitCart);
+      const hand = more || stripped ? "" : handOver(got.text, fitCart);
       if (hand) { got.text += `\n\n${hand}`; if (channel === "web" && !lite) onText?.(`\n\n${hand}`); }
-      fitCart();
-      keepDrafted();
+      if (!stripped) {
+        fitCart();
+        keepDrafted();
+      }
       got.text = trueToDrafts(got.text);
       state.messages.push({ role: "assistant", content: got.text });
       return { text: got.text, offer, offers, whole, drafts: state.drafts, state, steps, usd: usd + got.usd, timing: got.timing, ...(build ? { build } : {}) };
@@ -1517,7 +1527,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   for (let i = 0; i < MAX_STEPS; i++) {
     const enough = i === MAX_STEPS - 1 || Date.now() - began > ANSWER_BY_MS;
     let begun = false;
-    const got = await call({ system, urgent, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${filled.length ? cartNote : ""}`, messages: state.messages, tools: enough ? [] : tools, model: model ?? (filled.length ? testModel ?? ENGINE_MODEL : outsider ? undefined : channel === "sms" ? SMS_MODEL : CHAT_MODEL), timeout: Math.max(60_000, 280_000 - (Date.now() - began)), maxTokens: 16_000, effort: outsider || channel === "sms" || filled.length ? undefined : "high", onText: gate && ((piece) => {
+    const got = await call({ system, urgent, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar && !stripped ? ` ${soFar}` : ""}${stripped ? "" : alreadyTold}${filled.length ? cartNote : ""}`, messages: state.messages, tools: enough ? [] : tools, model: model ?? (filled.length ? testModel ?? ENGINE_MODEL : outsider ? undefined : channel === "sms" ? SMS_MODEL : CHAT_MODEL), timeout: Math.max(60_000, 280_000 - (Date.now() - began)), maxTokens: 16_000, effort: outsider || channel === "sms" || filled.length ? undefined : "high", onText: gate && ((piece) => {
       // 一轮里分几次说的话，中间空一行。
       if (!begun && spoken) gate.push("\n\n");
       begun = true;
@@ -1576,21 +1586,21 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   // 记进会话的也是查过的那版，下一轮不带着没读到的条号走。
   state.messages = state.messages.map((m, i) => (i >= first && m.role === "assistant" && m.content ? { ...m, content: ((mine) => (unread(mine, "").length ? onlyRead(mine, material()) : mine))(onlyHis(m.content, theirWords(state))) } : m));
   spoken = checked(spoken);
-  const more = outsider || !spoken ? "" : nuisanceAsk(spoken, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
+  const more = outsider || stripped || !spoken ? "" : nuisanceAsk(spoken, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
   if (more) {
     spoken += `\n\n${more}`;
     state.messages.push({ role: "assistant", content: more });
     if (channel === "web") onText?.(`\n\n${more}`);
   }
   // 开表时车就是表定的那几样，不再按直接程度重排。
-  const hand = more ? "" : handOver(spoken, filled.length ? () => { if (offers.length > 3) offers.splice(2, offers.length - 3); } : fitCart);
+  const hand = more || stripped ? "" : handOver(spoken, filled.length ? () => { if (offers.length > 3) offers.splice(2, offers.length - 3); } : fitCart);
   if (hand) {
     spoken += `\n\n${hand}`;
     state.messages.push({ role: "assistant", content: hand });
     if (channel === "web") onText?.(`\n\n${hand}`);
   }
-  if (!filled.length) fitCart();
-  keepDrafted();
+  if (!filled.length && !stripped) fitCart();
+  if (!stripped) keepDrafted();
   spoken = trueToDrafts(spoken);
   state.messages = state.messages.map((m, i) => (i >= first && m.role === "assistant" && m.content ? { ...m, content: trueToDrafts(m.content) } : m));
   return { text: spoken, offer, offers, whole, drafts: state.drafts, state, steps, usd, ...(build ? { build } : {}), ...(filled.length ? { form: filled } : {}) };
