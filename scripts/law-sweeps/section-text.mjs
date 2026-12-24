@@ -41,6 +41,8 @@ function sectionIn(raw, number, about, deep) {
   return best && best.body.replace(/&#x?[0-9a-f]+;/gi, ' ').replace(/\s+/g, ' ').replace(/Effective: .{0,200}?Authenticated PDF\s*/, '').trim().slice(0, 1400);
 }
 
+// 只管一部分房子的法：它自己的适用条款原句放在最前面，免得被当成全州通用（2026-12-24 线上把只管 1994 年前公寓的 §81.204 当成德州公寓法讲）。
+const SCOPE = { maintenance: { Texas: 'Sec. 81.0011. APPLICABILITY. (a) This chapter applies only to a condominium regime created before January 1, 1994. A condominium regime created on or after January 1, 1994, is governed by Chapter 82 . ' } };
 const out = {};
 for (const t of TOPICS) {
   const sweep = SWEEPS.find((s) => t.topic.test(s.topic));
@@ -58,7 +60,7 @@ if (!w.has || !/\d/.test(w.has)) continue;
     for (const f of textsFor(state, w.url)) if ((text = sectionIn(fs.readFileSync(f, 'utf8'), w.section || w.has, t.about, t.deep) || '')) break;
     // 标题不是讲这件事的（如共有部分重新分配），宁可不带
     if (t.head && !t.head.test(text.slice(0, 160))) text = '';
-    if (text) out[t.key][state] = { section: w.section || w.has, url: w.url, text };
+    if (text) out[t.key][state] = { section: w.section || w.has, url: w.url, text: `${SCOPE[t.key]?.[state] ?? ''}${text}` };
     else missed.push(`${state} ${w.has}`);
   }
   console.log(`${t.key}: ${Object.keys(out[t.key]).length} with text; not found: ${missed.join(', ') || 'none'}`);
