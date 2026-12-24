@@ -37,7 +37,7 @@ function fakeDb() {
   const db = async (strings, ...values) => {
     const q = strings.join('?').replace(/\s+/g, ' ');
     if (/^select 1 as seen/.test(q)) return replies.some((r) => r.ref === values[0] && r.detail === values[1]) ? [{ seen: 1 }] : [];
-    if (/^select reference, owner_email, stage/.test(q)) return cases.filter((c) => c.reference === values[0]).map((c) => ({ reference: c.reference, owner_email: c.owner_email, stage: c.stage }));
+    if (/^select reference, owner_email, stage/.test(q)) return cases.filter((c) => c.reference === values[0]).map((c) => ({ reference: c.reference, owner_email: c.owner_email, stage: c.stage, recipients: c.recipients, subject: c.subject }));
     if (/^insert into fretgone.escalation_case/.test(q)) {
       const [reference, owner_email, recipients, subject, letter, sent_on, follow_due] = values;
       if (cases.some((c) => c.reference === reference)) return [];
@@ -52,6 +52,7 @@ function fakeDb() {
       due.forEach((c) => { c.stage = 'reminded'; });
       return due.map((c) => ({ ...c }));
     }
+    if (/^select detail from fretgone.funnel_event/.test(q)) return events.filter((e) => e[0] === values[0] && e.length === 2).slice(-1).map((e) => ({ detail: e[1] }));
     if (/^insert into fretgone.funnel_event/.test(q)) { if (/'reply'/.test(q)) replies.push({ ref: values[0], detail: values[1] }); else events.push(values); return []; }
     throw new Error('unexpected query: ' + q);
   };
@@ -174,6 +175,44 @@ async function main() {
   for (const subject of ['HOA Records Request', 'HOA Financial Records Request', 'Request: the reserve study, funding plan and budget', 'Request: the management agreement and fees']) {
     assert.match(nextSteps(subject, 'December 1, 2026', 'abcd1234').join('\n'), /\$500[\s\S]*\$50 a day[\s\S]*FG-GA-abcd1234/, subject);
   }
+}
+// 对方回了、事没办成：按回法给下一步；到期那封不能再说“没收到回复”
+{
+  const run = async (reply, from = 'board@oak.org') => {
+    const x = fakeDb();
+    const out = [];
+    const send = async (to, m) => { out.push({ to, ...m }); };
+    const first = { db: x.db, send, subject: 'Fence request [FG-ES-abc12345]', body: 'Dear Board,\n\nPlease give me the reason in writing for the denial of my fence request.\n\nAna', sender: 'ana@example.com', recipients: ['board@oak.org'], today: '2026-12-01' };
+    await handleEscalationMail(first);
+    await handleEscalationMail({ ...first, subject: 'Re: Fence request [FG-ES-abc12345]', body: reply, sender: from, recipients: from === 'ana@example.com' ? ['contact@fretgone.com'] : ['ana@example.com', 'contact@fretgone.com'] });
+    const onReply = out.length > 1 ? out.at(-1).body : '';
+    await escalationClock({ db: x.db, send, today: '2026-12-15' });
+    return { onReply, due: out.at(-1) };
+  };
+  const no = await run('Your request is denied.\n\nOn Dec 1, 2026 Ana wrote:\n> Please reply');
+  assert.match(no.onReply, /It reads like a no[\s\S]*Ask what the no rests on[\s\S]*mailto:board@oak\.org/);
+  assert.match(no.due.subject, /They replied/);
+  assert.doesNotMatch(no.due.body, /have not received a written reply|not%20received/);
+  assert.match(no.due.body, /I have your reply, and the matter is still open/);
+  assert.match((await run('We have not voted on this yet.')).due.body, /nothing has been decided yet/);
+  assert.match((await run('There is no money in the budget for that.')).onReply, /Ask what can be done now/);
+  assert.match((await run('This is a civil matter between neighbors.')).onReply, /Ask where that comes from/);
+  // 邻居回信不按董事会的话处理；自动回复不算回话
+  assert.match((await run('I agree, they denied mine too.', 'ben@example.com')).due.subject, /Here is your second letter/);
+  assert.match((await run('Automatic reply: I am out of the office.')).due.subject, /Here is your second letter/);
+  // 业主自己告诉我们对方怎么回的
+  assert.match((await run('They said no.\n\nOn Dec 1 we wrote:\n> the board has not voted', 'ana@example.com')).onReply, /It reads like a no/);
+  // 他自己接着写给董事会的话不当成“对方怎么回的”
+  const x = fakeDb(); const out = [];
+  const first = { db: x.db, send: async (to, m) => out.push({ to, ...m }), subject: 'Fence request [FG-ES-abc12345]', body: 'Dear Board,\n\nPlease give me the reason in writing for my fence request.\n\nAna', sender: 'ana@example.com', recipients: ['board@oak.org'], today: '2026-12-01' };
+  await handleEscalationMail(first);
+  await handleEscalationMail({ ...first, subject: 'Re: Fence request [FG-ES-abc12345]', body: 'My request was denied without a reason.' });
+  assert.equal(out.length, 1);
+  // 认不出的回法：不给步子，但到期仍不说“没收到回复”
+  const vague = await run('Thanks for your note.');
+  assert.doesNotMatch(vague.onReply, /It reads like/);
+  assert.match(vague.due.subject, /They replied/);
+  console.log('ok: next step after a reply');
 }
 console.log('escalation tests passed');
 }
