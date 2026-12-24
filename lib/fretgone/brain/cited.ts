@@ -1,3 +1,4 @@
+import { unTyped } from "./typed-calls";
 // 发出去之前的死代码闸（2026-12-23 线上实测：佛州租客问理算员带锁匠进门，回话说 Fla. Stat. 83.53 要求至少 12 小时通知，
 // 条号和期限都不在这一轮读到的任何材料里，是凭记忆说的）。回话里的法条号和法定期限，要在这一轮读到的材料里找得到；
 // 找不到的先打回重答一次（见下面 redoNote），重答后还有就只摘掉号和天数，末尾说一次没读到。
@@ -146,7 +147,7 @@ export function readGate(emit: (piece: string) => void, read: () => string, wron
     if (sentences(ready).some(wrong)) { stopped = true; return; }
     // 没有条号和期限的话不用去备材料。
     if (unread(ready, "").length && unread(ready, read()).length) { stopped = true; return; }
-    emit(ready);
+    emit(unTyped(ready));
     held = held.slice(ready.length);
   };
   return {
