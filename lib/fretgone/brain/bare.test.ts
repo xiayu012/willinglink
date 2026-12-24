@@ -13,7 +13,7 @@ import { talk } from "./brain";
   const post = "My HOA in Florida towed my car from the street and fined me. I think it is a public road.";
   const got = await talk(undefined, post, { channel: "web", bare: true, engine, pick: never, fill: never });
   assert.ok(got);
-  assert.deepEqual(seen[0].tools.sort(), ["draft_letter", "offer_feature", "open_page", "read_feature", "read_law", "read_letter", "read_sample_documents", "recall_moves", "search_project", "search_web", "state_office"]);
+  assert.deepEqual(seen[0].tools.sort(), ["offer_feature", "open_page", "read_feature", "read_law", "read_letter", "read_sample_documents", "recall_moves", "search_project", "search_web", "state_office"]);
   assert.ok(!seen[0].system.includes("<features>") && seen[0].system.includes("<priorities>") && seen[0].system.includes("<reply>"));
   assert.equal(seen[0].bare, true);
   assert.match(seen[0].note, /^Channel: [^.]*[\s\S]*Today: \d{4}-\d\d-\d\d\.$/);
@@ -26,7 +26,7 @@ import { talk } from "./brain";
   const size = (x: (typeof seen)[number]) => x.system.length + x.note.length;
   // 真用户渠道给了反馈和开发单这两样，新路里照旧在。
   await talk(undefined, post, { channel: "web", bare: true, engine, pick: never, fill: never, mayBuild: true, saveFeedback: async () => {} });
-  assert.ok(["leave_feedback", "hand_to_dev"].every((t) => seen[2].tools.includes(t)) && seen[2].tools.length === 13);
+  assert.ok(["leave_feedback", "hand_to_dev"].every((t) => seen[2].tools.includes(t)) && seen[2].tools.length === 12);
   // 邮件第一步：目录拿掉、工具照新路（邮件本来没有按钮那一样），照样能写信。
   await talk(undefined, post, { channel: "email", bare: true, engine, pick: never, fill: never });
   assert.ok(!seen[3].system.includes("<features>") && seen[3].tools.includes("draft_letter") && !seen[3].tools.includes("offer_feature") && !seen[3].tools.includes("open_file"));
