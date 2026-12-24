@@ -3,6 +3,7 @@ import postgres from "postgres";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
 import { ownLetter } from "@/lib/fretgone/brain/own-letter";
+import { claimDue, dueWords, finishDue, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
 import { cleanBrainState, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
 import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/plate";
 import { hashIp, signWho } from "@/workers/gmail/who.mjs";
@@ -88,7 +89,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; files?: unknown; attached?: unknown; ready?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -99,7 +100,9 @@ export async function POST(request: Request) {
   const files = (Array.isArray(body.files) ? body.files : []).slice(0, MAX_FILES + 1) as { name?: string; type?: string; data?: string }[];
   // ready：页面查到开发好了（或没做成），请 AI 主动开口。凭条要有我们的签名，话是这里写的，不收页面传来的话。
   const ready = signedBuild(body.ready) ? body.ready.id : 0;
-  if (!text && !files.length && !ready) return Response.json({ error: "Bad request" }, { status: 400 });
+  // due：“信寄出 14 天了”的那一步（lib/fretgone/brain/due-step.ts）。只认团队测试和这个浏览器自己的待办，话是服务器写的。
+  const due = !text && !files.length && readTeam(request.headers) && body.test === true && body.bare === true && Number.isInteger(body.due) ? Number(body.due) : 0;
+  if (!text && !files.length && !ready && !due) return Response.json({ error: "Bad request" }, { status: 400 });
   // 收信程序也走这里（workers/gmail/email-ai.mjs）：来信它自己已经进了总收件口，这里不重复记。
   const background = typeof body.background === "string" ? body.background : "";
   const vid = readVid(request.headers);
@@ -128,7 +131,16 @@ export async function POST(request: Request) {
           controller.enqueue(encoder.encode(`${JSON.stringify(x)}\n`));
         } catch {}
       };
-      const before = cleanBrainState(body.state);
+      // 到期那一步：认领待办，用服务器上存的那段对话底稿。没有底稿（不是团队测试的对话）不调模型。
+      const dueKey = due && vid && channel === "web" ? `web:${vid}` : "";
+      const letter = dueKey ? await claimDue(dueKey, due) : "";
+      const before = cleanBrainState(letter ? await trialState(dueKey, letter) : body.state);
+      if (due && !(letter && before)) {
+        if (letter) await finishDue(dueKey, due, "");
+        send({ t: "failed" });
+        controller.close();
+        return;
+      }
       // 精简版（只给测试请求）：图片照旧读成文字，文本和 PDF 放上这个人自己的资料架，让 AI 之后查它（shelf.ts）。
       const lite = team && body.test === true && body.lite === true;
       const onShelf = lite && channel === "web" ? files.filter((f) => /^text\/|^application\/pdf/i.test(String(f?.type ?? ""))) : [];
@@ -148,7 +160,7 @@ export async function POST(request: Request) {
       const statuses = before?.builds?.length ? await buildStatuses(before.builds) : [];
       const done = ready ? statuses.find((x) => x.id === ready && x.status !== "writing") : undefined;
       const words = done ? `[Notice from our system, not typed by the person. ${buildNote(before?.builds ?? [], [done])} Tell them now, in the language they have been using: if it is ready, read it, say what it does for their case and offer it; if it did not work out, say so plainly and what we can still do today.]` : text;
-      if (!words && !files.length) {
+      if (!words && !files.length && !due) {
         send({ t: "failed" });
         controller.close();
         return;
@@ -159,9 +171,12 @@ export async function POST(request: Request) {
       // 我们自己的抽查不按网络找记录：同一台电脑上问过的别的案子会混进来。
       const where = channel === "web" && !(team && body.test === true) ? hashIp(ip) : "";
       const on = channel === "web" ? device(request.headers.get("user-agent")) : "";
-      const known = done ? "" : await recall(key, words, where, channel, !before, on);
-      const options: Parameters<typeof talk>[2] = { status: done ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, lite, ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare: team && body.test === true && body.bare === true, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } };
-      let reply = await talk(before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined), words, options).catch(() => null);
+      // 和开发好了的通知一样：不是他说的话，不找记录、不记进他的记录。
+      const notice = Boolean(done) || Boolean(letter);
+      const said = letter ? dueWords(letter) : words;
+      const known = notice ? "" : await recall(key, said, where, channel, !before, on);
+      const options: Parameters<typeof talk>[2] = { status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" ? startBuild : undefined, channel, background, attached, lite, ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare: team && body.test === true && body.bare === true, mayBuild: !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: async (f) => { if (!team) await saveFeedback(f); } };
+      let reply = await talk(before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined), said, options).catch(() => null);
       // 只给团队测试：没出信就替用户追加一句再走一轮（lib/fretgone/brain/selfstep.ts）。
       if (reply && team && body.test === true && body.bare === true && body.selfstep === true) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, options).catch(() => null); });
       // 瘦身测试里 AI 自己写的信：单独带给页面，让人能改、能发（lib/fretgone/brain/own-letter.ts）。不进对话状态，模型看不到。
@@ -170,6 +185,9 @@ export async function POST(request: Request) {
       if (reply && team && body.test === true && body.autodraft === true) await autodraft(reply, channel).catch((e) => console.warn("autodraft failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"));
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + shelfUsd;
       down = !reply;
+      if (letter) await finishDue(dueKey, due, reply?.text ?? "");
+      // 团队测试的网页对话在服务器上留一份底稿，到期那一步要用。
+      if (reply && vid && channel === "web" && team && body.test === true && body.bare === true) await saveTrialState(`web:${vid}`, reply.state);
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。
         const s = reply.state;
@@ -193,7 +211,7 @@ export async function POST(request: Request) {
             const [kind, fork] = x.split(":");
             if (kind === "fork" || kind === "forkstart") await recordFork(kind === "fork" ? "cart" : "start", cid, fork, vid);
           }
-          if (!done) await remember(key, where, channel, text || words, reply.text, on, { letters: reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)), team });
+          if (!notice) await remember(key, where, channel, text || words, reply.text, on, { letters: reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)), team });
         };
         // 说过的就记下，页面不再催第二遍。
         for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing" && (!ready || x.id === ready))) b.told = true;

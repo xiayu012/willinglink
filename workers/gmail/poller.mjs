@@ -24,6 +24,7 @@ import { handleHazardMail, hazardClock, hazardReference } from './report-hazard.
 import { courtDateClock, courtDateReference, handleCourtDateMail, storedBody } from './court-date.mjs';
 import { escalationClock, escalationReference, handleEscalationMail } from './escalation.mjs';
 import { signedBySender } from './binding.mjs';
+import { askDueStep } from './due-step-call.mjs';
 import { groupClock, groupReference, handleGroupMail } from './group-tally.mjs';
 import { assessmentClock, assessmentReference, handleAssessmentMail } from './special-assessment.mjs';
 import { handleViolationMail, violationClock, violationReference } from './violation-case.mjs';
@@ -376,7 +377,7 @@ async function escalationClockTick() {
   await publicRecordsClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Public records clock failed:', e.message));
   await recordsReplyClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Records reply clock failed:', e.message));
   await hazardClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Hazard clock failed:', e.message));
-  await escalationClock({ db: sql, send: sendPlain, today: fineToday() });
+  await escalationClock({ db: sql, send: sendPlain, today: fineToday(), step: askDueStep });
   await groupClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Group clock failed:', e.message));
   await violationClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Violation clock failed:', e.message));
   await assessmentClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Special assessment clock failed:', e.message));

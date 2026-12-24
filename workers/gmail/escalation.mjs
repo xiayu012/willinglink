@@ -261,7 +261,7 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
 }
 
 /** 到期的个案：先改状态再发，绝不重复发。 */
-export async function escalationClock({ db, send, today = fineToday() }) {
+export async function escalationClock({ db, send, today = fineToday(), step = /** @type {((due: { vid: string, id: number }) => Promise<unknown>) | undefined} */ (undefined) }) {
   const due = await db`update fretgone.escalation_case set stage='reminded', updated_at=now()
     where stage='waiting' and follow_due <= ${today}
     returning reference, owner_email, recipients, subject, letter, to_char(sent_on,'YYYY-MM-DD') as sent_on`;
@@ -275,6 +275,12 @@ export async function escalationClock({ db, send, today = fineToday() }) {
     // 这封信是在哪段网页对话里点出去的。取最早那一次：案号印在标题上，收信人之后也看得到，后来的点击不能把对话认到别人头上。
     const [tap] = await db`select vid from fretgone.funnel_event where flow='letter_ref' and ref=${c.reference} and vid is not null order by id limit 1`.catch(() => []);
     await noteEvent(db, 'follow_due', c.reference, { sent_on: c.sent_on, to: c.recipients || [], subject: c.subject, replied: !!answered }, tap ? `web:${tap.vid}` : null);
+    // 认得出对话的记一条待办，叫网站让 AI 在原对话里走一步、得出要说的话（lib/fretgone/brain/due-step.ts，目前只对团队测试生效）。
+    // 不等它答完：收信程序别被一次长回答卡住。
+    if (tap) {
+      const [made] = await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step', ${`web:${tap.vid}`}, 'waiting', ${JSON.stringify({ case: c.reference, letter: c.letter })}) returning id::int as id`.catch((e) => { console.error('Due step not noted:', c.reference, e.message); return []; });
+      if (made && step) void step({ vid: tap.vid, id: made.id }).catch((e) => console.error('Due step not run:', c.reference, e.message));
+    }
     await countNode(db, 'letter/second', 'reached', c.reference);
   }
   return due.length;

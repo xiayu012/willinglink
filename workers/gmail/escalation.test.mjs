@@ -53,7 +53,7 @@ function fakeDb() {
       return due.map((c) => ({ ...c }));
     }
     if (/^select detail from fretgone.funnel_event/.test(q)) return events.filter((e) => e[0] === values[0] && e.length === 2).slice(-1).map((e) => ({ detail: e[1] }));
-    if (/^insert into fretgone.funnel_event/.test(q)) { if (/'reply'/.test(q)) replies.push({ ref: values[0], detail: values[1] }); else events.push(values); return []; }
+    if (/^insert into fretgone.funnel_event/.test(q)) { if (/'reply'/.test(q)) replies.push({ ref: values[0], detail: values[1] }); else events.push(values); return /returning id/.test(q) ? [{ id: 7 }] : []; }
     if (/^insert into fretgone.case_event/.test(q)) { noted.push({ event: values[0], ref: values[1], facts: values[2], conversation: values[3] }); return []; }
     if (/^select vid from fretgone.funnel_event where flow='letter_ref'.*order by id limit 1/.test(q)) return taps.filter((t) => t.ref === values[0]).slice(0, 1);
     throw new Error('unexpected query: ' + q);
@@ -116,8 +116,14 @@ async function main() {
   const tapped = fakeDb();
   tapped.taps.push({ ref: 'abc12345', vid: 'vid-owner-1' }, { ref: 'abc12345', vid: 'vid-later-2' });
   await handleEscalationMail({ ...mail, db: tapped.db, send: async () => {} });
-  await escalationClock({ db: tapped.db, send: async () => {}, today: '2026-12-15' });
+  const stepped = [];
+  await escalationClock({ db: tapped.db, send: async () => {}, today: '2026-12-15', step: async (due) => { stepped.push(due); } });
+  assert.deepEqual(stepped, [{ vid: 'vid-owner-1', id: 7 }]);
   assert.equal(tapped.noted[0].conversation, 'web:vid-owner-1');
+  // 认得出对话才记待办，带信的原文
+  const [key, detail] = tapped.events.find((v) => v[0] === 'web:vid-owner-1') ?? [];
+  assert.equal(key, 'web:vid-owner-1');
+  assert.match(JSON.parse(detail).letter, /Dear Board/);
   // 对方回信记一条；记库失败（表还没建）不影响原来的处理
   await handleEscalationMail({ ...mail, sender: 'board@oak.org', subject: 'Re: Fence request [FG-ES-abc12345]', body: 'We will look at it.' });
   assert.deepEqual([noted[1].event, noted[1].facts.from, noted[1].facts.addressee, noted[1].facts.stage], ['reply_received', 'board@oak.org', true, 'reminded']);
