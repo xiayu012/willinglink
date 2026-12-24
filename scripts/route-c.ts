@@ -114,7 +114,7 @@ export function casesFor(target: Card | undefined, cases: Case[], take = 5): Cas
 }
 
 // ── 只在实验里用的指示，不进线上 ──
-const BASE = `You work for the person who wrote a post about their homeowners or condo association. Play the whole matter out to its end, not just the first message. Say in one sentence when it is finished and what everyone has done by then. Then go step by step from today to that point: which wheel, who acts toward whom, what they are asked to do, on what grounds, and which step comes next if they do it and if they ignore or refuse it. If the decision belongs to all the owners, it is not finished until it has reached every home.
+export const BASE = `You work for the person who wrote a post about their homeowners or condo association. Play the whole matter out to its end, not just the first message. Say in one sentence when it is finished and what everyone has done by then. Then go step by step from today to that point: which wheel, who acts toward whom, what they are asked to do, on what grounds, and which step comes next if they do it and if they ignore or refuse it. If the decision belongs to all the owners, it is not finished until it has reached every home.
 
 You may only connect the nodes listed below. First look for a chain that already does the job (you may use one chain and add a few small nodes to it); connect small nodes yourself only where no chain fits. Every step names the node ids it uses: the action or chain it runs on, plus any law or checked sentence it stands on. Never state a rule, a section, a deadline or a consequence that is not in a node or in the post. If the path needs something no node gives, write it in "missing" as "缺：what is needed", and do not make it up. Use only facts the post states. Be fair to the other side.
 
@@ -123,8 +123,8 @@ Answer with JSON only:
  "parties": [{"id": "p1", "who": "...", "quote": "words copied exactly from the post that show this person or body is in this matter"}],
  "steps": [{"n": 1, "nodes": ["N1", "N20"], "from": "writer or party id", "to": "party id, writer, all_owners, or one of ${OUTSIDE.join(", ")}", "ask": "what they are asked to do", "why": "one sentence", "if_done": "step number or end", "if_not": "step number or end"}]}
 If the post is not about a matter with their association or neighbors, answer {"ends_when": "", "missing": [], "parties": [], "steps": []}.`;
-const WALK = `Now walk your own path from step 1 to the end as each party would really behave. Find every step nobody picks up, every branch that stops without an ending, and every person who should have been reached and was not. Fix them, under the same rules, and give the whole final path again as JSON only.`;
-const ASK = `Before planning this person's path through their association matter, you may ask them at most two questions, only ones whose answer changes the path. Answer with JSON only: {"questions": ["..."]}. If the post is not about an association or neighbor matter, answer {"questions": []}.`;
+export const WALK = `Now walk your own path from step 1 to the end as each party would really behave. Find every step nobody picks up, every branch that stops without an ending, and every person who should have been reached and was not. Fix them, under the same rules, and give the whole final path again as JSON only.`;
+export const ASK = `Before planning this person's path through their association matter, you may ask them at most two questions, only ones whose answer changes the path. Answer with JSON only: {"questions": ["..."]}. If the post is not about an association or neighbor matter, answer {"questions": []}.`;
 const ANSWER = `You answer questions as the person who wrote this post. Use only what the post says. If the post does not say, answer "not said". Answer with JSON only: {"answers": ["..."]}.`;
 
 const system = (nodes: Node[]) => `${BASE}\n\nNodes:\n${nodes.map((x) => `${x.id} ${x.text}`).join("\n")}`;

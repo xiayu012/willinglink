@@ -72,3 +72,13 @@ const NOT_BUYER = /\b(?:sell|selling|sold|listed) (?:my|our)\b|\b(?:my|our) (?:b
 export const isBuyer = (said: string): boolean => BUYER.test(said) && !NOT_BUYER.test(said);
 /** 买家担心的是协会的钱，不是规矩。 */
 export const worriedAboutMoney = (said: string): boolean => /\b(?:reserves?|reserve (?:fund|study)|special assessments?|underfunded|financials|deferred maintenance)\b/i.test(said);
+
+/** 对方（邻居、那户业主）已经请了律师：不该再直接写给对方本人。 */
+export const otherHasLawyer = (said: string) => /\b(neighbou?r|(home|unit )?owner|resident)['’]?s? (has )?(now )?(hired |retained |got(ten)? )?(an? )?(attorney|lawyer)\b|\b(letter|demand)\b[^.]{0,30}\bfrom (his|her|their|the (home)?owner['’]?s|the neighbou?r['’]?s) (attorney|lawyer)/i.test(said);
+
+/** 他说的是“法定人数的 75%”，信里不能写成“75% 的会员”（2026-12-24 二十帖 997zis）。 */
+export function quorumKept(body: string, said: string) {
+  let out = body;
+  for (const [, n] of said.matchAll(/\b(\d{1,3})\s*%[^.\n%]{0,30}\bquorum\b/gi)) out = out.replace(new RegExp(`\\b${n}% of (?:the )?(members|owners)\\b`, "g"), `${n}% of a $1\u2019 quorum`);
+  return out;
+}

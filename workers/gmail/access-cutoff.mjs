@@ -63,7 +63,7 @@ export function accessCutoffLetter({ what = /** @type {string[]} */ ([]), cutOn 
     ...(essential ? [has('door') ? 'I cannot get into my home without this. Please restore that access today, while we sort out the rest.' : `I ask you to restore the access I need to get into my home, by ${human(due)} at the latest, while we sort out the rest.`, ''] : []),
     `Please send me, by ${human(due)}:`,
     '1. The rule or the section of the governing documents that allows the association to turn this access off.',
-    '2. The notice I was given before it was turned off, and the date I was offered a hearing.',
+    '2. The notice I was given, the board decision that approved turning it off, and any hearing I was offered.',
     '3. An itemized statement of what the association says I owe, with any amount I dispute shown separately.',
     '4. The name of the person I should contact to restore access.',
     '',

@@ -75,7 +75,7 @@ export function standingLetter({ when = '', bar = '', open = '', done = '', item
       `Send me the provision that keeps an owner with ${money ? 'an unpaid balance' : 'an open violation'} from running or voting, and tell me who decides that and as of what date.`,
       'Use the same standard for every owner, including the current directors, and tell each owner you find ineligible, with the reason, before the meeting.',
       'If a question about anyone is still open on the day, let that person run and vote, write the objection in the minutes, and keep those ballots apart so the result can be checked either way.',
-      ...(t(item) ? [`Answer in writing: ${t(item)}.`] : []),
+      ...(t(item) ? [asWritten(t(item))] : []),
     ].map((a, i) => `${i + 1}. ${a}`),
     ...(money ? [] : ['', 'If there is no time to review the finished work before the meeting, please treat it as done for this election. An owner should not lose a vote because a review is late.']),
     '',
@@ -83,6 +83,9 @@ export function standingLetter({ when = '', bar = '', open = '', done = '', item
     ...([name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : []),
   ].join('\n');
 }
+
+// item 多半是个名词短语：“Answer in writing: the election of the grievance committee.” 读不通（2026-12-24 二十帖 1n5voi1）。
+const asWritten = (x) => (/^(whether|how|when|why|what|who|which|if)\b|\?$/i.test(x) ? `Answer in writing: ${x}.` : `Tell me in writing about ${x}.`);
 
 // 读帖 2026-12-23（r/HOA 16ppslg，加州 683 户）：写入候选人约 170 票对 40 票，监票人当场说“没人在会上提名，写入的不算”，票作废，也不肯报数；
 // 选举规则第 5.4 条却明写允许写入候选人。后来改成重选，理由换了好几次。原来的信只会说“我对计票有疑问”，最硬的两样（自己的规则原文、票数）都没写进去。
@@ -110,7 +113,7 @@ export function tossedLetter({ item = '', when = '', votes = '', claimed = '', r
       `Send me the exact provision used to set votes aside, and tell me who decided it and when.${words ? ' If the provision quoted above allows those votes, please have the inspector count them and report the result.' : ''}`,
       'Give me a date and place to inspect the ballots, with secrecy kept.',
       `If a repeat election is held${day ? ` on ${day}` : ''}: send every owner a ballot listing every candidate, tell owners which proxies or links are valid and which are not, give all candidates the same space in anything the association sends, and publish the count for each candidate the same day.`,
-      ...(t(item) ? [`Answer in writing: ${t(item)}.`] : []),
+      ...(t(item) ? [asWritten(t(item))] : []),
     ].map((a, i) => `${i + 1}. ${a}`),
     '',
     'Taking part in a repeat election does not mean I accept that the first one was void.',

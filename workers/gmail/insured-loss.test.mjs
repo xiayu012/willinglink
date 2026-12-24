@@ -32,7 +32,7 @@ assert.doesNotMatch(repairLetter({ ...base, state: 'Georgia', problem: 'a fire s
 // 北卡公寓（bx25n1）
 const nc = repairLetter({ ...base, state: 'North Carolina', urgent: true, cannot: 'live there' });
 assert.match(nc, /§47C-3-113\(h\)[\s\S]*promptly by the association[\s\S]*common expense/);
-assert.match(nc, /My own insurer may also seek recovery from the association\./);
+assert.match(nc, /If my own home insurer pays for any of this, it may seek recovery from the association\./);
 assert.doesNotMatch(nc, /I will report the damage to my own home insurer/);
 
 // 编号连着，不重不漏
