@@ -11,6 +11,7 @@ export const RENTER = {
 
 /** 手里有批准：摆出来，附上。 */
 export const APPROVAL = {
+  held: 'I have an approval for this. I attach a copy, in case it is not in your files.',
   dated: (/** @type {string} */ date) => `The approval is dated ${date}. I attach a copy, in case it is not in your files.`,
   boardChanged: 'Board members may have changed since then, but the approval came from the association. I attach a copy.',
 };
@@ -95,3 +96,6 @@ export function withPara(/** @type {string} */ body, /** @type {string} */ text,
 
 /** 通知怎么到他手里的：只照实说。 */
 export const REACHED_LINE = { ids: new Set(['fine-dispute', 'violation-response']), text: (/** @type {string} */ how) => NOTICE.reached(how), dup: (/** @type {string} */ p) => /how it reached me/i.test(p) };
+
+/** 手里有批准。 */
+export const APPROVED_LINE = { ids: new Set(['fine-dispute']), text: (/** @type {string} */ _said) => APPROVAL.held, dup: (/** @type {string} */ p) => /I have an approval|approval is dated|I attach a copy/i.test(p) };
