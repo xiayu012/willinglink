@@ -9,6 +9,8 @@ async function main() {
   // 批准过的原话，改一个字要重新问 jimmy。
   assert.equal(DUE_NOTICE, "This is an automatic notice, not typed by the person: 14 days have passed since they sent the letter below.");
   assert.equal(dueWords("Dear Board,\n\nPlease answer."), `${DUE_NOTICE}\n\nDear Board,\n\nPlease answer.`);
+  // 天数换成实际的，别的字不动。
+  assert.equal(dueWords("x", 7), `${DUE_NOTICE.replace("14 days", "7 days")}\n\nx`);
 
   const reply = "Here is a letter.\n\nDear Board,\n\nPlease send me the records.\n\nSincerely,\nAna";
   assert.equal(testLetter("case letter", [reply]), "case letter");
