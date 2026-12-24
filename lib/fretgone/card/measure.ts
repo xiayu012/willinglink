@@ -71,8 +71,10 @@ function push(f: string): K[] {
   const subject = typeof m.subject === "string" ? m.subject : m.subject(a, "");
   return ["them", "meet", "homes", ...(/court/i.test(nextSteps(subject, "x", "g").join("\n")) ? (["court"] as K[]) : [])];
 }
-function plan(c: Card) {
-  const cart = cartFor(c);
+// CARTS=某文件.json（{帖子编号: [功能编号]}）：不问 cartFor，改量这份现成的车（scripts/pick-compare.ts 量老办法用）。
+const carts: Record<string, string[]> | null = process.env.CARTS ? JSON.parse(fs.readFileSync(process.env.CARTS, "utf8")) : null;
+function plan(c: Card, post: string) {
+  const cart = carts ? { now: (carts[post] ?? []).slice(0, 3), later: [] } : cartFor(c);
   // LIVE=1：线上真实口径，购物车里只有 now 那几样（later 现在没有地方递出来），加信寄出后系统自己递的步。
   const items = process.env.LIVE ? cart.now : [...cart.now, ...cart.later];
   return { items, first: new Set(cart.now.flatMap(reach)), all: new Set(items.flatMap((f) => [...reach(f), ...push(f)])) };
@@ -102,7 +104,7 @@ for (const line of raw.split("\n")) {
   const want: K[] = [];
   for (const s of (steps ?? "").split(";")) { const [w, to = ""] = s.split(">"); const k = kind(w, to, who); if (k && want.at(-1) !== k) want.push(k); }
   if (!want.length) { n.noSteps++; continue; }
-  const p = plan(c);
+  const p = plan(c, post);
   // 第四个数：放进车的每一样，它写给的那一类对象读帖的路里有没有。只按大类比，读帖记的步骤里没有功能名。
   put.items += p.items.length; put.cards++; put.right += p.items.filter((f) => reach(f).some((k) => want.includes(k))).length;
   if (!p.all.size) n.nothing++;
