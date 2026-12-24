@@ -143,6 +143,20 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
   );
 }
 
+/** AI 自己写的信：没有功能说明书，正文和收件人由他改，寄后跟进走通用那条（信里没有我们）。 */
+export function OwnLetter({ subject, body, zh = false, onOpen }: { subject: string; body: string; zh?: boolean; onOpen: () => void }) {
+  const [text, setText] = useState(body);
+  const [to, setTo] = useState("");
+  return (
+    <details className={`${styles.idrDraftWrap} ${styles.letterCard}`} open>
+      <summary style={{ minHeight: 48, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 700, fontSize: 16, lineHeight: 1.35 }}>{zh ? "写好了：您的信" : "Ready: your letter"}</summary>
+      <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : "Who it goes to (email)"} aria-label={zh ? "收信人邮箱" : "Who it goes to (email)"} value={to} onChange={(e) => setTo(e.target.value)} />
+      <AutoGrow className={styles.idrDraft} label="Editable letter" value={text} onChange={setText} />
+      <DraftLinks zh={zh} watch="remind" className={styles.idrOpenMail} to={to} subject={subject} body={text} onOpen={onOpen} />
+    </details>
+  );
+}
+
 /** 信的文字框：按内容长高，不把最后一行切在半行（2026-12-22 手机挑刺：信框固定高度、要在框里再滑一次）。 */
 function AutoGrow({ className, label, value, onChange }: { className: string; label: string; value: string; onChange: (v: string) => void }) {
   const ref = useRef<HTMLTextAreaElement>(null);

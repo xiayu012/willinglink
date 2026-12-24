@@ -3,6 +3,7 @@
 import { leftOut } from "./applies";
 import { letterDone, type talk } from "./brain";
 import { footer, sentences } from "./cited";
+import { LETTER_STARTS } from "./own-letter";
 
 /** 电脑串线上试过的那一句，原样，不改写不加别的。 */
 export const SELF_LINE = "Write out the message I should send.";
@@ -10,7 +11,7 @@ export const SELF_LINE = "Write out the message I should send.";
 type Reply = NonNullable<Awaited<ReturnType<typeof talk>>>;
 
 /** 回话里已经是一封成段的信：有称呼或主题行，并且有落款或够长。 */
-export const holdsLetter = (text: string) => /^\s*(?:subject\s*:|dear\b|to (?:the|my) |hello\b|hi [^\n]{0,40},)/im.test(text) && (/^\s*(?:sincerely|thank you|thanks|regards|best|respectfully)\b[,.]?\s*$/im.test(text) || text.length > 500);
+export const holdsLetter = (text: string) => LETTER_STARTS.test(text) && (/^\s*(?:sincerely|thank you|thanks|regards|best|respectfully)\b[,.]?\s*$/im.test(text) || text.length > 500);
 
 /** 缺了就写不了的问题：以问句收尾，而且这一轮没读过法条。 */
 const stillAsking = (r: Reply) => /[?？]["'”’）)]*\s*$/.test(r.text.trim()) && !r.steps.some((s) => s.startsWith("read_law:"));
@@ -21,7 +22,6 @@ export const needsStep = (r: Reply) => !letterDone(r.steps, r.drafts) && !holdsL
 // 只删逐字相同的和过时的固定句，一个字不改写。
 const NOTES = [true, false].flatMap((zh) => [leftOut(zh), footer(zh, true, false), footer(zh, false, true), footer(zh, true, true)]);
 const NOT_WRITTEN = /[ \t]*(?:"[^"\n]*" is in your cart below; that letter is not written yet\.|「[^」\n]*」在下面的购物车里，这封信还没写。)/g;
-const LETTER_STARTS = /^\s*(?:subject\s*:|dear\b|to (?:the|my) |hello\b|hi [^\n]{0,40},)/im;
 const LIST_ITEM = /^\s*(?:[-•]|\d+[.)])\s+/;
 /** 一行里的整句；列表项整条算一个。 */
 const units = (line: string) => (LIST_ITEM.test(line) ? [line] : sentences(line));

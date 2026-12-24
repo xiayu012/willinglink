@@ -1380,7 +1380,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   // “信放进车里了”而信没写：换成实话（claimed.ts）。
   const trueToDrafts = (said: string) => {
     if (outsider) return said;
-    const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")));
+    const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")), bare);
     if (reply !== said && !steps.includes("overclaimed")) steps.push("overclaimed");
     return reply;
   };
