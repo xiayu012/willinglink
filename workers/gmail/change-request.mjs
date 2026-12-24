@@ -215,7 +215,7 @@ function changeRequestText({ forNeighbor = false, theirHome = '', change = 'othe
   // 围栏之外还有水泥地：开头那句不能只要围栏。
   const more = change === 'fence' && /\b(concrete|pads?|patio|driveway|walkway|deck|shed|pergola)\b/i.test(t(details));
   const ca = state === 'California';
-  // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；HUD 对助理动物的指引没读，不写）
+  // 助理动物是残疾相关的合理便利请求（联邦 FHA 3604(f)(3)(B) 的条文已读；动物的后果句见下面 §3613 那段）
   const disability = disabilityIn || change === 'animal' || change === 'service';
   const interior = change === 'interior';
   const rule = change === 'animal' || change === 'service';
@@ -548,9 +548,16 @@ function changeRequestText({ forNeighbor = false, theirHome = '', change = 'othe
     ...(ca && change !== 'service' ? ['', ...sayEntries(CHANGE_ENTRIES, 'ca', f),
       ...(disability ? ['Under §4760(a)(2), the association may not deny approval of a modification for a person with a disability without good cause.'] : [])] : []),
     // 残疾便利：写明后果（42 U.S.C. §3610(a)(1)(A)(i)、§3617，2026-12-19 读过条文）。
+    // 动物不再写“向 HUD 投诉”（2026-12-24 核过原文）：HUD 2025-09-17 撤回 FHEO-2013-01、FHEO-2020-01 两份动物通知
+    // （hud.gov/sites/dfiles/Main/documents/Notice-of-Withdrawal-of-Guidance-Documents.pdf；2004 年联合声明不在撤回清单上），
+    // 2026-05-22 执法备忘录：只有动物 "has been individually trained to perform work or perform tasks directly related to the complainant's disability" 才认定有理由
+    // （读的是 dredf.org 存的签字版；hud.gov 本环境打不开这份）。§3610 一年投诉期限是法条本身，没有变，但对没受训的动物这条路基本走不通。
+    // 法院这条不受影响：§3613(a)(1)(A) "An aggrieved person may commence a civil action in an appropriate United States district court or State court"，两年内（备忘录也说不影响私人起诉）。信里没有“受没受训”这一栏，动物一律写法院。
     ...(disability ? [
       '',
-      `If this request is refused or left unanswered, ${helps ? 'a fair housing complaint may be filed' : 'I may file a fair housing complaint'} with the U.S. Department of Housing and Urban Development, which must be filed within one year (42 U.S.C. §3610). The law also forbids interfering with or retaliating against a person for using these rights${helps ? ' or for helping someone use them' : ''} (§3617).`,
+      `${change === 'animal'
+        ? `If this request is refused or left unanswered, ${helps ? 'a civil action may be brought' : 'I may bring a civil action'} under the Fair Housing Act in federal or state court within two years (42 U.S.C. §3613(a)(1)(A)).`
+        : `If this request is refused or left unanswered, ${helps ? 'a fair housing complaint may be filed' : 'I may file a fair housing complaint'} with the U.S. Department of Housing and Urban Development, which must be filed within one year (42 U.S.C. §3610).`} The law also forbids interfering with or retaliating against a person for using these rights${helps ? ' or for helping someone use them' : ''} (§3617).`,
     ] : []),
     '',
     'Please reply to this email.',
