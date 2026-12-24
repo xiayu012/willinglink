@@ -49,10 +49,14 @@ export const OFFICES = {
     deadline: 'Within 30 days of the final adverse decision, on the state form, with the related records.',
     cost: '$25, which can be waived or refunded for undue financial hardship.',
   },
+  // 2026-12-24 复读原文（https://flsenate.gov/Laws/Statutes/2026/Chapter718/All，§718.501 第一款）：“after turnover has occurred, the division has
+  // jurisdiction to review records and investigate complaints related only to: (a)1. Procedural aspects and records relating to financial issues,
+  // including annual financial reporting …; assessments for common expenses, fines, and commingling …”。清单里没有滞纳金，也没有某一户的账目对错；
+  // 读过的段落里没有“先向协会投诉”的要求。起因：网站 AI 拿这条在滞纳金信里写“不付就向公寓处投诉”。
   Florida: {
     office: 'Florida Division of Condominiums, Timeshares, and Mobile Homes',
     cite: 'Fla. Stat. §718.501',
-    covers: 'Residential condominiums only, not homeowners associations. After the developer has turned over control: financial records and reporting, budgets, fines, elections and recall, access to records, how meetings are held, conflicts of interest, removal of directors, reserve studies and milestone inspections. An ordinary repair dispute is not on this list.',
+    covers: 'Residential condominiums only, not homeowners associations. After the developer has turned over control, only these: the procedure and records on money matters (financial reports, budgets, reserves, common-expense assessments, fines, mixed funds), elections and recall, access to records, how meetings are held, conflicts of interest, removal of directors, reserve studies and milestone inspections. The list does not name late fees or a dispute over one owner\'s balance, and an ordinary repair dispute is not on it.',
     can: 'It must acknowledge the complaint within 30 days and act on it within 90 days, though it may go on after that. It can investigate, order an association to stop, and seek civil penalties of up to $5,000 for an offense.',
     first: 'Nothing in this section requires a complaint to the association first.',
   },
@@ -105,7 +109,7 @@ export const OFFICES = {
 };
 
 // 夏威夷只管登记和记录，佛州不管普通维修：不相干的事不指过去，免得业主白跑。
-const NOT_FOR = { California: ['repair', 'account', 'fine'], Hawaii: ['repair', 'account', 'fine'], Florida: ['repair'] };
+const NOT_FOR = { California: ['repair', 'account', 'fine'], Hawaii: ['repair', 'account', 'fine'], Florida: ['repair', 'account'] };
 /**
  * 到期没回音时，跟进邮件里“还能找谁”那一段（2026-12-21 逐封读跟进信：原来只教人再催一次）。
  * @param {string} state

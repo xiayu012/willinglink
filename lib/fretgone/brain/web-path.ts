@@ -4,7 +4,7 @@ import type { BrainState } from "./brain";
 import { gateLetters, letterSentences } from "./letter-gate";
 import { judgeSentences } from "./letter-judge";
 import { personTurns } from "./own-words";
-import { letterSpan } from "./own-letter";
+import { isPleading, letterSpan, letterWatch, ownLetter } from "./own-letter";
 import { holdsLetter } from "./selfstep";
 
 type Flags = { test?: unknown; old?: unknown; bare?: unknown; lite?: unknown; form?: unknown; slim?: unknown };
@@ -64,10 +64,24 @@ export const newInMail = (text: string) => unquoted(text.split("\n\n").slice(1).
 /** 只是道谢、说收到了：不替他追加那一句。 */
 export const onlyThanks = (t: string) => t.length < 200 && !/[?？]/.test(t) && /\b(thanks?|thank you|got it|received|sounds good|will do|perfect|great|ok(ay)?)\b|谢谢|收到|好的/i.test(t) && !/\b(but|still|again|however|need|want|can you|please)\b|但是|还是|帮我/i.test(t);
 
-/** 回话里去掉自写信那一段，剩下说给他的话：邮件里信要单独放在署名后面。 */
-export function withoutLetter(text: string): string {
-  const at = letterSpan(text);
-  return at ? `${text.slice(0, at.start)}${text.slice(at.end)}`.replace(/^[ \t]*(```|>)[ \t]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim() : text;
+/** 信后面对他说的话：问他的、交代怎么寄的。不进信。 */
+const TO_HIM = /[?？]["'”’）)*]*$|^[ \t*]*(?:before you|send (?:this|it)|attach|keep a|if you\b|note:|next\b|once you|let me know)/i;
+
+/** 邮件里的自写信和剩下说给他的话：信要单独放在署名后面。网页认不出落款就当没有信；邮件里署名会落到信下面、也没有追踪编号
+ *  （2026-12-24 上线后抽问：信只有主题行，没有称呼和落款），所以有主题行就从主题行认到末尾，末尾问他的话和交代除外。 */
+export function mailLetter(text: string): { own?: { subject: string; body: string }; talk: string } {
+  const tidy = (t: string) => t.replace(/^[ \t]*(```|>)[ \t]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+  // 法院答辩状不给信（own-letter.ts isPleading）。
+  if (isPleading(text)) return { talk: text };
+  const at = letterSpan(text), found = ownLetter(text);
+  if (at && found) return { own: found, talk: tidy(`${text.slice(0, at.start)}${text.slice(at.end)}`) };
+  const head = /^[ \t>*]*subject\*{0,2}[ \t]*:\*{0,2}[ \t]*(.*?)\*{0,2}[ \t]*$/im.exec(text);
+  if (!head) return { talk: text };
+  const parts = text.slice(head.index + head[0].length).trim().split(/\n[ \t]*\n|\n[ \t]*-{3,}[ \t]*\n/);
+  const after: string[] = [];
+  while (parts.length && TO_HIM.test(parts.at(-1)!.trim())) after.unshift(parts.pop()!);
+  const body = parts.join("\n\n").trim();
+  return body && head[1] ? { own: { subject: head[1], body }, talk: tidy([text.slice(0, head.index), ...after].join("\n\n")) } : { talk: text };
 }
 
 /** 回话和会话里这一轮的回话一起过信出口把关：下一轮和记录里不带着编出来的事走。from 是这一轮开始前会话里的条数。
@@ -88,4 +102,12 @@ export async function gateReply<R extends { text: string; state: BrainState; ste
   // 提示放在信前面，免得被当成信的一部分带走。
   const shown = unchecked ? `${/[\u4e00-\u9fff]/.test(said) ? UNCHECKED.zh : UNCHECKED.en}\n\n${text}` : text;
   return { reply: { ...reply, text: shown, steps, usd: (reply.usd ?? 0) + verdict.usd }, blanks, unchecked, check };
+}
+
+/** 邮件里的自写信常常没有称呼行，收信人写在信外面那句“Send this to your manager”里（上线抽问）。
+ *  信里认不出是给谁的，就看那一句：是董事会、经理、管理公司才带追踪编号；提到外人的不带。 */
+export function mailWatch(body: string, talk: string, other?: string): true | "remind" {
+  if (/^[ \t>*]*(?:dear\b|to\b|hello\b|hi\b|attn|attention)/im.test(body)) return letterWatch(body, other);
+  const line = /\b(?:send|email|copy)\b[^.!?\n]{0,80}\b(?:board|manager|management|president)\b[^.!?\n]{0,40}/i.exec(talk)?.[0];
+  return line ? letterWatch(`To ${line}`, other) : letterWatch(body, other);
 }
