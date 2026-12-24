@@ -58,7 +58,7 @@ async function main() {
   assert.equal(got.match(/x+$/)?.[0].length, 2000);
   assert.ok(isNotice(got));
 
-  // 回信那一轮只给查法条、查州办公室、读功能、起信；硬叫别的也不执行。
+  // 回信那一轮只给查法条、查州办公室、读功能（网页新路起信由 AI 自己写）；硬叫别的也不执行。
   let offered: string[] = [];
   let asked = 0;
   let said = false;
@@ -69,7 +69,7 @@ async function main() {
       return { usd: 0, message: asked++ ? { role: "assistant", content: "They answered." } : { role: "assistant", content: "", tool_calls: [{ id: "1", type: "function", function: { name: "leave_feedback", arguments: '{"message":"x"}' } }] } };
     }) as never,
   });
-  assert.deepEqual(offered.sort(), ["draft_letter", "read_feature", "read_law", "state_office"]);
+  assert.deepEqual(offered.sort(), ["read_feature", "read_law", "state_office"]);
   assert.equal(said, false);
   assert.ok(answered);
   console.log("due-step ok");
