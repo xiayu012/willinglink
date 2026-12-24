@@ -849,6 +849,8 @@ const NUISANCE_ASK_ZH = "你们的章程里有没有“不得滋扰邻居”之�
 export function nuisanceAsk(reply: string, o: { tools: string[]; theirs: string; earlier: string[] }): string {
   // 只看排第一的那张卡：邻居卡只是顺带放进来时，这事多半不是邻居滋扰（读帖 io8ond 是协会的罚单、mrs7mv 是董事占公用房间，都多问了这一句）。
   if (!NEIGHBOR_TOOLS.includes(o.tools[0] ?? "")) return "";
+  // 车里同时有出租受限卡：他问的是自己能不能出租，邻居卡是“租客”二字带进来的（读帖 1epbkvp，纽约限租被多问了邻居滋扰）。
+  if (o.tools.includes("rental-request")) return "";
   if (/nuisance|annoy|noxious|offensive activit|滋扰|妨害/i.test(o.theirs) || /\bno (hoa|homeowners.? association)\b|没有(业主)?协会/i.test(o.theirs)) return "";
   if ([reply, ...o.earlier].some((t) => t.includes(NUISANCE_ASK) || t.includes(NUISANCE_ASK_ZH) || /(cc&rs?|bylaws|declaration|rules|章程)[^.?!。？]{0,80}(nuisance|annoy|滋扰)[^.?!。？]*[?？]/i.test(t))) return "";
   return /[\u4e00-\u9fff]/.test(o.theirs) ? NUISANCE_ASK_ZH : NUISANCE_ASK;
