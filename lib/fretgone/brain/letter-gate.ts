@@ -1,10 +1,11 @@
 // AI 自己写的信出口把关（2026-12-24 电脑串派活，f20 读帖）：信会以他的名义寄出去，
-// 信里的具体事实只认他自己在对话里说过的话，AI 的话不算证据。没说过的留空让他填。宁可多留空。
+// 信里的具体事实只认他自己在对话里说过的话，AI 的话不算证据。
+// 判断模型认为他没说过的句子不删、不改，列出来请他自己核对（2026-12-24 同 10 帖：判中 11 句，真编的 3 句，
+// 其余是“附上通知”“已抄送房东”这类；删成空反倒要他重写。jimmy 12-18：拿不准就向本人确认）。
+// 日期、钱数、门牌这类核不上的仍只换那个词。
 // 法条条号和期限不归这里（法条闸管）。
 import { sentences } from "./cited";
 import { letterSpan } from "./own-letter";
-
-export const HAPPENED = "[Say here what happened and when, if it did]";
 
 const MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
 const DATE = new RegExp(`\\b${MONTH}\\.? \\d{1,2}(?:st|nd|rd|th)?\\b(?:,? \\d{4})?|\\b${MONTH}\\.? \\d{4}\\b|\\b\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?\\b|\\b\\d{4}-\\d{2}-\\d{2}\\b`, "g");
@@ -19,9 +20,8 @@ const OWN_PAPERS = /CC&Rs?|bylaws?|declaration|covenants?|rules and regulations|
 const OFFICERS = "President|Vice President|Treasurer|Secretary|Chairman|Chairwoman|Chairperson|Director|Manager";
 const TITLED = new RegExp(`\\b(?:(${OFFICERS})|Mr\\.|Mrs\\.|Ms\\.|Dr\\.) ((?:[A-Z][a-z'-]+(?: [A-Z][a-z'-]+)?)|\\[[^\\]\\n]*\\])`, "g");
 const OFFICER_ALONE = /\b(president|treasurer|chairman|chairwoman|chairperson)\b/gi;
-/** 大写但不是人名的词。 */
+/** 大写但不是人名的词（只给带头衔的称呼用）。连着两个大写词就当人名的认法删了：同 10 帖误伤 10 处主题行和机构名（“Reasonable Accommodation”“Formal Complaint”），没拦到一个真名字。 */
 const NOT_A_NAME = new Set(("Under Fla Mobile Homes Timeshares Division Board Directors Director Association Owners Owner Homeowners Homeowner Manager Management Property Community Condominium Committee Architectural Review Statutes Statute Code Civil Revised Act Fair Housing Department Urban Development Attorney General Court Small Claims United States Postal Service Certified Mail Return Receipt Dear Sir Madam To The Of Re Subject Section Article Rule Declaration Bylaws Rules Regulations Covenants Restrictions Governing Documents Sincerely Thank Thanks Regards Best Kind Warm Respectfully Cordially Hello Hi Please If I We You My Our Your This That Florida California Texas Virginia Washington Arizona Nevada Colorado Carolina North South New York Jersey Illinois Georgia Massachusetts Maryland Oregon Ohio Michigan Pennsylvania Hawaii Utah Tennessee Alabama County City Disabilities Americans Federal Law Annual Special Meeting Email Phone Address Name Date January February March April May June July August September October November December Monday Tuesday Wednesday Thursday Friday Saturday Sunday HOA").split(" "));
-const FULL_NAME = /\b([A-Z][a-z'-]+) (?:[A-Z]\. )?([A-Z][a-z'-]+)\b/g;
 
 const MINE = /\b(I|I'm|I've|I'd|me|my|we|we've|our|us)\b/i;
 
@@ -71,8 +71,8 @@ function lineParts(line: string): { lead: string; rest: string; judged: string[]
 }
 const asked = (s: string) => /[A-Za-z\u4e00-\u9fff]/.test(s.replace(/\[[^\]\n]*\]/g, ""));
 
-/** 一段信：逐行逐句改。judge 说他没说过的整句换提示，其余只抠代码核不上的日期、钱、名字。 */
-function gateText(text: string, said: string, law: string, flagged: Set<string>): { text: string; blanks: number } {
+/** 一段信：逐行逐句看。judge 说他没说过的句子记进 check，一个字不动；代码核不上的日期、钱、称呼只换那个词。 */
+function gateText(text: string, said: string, law: string, flagged: Set<string>): { text: string; blanks: number; check: string[] } {
   const low = said.toLowerCase();
   const theyWrote = (x: string) => low.includes(x.toLowerCase());
   const numbers = new Set((said.match(/\d[\d,]*/g) ?? []).map(digits));
@@ -81,11 +81,15 @@ function gateText(text: string, said: string, law: string, flagged: Set<string>)
   const fromLaw = (s: string, m: string) => CAP.test(s) && !MINE.test(s) && lawSums.has(value(m));
   // 钱按数值比：他贴的通知写 $100.00、他说 $100，是同一笔。
   const amounts = new Set((said.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((x) => Number(x.replace(/,/g, ""))));
+  // “$10k”“85k”是一万、八万五。
+  for (const m of said.matchAll(/(\d[\d,]*(?:\.\d+)?) ?k\b/gi)) amounts.add(Number(m[1].replace(/,/g, "")) * 1000);
   // 他说的总数对半、三人四人分出来的数照留（$640 两户各 $320）。
   const shared = (m: string) => /\b(?:half|halves|share[ds]?|each|split|third|quarter)\b/i.test(text) && [...amounts].some((x) => [2, 3, 4].some((n) => Math.abs(x / n - value(m)) < 0.01));
   let blanks = 0;
   const blank = (mark: string) => { blanks++; return mark; };
-  const facts = (s: string) => s
+  // 方括号里是留给他填的空（“[14/30] days”），不当日期和钱数核。
+  const facts = (s: string) => s.split(/(\[[^\]\n]*\])/).map((part, i) => (i % 2 ? part : outside(part, s))).join("");
+  const outside = (part: string, s: string) => part
     .replace(DATE, (m) => (theyWrote(m) || theyWrote(m.replace(/,? \d{4}$/, "")) ? m : blank("[date]")))
     .replace(MONEY, (m) => (amounts.has(value(m)) || fromLaw(s, m) || shared(m) ? m : blank("[amount]")))
     .replace(EMAIL, (m) => (theyWrote(m) ? m : blank("[email]")))
@@ -95,25 +99,16 @@ function gateText(text: string, said: string, law: string, flagged: Set<string>)
     .replace(CASE_NO, (m, a, n) => (theyWrote(n) ? m : `${a}${blank("[number]")}`))
     .replace(CLAUSE, (m, a, n) => (!OWN_PAPERS.test(s) || theyWrote(n) ? m : `${a}${blank("[number]")}`))
     .replace(TITLED, (m, title, name) => (!name.startsWith("[") && theyWrote(name) ? m : name.startsWith("[") && title && theyWrote(title) ? m : NOT_A_NAME.has(name.split(" ")[0]) ? m : blank("[name]")))
-    .replace(OFFICER_ALONE, (m) => (theyWrote(m) ? m : blank("[title]")))
-    .replace(FULL_NAME, (m, a, b) => (NOT_A_NAME.has(a) || NOT_A_NAME.has(b) || theyWrote(a) || theyWrote(b) ? m : blank("[name]")));
+    .replace(OFFICER_ALONE, (m) => (theyWrote(m) ? m : blank("[title]")));
+  const check: string[] = [];
   const lines = text.split("\n").flatMap((line) => {
     const { lead, rest, judged } = lineParts(line);
     if (!judged) return [/^I left out /.test(rest) || !rest.trim() ? line : lead + facts(rest)];
-    const before = blanks;
-    let dropped = false;
-    const out = judged.map((s) => {
-      if (!flagged.has(s.trim())) return facts(s);
-      dropped = true;
-      return `${s.match(/^\s*/)![0]}${blank(HAPPENED)}${s.match(/\s*$/)![0]}`;
-    }).join("");
-    // 换完这一段只剩提示：连段删掉，不给他看一行空格。
-    if (dropped && !asked(out)) { blanks = before; return []; }
-    return [lead + out];
+    for (const x of judged) if (flagged.has(x.trim()) && !check.includes(x.trim())) check.push(x.trim());
+    return [lead + judged.map(facts).join("")];
   });
-  // 挨着的两句都换掉时只留一行提示。
-  const out = lines.join("\n").replace(/(\[Say here[^\]]*\])(?:[ \t]*\[Say here[^\]]*\])+/g, () => { blanks--; return HAPPENED; }).replace(/\n{3,}/g, "\n\n");
-  return { text: out, blanks };
+  const out = lines.join("\n");
+  return { text: out, blanks, check };
 }
 
 /** 没落款时只认明确的信头，免得把聊天话当信。 */
@@ -131,16 +126,18 @@ function letters(reply: string): { start: number; end: number }[] {
 export const letterSentences = (reply: string): string[] =>
   letters(reply).flatMap((at) => reply.slice(at.start, at.end).split("\n").flatMap((line) => (lineParts(line).judged ?? []).map((s) => s.trim()).filter(asked)));
 
-/** 把关。words 只放他自己说过的话；flagged 是判断模型认定他没说过的句子（letter-judge.ts），没核对成就传空的。 */
-export function gateLetters(reply: string, words: string, law = "", flagged: Set<string> = new Set()): { text: string; blanks: number } {
+/** 把关。words 只放他自己说过的话；flagged 是判断模型认定他没说过的句子（letter-judge.ts），没核对成就传空的。check 是请他核对的句子，按信里的先后。 */
+export function gateLetters(reply: string, words: string, law = "", flagged: Set<string> = new Set()): { text: string; blanks: number; check: string[] } {
   const said = fromChinese(words);
   let text = reply, blanks = 0;
+  const check: string[] = [];
   for (const at of letters(reply).reverse()) {
     const got = gateText(reply.slice(at.start, at.end), said, law, flagged);
     text = text.slice(0, at.start) + got.text + text.slice(at.end);
     blanks += got.blanks;
+    check.unshift(...got.check.filter((x) => !check.includes(x)));
   }
-  return { text, blanks };
+  return { text, blanks, check };
 }
 
 /** 信从哪儿到哪儿；没落款的信认信头，到末尾为止。给别的出口代码用，别改到信里去。 */

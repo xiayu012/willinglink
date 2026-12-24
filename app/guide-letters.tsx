@@ -145,7 +145,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
 }
 
 /** AI 自己写的信：没有功能说明书，正文和收件人由他改。写给董事会、经理的直接抄送带案号；写给小区以外的人，信里没有我们（own-letter.ts letterWatch）。 */
-export function OwnLetter({ subject, body, blanks = 0, unchecked = false, watch = "remind", zh = false, onOpen }: { subject: string; body: string; blanks?: number; /** 这封信的事实没能核对。 */ unchecked?: boolean; watch?: true | "remind"; zh?: boolean; onOpen: () => void }) {
+export function OwnLetter({ subject, body, blanks = 0, check = [], unchecked = false, watch = "remind", zh = false, onOpen }: { subject: string; body: string; blanks?: number; /** 信里他没跟我们说过的句子：留在信里，请他核对。 */ check?: string[]; /** 这封信的事实没能核对。 */ unchecked?: boolean; watch?: true | "remind"; zh?: boolean; onOpen: () => void }) {
   const [text, setText] = useState(body);
   const [to, setTo] = useState("");
   return (
@@ -154,6 +154,12 @@ export function OwnLetter({ subject, body, blanks = 0, unchecked = false, watch 
       <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : "Who it goes to (email)"} aria-label={zh ? "收信人邮箱" : "Who it goes to (email)"} value={to} onChange={(e) => setTo(e.target.value)} />
       <AutoGrow className={styles.idrDraft} label="Editable letter" value={text} onChange={setText} />
       {unchecked && <p style={{ margin: "6px 0 0", fontSize: 15, fontWeight: 700 }}>{zh ? "这封信里的事实这次没能核对，寄出前请您自己看一遍。" : "We could not check the facts in this letter this time. Please read them over before you send it."}</p>}
+      {check.filter((x) => text.includes(x)).length > 0 && (
+        <div style={{ margin: "6px 0 0", fontSize: 15 }}>
+          <p style={{ margin: 0, fontWeight: 700 }}>{zh ? "寄出前请核对信里这几句。这些您没有跟我们说过，不对的请改掉或删掉：" : "Before you send it, please check these lines in the letter. You did not tell us them, so change or delete any that are not true:"}</p>
+          <ul style={{ margin: "4px 0 0", paddingLeft: 20 }}>{check.filter((x) => text.includes(x)).map((x) => <li key={x}>{x}</li>)}</ul>
+        </div>
+      )}
       {blanks > 0 && <p style={{ margin: "6px 0 0", fontSize: 15 }}>{zh ? `有 ${blanks} 处用 [ ] 留了空，请按实际情况填。` : `We left ${blanks} blank${blanks > 1 ? "s" : ""} in [ ]. Fill in what is true, or delete the line.`}</p>}
       <DraftLinks zh={zh} watch={watch} className={styles.idrOpenMail} to={to} subject={subject} body={text} onOpen={onOpen} />
       <MailOptions selfOnly letter={text} onPick={onOpen} />
