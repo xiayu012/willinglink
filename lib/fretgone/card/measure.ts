@@ -6,7 +6,7 @@
 // 只比“对外的动作”（写给谁、发各户、开会、机关、法院、拍照、认领）；读文件、查法条、计时不比。
 import fs from "node:fs";
 import { CARD_HAS, checkCard, type Card } from "@/lib/fretgone/card/card";
-import { cartFor } from "@/lib/fretgone/card/cart";
+import { cartFor, splitCart } from "@/lib/fretgone/card/cart";
 import { manifestById } from "@/lib/fretgone/features/registry";
 import { nextSteps } from "@/workers/gmail/escalation.mjs";
 
@@ -74,7 +74,10 @@ function push(f: string): K[] {
 // CARTS=某文件.json（{帖子编号: [功能编号]}）：不问 cartFor，改量这份现成的车（scripts/pick-compare.ts 量老办法用）。
 const carts: Record<string, string[]> | null = process.env.CARTS ? JSON.parse(fs.readFileSync(process.env.CARTS, "utf8")) : null;
 function plan(c: Card, post: string) {
-  const cart = carts ? { now: (carts[post] ?? []).slice(0, 3), later: [] } : cartFor(c);
+  // SPLIT=1（和 CARTS 一起）：分工，主要那一样听 CARTS 里的第一名，卡只往上加信以外的步。SPLIT=fill 再用挑功能的第二、三名补空位。
+  const picked = carts?.[post] ?? [];
+  const mine = () => { const s = splitCart(picked, cartFor(c).now); return process.env.SPLIT === "fill" ? [...new Set([...s, ...picked])].slice(0, 3) : s; };
+  const cart = carts ? { now: process.env.SPLIT ? mine() : picked.slice(0, 3), later: [] } : cartFor(c);
   // LIVE=1：线上真实口径，购物车里只有 now 那几样（later 现在没有地方递出来），加信寄出后系统自己递的步。
   const items = process.env.LIVE ? cart.now : [...cart.now, ...cart.later];
   return { items, first: new Set(cart.now.flatMap(reach)), all: new Set(items.flatMap((f) => [...reach(f), ...push(f)])) };

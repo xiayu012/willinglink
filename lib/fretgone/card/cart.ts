@@ -61,3 +61,17 @@ export function cartFor(c: Card): { now: string[]; later: string[] } {
   const later = [...new Set([...all.slice(MOST), ...paths.flat().flatMap((s) => onStep(s, c))])].filter((id) => !now.includes(id));
   return { now, later: later.slice(0, MOST - now.length) };
 }
+
+/** 卡和路擅长的是信以外的步：发到各户、联名、找第三方、取证、认领。主要那封信不归它挑（2026-12-24 线上抽问：常落到“请书面答复”）。 */
+export const ADDS: ReadonlySet<string> = new Set([
+  "ask-owners", "group-action", "petition", "board-seats", "set-monthly-dues", "special-assessment-vote", "amendment", "amendment-vote", "owner-contact", "board-snow-plan",
+  "third-party-note", "contractor", "contractor-bill", "shop-insurance", "compare-bids", "vendor-refund", "before-you-buy", "bought-before-assessment",
+  "neighbor-letter", "neighbor-rules", "neighbor-leak", "two-home-repair", "encroachment",
+  "who-handles", "photo-log", "inspection",
+]);
+
+/** 分工：主要那一样听挑功能的第一名，卡只往上加它擅长的；挑功能什么都没给时整车听卡。最多 MOST 样。 */
+export function splitCart(picked: readonly string[], card: readonly string[]): string[] {
+  if (!picked.length) return card.slice(0, MOST);
+  return [...new Set([picked[0], ...card.filter((id) => ADDS.has(id))])].slice(0, MOST);
+}
