@@ -122,9 +122,12 @@ function letters(reply: string): { start: number; end: number }[] {
   return start === undefined ? [] : [{ start, end: reply.length }];
 }
 
+/** 两三个词的小标题（“Contracts and invoices.”）不是在说他的事，拿去问会被判成“他没说过”（2026-12-24 线上）。 */
+const longEnough = (s: string) => (/[\u4e00-\u9fff]/.test(s) ? (s.match(/[\u4e00-\u9fff]/g) ?? []).length >= 6 : (s.match(/[\p{L}\p{N}][^\s]*/gu) ?? []).length >= 4);
+
 /** 信里要问“他说过没有”的句子。 */
 export const letterSentences = (reply: string): string[] =>
-  letters(reply).flatMap((at) => reply.slice(at.start, at.end).split("\n").flatMap((line) => (lineParts(line).judged ?? []).map((s) => s.trim()).filter(asked)));
+  letters(reply).flatMap((at) => reply.slice(at.start, at.end).split("\n").flatMap((line) => (lineParts(line).judged ?? []).map((s) => s.trim()).filter((s) => asked(s) && longEnough(s))));
 
 /** 把关。words 只放他自己说过的话；flagged 是判断模型认定他没说过的句子（letter-judge.ts），没核对成就传空的。check 是请他核对的句子，按信里的先后。 */
 export function gateLetters(reply: string, words: string, law = "", flagged: Set<string> = new Set()): { text: string; blanks: number; check: string[] } {
