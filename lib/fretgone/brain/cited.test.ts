@@ -1,6 +1,7 @@
 import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
 import { citations, footer, onlyRead, readGate, sentences, unread } from "./cited";
+import { FHA_COMPLAINT } from "./federal-law";
 import { talk } from "./brain";
 import type { gateway, GatewayMessage } from "./gateway";
 
@@ -26,9 +27,14 @@ assert.deepEqual(citations("See 765 ILCS 160/1-30 and RSA 356-B:40.").map((r) =>
 assert.equal(sentences(florida).join(""), florida);
 assert.equal(sentences(florida).length, 3);
 
-// 泳池种族歧视题（2026-12-23）：公平住房的话和一年期限要留下。
-const hud = "This may be race discrimination under the federal Fair Housing Act (42 U.S.C. § 3604(b)). File with HUD within one year of the incident.";
-assert.equal(onlyRead(hud, ""), hud);
+// 泳池种族歧视题（2026-12-23）：读功能带出 §3610 原句后，一年期限和条号放行；没读到就只摘期限，话留着。
+const fha = JSON.stringify({ federalLaw: FHA_COMPLAINT });
+const hud = "This may be race discrimination under the federal Fair Housing Act (42 U.S.C. § 3610). File with HUD within one year of the incident.";
+assert.equal(onlyRead(hud, fha), hud);
+const zhHud = "这可能是种族歧视。一年内可以向 HUD 投诉。";
+assert.equal(onlyRead(zhHud, fha), zhHud);
+assert.equal(onlyRead("法律规定要在一年内向 HUD 投诉。", ""), `法律规定要向 HUD 投诉。\n\n${footer(true, false, true)}`);
+assert.equal(onlyRead("This may be discrimination. You must file with HUD within one year of the incident.", ""), `This may be discrimination. You must file with HUD.\n\n${footer(false, false, true)}`);
 // 带没读过的节号的句子只丢节号，不丢意思。
 assert.equal(onlyRead("Locking out only some owners may be unfair treatment (Fla. Stat. § 720.999). Keep a log.", ""), `Locking out only some owners may be unfair treatment. Keep a log.\n\n${footer(false, true, false)}`);
 assert.equal(onlyRead("Section 720.999 bars singling out some owners.", ""), `The statute bars singling out some owners.\n\n${footer(false, true, false)}`);
