@@ -59,12 +59,14 @@ export const claimDue = (key: string, id: number) =>
 
 /** 话得出来了就记下；没答上来放回去。 */
 export const finishDue = (key: string, id: number, words: string) =>
-  withDb(undefined, async (sql) => {
+  withDb<string | undefined>(undefined, async (sql) => {
     const [r] = await sql`select detail from fretgone.funnel_event where flow = 'due_step' and step = ${key} and id = ${id}`;
-    if (!r) return;
+    if (!r) return undefined;
+    const about = parse<{ case: string }>(r.detail).case;
     await sql`update fretgone.funnel_event set ref = ${words ? "said" : "waiting"}, detail = ${JSON.stringify({ ...parse(r.detail), ...(words ? { words } : {}) })} where id = ${id}`;
     // 交给送达层（fretgone.outbox：挑渠道、发、用户回了话才算送达）。这里只记要说的话，不发。同一件事对同一个人只记一条。
-    if (words) await sql`insert into fretgone.outbox (person_key, body, event) values (${key}, ${words}, ${`follow_due:${parse<{ case: string }>(r.detail).case ?? id}`}) on conflict do nothing`;
+    if (words) await sql`insert into fretgone.outbox (person_key, body, event) values (${key}, ${words}, ${`follow_due:${about ?? id}`}) on conflict do nothing`;
+    return about;
   });
 
 export const dueSaid = (key: string) =>

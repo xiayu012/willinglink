@@ -6,6 +6,7 @@
 // 第一版只有团队测试路径会往表里写行，并且邮件只发 AgentMail 测试信箱，短信整条关着。
 
 import { spendDay } from './brain.mjs';
+import { pathSteps } from './path-run.mjs';
 
 export const MAX_SENDS = 3;
 export const PICK_MODEL = 'openai/gpt-6-luna';
@@ -130,6 +131,10 @@ async function deliver({ sql, send, text }, key, row) {
   return send(to, { subject: row.subject || SUBJECT, body: `${row.body}\n\n${vendor ? 'Automated assistant' : 'FretGone AI assistant'}` });
 }
 
+/** “走通的一串”里记发件这一步：哪条渠道、离写下这句话几分钟、结果（path-run.mjs，只追加到团队测试开过的行）。 */
+const notePath = (sql, row, now, key, status) => pathSteps(sql, { conversation: row.person_key, ref: String(row.event || '').split(':')[1], outcome: status === 'sent' ? null : status },
+  [{ t: 'outbox', channel: key ? channelOf(key) : '', status, minutes: Math.round((now - new Date(row.created_at)) / 60_000) }]);
+
 async function step(deps, row, now, choose) {
   const { sql } = deps;
   const bound = await boundTo(sql, row.person_key);
@@ -139,7 +144,9 @@ async function step(deps, row, now, choose) {
   if (firstSent) {
     const said = (await Promise.all(keys.map((k) => lastSaid(sql, k, new Date(firstSent))))).filter(Boolean);
     if (said.length) {
-      await sql`update fretgone.outbox set status = 'replied', replied_at = ${new Date(Math.min(...said.map((d) => d.getTime())))} where id = ${row.id} and status = ${row.status}`;
+      const at = new Date(Math.min(...said.map((d) => d.getTime())));
+      await sql`update fretgone.outbox set status = 'replied', replied_at = ${at} where id = ${row.id} and status = ${row.status}`;
+      await notePath(sql, row, at, row.tried.at(-1), 'replied');
       return 'replied';
     }
   }
@@ -155,6 +162,7 @@ async function step(deps, row, now, choose) {
   }
   if (!candidates.length) {
     await sql`update fretgone.outbox set status = 'failed' where id = ${row.id} and status = ${row.status}`;
+    await notePath(sql, row, now, row.tried.at(-1), 'failed');
     return 'failed';
   }
   const chosen = await choose(candidates, row, { ...deps, now });
@@ -172,6 +180,7 @@ async function step(deps, row, now, choose) {
     await sql`update fretgone.outbox set status = 'waiting', sent_at[array_length(sent_at, 1)] = null where id = ${row.id}`;
     return 'send failed';
   }
+  await notePath(sql, row, now, key, 'sent');
   return 'sent';
 }
 

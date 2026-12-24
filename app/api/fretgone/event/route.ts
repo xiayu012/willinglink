@@ -1,7 +1,8 @@
 import { MANIFESTS } from "@/lib/fretgone/features/defs";
 import { flowOf } from "@/lib/fretgone/features/registry";
+import { notePath } from "@/lib/fretgone/brain/path-run";
 import { recordStep } from "@/lib/fretgone/funnel";
-import { readVid } from "@/lib/fretgone/visit";
+import { readTeam, readVid } from "@/lib/fretgone/visit";
 
 export const runtime = "nodejs";
 // 浏览器端检查点，只收白名单流程和步骤。
@@ -64,6 +65,9 @@ export async function POST(request: Request) {
   const detail = ["fine_dispute", "board_seats", "special_meeting", "account_dispute", "financial_obligations", "injunctive_relief", "reverse_rule", "hold_meeting", "hold_election", "reject_budget", "hoa_audit", "binding_order"].includes(flow) ? String(body?.detail || "").replace(/[^A-Za-z .,]/g, "").slice(0, 60) || null : null;
   // 聊天里点开写好的信：记是哪个功能的信（只收功能编号的样子）。
   const letter = flow === "ask_search" && step === "chat_letter" && /^[a-z0-9-]{2,60}$/.test(String(body?.detail || "")) ? String(body.detail) : null;
-  await recordStep(flow, step, ref, detail ?? letter, readVid(request.headers));
+  const vid = readVid(request.headers);
+  await recordStep(flow, step, ref, detail ?? letter, vid);
+  // 团队测试：点了发信或“告诉我们一声”记进这段对话的那一串。
+  if (flow === "letter_ref" && vid && readTeam(request.headers)) await notePath({ conversation: `web:${vid}`, ref }, [{ t: "sent_click", case: ref }]);
   return new Response(null, { status: 204 });
 }
