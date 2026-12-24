@@ -128,6 +128,8 @@ const DIRECTORY = listed.map(directoryLine).join("\n");
 const SLIM_TOOLS = new Set(["read_feature", "read_law", "state_office", "offer_feature", "draft_letter", "pass_on"]);
 /** “减到底”（只给团队测试，2026-12-24 jimmy 点赞批的）：只拿掉东西。目录整段不放，工具只留要用时去拿的这几样（search_project 按词找功能）。 */
 const BARE_TOOLS = new Set(["read_feature", "read_law", "state_office", "offer_feature", "draft_letter", "search_project"]);
+/** 渠道给了才有的两样（存反馈、交开发单）：真用户照旧要能用。 */
+const BARE_KEPT = new Set(["leave_feedback", "hand_to_dev"]);
 
 // 2026-12-21 jimmy 看过 8 题实答后定：用户是“一进一出”，回话只给结果和下一步，查到什么、怎么想的不说出来。
 // 原来的提示词在教它分析和讲解，所以它把过程全摆出来。改这里先拿同样的问题看实答，别靠读提示词判断。
@@ -1006,6 +1008,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   }
   // 和挑功能同时跑，不多等。
   const stripped = bare && channel === "web" && !outsider && !lite && !form;
+  // 点“开始”起好的信照旧告诉它一声（原句），不然它不知道信已经在屏幕上。
+  const startNote = () => (steps.some((s) => s.startsWith("cartstart:")) ? cartNote : "");
   const close = engine && !outsider && !stripped && channel !== "sms" ? sampled({ state: stateNamed(theirWords(state))[0] ?? "", question: text }) : Promise.resolve([]);
   // 已写的信带着法条就用那封的；第一次提问还没有信，按他说的州去翻我们读过的。
   const ownLaw = (query: string) => {
@@ -1468,7 +1472,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   }
   if (stripped) {
     system = SYSTEM.replace(`<features>\n${DIRECTORY}\n</features>\n\n`, "");
-    for (let i = tools.length - 1; i >= 0; i--) if (!BARE_TOOLS.has(tools[i].function.name)) tools.splice(i, 1);
+    for (let i = tools.length - 1; i >= 0; i--) if (!BARE_TOOLS.has(tools[i].function.name) && !BARE_KEPT.has(tools[i].function.name)) tools.splice(i, 1);
     steps.push(`bare:${tools.length}`);
   }
   // 每次工具调回来多少字记进步骤（只有瘦环境的测试请求看得到），看涨在哪一样。
@@ -1483,7 +1487,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const nearNote = near.length ? ` Passages close to what they wrote, from our library. ${SAMPLES_HOW}\n${near.map((x) => `[${x.name}, ${x.state}] ${x.text.slice(0, 900)}`).join("\n---\n")}\n` : "";
     shown = `${nearNote}\n${cartNote}`;
     const gate = onText && channel === "web" && !lite ? readGate(onText, material, wrongSentence) : undefined;
-    const got = await engine({ model: testModel, notice, bare: thin || stripped, system: lite && !outsider ? SYSTEM_LITE : system, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${stripped ? "" : `${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: thin || stripped ? measured : useTool, onText: gate?.push,
+    const got = await engine({ model: testModel, notice, bare: thin || stripped, system: lite && !outsider ? SYSTEM_LITE : system, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${stripped ? startNote() : `${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: thin || stripped ? measured : useTool, onText: gate?.push,
       unfinished: async (t, again) => (stripped ? (again ? undefined : redoFor(t)) : again || outsider || channel === "sms" ? undefined : await (async (t) => { const base = (askedForYes(t) || unbacked(t, offers, state.drafts).some((x) => x.claim === "written") || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: letterDone(steps, state.drafts), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } })(t)) ?? redoFor(t) }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;

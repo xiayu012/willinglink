@@ -2,7 +2,7 @@
 // 信里的具体事实只认他自己在对话里说过的话，AI 的话不算证据。没说过的留空让他填。宁可多留空。
 // 法条条号和期限不归这里（法条闸管）。
 import { sentences } from "./cited";
-import { LETTER_STARTS, letterSpan } from "./own-letter";
+import { letterSpan } from "./own-letter";
 
 export const HAPPENED = "[Say here what happened and when, if it did]";
 
@@ -89,12 +89,15 @@ function gateText(text: string, said: string): { text: string; blanks: number } 
   return { text: out, blanks };
 }
 
+/** 没落款时只认明确的信头，免得把聊天话当信。 */
+const UNSIGNED = /^[ \t>*]*(?:subject\*{0,2}[ \t]*:|dear\b|hello\b[^\n]{0,40},|hi [^\n]{0,40},)/im;
+
 /** 回话里自己写的每封信过一遍；信外面的话不动。said 只放他自己说过的话。 */
 export function gateLetters(reply: string, said: string): { text: string; blanks: number } {
   const at = letterSpan(reply);
   if (!at) {
     // 认不出落款的信也照查，从称呼一直查到末尾。
-    const start = LETTER_STARTS.exec(reply)?.index;
+    const start = UNSIGNED.exec(reply)?.index;
     if (start === undefined) return { text: reply, blanks: 0 };
     const got = gateText(reply.slice(start), said);
     return { text: reply.slice(0, start) + got.text, blanks: got.blanks };

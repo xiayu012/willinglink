@@ -24,6 +24,9 @@ import { talk } from "./brain";
   await talk(undefined, post, { channel: "web", engine, pick: async () => ({ ok: true, ids: [], top: "", usd: 0 }), fill: async () => ({ cards: null, now: [], usd: 0, ms: 0 }) });
   assert.ok(seen[1].system.includes("<features>"));
   const size = (x: (typeof seen)[number]) => x.system.length + x.note.length;
+  // 真用户渠道给了反馈和开发单这两样，新路里照旧在。
+  await talk(undefined, post, { channel: "web", bare: true, engine, pick: never, fill: never, mayBuild: true, saveFeedback: async () => {} });
+  assert.ok(["leave_feedback", "hand_to_dev"].every((t) => seen[2].tools.includes(t)) && seen[2].tools.length === 8);
   console.log("ok: bare", size(seen[0]), size(seen[1]));
   process.exit(0);
 })();

@@ -12,10 +12,14 @@ import { readAloud, useMic } from "./use-mic";
 // 唯一的 AI 在网页上的样子：一段看得见来回的对话，它推荐时亮出按钮，写好的信出现在对话下面。
 // 页面只管显示，说什么、推荐什么、问什么全由 AI 定（lib/fretgone/brain）。
 type Line = { who: "you" | "ai"; text: string };
-// 团队自己看“减到底”测试模式用：网址带 ?bare=1 时请求带上测试开关。服务器只认团队 cookie，普通访客带了也无效。
-const trial = () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("bare") === "1";
+// 团队自己比两条路用：?old=1 走原来的路，?bare=1 强制走新路（现在是默认）。服务器只认团队 cookie，普通访客带了也无效。
+const trial = () => {
+  if (typeof window === "undefined") return {};
+  const q = new URLSearchParams(window.location.search);
+  return q.get("old") === "1" ? { old: true } : q.get("bare") === "1" ? { test: true, bare: true } : {};
+};
 
-type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写在回话里的信（只有团队测试请求会带回）。 */ own?: { subject: string; body: string; blanks?: number }; hotline?: string };
+type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写在回话里的信。 */ own?: { subject: string; body: string; blanks?: number }; hotline?: string };
 const KEY = "fg-brain";
 // 等的时候告诉人它在干什么（2026-12-21 实测：难题要查二三十秒，屏幕上只有三个点）。只写它真的正在做的事。
 const DOING: Record<string, [string, string]> = {
@@ -136,7 +140,7 @@ export function BrainChat() {
     setDoing("");
     setChat({ ...before, lines, offer: undefined });
     try {
-      const res = await fetch("/api/open/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: before.state, files: sending, ready, ...(trial() ? { test: true, bare: true, selfstep: true } : {}) }) });
+      const res = await fetch("/api/open/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: before.state, files: sending, ready, ...trial() }) });
       if (!res.ok || !res.body) throw new Error(String(res.status));
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -253,10 +257,12 @@ export function BrainChat() {
   // 信出来后自动滚到信的开头：手机上信在输入框下面，不滚就看不到“打开邮件发送”（2026-12-22 手机挑刺：信和发送按钮要手动往下找）。
   const lettersBox = useRef<HTMLDivElement>(null);
   const seenLetters = useRef(chat.drafts.length);
+  const seenOwn = useRef(chat.own?.body);
   useEffect(() => {
-    if (chat.drafts.length > seenLetters.current && !busy) lettersBox.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    if ((chat.drafts.length > seenLetters.current || (chat.own && chat.own.body !== seenOwn.current)) && !busy) lettersBox.current?.scrollIntoView({ block: "start", behavior: "smooth" });
     seenLetters.current = chat.drafts.length;
-  }, [chat.drafts.length, busy]);
+    if (!busy) seenOwn.current = chat.own?.body;
+  }, [chat.drafts.length, chat.own?.body, busy]);
   const letters = chat.drafts.map((d) => ({ id: d.id, title: d.title, href: d.href, values: d.values, lawNote: d.lawNote, alsoAsk: d.alsoAsk }));
   // 这一轮信没变（只是在追问）就把信收成一行，新问题才看得见；信新写好或改了就展开。
   const lettersKey = JSON.stringify(letters);
