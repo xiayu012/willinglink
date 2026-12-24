@@ -4,7 +4,7 @@
 
 export const CARD_CELLS = {
   /** 说话的人 */
-  who: ["owner", "tenant", "board_member", "manager", "buyer", "seller", "former_owner", "outside_neighbor", "vendor", "other"],
+  who: ["owner", "family_helper", "tenant", "board_member", "manager", "buyer", "seller", "former_owner", "outside_neighbor", "vendor", "other"],
   /** 对方 */
   other: ["board", "manager", "neighbor", "developer", "vendor", "collector_or_law_firm", "insurer", "government", "buyer_or_seller", "fellow_directors", "all_owners", "other"],
   /** 最后谁拍板 */
@@ -27,6 +27,13 @@ export const CARD_CELLS = {
   money: ["none", "small", "large", "other"],
   /** 几个人 */
   together: ["alone", "few_neighbors", "many_owners", "other"],
+  // 下面三格是第二版（2026-12-24，读帖十号按帖数排的需求表 card_need：各有 5 帖以上，且会改走哪条路）。没说到就是 unknown。
+  /** 房子是否出租：出租了，通知寄哪、谁修、第一封给谁都变 */
+  occupancy: ["owner_occupied", "rented_out", "unknown", "other"],
+  /** 说话人或对方年老、残障、生病、看不懂：决定走不走残障便利、用什么方式联系 */
+  vulnerable: ["none", "speaker", "other_party", "both", "unknown", "other"],
+  /** 是不是成员、会费是否强制：决定协会法适不适用、有没有票、欠不欠钱 */
+  membership: ["member", "voluntary", "not_member", "unknown", "other"],
 } as const;
 
 /** 手里有什么（可以多样） */
@@ -38,9 +45,12 @@ export const CARD_STATES = "AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY L
 type Cells = typeof CARD_CELLS;
 export type CardCell = keyof Cells;
 export type CardHas = (typeof CARD_HAS)[number];
-export type Card = { [K in CardCell]: Cells[K][number] } & { /** 两位字母，或 unknown */ state: string; has: CardHas[] };
+/** other 是主要的对方；also 是同时要找的另外几方（没有就是空的）。state 是两位字母或 unknown。 */
+export type Card = { [K in CardCell]: Cells[K][number] } & { state: string; has: CardHas[]; also: Cells["other"][number][] };
 
 const CELLS = Object.keys(CARD_CELLS) as CardCell[];
+/** 第二版加的格子可以不写，不写记 unknown：第一版的卡照样能用。 */
+const MAY_BE_LEFT_OUT: readonly CardCell[] = ["occupancy", "vulnerable", "membership"];
 
 /** 校验一张卡：每一处不对各说一句。对了就给出干净的卡（has 去重，州转大写）；不猜、不补。 */
 export function checkCard(raw: unknown): { card: Card; problems: [] } | { card: null; problems: string[] } {
@@ -50,7 +60,8 @@ export function checkCard(raw: unknown): { card: Card; problems: [] } | { card: 
   const out: Record<string, unknown> = {};
   for (const cell of CELLS) {
     const v = r[cell];
-    if (v === undefined || v === null || v === "") problems.push(`${cell}: missing`);
+    if ((v === undefined || v === null || v === "") && MAY_BE_LEFT_OUT.includes(cell)) out[cell] = "unknown";
+    else if (v === undefined || v === null || v === "") problems.push(`${cell}: missing`);
     else if (!(CARD_CELLS[cell] as readonly unknown[]).includes(v)) problems.push(`${cell}: "${String(v)}" is not one of the choices`);
     else out[cell] = v;
   }
@@ -69,10 +80,35 @@ export function checkCard(raw: unknown): { card: Card; problems: [] } | { card: 
     out.has = has;
   }
 
-  const known = new Set<string>([...CELLS, "state", "has"]);
+  const also = r.also ?? [];
+  if (!Array.isArray(also)) problems.push("also: expected a list");
+  else {
+    const extra = [...new Set(also)];
+    for (const a of extra) if (!(CARD_CELLS.other as readonly unknown[]).includes(a)) problems.push(`also: "${String(a)}" is not one of the choices`);
+    out.also = extra.filter((a) => a !== r.other);
+  }
+
+  const known = new Set<string>([...CELLS, "state", "has", "also"]);
   for (const k of Object.keys(r)) if (!known.has(k)) problems.push(`${k}: no such cell`);
   return problems.length ? { card: null, problems } : { card: out as Card, problems: [] };
 }
 
 /** 填了 other 的格子：这些就是“格子不够用”的地方。 */
 export const otherCells = (c: Card): string[] => [...CELLS.filter((k) => c[k] === "other"), ...(c.has.includes("other") ? ["has"] : [])];
+
+// 一帖几件事：一件事一张卡，各走各的路。哪件最急由代码按期限排，不让读的人另外标。
+const URGENCY: readonly Card["clock"][] = ["danger_now", "their_deadline_on_me", "my_deadline_running", "other", "none"];
+
+/** 几张卡一起校验，最急的排前面（一样急的照原来的先后）。有一张不对就整批不收。 */
+export function checkCards(raw: unknown): { cards: Card[]; problems: [] } | { cards: null; problems: string[] } {
+  if (!Array.isArray(raw) || raw.length === 0) return { cards: null, problems: ["cards: expected a list with at least one card"] };
+  const cards: Card[] = [];
+  const problems: string[] = [];
+  raw.forEach((one, i) => {
+    const r = checkCard(one);
+    if (r.card) cards.push(r.card);
+    else problems.push(...r.problems.map((p) => `card ${i + 1}: ${p}`));
+  });
+  if (problems.length) return { cards: null, problems };
+  return { cards: cards.sort((a, b) => URGENCY.indexOf(a.clock) - URGENCY.indexOf(b.clock)), problems: [] };
+}
