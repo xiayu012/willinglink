@@ -1,3 +1,4 @@
+import { forBoard } from "@/workers/gmail/for-board.mjs";
 import { clean, formById, geminiExtract, stating } from "@/lib/fretgone/open/form-chat";
 
 // 搜索框里挑好的功能打开时，把用户原话里能认出的事实交给功能页自动填（2026-12-18 jimmy：不要让用户把说过的话再填一遍）。
@@ -21,6 +22,7 @@ export async function POST(request: Request) {
   const got = (await geminiExtract(form, text, {})) ?? {};
   const kept = stating(form, clean(form, got as Record<string, unknown>), text);
   // 页面的填写项都是字符串：布尔、列表这类结构化答案不在这里处理。
-  const values = Object.fromEntries(Object.entries(kept).filter(([, v]) => typeof v === "string" && v.trim()).map(([k, v]) => [k, (v as string).slice(0, 600)]));
+  // 问我们的话不预填进要寄给董事会的栏位（for-board.mjs）。
+  const values = Object.fromEntries(Object.entries(kept).flatMap(([k, v]) => { const x = typeof v === "string" ? forBoard(v, { onlyAsked: !(id === "written-answer" && k === "question") }).trim() : ""; return x ? [[k, x.slice(0, 600)]] : []; }));
   return Response.json({ values }, { headers: { "cache-control": "no-store" } });
 }

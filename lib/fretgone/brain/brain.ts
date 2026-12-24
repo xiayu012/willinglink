@@ -20,7 +20,8 @@ import { changeSaid, workUnderway, cityWantsLetter, developerDecides } from "@/w
 import { aboutDogWalking } from "@/workers/gmail/home-rules.mjs";
 import { feeOnMyAccount, payTerms } from "@/workers/gmail/pay-terms.mjs";
 import { asksToResign, leavesAtTermEnd, wantsPeople } from "@/workers/gmail/board-seats.mjs";
-import { boardNeverAnswers } from "@/workers/gmail/owner-inquiry.mjs";
+import { boardNeverAnswers, waitingSaid } from "@/workers/gmail/owner-inquiry.mjs";
+import { forBoard } from "@/workers/gmail/for-board.mjs";
 import { restartingHoa } from "@/workers/gmail/hoa-restart.mjs";
 import { paidCollector } from "@/workers/gmail/account-cleared.mjs";
 import { petAllowedWhenBought } from "@/workers/gmail/pet-bought.mjs";
@@ -599,6 +600,11 @@ export function draftLetter(state: BrainState, id: string, given: Record<string,
     else { blanks.push(k); delete got[k]; }
   }
   for (const [k, x] of Object.entries(got)) if (typeof x === "string") { const y = dropInventedDates(x, said); if (y) got[k] = y; else delete got[k]; }
+  // 问我们的话不进寄给董事会的信（for-board.mjs）；问题栏整个被拿掉就算缺，让它问清楚要董事会答什么。
+  for (const [k, x] of Object.entries(got)) if (typeof x === "string") { const y = forBoard(x, { onlyAsked: !(id === "written-answer" && k === "question") }); if (y) got[k] = y; else delete got[k]; }
+  // “写过信没回音”“申请了没决定”是寄信人的事实，他没说过就不许勾（2026-12-24，1c7lyr8：从没给协会写过信）。
+  if (id === "written-answer" && got.silent && !boardNeverAnswers(said)) delete got.silent;
+  if (id === "change-request" && got.silent && !waitingSaid(said)) delete got.silent;
   // 要改什么他早说了，它却没填或填了不认得的词：从原话里认（2026-12-23，107ta7y 换屋顶）。
   if (id === "change-request" && !got.change && !old?.values.change && changeSaid(said)) got.change = changeSaid(said);
   // 采光管、太阳能要在协会换的屋顶上开孔：董事会怕的是漏水和换屋顶多花钱，信里把这笔账接过来（2026-12-23，1uba9nh）。
