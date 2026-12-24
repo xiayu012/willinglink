@@ -624,6 +624,11 @@ function draftLetter(state: BrainState, id: string, given: Record<string, unknow
   // 没说过要过记录，信里就不能写“我没有得到答复”；以前还得叫他自己删掉（2026-12-23 迈阿密海滩帖）。
   if (id === "records" && got.answer === "none" && !askedRecords(said)) delete got.answer;
   if (id === "records" && !got.answer && !old?.values.answer && promisedRecords(said)) got.answer = "promised";
+  // 没提过警告、违规、罚款，信里就不能写“我收到的警告”“我被指违反的那条”（2026-12-24 线上 1mjph77：只是求晚交一次）。
+  if (id === "records" && !/\b(?:warn(?:ing|ed)?|violat\w*|cited|citation|fined|fines?|accus\w*|complain\w*)\b|警告|违规|罚|投诉/i.test(said)) {
+    const need = (Array.isArray(got.need) ? got.need : Array.isArray(old?.values.need) ? old?.values.need : []) as string[];
+    if (need.includes("evidence")) got.need = need.length > 1 ? need.filter((x) => x !== "evidence") : ["financial"];
+  }
   // 要全体业主投票的事，材料得到得了每一户：替他勾上业主名单（2026-12-23，15xszmo）。董事会写给物业的两种不勾。
   if (id === "records" && ownersVote(said) && !noRoster(said)) {
     const need = (Array.isArray(got.need) ? got.need : Array.isArray(old?.values.need) ? old?.values.need : []) as string[];

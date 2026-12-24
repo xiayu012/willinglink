@@ -57,3 +57,19 @@ void (async () => {
   assert.match(w!.text, /I've put a letter in your cart\./);
   console.log("claimed talk ok");
 })();
+
+// 没说过收到警告，记录信里不带那两条
+void (async () => {
+  const r = await talk(undefined, "Florida HOA put a special assessment on us. I want the records.", {
+    pick: async () => ({ ok: true, ids: ["records"], top: "records", usd: 0 }),
+    fill: async () => ({ now: [], usd: 0 }),
+    engine: async (a: { use: (n: string, x: object) => Promise<unknown> }) => {
+      await a.use("draft_letter", { id: "records", facts: { state: "Florida", need: ["financial", "evidence"] } });
+      return { text: "Ready.", usd: 0, timing: {} };
+    },
+  } as never);
+  const d = r!.drafts.find((x) => x.id === "records");
+  assert.ok(d, "records drafted");
+  assert.deepEqual(d.values.need, ["financial"]);
+  console.log("records need ok");
+})();
