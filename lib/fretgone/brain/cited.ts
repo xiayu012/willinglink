@@ -12,7 +12,13 @@ const numberOf = (x: string) => {
   if (/^\d/.test(x)) return Number(x);
   return x.toLowerCase().split(/[- ]/).reduce((n, w) => n + (ONES.indexOf(w) >= 0 ? ONES.indexOf(w) + 1 : (TENS.indexOf(w) + 2) * 10), 0);
 };
-export const durations = (text: string) => [...text.matchAll(DURATION)].map((m) => ({ said: m[0].trim(), key: `${numberOf(m[1])} ${UNITS.find(([re]) => re.test(m[2]))![1]}` }));
+// 中文的“一年内”“2 年以内”也算期限（只认带“内”的，“2026年”这类年份不算）。
+const ZH_YEARS = /(?<![\d一二两三四五六七八九十])([一二两三四五六七八九十]|\d{1,2})\s*年(?=(?:之|以)?内)/g;
+const zhNumber = (x: string) => (/^\d/.test(x) ? Number(x) : x === "两" ? 2 : "一二三四五六七八九十".indexOf(x) + 1);
+export const durations = (text: string) => [
+  ...[...text.matchAll(DURATION)].map((m) => ({ said: m[0].trim(), key: `${numberOf(m[1])} ${UNITS.find(([re]) => re.test(m[2]))![1]}` })),
+  ...[...text.matchAll(ZH_YEARS)].map((m) => ({ said: m[0], key: `${zhNumber(m[1])} year` })),
+];
 
 // 条号：83.53、47F-3-102、33-1803、160/1-30、45:22A-48、3604。后面的 (2)(a) 款项不参与比对。
 const NUM = "\\d+[A-Za-z]?(?:[.\\-:\\/–](?:\\d+[A-Za-z]?|[A-Z](?![A-Za-z])))*";
@@ -57,17 +63,11 @@ export function sentences(text: string): string[] {
   return out;
 }
 
-// 联邦公平住房法这几条读过原文，信里在用（change-request.mjs、rental-request.mjs）。说到歧视的句子算读到。
-// 2026-12-23 线上：泳池种族歧视题，“一年内向 HUD 投诉”这个最要紧的期限被拿掉了。
-const FAIR = /discriminat|fair housing|\bHUD\b|歧视/i;
-const FAIR_READ = "Fair Housing Act, 42 U.S.C. §3604, §3610, §3617: a complaint to HUD must be filed within one year.";
-
 /** 这段话里读到的材料对不上的条号和期限。 */
 export function unread(text: string, read: string): string[] {
   return sentences(text).flatMap((s) => {
-    const all = FAIR.test(s) ? `${read} ${FAIR_READ}` : read;
-    const flat = all.replace(/–/g, "-");
-    const periods = new Set(durations(all).map((d) => d.key));
+    const flat = read.replace(/–/g, "-");
+    const periods = new Set(durations(read).map((d) => d.key));
     const refs = citations(s);
     const late = refs.length || RULE.test(s) ? durations(s).filter((d) => !periods.has(d.key)) : [];
     return [...refs.filter((r) => !has(flat, r)).map((r) => r.said), ...late.map((d) => d.said)];
@@ -75,7 +75,8 @@ export function unread(text: string, read: string): string[] {
 }
 
 const quoted = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const isDuration = (said: string) => durations(said).some((d) => d.said === said);
+// 中文年限只认后面跟“内”的写法，补一个“内”再认。
+const isDuration = (said: string) => durations(`${said}内`).some((d) => d.said === said);
 
 /** 从一句话里只拿掉一个没读到的条号或天数，别的字原样留着。 */
 function without(sentence: string, said: string): string {
@@ -89,6 +90,7 @@ function without(sentence: string, said: string): string {
       .replace(new RegExp(`(?:\\bat least\\s+)?${x}(?:['’]s?)?\\s+(?:(?:advance|prior|written)\\s+)*notice`, "gi"), "advance notice")
       .replace(new RegExp(`${x}[- ](?=(?:window|period|deadline|notice|wait|limit)\\b)`, "gi"), "")
       .replace(new RegExp(`(?:\\bat least\\s+)?${x}\\s+(before|in advance)\\b`, "gi"), "$1")
+      .replace(new RegExp(`期限(?:是|为|只有)\\s*${x}(?:之)?(?:以)?内`, "g"), "期限有限，要尽早")
       .replace(new RegExp(`在?${x}(?:之)?(?:以)?内`, "g"), "")
       .replace(new RegExp(`(提前)(?:至少)?\\s*${x}`, "g"), "$1")
       // “usually at least 12 hours”这种补一句的说法整个拿走。

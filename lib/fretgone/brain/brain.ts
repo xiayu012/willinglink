@@ -74,6 +74,7 @@ import { stateNamed } from "./states";
 import { legalBasis, offTopic, searchLaw, searchSamples } from "./law-search";
 import { homeKind, isBuyer, isRenter, onlyTheirKind, worriedAboutMoney } from "@/lib/fretgone/features/home-kind";
 import { ourLaw } from "./our-law";
+import { FAIR_HOUSING_FEATURES, FHA_COMPLAINT } from "./federal-law";
 import { type BuildRef, signedBuild } from "./builds";
 import { type ShelfRef, cleanShelf, shelfSearch } from "./shelf";
 
@@ -275,7 +276,7 @@ export function letterShape(id: string, state: string) {
 function readFeature(id: string, state: string) {
   const f = listed.find((x) => x.id === id);
   if (!f) return { id, error: "no such feature" };
-  return { id, title: f.title, ...letterShape(id, state), what: f.what, when: f.pickNote, onlyIn: f.states, fits: CARDS[id], facts: describeFields(id), how: flowText(id, state), notes: NOTES[id] };
+  return { id, title: f.title, ...letterShape(id, state), what: f.what, when: f.pickNote, onlyIn: f.states, fits: CARDS[id], facts: describeFields(id), how: flowText(id, state), notes: NOTES[id], ...(FAIR_HOUSING_FEATURES.has(id) ? { federalLaw: FHA_COMPLAINT } : {}) };
 }
 
 // 信是以本人名义写的：他没说过的联系方式不许写进去（2026-12-21 线上实测：他只说“没人应”，信里写成“打过电话、发过短信和邮件”）。
