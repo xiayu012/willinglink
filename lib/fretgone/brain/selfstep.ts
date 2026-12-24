@@ -5,6 +5,7 @@ import { letterDone, type talk } from "./brain";
 import { footer, sentences } from "./cited";
 import { LETTER_STARTS } from "./own-letter";
 import { SELF_LINE } from "./own-words";
+import { rowsLetter } from "./rows-letter";
 
 export { SELF_LINE };
 
@@ -44,6 +45,16 @@ export function joinReplies(first: string, second: string): string {
     return kept.length ? kept.join("").trimStart() : null;
   }).filter((l) => l !== null).join("\n");
   return tidy([a, [tidy(lead), b.slice(at).trim()].filter(Boolean).join("\n\n"), ...notes].filter(Boolean).join("\n\n"));
+}
+
+/** 同一个时机，换成填表写信（rows-letter.ts）：代码核过的信接在回话后面。 */
+export async function rowsStep(first: Reply, words: string, write = rowsLetter): Promise<Reply> {
+  if (!needsStep(first)) return first;
+  const got = await write(words, first.read ?? "");
+  const usd = first.usd + got.usd;
+  if (!got.block) return { ...first, usd, steps: [...first.steps, "rows:none"] };
+  first.state.messages.push({ role: "assistant", content: got.block });
+  return { ...first, usd, text: joinReplies(first.text, got.block), steps: [...first.steps, `rows:${got.kept}/${got.dropped}`] };
 }
 
 export async function selfstep(first: Reply, again: (state: Reply["state"], line: string) => Promise<Reply | null>): Promise<Reply> {

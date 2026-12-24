@@ -46,7 +46,7 @@ function zhNumber(x: string): number {
 const NUM = "[零一二两三四五六七八九十百千万\\d]";
 const ZH_DATE = new RegExp(`(\\d{1,2}|[一二三四五六七八九十]{1,3})\\s*月\\s*(?:初\\s*([一二三四五六七八九十])|(\\d{1,2}|[一二三四五六七八九十]{1,3})\\s*[号日])`, "g");
 const ZH_SUM = new RegExp(`[一二两三四五六七八九十\\d.]+[万千]${NUM}*`, "g");
-function fromChinese(said: string): string {
+export function fromChinese(said: string): string {
   if (!/[\u4e00-\u9fff]/.test(said)) return said;
   const dates = [...said.matchAll(ZH_DATE)].map((m) => `${EN_MONTHS[zhNumber(m[1]) - 1] ?? ""} ${zhNumber(m[2] ?? m[3])}`);
   const sums = [...said.matchAll(ZH_SUM)].map((m) => {

@@ -1,8 +1,8 @@
 import { after } from "next/server";
 import postgres from "postgres";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
-import { selfstep } from "@/lib/fretgone/brain/selfstep";
-import { gateReply, mailBare, maySelfstep, webBare } from "@/lib/fretgone/brain/web-path";
+import { rowsStep, selfstep } from "@/lib/fretgone/brain/selfstep";
+import { gateReply, hisWords, mailBare, maySelfstep, webBare } from "@/lib/fretgone/brain/web-path";
 import { letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { linkwheel } from "@/lib/fretgone/brain/linkwheel";
@@ -94,7 +94,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; rows?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -198,11 +198,15 @@ export async function POST(request: Request) {
       // 没出信就替他追加一句再走一轮（selfstep.ts）。追加的那句不是他说的：这一轮不下开发单、不记反馈。
       // 罢免董事要的是签名链接（下面 linkwheel 递上），不用替他再追加一轮写信：那一轮几乎把用时翻倍（2026-12-24 线上第一轮 171 秒），写出来的还常是没要的信。
       const signing = process.env.FRETGONE_LINKWHEEL !== "0" && Boolean(reply?.state.signs?.includes("remove_or_sign"));
-      if (reply && !notice && bare && !signing && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, { ...options, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null); });
+      // 团队测试带 rows: true：不再让它自由写第二轮，改成出口把关之后填表写信（下面）。
+      const rows = team && body.test === true && body.rows === true;
+      const more = Boolean(reply) && !notice && bare && !signing && maySelfstep(start, said, Date.now() - began);
+      if (reply && more && !rows) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, { ...options, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null); });
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
       let blanks = 0, unchecked = false;
       // 只有回话里真有信才会问判断模型。
       if (reply && bare) ({ reply, blanks, unchecked } = await gateReply(reply, start?.messages.length ?? 0));
+      if (reply && more && rows) reply = await rowsStep(reply, hisWords(reply.state));
       const ownFound = reply && bare ? ownLetter(reply.text) : undefined;
       // 只给团队测试：回话定稿后代码把第一样的信起好（lib/fretgone/brain/autodraft.ts）。出错不影响回话。
       if (reply && team && body.test === true && body.autodraft === true) await autodraft(reply, channel).catch((e) => console.warn("autodraft failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"));
