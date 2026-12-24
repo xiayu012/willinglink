@@ -138,7 +138,12 @@ export async function startSurvey(b: Body, ip: string, team: boolean) {
     throw new Refused("We could not send the email. Check your address and try again.");
   }
   await recordStep("owner_survey", "started", ref);
+  return ref;
 }
+
+/** 记下这份征询是从哪个浏览器发起的：收齐或到期时，好接回那段对话（workers/gmail/owner-survey.mjs）。记不上不影响发起。 */
+export const noteSurveyTap = (ref: string, vid: string) =>
+  withDb((sql) => sql`insert into fretgone.funnel_event (flow, step, ref, vid) values ('survey_ref', 'tap', ${ref}, ${vid})`).catch((e) => console.warn("survey tap not noted", e instanceof Error ? e.message.slice(0, 120) : "unknown"));
 
 /** 排好的信在网页回应之后接着寄；没寄完的由收信程序每 10 分钟接手。 */
 export const flushSurvey = (ref: string) => withDb((sql) => sendSurveyMail({ db: sql, send: mail, ref, until: Date.now() + 40_000 }));

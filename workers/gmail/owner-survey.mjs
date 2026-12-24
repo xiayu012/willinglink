@@ -26,6 +26,7 @@
 网页那边在 lib/fretgone/owner-survey；这里是信、收信和时钟。 */
 import { costText, countHomes, DUES_NOT_YET, duesPick, end, homesOf, NONE, NOT_A_VOTE, pickLine, resultLine, resultLines, t, tierCost, usd } from './owner-survey-count.mjs';
 import { personKey } from './violation-link.mjs';
+import { noteEvent } from './note-event.mjs';
 
 const TAG = /\[FG-OS-([a-z0-9]{10})\]/i;
 export const surveyReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
@@ -149,7 +150,7 @@ export async function closeSurvey({ db, ref }) {
 /** 每 10 分钟：寄排队的信、到期结束、中途和最后一天各提醒一次没回的户。 */
 export async function surveyClock({ db, send, now = new Date() }) {
   await db`update fretgone.owner_survey_mail set status='unsure' where status='sending' and at < now() - interval '1 hour'`;
-  const rows = await db`select * from fretgone.owner_survey where (stage in ('draft', 'open') or (stage='closed' and shared_at is null)) and created_at > now() - interval '150 days'`;
+  const rows = await db`select * from fretgone.owner_survey where (stage in ('draft', 'open') or (stage='closed' and (shared_at is null or (closed_at > now() - interval '1 day' and not ('event' = any(marks)))))) and created_at > now() - interval '150 days'`;
   for (const s of rows) {
     try { await tick(s); } catch (e) { console.error('Owner survey clock failed:', s.ref, e.message); }
   }
@@ -162,8 +163,22 @@ export async function surveyClock({ db, send, now = new Date() }) {
       if (first) await queueMail(tx, ref, list);
     });
   }
+  /** 收齐（名单上每户都答了）或结束：记一条事情发生了（case_event），连到发起它的那段网页对话。一份征询只记一次。靠链接一家传一家的没有“收齐”，只认结束。 */
+  async function finished(s) {
+    if (s.stage === 'draft' || s.marks?.includes('event')) return;
+    const homes = homesOf(await peopleOf(db, s.ref));
+    const answers = await answersOf(db, s.ref);
+    const got = new Set(answers.map((a) => a.home));
+    if (s.stage === 'open' && (byLink(s) || !homes.length || !homes.every((h) => got.has(h.home)))) return;
+    const [first] = await db`update fretgone.owner_survey set marks=array_append(marks, ${'event'}) where ref=${s.ref} and not (${'event'} = any(marks)) returning ref`;
+    if (!first) return;
+    const [tap] = await db`select vid from fretgone.funnel_event where flow='survey_ref' and ref=${s.ref} and vid is not null order by id limit 1`.catch(() => []);
+    const count = countOf(s, homes, answers);
+    await noteEvent(db, 'survey_done', `OS:${s.ref}`, { closed: s.stage === 'closed', question: s.question, answered: count.answered, homes: count.homes, result: resultLines(count) }, tap ? `web:${tap.vid}` : null);
+  }
   async function tick(s) {
     await withDues(db, s);
+    await finished(s).catch((e) => console.error('Owner survey event failed:', s.ref, e.message));
     const hours = (d) => (new Date(d).getTime() - now.getTime()) / 36e5;
     const people = await peopleOf(db, s.ref);
     const board = people.filter((p) => p.role === 'board');
