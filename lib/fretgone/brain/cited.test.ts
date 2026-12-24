@@ -1,7 +1,8 @@
 import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
-import { citations, footer, onlyRead, readGate, sentences, unread } from "./cited";
+import { citations, footer, onlyRead, readGate, sentences, unread, redoNote } from "./cited";
 import { FHA_COMPLAINT } from "./federal-law";
+import { replacesReply } from "./engine";
 import { talk } from "./brain";
 import type { gateway, GatewayMessage } from "./gateway";
 
@@ -78,4 +79,30 @@ const script = (...replies: Partial<GatewayMessage>[]): typeof gateway => async 
   const fine = await talk(undefined, "Texas condo. I was fined $200 for my trash can and there was no hearing. What do I do?", { pick: (async () => ({ ok: true, ids: ["fine-dispute"], usd: 0, top: "fine-dispute" })) as never, engine: (async () => ({ text: texas, usd: 0 })) as never });
   assert.equal(fine?.text, texas);
   console.log("cited ok");
+})();
+
+// 拦下时先打回重答一次（2026-12-24 jimmy 批了那一句）；重答后还有才摘掉。
+(async () => {
+  const bad = "Florida law requires at least 12 hours notice (Fla. Stat. § 83.53).";
+  const note = "[From our system] The reply you just wrote was not sent: these were not in anything you read in this turn: Fla. Stat. § 83.53, 12 hours.";
+  const ask = "Can the adjuster bring a locksmith into my rental?";
+  assert.ok(replacesReply(redoNote(["12 hours"])));
+  // 老循环：第二版干净就原样发，打回的那版和那句话都不记进会话。
+  const seen: string[] = [];
+  const fixed = await talk(undefined, ask, { call: (async (a: { messages: { content?: string | null }[] }) => { seen.push(String(a.messages.at(-1)?.content)); return { message: { role: "assistant", content: seen.length === 1 ? bad : "Ask for written notice first." }, usd: 0 }; }) as never });
+  assert.equal(seen.length, 2);
+  assert.equal(seen[1], note);
+  assert.equal(fixed?.text, "Ask for written notice first.");
+  assert.ok(!JSON.stringify(fixed?.state.messages).includes("From our system] The reply") && !JSON.stringify(fixed?.state.messages).includes("83.53"));
+  // 重答后还有：只打回一次，然后摘掉。
+  let calls = 0;
+  const still = await talk(undefined, ask, { call: (async () => { calls++; return { message: { role: "assistant", content: bad }, usd: 0 }; }) as never });
+  assert.equal(calls, 2);
+  assert.ok(!still!.text.includes("83.53") && still!.text.includes(footer(false, true, true)));
+  // 引擎那一路：收尾检查给出同一句话，只给一次。
+  const notes: (string | undefined)[] = [];
+  const engine = (async (a: { unfinished?: (t: string, again?: boolean) => Promise<string | undefined> }) => { notes.push(await a.unfinished?.(bad), await a.unfinished?.(bad, true)); return { text: "Ask for written notice first.", usd: 0 }; }) as never;
+  await talk(undefined, `I rent in Florida. ${ask}`, { engine });
+  assert.deepEqual(notes, [note, undefined]);
+  console.log("redo ok");
 })();

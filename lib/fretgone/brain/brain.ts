@@ -8,7 +8,7 @@ import { SERVICE_ITEM, servicePaidNotDone } from "@/workers/gmail/paid-service.m
 import { finesWithoutPower } from "@/workers/gmail/fining-power.mjs";
 import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
-import { onlyRead, readGate, unread } from "./cited";
+import { onlyRead, readGate, redoNote, unread } from "./cited";
 import { noRoster, ownersVote } from "@/workers/gmail/records-request.mjs";
 import { endingDecided } from "@/workers/gmail/board-manager.mjs";
 import { claimFeeSaid } from "@/workers/gmail/claim-fee.mjs";
@@ -1252,7 +1252,17 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       } catch {}
       return [letter, note, d.lawNote ?? ""];
     })].join("\n");
-  /** 发出去之前：没读到的条号和期限连句子一起换掉。 */
+  // 第一次拦下先打回重答一次（让它自己去读，或换个说法）；重答后还有的，照旧只摘掉号和天数。
+  let redone = false;
+  const redoFor = (reply: string) => {
+    if (redone || !unread(reply, "").length) return undefined;
+    const missing = unread(reply, material());
+    if (!missing.length) return undefined;
+    redone = true;
+    steps.push(`redo:${missing.join("+").slice(0, 120)}`);
+    return redoNote(missing);
+  };
+  /** 发出去之前：没读到的条号和期限摘掉。 */
   const checked = (reply: string) => {
     if (!unread(reply, "").length) return reply;
     const read = material();
@@ -1269,7 +1279,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     shown = `${nearNote}\n${cartNote}`;
     const gate = onText && channel === "web" && !lite ? readGate(onText, material) : undefined;
     const got = await engine({ model: testModel, system: outsider ? OUTSIDER : lite ? SYSTEM_LITE : SYSTEM, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: useTool, onText: gate?.push,
-      unfinished: !outsider && channel !== "sms" ? async (t) => { const base = (askedForYes(t) || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: letterDone(steps, state.drafts), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } } : undefined }).catch((e) => {
+      unfinished: async (t, again) => (again || outsider || channel === "sms" ? undefined : await (async (t) => { const base = (askedForYes(t) || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: letterDone(steps, state.drafts), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } })(t)) ?? redoFor(t) }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
     });
@@ -1300,6 +1310,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   }
   const gate = onText && readGate(onText, material);
   const first = state.messages.length;
+  let rejected: { said: string; messages: GatewayMessage[] } | undefined;
+  let answered = false;
   for (let i = 0; i < MAX_STEPS; i++) {
     const enough = i === MAX_STEPS - 1 || Date.now() - began > ANSWER_BY_MS;
     let begun = false;
@@ -1311,13 +1323,13 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     }) });
     // 后面的步子出错时，已经说给人听的话照样算数。
     if (!got) {
-      if (spoken) break;
+      if (spoken || rejected) break;
       return null;
     }
     usd += got.usd;
     if (!got.message.content && !got.message.tool_calls?.length) {
       usd += got.usd;
-      if (spoken) break;
+      if (spoken || rejected) break;
       // 2026-12-20 实测：强模型有时把要说的话写进了思考里，人一个字也没收到。叫它一次，让它写出来。
       if (nudged) return null;
       nudged = true;
@@ -1327,7 +1339,16 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     gate?.flush();
     state.messages.push(got.message);
     const said = String(got.message.content ?? "").trim();
+    const redo = !got.message.tool_calls?.length && !enough ? redoFor(said) : undefined;
+    if (redo) {
+      // 这一版不算数：从会话里和要发的话里都拿掉；重答什么也没写时才拿回来（照样过下面的闸）。
+      const note: GatewayMessage = { role: "user", content: redo };
+      rejected = { said, messages: [got.message, note] };
+      state.messages.push(note);
+      continue;
+    }
     // 网页上边想边说，人看着字出来；邮件和短信是一次送到的，只留最后那段完整的话。
+    answered ||= Boolean(rejected && said);
     if (said) spoken = channel !== "web" ? (spoken && /^NOTHING\.?$/i.test(said) ? spoken : said) : spoken ? `${spoken}\n\n${said}` : said;
     const calls = got.message.tool_calls ?? [];
     if (!calls.length) break;
@@ -1342,7 +1363,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (said && calls.every((c) => c.function.name === "offer_feature")) break;
   }
   // 思考过程只在这一轮里回传给模型用；查来的长内容只留开头，下一轮不背着走。
-  state.messages = state.messages.filter((m) => m.content !== NUDGE).map((m) => {
+  if (rejected && !answered) {
+    spoken = spoken ? `${spoken}\n\n${rejected.said}` : rejected.said;
+    state.messages.push({ role: "assistant", content: rejected.said });
+  }
+  state.messages = state.messages.filter((m) => m.content !== NUDGE && !rejected?.messages.includes(m)).map((m) => {
     const { reasoning_details: _, ...kept } = m as GatewayMessage;
     return bulky.has(kept.tool_call_id ?? "") && (kept.content?.length ?? 0) > 1500 ? { ...kept, content: `${kept.content?.slice(0, 1500)} …(cut)` } : kept;
   });
