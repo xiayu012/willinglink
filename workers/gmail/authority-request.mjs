@@ -3,6 +3,7 @@
 // 我这套房的地块在其范围内的依据、协会成立文件、征收费用的授权条款和算法、已存在的欠款的明细。
 // 不引任何法条（没读过），也不替业主下“不用交”的结论；只要求书面出示，并请求在出示前不记录留置权、不转催收。
 // 信不留 [方括号]，没填的整句省掉。
+import { PAID } from './situations.mjs';
 import { amountText, greeting } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 
@@ -132,7 +133,7 @@ export function authorityRequestLetter({ selfAppointed = false, rule = '', since
     paid && unregistered ? `I am trying to understand how our association was set up, and whether my lot has to belong to it and pay${amt ? ` the ${amt}` : ' dues'}.` : `I am asking the association to show, in writing, the authority under which it requires my home to belong to it and pay${amt ? ` the ${amt} it has asked for` : ' assessments'}.`,
     ...(noDeed ? ['My deed and the documents I received at closing do not mention the association.'] : []),
     ...(newlyFormed ? ['The association was formed or began collecting after I bought my home.'] : []),
-    ...(paid ? [`I have paid${amt ? ` the ${amt}` : ' the dues'}. Please do not read that as my agreement that my lot must belong or pay.`] : []),
+    ...(paid ? [PAID.notAgreement(amt ? `the ${amt}` : 'the dues', 'my lot must belong or pay')] : []),
     ...(informal ? ['As I understand it, no association was ever set up for this neighborhood.'] : []),
     ...(developerHolds ? ['As I understand it, the developer still holds the rights under the recorded declaration.'] : []),
     ...(cited ? [`I have also received a notice about ${cited}.${long ? ` It has been like that for ${long}.` : ''} I dispute that notice until the association shows that it has the power to send it.`] : []),

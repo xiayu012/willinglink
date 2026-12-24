@@ -8,6 +8,7 @@
 //   不批准要写明理由和董事会复议程序；申请人有权在董事会公开会议上要求复议。§4760(a)(2)：为残疾人改造单元，协会不得无正当理由拒绝。
 //   联邦 Fair Housing Act 42 U.S.C. §3604(f)(3)(A)(B)（law.cornell.edu）：拒绝合理改建、拒绝在规则上做合理便利都构成歧视。
 // 太阳能权利（CA §714、各州太阳能法）没读过原文，不写。别的州不写州法条文。信不留 [方括号]，没填的整句省掉。
+import { APPROVAL } from './situations.mjs';
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { MODIFICATION_CA, MODIFICATION_FL, MODIFICATION_TX, SOLAR_TX, SOLAR_FL, SOLAR_CA } from './law-notes.mjs';
@@ -330,7 +331,7 @@ function changeRequestText({ forNeighbor = false, theirHome = '', change = 'othe
     ...(approval ? [/^.{0,40}$/.test(t(approval)) && /\d/.test(t(approval)) ? `The association approved this in writing on ${t(approval)}.` : /^(?:last|this|in|on|about|early|late)\b/i.test(t(approval)) && !/approv/i.test(approval) ? `The association approved this ${t(approval)}.` : `The association approved this${inWriting(approval) ? ' in writing' : ''}. ${t(approval)}.`] : []),
     // 2026-12-23，r/fuckHOA 10lyef3：佛州公寓的阳台纱窗 2019 年批过，换了董事，物业叫他重新申请。批准是协会给的，不是那几位董事给的。
     // 所以请它确认，不是从头再批；原来还一起要审批程序、不批的理由，等于自己承认要重来。
-    ...(approved ? ['Board members may have changed since then, but the approval came from the association. I attach a copy.'] : []),
+    ...(approved ? [APPROVAL.boardChanged] : []),
     ...(denied ? [/^(yes|true|denied)$/i.test(t(denied)) ? 'My request was denied.' : `The request was denied on ${t(denied)}.`] : []),
     ...(over ? [`From ${t(applied).replace(/^on /i, '')} to ${t(denied).replace(/^on /i, '')} is ${over} days. The documents, as I read them, say: ${t(limit)}.`] : []),
     ...(silent && !denied && !approval && !built ? [`I have not received a decision.${waitedDays(applied, limit, today) ? ` That is ${waitedDays(applied, limit, today)} days as of today.` : ''}`] : []),
