@@ -190,3 +190,27 @@ assert.match(repairLetter({ problem: 'It smells. I get headaches', where: 'my ba
   assert.equal(repairJointItems(a).length, 4);
   assert.ok(hasLawyer('My lawyer asked for records') && hasLawyer('I hired a lawyer') && !hasLawyer('the association\'s lawyer wrote to me'));
 }
+
+// 2026-12-24：跟进日期跟信里写的一致（拖了几个月的急事信里给一周，不能按两天报没回音）
+{
+  const m = await import('./repair.mjs');
+  const facts = { problem: 'water comes in under the window', urgent: true, damage: 'the floor has been wet for eight months', today: '2026-12-11' };
+  const letter = m.repairLetter(facts);
+  assert.equal(m.repairDays(facts), 7);
+  assert.equal(m.dueInLetter(letter, '2026-12-11'), '2026-12-18');
+  assert.equal(m.dueInLetter('> If I have no date by December\n> 18, 2026, I will ask', '2026-12-11'), '2026-12-18');
+  assert.equal(m.dueInLetter('no deadline here', '2026-12-11'), null);
+  await m.handleRepairMail({ ref: 'cd34ef56', subject: 'Urgent repair request — Minnesota [FG-RP-cd34ef56]', body: letter, sender: 'ana@example.com' }, deps);
+  assert.equal(rows.get('cd34ef56').due_on, '2026-12-18');
+}
+
+// 明尼苏达 515B.3-107：引责任条文并索要书面维护计划，别的州不出现（读帖 1li6f3n）。
+{
+  const mn = repairLetter({ state: 'Minnesota', condo: true, problem: 'water comes through the outside wall', damage: 'the drywall is stained' });
+  assert.match(mn, /§515B\.3-107\(a\) makes the association responsible/);
+  assert.match(mn, /for communities created on or after August 1, 2017/);
+  assert.match(mn, /preventative maintenance plan.*§515B\.3-107\(b\)/s);
+  assert.match(repairLetter({ state: 'Oregon', condo: true, problem: 'the roof leaks' }), /ORS 100\.175\(4\)/);
+  assert.match(repairLetter({ state: 'Oregon', problem: 'the roof leaks' }), /ORS 94\.595\(4\)/);
+  assert.doesNotMatch(repairLetter({ state: 'Ohio', condo: true, problem: 'water comes through the outside wall' }), /515B/);
+}
