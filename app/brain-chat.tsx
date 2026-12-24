@@ -68,6 +68,8 @@ export function BrainChat() {
   const [chat, setChat] = useState<Saved>(EMPTY);
   const [live, setLive] = useState("");
   const [busy, setBusy] = useState(false);
+  // 购物车里点开看全文的那一项（手机界面检查 2026-12-24：英文说明三行后半句被截断）。
+  const [wide, setWide] = useState("");
   const [doing, setDoing] = useState("");
   // 页面程序接手之前：发送键不能是灰的，按了要算数（见 brain-early.ts）。
   const [ready, setReady] = useState(false);
@@ -296,7 +298,7 @@ export function BrainChat() {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <strong style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}>{(zh && x.zh?.title) || x.title}</strong>
                   {/* 手机上说明最多三行、14 号字、颜色加深（2026-12-23/24 手机界面检查：九行占半屏；两行又小又淡读不全）。 */}
-                  <span style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 14, lineHeight: 1.45, opacity: 0.85 }}>{(zh && x.zh?.what) || x.what}</span>
+                  <span onClick={() => setWide(wide === x.id ? "" : x.id)} style={wide === x.id ? { display: "block", fontSize: 14, lineHeight: 1.45, opacity: 0.85 } : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 14, lineHeight: 1.45, opacity: 0.85 }}>{(zh && x.zh?.what) || x.what}</span>
                 </div>
                 <button type="button" onClick={() => say(zh ? `好，加上：${x.zh?.title ?? x.title}` : `Yes, please: ${x.title}`)} style={{ flex: "none", minHeight: 44, padding: "8px 16px", border: 0, borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</button>
               </div>
