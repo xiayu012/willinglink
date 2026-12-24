@@ -99,10 +99,13 @@ const script = (...replies: Partial<GatewayMessage>[]): typeof gateway => async 
   const still = await talk(undefined, ask, { call: (async () => { calls++; return { message: { role: "assistant", content: bad }, usd: 0 }; }) as never });
   assert.equal(calls, 2);
   assert.ok(!still!.text.includes("83.53") && still!.text.includes(footer(false, true, true)));
-  // 引擎那一路：收尾检查给出同一句话，只给一次。
-  const notes: (string | undefined)[] = [];
-  const engine = (async (a: { unfinished?: (t: string, again?: boolean) => Promise<string | undefined> }) => { notes.push(await a.unfinished?.(bad), await a.unfinished?.(bad, true)); return { text: "Ask for written notice first.", usd: 0 }; }) as never;
-  await talk(undefined, `I rent in Florida. ${ask}`, { engine });
-  assert.deepEqual(notes, [note, undefined]);
+  // 引擎那一路：另叫一次重答，带着这一轮查到的东西和打回的那一句，不带被打回的那版。
+  let sentBack: { content?: string | null }[] = [];
+  const engine = (async (a: { unfinished?: (t: string, again?: boolean) => Promise<string | undefined>; use: (n: string, x: object) => Promise<unknown> }) => { assert.equal(await a.unfinished?.(bad), undefined); await a.use("state_office", { state: "Florida" }); return { text: bad, usd: 0, timing: {} }; }) as never;
+  const redone = await talk(undefined, `I rent in Florida. ${ask}`, { engine, call: (async (a: { messages: { content?: string | null }[] }) => { sentBack = a.messages; return { message: { role: "assistant", content: "Ask for written notice first." }, usd: 0 }; }) as never });
+  assert.equal(sentBack.at(-1)?.content, note);
+  assert.equal(sentBack.length, 4);
+  assert.ok(!JSON.stringify(sentBack).includes(bad));
+  assert.equal(redone?.text, "Ask for written notice first.");
   console.log("redo ok");
 })();

@@ -119,7 +119,7 @@ const PASSED_ON = /\b(fin(e|es|ed|ing)|violations?|responsib\w+|not (their|our|h
 export const needsWhoHandles = (said: string): boolean => isRenter(said) && LANDLORD.test(said) && ASSOCIATION.test(said) && PASSED_ON.test(said);
 
 // 下面三样（2026-12-24 线上二十题）：主要那封信挑功能和卡都可能漏掉，只看他本人的话，宁漏不错。
-const RECALL_BOARD = /\brecall(?:ed|ing)?\b[^.?!]{0,40}\b(board|president|directors?|treasurer|officers?)\b|\b(board|president|directors?)\b[^.?!]{0,20}\brecall(?:ed)?\b|\b(remov(?:e|ing)|get rid of|kick(?:ed|ing)? out|vot(?:e|ed|ing) out|oust\w*)\b[^.?!]{0,30}\b(board|president|directors?)\b|罢免/i;
+const RECALL_BOARD = /\brecall(?:ed|ing)?\b[^.?!]{0,40}\b(board|president|directors?|treasurer|officers?)\b|\b(board|president|directors?)\b[^.?!]{0,20}\brecall(?:ed)?\b|\b(remov(?:e|ing)|get rid of|kick(?:ed|ing)? out|vot(?:e|ed|ing) out|oust\w*)\b[^.?!]{0,30}\b(board|president|directors?)\b|\b(want|wants|wanted|get|getting)\b[^.?!]{0,20}\b(board|president|directors?)\b\s+(out|gone)\b|罢免/i;
 // 他直接要“能签名的链接”（2026-12-24 线上复问）：按钮由代码放上，不指望模型记得。
 export const asksSignLink = (words: string): boolean => /\b(link|page)\b[^.?!]{0,50}\b(sign|signatures?)\b|\b(sign(?:ature|ing|[- ]up)?|petition)[- ](link|page)\b|签名(链接|页面)|联名(链接|页面)|(链接|网页)[^。？！]{0,10}签名/i.test(words);
 export const needsRecall = (said: string): boolean => RECALL_BOARD.test(said) && petitionMode(said) !== "election";

@@ -27,3 +27,7 @@ import { linkwheel } from "./linkwheel";
   console.log("ok: linkwheel");
   process.exit(0);
 })();
+// 2026-12-24 线上罢免第一轮的原话：没认成罢免，签名链接没递。
+import { needsRecall } from "./first-step";
+assert.ok(needsRecall("A lot of us want the whole board out. They hired a relative for landscaping. How do we remove them?"));
+assert.ok(!needsRecall("I want the board to find out who parked there."));
