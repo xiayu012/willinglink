@@ -1094,7 +1094,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         let reading = String(read?.message.content ?? "").trim();
         // 读法交了空卷（2026-12-24 线上罢免：6 次查法条有 6 次把 4.5 到 5.9 万字原文整包喂给主模型，每次白等一趟）。
         // 原来只给 1200 字元，会思考的小模型想完就没地方写了。记一笔，原文只给排在前面的几段。
-        if (passages.length && !reading) console.warn("law reader empty", String(args.state ?? ""), passages.length);
+        if (passages.length && !reading) { steps.push("read_law:empty"); console.warn("law reader empty", String(args.state ?? ""), passages.length); }
         // 死代码闸（2026-12-22 端到端 24 题里 5 题出现库里没有的条号）：读法里引了不在这几段条文里的条号，整句划掉并注明，不让它当法条讲。
         const held = passages.map((p) => p.text).join("\n");
         const unverified = [...new Set((reading.match(/§+\s?\d[\w.\-:]*/g) ?? []).map((x) => x.replace(/^§+\s?/, "").replace(/[.\-:]+$/, "")))].filter((n) => n.length >= 3 && !held.includes(n));
