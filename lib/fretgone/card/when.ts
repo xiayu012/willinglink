@@ -7,7 +7,7 @@ import type { Card, CardCell, CardHas } from "./card";
 /** 一种该走的情形：写了的格子都要对上，没写的不看。 */
 export type CardWhen = { [K in CardCell]?: readonly Card[K][] } & { state?: readonly string[]; /** 有其中一样就算 */ has?: readonly CardHas[] };
 
-const LIVES_THERE = ["owner", "tenant", "seller", "buyer", "former_owner"] as const;
+export const LIVES_THERE = ["owner", "family_helper", "tenant", "seller", "buyer", "former_owner"] as const;
 const HOA = ["board", "manager"] as const;
 
 export const WHEN: Record<string, readonly CardWhen[]> = {
@@ -44,7 +44,7 @@ export const WHEN: Record<string, readonly CardWhen[]> = {
   ],
 };
 
-const fits = (c: Card, w: CardWhen) =>
+export const fits = (c: Card, w: CardWhen) =>
   Object.entries(w).every(([cell, wanted]) => {
     const list = wanted as readonly string[];
     return cell === "has" ? c.has.some((h) => list.includes(h)) : list.includes(c[cell as CardCell] as string);

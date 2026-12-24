@@ -1,7 +1,7 @@
 // 跑法：npx tsx lib/fretgone/card/card.test.ts
 import assert from "node:assert/strict";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
-import { CARD_STATES, checkCard, otherCells } from "./card";
+import { CARD_STATES, checkCard, checkCards, otherCells } from "./card";
 
 const good = {
   who: "owner", other: "board", decides: "board", direction: "they_demand_of_me", matter: "rules_fines_or_selective_enforcement",
@@ -38,4 +38,16 @@ assert.ok(checkCard({}).problems.length >= 12);
 const odd = checkCard({ ...good, matter: "other", has: ["other"] });
 assert.ok(odd.card);
 assert.deepEqual(otherCells(odd.card), ["matter", "has"]);
+// 第二版：旧卡不写新格子也收，记 unknown、also 空；写了就照样校验。
+assert.equal(ok.card.occupancy, "unknown");
+assert.deepEqual(ok.card.also, []);
+assert.deepEqual(checkCard({ ...good, also: ["neighbor", "board", "neighbor"] }).card?.also, ["neighbor"]);
+assert.equal(checkCard({ ...good, who: "family_helper", occupancy: "rented_out" }).card?.occupancy, "rented_out");
+bad({ occupancy: "airbnb" }, /^occupancy: "airbnb"/);
+bad({ also: "neighbor" }, /^also: expected a list/);
+bad({ also: ["cousin"] }, /^also: "cousin"/);
+// 一帖几件事：最急的排前面，有一张错就整批不收。
+assert.deepEqual(checkCards([{ ...good, clock: "none" }, { ...good, clock: "danger_now" }, good]).cards?.map((c) => c.clock), ["danger_now", "their_deadline_on_me", "none"]);
+assert.match(checkCards([good, { ...good, who: "x" }]).problems[0], /^card 2: who/);
+assert.equal(checkCards([]).cards, null);
 console.log("card ok");
