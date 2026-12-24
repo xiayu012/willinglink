@@ -1,6 +1,6 @@
 // 发出去之前的死代码闸（2026-12-23 线上实测：佛州租客问理算员带锁匠进门，回话说 Fla. Stat. 83.53 要求至少 12 小时通知，
 // 条号和期限都不在这一轮读到的任何材料里，是凭记忆说的）。回话里的法条号和法定期限，要在这一轮读到的材料里找得到；
-// 找不到的整句换成一句固定的话。只给人看的字，不往任何模型的提示里加东西。
+// 找不到的先打回重答一次（见下面 redoNote），重答后还有就只摘掉号和天数，末尾说一次没读到。
 
 const UNITS: [RegExp, string][] = [[/^(hours?|hrs?|小时)$/i, "hour"], [/^(business days?|working days?|个?工作日)$/i, "bizday"], [/^(calendar days?|days?|天)$/i, "day"], [/^(weeks?|周|个?星期)$/i, "week"], [/^(months?|个月)$/i, "month"], [/^(years?)$/i, "year"]];
 const ONES = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
@@ -62,6 +62,11 @@ export function sentences(text: string): string[] {
   }
   return out;
 }
+
+// 闸拦下时打回重答一次，对模型说的只有这一句（2026-12-24 jimmy 批了原句，一个字不许多；改动要再问他）。
+const NOT_SENT = "[From our system] The reply you just wrote was not sent: these were not in anything you read in this turn: ";
+export const redoNote = (missing: string[]) => `${NOT_SENT}${missing.join(", ")}.`;
+export const isRedoNote = (note: string) => note.startsWith(NOT_SENT);
 
 /** 这段话里读到的材料对不上的条号和期限。 */
 export function unread(text: string, read: string): string[] {
