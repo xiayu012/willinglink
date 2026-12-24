@@ -14,7 +14,7 @@ import {
   roomy,
   strong,
 } from "../lib/stream/comfy/fill";
-import { listed } from "../lib/stream/record/spots";
+import { listed, present, steps } from "../lib/stream/record/spots";
 import {
   COMFY_FACTORY,
   COMFY_FLOWS,
@@ -381,12 +381,26 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
     draw: "1person, red coat, solo, floating, path, forest",
   };
   const leap: Spot = { ...jump, box: [0.47, 0.7, 0.6, 0.85] };
-  const dressed: Spot = { ...coat, how: "add", box: floater.box };
+  const { find, how, box, draw } = coat;
+  const dressed: Spot = {
+    ...floater,
+    look: { find, how: "change", box, draw },
+  };
+  assert.equal(how, "change");
   let things = listed([], floater);
   things = listed(things, sat);
   things = listed(things, coat, 1);
-  assert.deepEqual(things, [sat, dressed], "人本来就是加的，照新样子再加一次");
-  things = listed(things, leap, 1);
+  assert.deepEqual(things, [dressed, sat], "换衣服，人还是那个人，还在原位");
+  assert.deepEqual(steps(things), [floater, coat, sat], "先加人，再换衣服");
+  assert.equal(present(dressed), coat.draw);
+  // 裙子换大衣也是只换衣服；坐下来才整个重加，红大衣由新的那条写着；猫换成狗整个换
+  const swap: Spot = { ...coat, find: "dress", how: "replace" };
+  assert.equal(listed([floater], swap, 1)[0].look?.how, "replace");
+  const sits: Spot = { ...floater, draw: "woman, sitting, red coat, a, b" };
+  assert.deepEqual(listed([dressed, sat], sits, 1), [sat, sits]);
+  const dog: Spot = { ...sat, how: "replace", draw: "brown dog" };
+  assert.deepEqual(listed([sat], dog, 1), [{ ...dog, how: "add" }]);
+  things = listed(things, leap, 2);
   assert.deepEqual(things, [dressed, leap], "旧猫不留");
   assert.deepEqual(aside(leap.box, [floater.box]), [0.47, 0.75, 0.6, 0.85]);
   // 没指明是哪一样，就是新东西；编号不对也不会丢掉别的

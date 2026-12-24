@@ -24,19 +24,37 @@ const within = (inner: Spot["box"], outer: Spot["box"]) => {
 
 /** 旧的那条换成现在的样子 */
 function renewed(old: Spot, spot: Spot): Spot {
-  // 只换颜色、材质：东西还在原处，照它原来的画法和框
-  const recolor = spot.how === "change";
+  const { find, draw, box, how } = spot;
   if (old.how === "add") {
+    // 说的是它身上的一部分（裙子），还是它整个（猫换成狗）
+    const itself = [old.find, tagsOf(old.draw)[0] ?? ""]
+      .map(thing)
+      .includes(thing(find));
+    if (how === "change" || (how === "replace" && !itself)) {
+      // 整个重加一次，人会变成另一个人（2026-12-24 试画：换件大衣，脸和姿势都变了，还长出翅膀）
+      return { ...old, look: { find, draw, box, how } };
+    }
     // 它是加进来的，原图里没有，没法在原图上找，只能照新样子再加一次
-    return { ...spot, how: "add", box: recolor ? old.box : spot.box };
+    return { ...spot, how: "add" };
   }
-  return {
-    ...spot,
-    // 从原图重画，要找的是原图里的那样东西（裙子换大衣、大衣再换蓝的：找的还是裙子）
-    find: old.find,
-    ...(recolor ? { how: old.how, box: old.box } : {}),
-  };
+  // 每次都在原图上找它，所以名字和位置都用原来的（裙子换大衣、大衣再换蓝的：找的还是裙子）
+  if (how === "change" || how === "replace") {
+    return {
+      ...spot,
+      find: old.find,
+      box: old.box,
+      how: how === "change" ? old.how : how,
+    };
+  }
+  return { ...spot, find: old.find };
 }
+
+/** 照清单一下一下画：加进来又换过衣服的，先加、再换 */
+export const steps = (list: Spot[]): Spot[] =>
+  list.flatMap(({ look, ...spot }) => (look ? [spot, look] : [spot]));
+
+/** 它现在的样子 */
+export const present = (spot: Spot) => spot.look?.draw ?? spot.draw;
 
 /**
  * 把这一次改动记进清单。
@@ -53,6 +71,11 @@ export function listed(
     return [...list, spot];
   }
   const at = list.indexOf(old);
+  const next = renewed(old, spot);
+  // 只换了衣服、颜色：东西没动，还在清单上原来的位置
+  if (next.look) {
+    return list.with(at, next);
+  }
   return [
     ...list.filter(
       (s, i) =>
@@ -60,6 +83,6 @@ export function listed(
         // 后来在它身上改过、修过的，跟着旧样子一起走；还成立的，新的那条里已经写上了
         !(i > at && s.how !== "add" && within(s.box, old.box))
     ),
-    renewed(old, spot),
+    next,
   ];
 }

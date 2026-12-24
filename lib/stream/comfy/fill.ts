@@ -2,7 +2,7 @@
 // 哪个节点放提示词、哪些是种子、哪些要关掉，写在跟工作流一起存的说明（Recipe）里，
 // 是转换工作流时照着连线认出来的，这里不认识任何具体节点。
 import type { Spot, SpotHow } from "../record/format";
-import { tagsOf, thing } from "../record/spots";
+import { steps, tagsOf, thing } from "../record/spots";
 import type { ComfyGenome, Dial } from "./genome";
 
 /** 节点编号 + 输入名 */
@@ -217,8 +217,12 @@ const GROW = 36;
 export const grow = (width: number, height: number) =>
   Math.max(4, Math.min(GROW, Math.round(Math.min(width, height) * 0.12)));
 
-/** 给的框不会刚刚好，四边各多留这么多 */
+/**
+ * 给的框不会刚刚好，四边各多留这么多。拿掉、换掉的少留一点：
+ * 留多了会把旁边同类的东西也圈进来（换掉小屋，把旁边大屋的门廊也拆了，2026-12-24 试画）。
+ */
 const SPOT_MARGIN = 0.06;
+const REPLACE_MARGIN = 0.03;
 
 /**
  * 局部重画：照框裁一块下来，在里面按文字找到那样东西重画，再贴回原处。
@@ -227,8 +231,9 @@ const SPOT_MARGIN = 0.06;
 function redraw(
   flow: ApiWorkflow,
   plan: NonNullable<Recipe["spot"]>,
-  spots: Spot[]
+  list: Spot[]
 ) {
+  const spots = steps(list);
   const into = flow[plan.into[0]];
   if (!(flow[plan.from[0]] && into)) {
     throw new Error("workflow has no place to redraw a part");
@@ -238,8 +243,9 @@ function redraw(
   spots.forEach((spot, i) => {
     const at = (n: number, size: number) =>
       Math.round((Math.max(0, Math.min(1, n)) * size) / 8) * 8;
-    const x = at(spot.box[0] - SPOT_MARGIN, width);
-    const y = at(spot.box[1] - SPOT_MARGIN, height);
+    const margin = spot.how === "replace" ? REPLACE_MARGIN : SPOT_MARGIN;
+    const x = at(spot.box[0] - margin, width);
+    const y = at(spot.box[1] - margin, height);
     const id = (what: string) => `spot${i}-${what}`;
     // 整个框重画：交整张图，画的时候看得见四周，光线和大小才接得上。别的改法只交裁下来的那块。
     const whole = spot.how === "area" || spot.how === "add";
@@ -272,8 +278,8 @@ function redraw(
           image,
           x,
           y,
-          width: Math.max(64, at(spot.box[2] + SPOT_MARGIN, width) - x),
-          height: Math.max(64, at(spot.box[3] + SPOT_MARGIN, height) - y),
+          width: Math.max(64, at(spot.box[2] + margin, width) - x),
+          height: Math.max(64, at(spot.box[3] + margin, height) - y),
         },
       };
     }
