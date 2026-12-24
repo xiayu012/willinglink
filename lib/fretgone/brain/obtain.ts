@@ -32,7 +32,9 @@ export function recordsHandoff(reply: string, o: { theirs: string; earlier: stri
   if (!ASSOCIATION.test(said) || isRenter(said) || INSIDER.test(said) || sitsOnBoard(said) || o.drafted.includes("records")) return null;
   if ([reply, ...o.earlier].some((t) => MARK.test(t))) return null;
   const about = sentences(reply).filter((s) => HINGES.test(s));
-  const contract = about.some((s) => CONTRACT.test(s)) && !HAVE_CONTRACT.test(said);
+  // 回话里讲过物业之后，常只说“the contract”（二十帖 stxs1z 瘦环境版：要的是合同，接的那句却只说章程）。
+  const managed = /\bmanag(?:er|ement)\b/i.test(reply);
+  const contract = about.some((s) => CONTRACT.test(s) || (managed && /\bthe contract\b/i.test(s))) && !HAVE_CONTRACT.test(said);
   const governing = about.some((s) => GOVERNING.test(s)) && !HAVE_GOVERNING.test(said) && !/nuisance|annoy|滋扰|妨害/i.test(about.join(" "));
   if (!contract && !governing) return null;
   const zh = /[\u4e00-\u9fff]/.test(said);
