@@ -45,7 +45,7 @@ import { doorClosed, neighborCameIn, unprovenNotices } from "@/workers/gmail/unp
 import { earlierApproval, finedAmount } from "@/workers/gmail/violation-response.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
-import { leftClosedSession } from "./first-step";
+import { directorTools, leftClosedSession } from "./first-step";
 import { needsAnswer } from "./ask-rule";
 import { needsEveryHome } from "./every-home";
 import { needsTheRule } from "./show-rule";
@@ -1285,6 +1285,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     // 要罢免董事会的人不是在等接管：没提接管就不放接管通知（2026-12-24 线上）。
     const noReceiver = !/receiver|接管/i.test(theirWords(state));
     if (noReceiver) offers.splice(0, offers.length, ...offers.filter((o) => o.id !== "receiver-notice"));
+    // 排在信后面的：董事账乱缺人时的那几样（缺口清单第 26 条）。
+    for (const id of directorTools(theirWords(state))) {
+      const f = listed.find((x) => x.id === id);
+      if (f && !done.has(id) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
+    }
     offer = offers[0]?.id;
     // AI 上一轮说“放进购物车了”的，没写成信就一直留着：每轮重挑时会把它冲掉（2026-12-23 读帖 1e6l498，“全办”那一轮，
     // 开会通知和公共部分维护两样从车里没了，信也没写）。

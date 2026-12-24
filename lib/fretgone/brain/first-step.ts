@@ -126,3 +126,15 @@ const OWNER_OWES = /\b(owner|resident|neighbor|neighbour|homeowner|member|unit)s
 export const needsDuesChase = (said: string): boolean => I_SERVE.test(said) && OWNER_OWES.test(said) && /dues|assessment|fees?\b|费/i.test(said);
 const OVERDUE_MEETING = /\b(hasn'?t|haven'?t|hasn’t|has not|have not|never|not)\s+(held|had|called)\b[^.?!]{0,30}\b(annual (members?'? |owners?'? )?meeting|election)|\bno (annual meetings?|elections?)\b[^.?!]{0,40}\byears?\b|\byears?\b[^.?!]{0,30}\b(without|with no)\b[^.?!]{0,20}\b(annual meeting|election)|(四|三|两|多|几|好几)年.{0,8}(没|未|不)(开|召开|举行|办).{0,6}(年会|选举|业主大会)/i;
 export const needsOverdueMeeting = (said: string): boolean => OVERDUE_MEETING.test(said) && !I_SERVE.test(said);
+
+// 董事说账乱、钱从错账户出、拿不到账户或文件、董事缺位（缺口清单第 26 条，uz6do5）：现成的那几样由代码放上去，
+// 先把钱和文件拿到手、把空位补上。只认董事本人说的。
+const JOINED = /\bI(?:'m|'ve been| am| have been)? (?:also |now |currently )?on (?:the|our|a|an) (?:[\w-]+ ){0,3}board\b|\bI (?:just |recently )?(?:joined|got on|got onto|was (?:just )?(?:elected|appointed|voted) (?:to|onto|on to)) (?:the|our) (?:[\w-]+ )?board\b/i;
+const MONEY_MESS = /\bwrong (bank )?accounts?\b|\b(books|bank accounts?|financials|accounting)\b[^.!?\n]{0,60}\b(a mess|messy|don'?t (add up|match|reconcile)|do not (add up|match|reconcile))\b|\b(mess|messy|errors?|discrepanc\w+)\b[^.!?\n]{0,40}\b(books|financials|accounting|bank)\b|\b(paid|spent|spending|transferred|paying)\b[^.!?\n]{0,80}\bwithout (the )?(board('?s)? )?(approval|authori[sz]ation|knowledge)\b|\bunauthori[sz]ed (payments?|withdrawals?|transfers?|spending)\b|账(目)?(很)?(乱|对不上)/i;
+const NO_ACCESS = /\b(refus\w+|won'?t|will not|not) (to )?(give|giv\w+|let|hand\w*|allow\w*)\b[^.!?\n]{0,80}\b(bank|accounts?|statements?|records?|files)\b|\b(no|without|don'?t have|lost) (online )?access to\b[^.!?\n]{0,40}\b(bank|accounts?|records|files)\b/i;
+const EMPTY_SEATS = /\b(only|just|down to) (two|three|2|3) (of us|directors|board members|members on the board)\b|\bboard is down to\b|\bvacan(t|cy) (seat|position|on the board)\b|\b(director|board member|treasurer|president|secretary)\b[^.!?\n]{0,60}\b(resigned|quit|stepped down)\b|董事(辞职|缺)/i;
+export function directorTools(typed: string): string[] {
+  const said = typed.replace(/’/g, "'");
+  if (!(I_SERVE.test(said) || JOINED.test(said)) || !ASSOCIATION.test(said)) return [];
+  return [...(MONEY_MESS.test(said) || NO_ACCESS.test(said) ? ["bank-access", "board-manager"] : []), ...(EMPTY_SEATS.test(said) ? ["board-seats"] : [])];
+}
