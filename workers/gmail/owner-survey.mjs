@@ -179,8 +179,8 @@ export async function surveyClock({ db, send, now = new Date(), step = /** @type
     // 和到期、对方回信同一张待办表（lib/fretgone/brain/due-step.ts；这里是收信程序，引不了那边的 queueDue）：叫网站让 AI 在原对话里走一步。
     // 给它的只有问题、选项和计票，不带任何人的链接、名字和留言。letter 只在原对话里没有它写的信时用。
     const asked = [s.question, ...s.options.map((o, i) => `${i + 1}. ${o.text}`)].join('\n');
-    const answers = [...resultLines(count), ...(byLink(s) ? [LINK_NOTE] : [])].join('\n');
-    const [made] = await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step', ${`web:${tap.vid}`}, 'waiting', ${JSON.stringify({ case: `OS:${s.ref}`, letter: asked, answers })}) returning id::int as id`.catch((e) => { console.error('Survey step not noted:', s.ref, e.message); return []; });
+    const tally = [...resultLines(count), ...(byLink(s) ? [LINK_NOTE] : [])].join('\n');
+    const [made] = await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step', ${`web:${tap.vid}`}, 'waiting', ${JSON.stringify({ case: `OS:${s.ref}`, letter: asked, answers: tally })}) returning id::int as id`.catch((e) => { console.error('Survey step not noted:', s.ref, e.message); return []; });
     if (made && step) void step({ vid: tap.vid, id: made.id }).catch((e) => console.error('Survey step not run:', s.ref, e.message));
   }
   async function tick(s) {
