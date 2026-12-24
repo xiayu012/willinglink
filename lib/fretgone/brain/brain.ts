@@ -1009,9 +1009,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   }
   // 和挑功能同时跑，不多等。
   const stripped = bare && channel === "web" && !outsider && !lite && !form;
+  // 邮件第一步只换读入（目录拿掉、工具照新路）。邮件没有会话历史，写过的信和说过的事那两段附注照留；回话后的处理照旧。
+  const leanMail = bare && channel === "email" && !outsider && !lite && !form;
   // 点“开始”起好的信照旧告诉它一声（原句），不然它不知道信已经在屏幕上。
   const startNote = () => (steps.some((s) => s.startsWith("cartstart:")) ? cartNote : "");
-  const close = engine && !outsider && !stripped && channel !== "sms" ? sampled({ state: stateNamed(theirWords(state))[0] ?? "", question: text }) : Promise.resolve([]);
+  const close = engine && !outsider && !stripped && !leanMail && channel !== "sms" ? sampled({ state: stateNamed(theirWords(state))[0] ?? "", question: text }) : Promise.resolve([]);
   // 已写的信带着法条就用那封的；第一次提问还没有信，按他说的州去翻我们读过的。
   const ownLaw = (query: string) => {
     if (soFar.includes("§")) return soFar;
@@ -1385,7 +1387,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   // “信放进车里了”而信没写：换成实话（claimed.ts）。
   const trueToDrafts = (said: string) => {
     if (outsider) return said;
-    const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")), bare);
+    const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")), bare && channel === "web");
     if (reply !== said && !steps.includes("overclaimed")) steps.push("overclaimed");
     return reply;
   };
@@ -1471,7 +1473,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     }
     steps.push(`slim:${few.length || "full"}|${tools.length}`);
   }
-  if (stripped) {
+  if (stripped || leanMail) {
     system = SYSTEM.replace(`<features>\n${DIRECTORY}\n</features>\n\n`, "");
     for (let i = tools.length - 1; i >= 0; i--) if (!BARE_TOOLS.has(tools[i].function.name) && !BARE_KEPT.has(tools[i].function.name)) tools.splice(i, 1);
     steps.push(`bare:${tools.length}`);
@@ -1488,7 +1490,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const nearNote = near.length ? ` Passages close to what they wrote, from our library. ${SAMPLES_HOW}\n${near.map((x) => `[${x.name}, ${x.state}] ${x.text.slice(0, 900)}`).join("\n---\n")}\n` : "";
     shown = `${nearNote}\n${cartNote}`;
     const gate = onText && channel === "web" && !lite ? readGate(onText, material, wrongSentence) : undefined;
-    const got = await engine({ model: testModel, notice, bare: thin || stripped, system: lite && !outsider ? SYSTEM_LITE : system, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${stripped ? startNote() : `${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: thin || stripped ? measured : useTool, onText: gate?.push,
+    const got = await engine({ model: testModel, notice, bare: thin || stripped || leanMail, system: lite && !outsider ? SYSTEM_LITE : system, note: `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${stripped ? startNote() : `${soFar ? ` ${soFar}` : ""}${alreadyTold}${caseNote}${shelfNote}${nearNote}${cartNote}`}`, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: thin || stripped || leanMail ? measured : useTool, onText: gate?.push,
       unfinished: async (t, again) => (stripped ? (again ? undefined : redoFor(t)) : again || outsider || channel === "sms" ? undefined : await (async (t) => { const base = (askedForYes(t) || unbacked(t, offers, state.drafts).some((x) => x.claim === "written") || (before?.drafts?.length && !steps.some((s) => s.startsWith("draft_letter:")) && letterPromised(t) && !wroteItHere(t)) ? WRITE_NOW : (channel === "web" ? guardReply(t, { stateKnown: lite || stateNamed(theirWords(state)).length > 0 || told.some(([k]) => k === "state"), letterThisTurn: letterDone(steps, state.drafts), namesState: !lite && stateNamed(t).length > 0, earlier: (before?.messages ?? []).filter((m) => m.role === "assistant").slice(-6).map((m) => String(m.content ?? "")) }) : undefined) ?? (channel === "web" && !offers.length && offeredToWrite(t) && !steps.some((s) => /^(offer_feature|draft_letter):/.test(s)) ? SHOW_BUTTON : undefined)); if (base || !lite) return base; const r = await call({ system: REVIEW, note: "", messages: [{ role: "user", content: `What they said:\n${theirWords(state).slice(0, 4000)}\n\nDraft reply:\n${t}` }], tools: [], json: true, timeout: 15_000, maxTokens: 300 }).catch(() => null); usd += r?.usd ?? 0; try { const j = JSON.parse(String(r?.message.content ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); return j.ok === false && j.fix ? `Reviewer: ${String(j.fix).slice(0, 300)} Rewrite the reply once and say nothing about this note.` : undefined; } catch { return undefined; } })(t)) ?? redoFor(t) }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
