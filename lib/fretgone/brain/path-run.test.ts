@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { turnSteps } from "./path-run";
+import { DUE_NOTICE } from "./due-step";
+import { theirLines, turnSteps } from "./path-run";
 // @ts-ignore 纯脚本，没有类型
 import { line } from "@/scripts/path-runs.mjs";
 
@@ -17,4 +18,11 @@ assert.deepEqual(turnSteps({ channel: "web", said: false, text: "It is ready.", 
 
 assert.equal(line({ id: 1, started_at: "2026-12-24T16:00:00Z", conversation: "web:v", cid: "c", situation: null, outcome: null, steps: [{ t: "sent_click", case: "abc123", at: "x" }] }),
   "#1 2026-12-24T16:00 web:v/c 处境=- 结局=- | sent_click case=abc123");
+assert.deepEqual(theirLines([
+  { role: "user", content: "[Notice from our system, not typed by the person. x]" },
+  { role: "user", content: "old mail\n\nWhat they just wrote:\nThey charged me for snow." },
+  { role: "assistant", content: "ok" },
+  { role: "user", content: `${DUE_NOTICE}\n\nDear Board,` },
+  { role: "user", content: "Please write it." },
+]), ["They charged me for snow.", "Please write it."]);
 console.log("path-run ok");
