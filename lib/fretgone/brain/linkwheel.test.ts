@@ -15,6 +15,12 @@ import { linkwheel } from "./linkwheel";
   }
   const none = await linkwheel(reply(), ["x"], (async () => ({ cards: null, now: [], usd: 0, ms: 1 })) as never);
   assert.equal(none.reply.steps.at(-1), "linkwheel:none:empty");
+  // 反对摊派、罢免董事递签名链接，不递“问每一户”。
+  const assess = (async () => ({ cards: [{ together: "many_owners", matter: "special_assessment_or_reserves" }] as never, now: [], usd: 0, ms: 1 })) as never;
+  const levy = await linkwheel({ ...reply(), offers: [{ id: "ask-owners", title: "t", what: "w" }] }, ["we all oppose the $2,400 special assessment"], assess);
+  assert.deepEqual([levy.reply.offers?.map((o) => o.id), levy.reply.steps.at(-1)], [["petition"], "linkwheel:petition"]);
+  const recall = await linkwheel(reply(), ["I want to recall the board president"], fill("alone"));
+  assert.deepEqual(recall.reply.offers?.map((o) => o.id), ["records", "petition"]);
   console.log("ok: linkwheel");
   process.exit(0);
 })();
