@@ -21,3 +21,7 @@ assert.match(boardElectionLetter({ problems: ['annual_meeting_coming_up'], day: 
 assert.match(boardElectionLetter({ problems: ['tossed', 'annual_meeting_coming_up'] }), /Votes cast in our election/);
 console.log('annual-meeting tests passed');
 if (process.argv.includes('--print')) console.log(b, '\n=====\n', n);
+
+// 纽约：发给邻居的那页说明委托书能收回。
+assert.match(meetingPageForNeighbors({ state: 'New York' }), /§609/);
+assert.doesNotMatch(meetingPageForNeighbors({ state: 'Ohio' }), /§609/);
