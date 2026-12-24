@@ -1,3 +1,4 @@
+import { answersWords, lastLetter } from "./due-step";
 import assert from "node:assert/strict";
 import { answering, DUE_NOTICE, REPLY_LABEL, REPLY_NOTICE, replyWords, dueLive, dueWords, keepsLive, stateFlows, pickState, testLetter, withSaid, type SentRow } from "./due-step";
 import { talk } from "./brain";
@@ -88,3 +89,9 @@ assert.equal(dueLive(), false);
 assert.deepEqual(stateFlows(), ["trial_state"]);
 assert.equal(keepsLive("web", false, true), false);
 delete process.env.FRETGONE_DUE_LIVE;
+
+// 每户表态那一步：取对话里最近写的信；材料开头和票数排在后面。
+assert.equal(lastLetter([{ role: "user", content: "x" }]), "");
+assert.match(lastLetter([{ role: "assistant", content: "Subject: Poll\n\nDear neighbors,\n\nPlease answer.\n\nThank you,\n[Name]" }]), /Please answer/);
+assert.ok(answersWords("L", "A: 2 homes").endsWith("The answers, counted:\n\nA: 2 homes"));
+console.log("answers step ok");
