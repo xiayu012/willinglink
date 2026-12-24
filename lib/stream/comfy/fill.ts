@@ -55,6 +55,7 @@ export type Recipe = {
 
 /**
  * 一小段工作流。"@image" 是裁下来的那块，"@find"、"@draw" 是找什么、画成什么（可以夹在一句话里），
+ * "@others" 是只要一个时的反向词，
  * "@left"、"@top"、"@width"、"@height" 是框在那块图里的位置和大小（整个框重画时用），
  * 连到 ["@名字", 0] 是这一小段自己的节点，连到别的编号是大工作流里的节点。改好的图从 "@out" 的 0 号口出来。
  */
@@ -110,6 +111,11 @@ export const strong = (draw: string) => {
   const main = tags.slice(0, Math.max(1, tags.length - 2));
   return [`(${main.join(", ")}:1.3)`, ...tags.slice(main.length)].join(", ");
 };
+
+/** 说了只要一个（solo）：反向词里写上“好几个”。不写，一只猫会画成两只，一个人会画成三个（2026-12-24 试画） */
+const OTHERS =
+  "(multiple people, group, crowd, 2girls, 2boys, 2others, multiple animals, pair, duplicate:1.3), ";
+const others = (draw: string) => (/\bsolo\b/i.test(draw) ? OTHERS : "");
 
 /**
  * 整个框重画：给的框总是偏小，火和人放不下。放大这么多倍，每边至少占整张这么多（同一天试的）。
@@ -199,6 +205,7 @@ function redraw(
       return typeof value === "string"
         ? value
             .replace("@find", () => find)
+            .replace("@others", () => (whole ? others(spot.draw) : ""))
             .replace("@draw", () => (whole ? strong(spot.draw) : spot.draw))
         : value;
     };
