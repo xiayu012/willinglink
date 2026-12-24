@@ -1,3 +1,4 @@
+import { honest } from "./claimed";
 import { ballotSaid } from "@/workers/gmail/vague-ballot.mjs";
 import { oneOwnersIdea } from "@/workers/gmail/owner-idea.mjs";
 import { isRoad, takeoverSaid } from "@/workers/gmail/road-repair.mjs";
@@ -1333,6 +1334,13 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       } catch {}
       return [letter, note, d.lawNote ?? ""];
     })].join("\n");
+  // “信放进车里了”而信没写：换成实话（claimed.ts）。
+  const trueToDrafts = (said: string) => {
+    if (outsider) return said;
+    const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")));
+    if (reply !== said && !steps.includes("overclaimed")) steps.push("overclaimed");
+    return reply;
+  };
   // 第一次拦下先打回重答一次（让它自己去读，或换个说法）；重答后还有的，照旧只摘掉号和天数。
   let redone = false;
   const redoFor = (reply: string) => {
@@ -1431,9 +1439,10 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       if (more) { got.text += `\n\n${more}`; if (channel === "web" && !lite) onText?.(`\n\n${more}`); }
       const hand = more ? "" : handOver(got.text, fitCart);
       if (hand) { got.text += `\n\n${hand}`; if (channel === "web" && !lite) onText?.(`\n\n${hand}`); }
-      state.messages.push({ role: "assistant", content: got.text });
       fitCart();
       keepDrafted();
+      got.text = trueToDrafts(got.text);
+      state.messages.push({ role: "assistant", content: got.text });
       return { text: got.text, offer, offers, whole, drafts: state.drafts, state, steps, usd: usd + got.usd, timing: got.timing, ...(build ? { build } : {}) };
     }
     usd += got?.usd ?? 0;
@@ -1519,6 +1528,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   }
   if (!filled.length) fitCart();
   keepDrafted();
+  spoken = trueToDrafts(spoken);
+  state.messages = state.messages.map((m, i) => (i >= first && m.role === "assistant" && m.content ? { ...m, content: trueToDrafts(m.content) } : m));
   return { text: spoken, offer, offers, whole, drafts: state.drafts, state, steps, usd, ...(build ? { build } : {}), ...(filled.length ? { form: filled } : {}) };
 }
 

@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { claimOf, honest, unbacked } from "./claimed";
+
+const cards = [
+  { id: "rules-vote", title: "Ask how a rule was adopted" },
+  { id: "insurance-request", title: "Ask for the insurance policies" },
+];
+// 二十帖里的原句
+for (const s of ["I've put a letter in your cart.", "I've also put in a request for the master policy papers, so you can see what is missing.", "I have put a fine dispute in your cart.", "I've added a records request to your cart.", "Your letter is ready on your screen.", "我已经把申请放进购物车了。"]) assert.equal(claimOf(s), "written", s);
+for (const s of ["I've emailed the board.", "我已经发给董事会了。"]) assert.equal(claimOf(s), "sent", s);
+for (const s of ["I have not verified that section.", "Once you tell me the state, I'll write the letter.", "A written request costs nothing.", "If you've sent a request already, keep it."]) assert.equal(claimOf(s), undefined, s);
+
+// 没有草稿：换成实话，别的话原样留着
+const out = honest("Not yet. I've put a letter in your cart. It asks the board for the vote count.", cards, []);
+assert.equal(out, 'Not yet. "Ask how a rule was adopted" is in your cart below; that letter is not written yet. It asks the board for the vote count.');
+// 说的是哪一样就认哪一样
+assert.match(honest("I've also put in a request for the master policy papers.", cards, [{ id: "rules-vote", body: "x", missing: [] }]), /"Ask for the insurance policies" is in your cart/);
+// 有草稿：不动
+const ok = "I've put a letter in your cart. It asks how the rule was adopted.";
+assert.equal(honest(ok, cards, [{ id: "rules-vote", missing: [] }]), ok);
+// 信出不来的草稿不算写好
+assert.equal(unbacked(ok, cards, [{ id: "rules-vote", missing: ["rule"] }]).length, 1);
+// 车是空的、什么都没有：整句拿掉
+assert.equal(honest("Here is the plan. I've put a letter in your cart.", [], []), "Here is the plan.");
+// 发出去了：有草稿也不许说；替他带过话的除外
+assert.match(honest("I've sent it to the board.", cards, [{ id: "rules-vote", missing: [] }]), /^Nothing has been sent/);
+assert.equal(honest("I've sent it to the board.", cards, [], true), "I've sent it to the board.");
+console.log("claimed ok");
+
+// 整条路走一遍：模型说放进车了、没写信，发出去的话是实话。
+import { talk } from "./brain";
+const said = "Here is the plan. I've put a letter in your cart.";
+void (async () => {
+  const r = await talk(undefined, "My Florida condo board adopted a background check rule without a vote.", {
+    call: async () => ({ message: { role: "assistant", content: said }, usd: 0 }),
+    pick: async () => ({ ok: true, ids: ["rules-vote"], top: "rules-vote", usd: 0 }),
+    fill: async () => ({ now: [], usd: 0 }),
+  } as never);
+  assert.ok(r);
+  assert.doesNotMatch(r.text, /put a letter/);
+  assert.match(r.text, /not written yet/);
+  assert.ok(r.steps.includes("overclaimed"));
+  assert.ok(!String(r.state.messages.at(-1)?.content).includes("put a letter"));
+  console.log("claimed talk ok");
+})();

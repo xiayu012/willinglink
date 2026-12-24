@@ -1,0 +1,73 @@
+// “已经放了一封信”必须真有那封信（2026-12-24 二十帖第 57 条：997zis、1j4a6df、1nhrp7g、1n5voi1
+// 回话说“I've put a letter in your cart / put in a request”，车里只有功能卡，信一个字没写）。
+// 用代码认这种句子：没有对应草稿就换成实话，不靠提示词劝。
+export type Card = { id: string; title: string; zh?: { title: string } };
+export type Written = { id: string; body?: string; missing: string[] };
+
+const DONE = /\bI(?:'ve|’ve| have)?\s+(?:also\s+|now\s+|already\s+|just\s+)?(?:put|added|placed|written|wrote|drafted|prepared|filed|submitted|requested|started)\b[^.!?\n]*\b(?:letters?|requests?|demand|notice|dispute|reply|complaint|memo|inquiry|cart)\b/i;
+const READY = /\b(?:your|the)\s+(?:letter|request|draft|reply|notice)\s+(?:is|has been)\s+(?:now\s+)?(?:ready|written|drafted|on your screen)\b/i;
+// 聊天里从来不会把东西发出去（发送要他自己点），有没有草稿都不能这么说。
+const SENT = /\bI(?:'ve|’ve| have)?\s+(?:also\s+|now\s+|already\s+|just\s+)?(?:sent|emailed|mailed|delivered)\b/i;
+const DONE_ZH = /我(?:也|还)?(?:已经?|刚刚?)[^。！？\n]{0,20}(?:放进|放到|加进|加到|写好|写了|起草|提出|提交)[^。！？\n]{0,20}|(?:信|函|申请|通知)[^。！？\n]{0,8}(?:已经?)(?:写好|准备好|放进|加进)/;
+const DONE_ZH_WHAT = /信|函|申请|通知|异议|购物车/;
+const SENT_ZH = /我(?:已经?|刚刚?)[^。！？\n]{0,12}(?:发出|发给|发送|寄出|寄给)/;
+
+export type Claim = "written" | "sent";
+export function claimOf(sentence: string): Claim | undefined {
+  if (SENT.test(sentence) || SENT_ZH.test(sentence)) return "sent";
+  if (DONE.test(sentence) || READY.test(sentence) || (DONE_ZH.test(sentence) && DONE_ZH_WHAT.test(sentence))) return "written";
+}
+
+const split = (text: string) => text.split(/(?<=[.!?])(?=\s)|(?<=[。！？\n])/);
+const COMMON = new Set(["letter", "request", "your", "board", "association", "written", "owner", "owners", "that", "with", "from", "about", "before"]);
+const wordsOf = (s: string) => new Set((s.toLowerCase().replace(/polic(?:y|ies)\b/g, "insurance").match(/[a-z]{4,}/g) ?? []).map((w) => w.replace(/(?:ies)$/, "y").replace(/s$/, "")).filter((w) => !COMMON.has(w)));
+
+/** 这一句说的是车里哪一样：按标题和编号里的词认，认不出就是泛指。 */
+function meant(sentence: string, cards: Card[]) {
+  const said = wordsOf(sentence);
+  let best: Card | undefined, most = 0;
+  for (const c of cards) {
+    const zh = c.zh?.title && sentence.includes(c.zh.title) ? 5 : 0;
+    const n = zh + [...wordsOf(`${c.title} ${c.id.replace(/-/g, " ")}`)].filter((w) => said.has(w)).length;
+    if (n > most) [best, most] = [c, n];
+  }
+  return best;
+}
+
+/** 和 letterDone 同一个标准：屏幕上出得来信就算。 */
+const complete = (d: Written) => Boolean(d.body) || !d.missing.length;
+
+/** 没有草稿撑着的那些句子。 */
+export function unbacked(reply: string, cards: Card[], drafts: Written[], passedOn = false) {
+  return split(reply).flatMap((s) => {
+    const claim = claimOf(s);
+    if (!claim || (claim === "sent" && passedOn)) return [];
+    const card = meant(s, cards);
+    const backed = claim === "written" && (card ? drafts.some((d) => d.id === card.id && complete(d)) : drafts.some(complete));
+    return backed ? [] : [{ sentence: s, claim, card: card ?? cards[0] }];
+  });
+}
+
+/** 发出去之前：说过头的句子换成实话。 */
+export function honest(reply: string, cards: Card[], drafts: Written[], passedOn = false) {
+  const bad = new Map(unbacked(reply, cards, drafts, passedOn).map((x) => [x.sentence, x]));
+  if (!bad.size) return reply;
+  const zh = /[\u4e00-\u9fff]/.test(reply);
+  const used = new Set<string>();
+  return split(reply).map((s) => {
+    const x = bad.get(s);
+    if (!x) return s;
+    const lead = s.match(/^\s*/)![0];
+    let line = "";
+    if (x.claim === "sent") line = zh ? "现在还什么都没有发出去，发不发由你点。" : "Nothing has been sent yet; you send it yourself.";
+    else if (x.card) {
+      const title = (zh && x.card.zh?.title) || x.card.title;
+      line = drafts.some((d) => d.id === x.card!.id && complete(d))
+        ? (zh ? `「${title}」这封信已经写好。` : `The "${title}" letter is written.`)
+        : (zh ? `「${title}」在下面的购物车里，这封信还没写。` : `"${title}" is in your cart below; that letter is not written yet.`);
+    }
+    if (!line || used.has(line)) return /\n$/.test(s) ? "\n" : "";
+    used.add(line);
+    return `${lead}${line}${/\n$/.test(s) ? "\n" : ""}`;
+  }).join("").replace(/\n{3,}/g, "\n\n").trim();
+}
