@@ -69,6 +69,40 @@ export function letterSpan(text: string): Span | undefined {
 
 export type OwnLetter = { subject: string; body: string };
 
+/** “Re:” 行：没有 Subject 行时拿它当主题，正文里照样留着（打印出来的信要有这一行）。 */
+const RE_LINE = /^[ \t>]*\*{0,2}re\*{0,2}[ \t]*:\*{0,2}[ \t]*(.*?)\*{0,2}[ \t]*$/im;
+
+/** 称呼或主题上面的信头行：寄信人姓名、地址、日期、收信人、抄送、寄法。聊天话不算。 */
+const HEAD_FIELD = /^\*{0,2}(?:from|to|cc|copy|date|via|sent via|re|attn|attention)\b[^.!?\n]{0,20}:/i;
+const HEAD_DATE = /^(?:(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2},?\s+\d{4}|\d{1,2}\/\d{1,2}\/\d{2,4})$/i;
+const HEAD_PLACE = /^\d+[\w-]*\s+.{0,40}\b(?:street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|circle|way|blvd|place|pl|terrace|trail)\b\.?(?:,.*)?$|,\s*[A-Z]{2}\s+\d{5}(?:-\d{4})?$|^[\w.+-]+@[\w-]+\.\w+$|^\(?\d{3}\)?[ .-]?\d{3}[ .-]\d{4}$|^(?:via )?certified mail\b.{0,40}$/i;
+const headLine = (line: string) => {
+  const t = line.trim().replace(/\*\*/g, "");
+  if (PLACEHOLDER.test(t) || HEAD_FIELD.test(t) || HEAD_DATE.test(t) || HEAD_PLACE.test(t)) return true;
+  return t.length <= 80 && /\[[^\]\n]+\]/.test(t) && !/[.!?:。！？：]$/.test(t);
+};
+
+/** 信从信头开始算（2026-12-24 手机走查：信框和打印页丢了寄信人姓名、地址、日期）。 */
+function headStart(text: string, start: number): number {
+  const above = linesOf(text.slice(0, start)).reverse();
+  let from = start, block = false;
+  for (const l of above) {
+    const t = l.text.trim();
+    if (!t) { block = false; continue; }
+    // 同一段信头里可以有不带记号的姓名行（“Jane Doe”）：下面已经认出信头行才算。
+    if (!headLine(t) && !(block && /^(?:[A-Z][\w.'-]*\s){1,3}[A-Z][\w.'-]*$/.test(t))) break;
+    from = l.start;
+    block = true;
+  }
+  return from;
+}
+
+/** 信框里那封信在回话里的起止位置（含信头），页面把气泡里这一段折起来。 */
+export function letterAt(text: string): [number, number] | undefined {
+  const at = letterSpan(text);
+  return at && [boxed(text)?.start === at.start ? at.start : headStart(text, at.start), at.end];
+}
+
 /** 交给法院的答辩状（2026-12-24 轻测：离答辩期限 10 天时网站自己起草了，照交可能算承认）：jimmy 12-23 定不做答辩，不给发送框。
  *  回话里有诉状的样子就整个不给框，宁可少给。 */
 const PLEADING = [
@@ -86,12 +120,12 @@ export function ownLetter(text: string): OwnLetter | undefined {
   const at = letterSpan(text);
   if (!at || isPleading(text)) return;
   const box = boxed(text);
-  const letter = box && box.start === at.start ? box.inner : text.slice(at.start, at.end);
+  const letter = box && box.start === at.start ? box.inner : text.slice(headStart(text, at.start), at.end);
   // 主题行有时写在框外面、紧挨着框。
   const above = box && box.start === at.start ? SUBJECT.exec(text.slice(0, at.start).trimEnd().split("\n").pop() ?? "") : null;
   const subject = (SUBJECT.exec(letter) ?? above)?.[1].trim();
   const body = letter.replace(SUBJECT, "").trim();
-  return body ? { subject: subject || "A written request", body } : undefined;
+  return body ? { subject: subject || RE_LINE.exec(letter)?.[1].trim() || "A written request", body } : undefined;
 }
 
 /** 收信的是小区里的人（董事会、经理、管理公司）：发信按钮直接抄送我们带案号（watch=true）。其余一律 "remind"，信里没有我们

@@ -1,7 +1,23 @@
 import assert from "node:assert/strict";
 import { honest } from "./claimed";
-import { letterWatch, ownLetter } from "./own-letter";
+import { letterAt, letterWatch, ownLetter } from "./own-letter";
 import { replyBy } from "@/workers/gmail/thread-tags.mjs";
+
+// 2026-12-24 手机走查的两封：信头要带上，主题从 “Re:” 行取。
+{
+  const head = "[Your name]\n[Property address]\n[Date]\n\n\nTo the Board of Directors, [HOA name]\n[Association mailing address]\n\nRe: Request for hearing on $200 fine\n\nI request a hearing.\n\nSincerely,\n[Your name]";
+  const reply = `Here is the letter.\n\n---\n\n${head}\n\n---\n\nOne question: what date is on the notice?`;
+  assert.deepEqual(ownLetter(reply), { subject: "Request for hearing on $200 fine", body: head });
+  assert.equal(reply.slice(...letterAt(reply)!), head);
+  const late = "To: [Manager name], Property Manager\nCopy: [Board President name]\n\n**Re:** Late fee on Unit [#]\n\nPlease reverse it.\n\n[Your name]\n[Phone] | [Email]\n\n---\n\nWhat date did you pay?";
+  assert.equal(ownLetter(`Here it is.\n\n---\n\n${late}`)?.subject, "Late fee on Unit [#]");
+  const after = "To: The Board\nCc: The manager\n\n**Subject:** Gate fob\n\nDear Board,\nPlease turn it on.\n\nSincerely,\nJane Doe";
+  const got = ownLetter(`I wrote this for you.\n\n${after}`)!;
+  assert.equal(got.subject, "Gate fob");
+  assert.ok(got.body.startsWith("To: The Board\nCc: The manager"), got.body);
+  const dated = ownLetter("Send this today:\n\nJane Doe\n12 Oak Drive\nAustin, TX 78701\nDecember 24, 2026\n\nDear Board,\nPlease fix it.\n\nSincerely,\nJane Doe")!;
+  assert.ok(dated.body.startsWith("Jane Doe\n12 Oak Drive"), dated.body);
+}
 
 // 信里业主说自己做过的事，不是 AI 吹牛（二号笔记的两个样例句）。
 const letter = "Subject: Gate fob\n\nDear Board,\nOn May 3 I emailed you about my gate fob.\nI have filed a written request and had no answer.\n\nThank you,\n[Your name]\nUnit 4";
