@@ -41,5 +41,19 @@ void (async () => {
   assert.match(r.text, /not written yet/);
   assert.ok(r.steps.includes("overclaimed"));
   assert.ok(!String(r.state.messages.at(-1)?.content).includes("put a letter"));
+  // 引擎收尾前：说放进车了、没写信，就叫它现在写；写成了，那句话原样留着
+  let nudge = "";
+  const w = await talk(undefined, "My car was towed in Texas and they want $480.", {
+    pick: async () => ({ ok: true, ids: ["tow-notice"], top: "tow-notice", usd: 0 }),
+    fill: async () => ({ now: [], usd: 0 }),
+    engine: async (a: { unfinished?: (t: string, again?: boolean) => Promise<string | undefined>; use: (n: string, x: object) => Promise<unknown> }) => {
+      const first = "I've put a letter in your cart.";
+      nudge = String(await a.unfinished?.(first, false));
+      await a.use("draft_letter", { id: "tow-notice", facts: { state: "Texas", amount: "$480" } });
+      return { text: first, usd: 0, timing: {} };
+    },
+  } as never);
+  assert.match(nudge, /call draft_letter/);
+  assert.match(w!.text, /I've put a letter in your cart\./);
   console.log("claimed talk ok");
 })();
