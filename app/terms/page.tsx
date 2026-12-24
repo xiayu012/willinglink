@@ -122,7 +122,7 @@ export default function TermsPage() {
 
       <h2 className="mt-4 font-semibold text-lg">7. Governing Law</h2>
       <p>
-        These Terms are governed by the laws of the State of California, without
+        These Terms are governed by the laws of the State of Delaware, without
         regard to conflict-of-law principles.
       </p>
 
