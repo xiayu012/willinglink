@@ -82,6 +82,8 @@ export function blockedLoanLetter({ refused = 'reserves', state = '', cover = ''
     `To the board and manager, please send by ${due}:`,
     ...asks.map((x, i) => `${i + 1}. ${x}`),
     ...(law.length ? ['', ...law] : []),
+    // 房利美 Selling Guide B7-3-06（2026-02-07 版页面，2026-12-24 经网页工具读）：洪水区里连体公寓单元要有整栋洪水总保单，有例外（二到四户的项目、独立屋式公寓等）。不是州法。
+    ...(short ? ['', 'If flood insurance is what is missing and the building is in a Special Flood Hazard Area: the Fannie Mae Selling Guide, B7-3-06, has the lender verify that a condominium association keeps a master flood policy for attached units. It makes exceptions, for example for two- to four-unit projects, and it applies to loans meant for Fannie Mae.'] : []),
     '',
     'To my neighbors: if you may sell or refinance, or this has already happened to you, please press Reply all and say so.',
     ...[name, home].filter(Boolean).length ? ['', ...[name, home].filter(Boolean)] : [],
