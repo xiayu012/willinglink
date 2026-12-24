@@ -76,6 +76,9 @@ assert.doesNotMatch(changeRequestLetter({ change: 'fence', today: '2026-12-18' }
   const { changeRequestLetter } = await import('./change-request.mjs');
   assert.match(changeRequestLetter({ state: 'Texas', change: 'fence', denied: 'December 1' }), /I request that hearing now/);
   assert.doesNotMatch(changeRequestLetter({ state: 'Texas', change: 'fence' }), /hearing now/);
+  // 开发期不适用 §209.00505（1nb4qsj）
+  assert.doesNotMatch(changeRequestLetter({ state: 'Texas', change: 'fence', denied: 'December 1', developer: true }), /I request that hearing now/);
+  assert.doesNotMatch(changeRequestLetter({ state: 'Texas', change: 'fence', denied: 'December 1', noBoard: true }), /I request that hearing now/);
 }
 console.log('change-request tests passed');
 
