@@ -2,7 +2,7 @@
 // 只做到“得出这句话”并写进发件表 fretgone.outbox：走哪个渠道送出去归送达层（jimmy 2026-12-24：不能只走网页，用户回了话才算送达）。
 // 默认只有团队测试生效（?bare=1 加团队 cookie 的对话在服务器上存底稿），没有底稿就不调模型；真用户见下面的 FRETGONE_DUE_LIVE（默认开）。
 // 借用 fretgone.funnel_event，step 都是 web:<浏览器号>：
-//   flow='due_step'：ref 是 waiting（待走）/ told（正在走）/ said（话得出来了），detail 是 {case, letter, days?, words?}。
+//   flow='due_step'：ref 是 waiting（待走）/ told（正在走）/ said（话得出来了），detail 是 {case, letter, days?, reply?, photos?, words?}。
 //   flow='trial_state' / 'trial_state_live'：团队测试 / 真用户对话的底稿（整段 state）。
 import postgres from "postgres";
 import { ownLetter } from "./own-letter";
@@ -16,6 +16,10 @@ export const dueWords = (letter: string, days?: number) => `${dueNotice(days)}\n
 export const REPLY_NOTICE = "This is an automatic notice, not typed by the person: someone they sent the letter below to has replied.";
 export const REPLY_LABEL = "Their reply, as received:";
 export const replyWords = (letter: string, reply: string) => `${REPLY_NOTICE}\n\n${letter}\n\n${REPLY_LABEL}\n\n${reply.slice(0, 2000)}`;
+/** 照片记录添了照片那一步给模型读的两行（新字，等 jimmy 批）。排法：第一行、原信、第二行、照片记录。 */
+export const PHOTO_NOTICE = "This is an automatic notice, not typed by the person: they have added photos to their photo record. The letter from this conversation and the record are below.";
+export const PHOTO_LABEL = "Their photo record, times in US Pacific:";
+export const photoWords = (letter: string, photos: string) => `${PHOTO_NOTICE}\n\n${letter}\n\n${PHOTO_LABEL}\n\n${photos.slice(0, 2000)}`;
 /** 回信接着走的开关（默认开，FRETGONE_REPLY_LIVE=0 关）。 */
 export const replyLive = () => process.env.FRETGONE_REPLY_LIVE !== "0";
 
@@ -72,10 +76,17 @@ export const trialState = (key: string, letter: string) =>
 
 /** 认领一条（只认这个浏览器自己的，同时只走一次），返回信的原文；回信那一步连回信一起。 */
 export const claimDue = (key: string, id: number) =>
-  withDb({ letter: "", reply: "", days: 14 }, async (sql) => {
+  withDb({ letter: "", reply: "", photos: "", days: 14 }, async (sql) => {
     const [r] = await sql`update fretgone.funnel_event set ref = 'told' where flow = 'due_step' and step = ${key} and ref = 'waiting' and id = ${id} returning detail`;
-    const got = parse<{ letter: string; reply: string; days: number }>(r?.detail);
-    return { letter: String(got.letter ?? ""), reply: String(got.reply ?? ""), days: Number(got.days) || 14 };
+    const got = parse<{ letter: string; reply: string; photos: string; days: number }>(r?.detail);
+    return { letter: String(got.letter ?? ""), reply: String(got.reply ?? ""), photos: String(got.photos ?? ""), days: Number(got.days) || 14 };
+  });
+
+/** 给一段网页对话记一条待办（到期、回信以外的事件用；收信程序里的两条在 escalation.mjs，同一张表）。回待办号。 */
+export const queueDue = (key: string, detail: { case: string; letter: string; photos?: string }) =>
+  withDb<number | undefined>(undefined, async (sql) => {
+    const [r] = await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step', ${key}, 'waiting', ${JSON.stringify(detail)}) returning id::int as id`;
+    return Number(r.id);
   });
 
 /** 话得出来了就记下；没答上来放回去。 */
@@ -83,10 +94,10 @@ export const finishDue = (key: string, id: number, words: string) =>
   withDb<string | undefined>(undefined, async (sql) => {
     const [r] = await sql`select detail from fretgone.funnel_event where flow = 'due_step' and step = ${key} and id = ${id}`;
     if (!r) return undefined;
-    const { case: about, reply } = parse<{ case: string; reply: string }>(r.detail);
+    const { case: about, reply, photos } = parse<{ case: string; reply: string; photos: string }>(r.detail);
     await sql`update fretgone.funnel_event set ref = ${words ? "said" : "waiting"}, detail = ${JSON.stringify({ ...parse(r.detail), ...(words ? { words } : {}) })} where id = ${id}`;
     // 交给送达层（fretgone.outbox：挑渠道、发、用户回了话才算送达）。这里只记要说的话，不发。同一件事对同一个人只记一条。
-    if (words) await sql`insert into fretgone.outbox (person_key, body, event) values (${key}, ${words}, ${reply ? `reply_received:${about ?? id}:${id}` : `follow_due:${about ?? id}`}) on conflict do nothing`;
+    if (words) await sql`insert into fretgone.outbox (person_key, body, event) values (${key}, ${words}, ${photos ? `photos_added:${about ?? id}:${id}` : reply ? `reply_received:${about ?? id}:${id}` : `follow_due:${about ?? id}`}) on conflict do nothing`;
     return about;
   });
 

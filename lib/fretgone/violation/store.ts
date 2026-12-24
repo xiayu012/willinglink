@@ -19,7 +19,7 @@ export type CaseData = {
   rule: string; section: string; observed: string; observedOn: string; unit: string; name: string; role: string; cureDays?: string; adopted?: boolean; fineAmount?: string; manager?: string; contact?: string;
   recordedCounty?: string; recordedOn?: string; recordedNo?: string; boughtOn?: string; challenged?: boolean;
   noticedOn?: string; fixedPhoto?: string; fixedPhotoOn?: string; fixedOn?: string; askedTime?: string; askedHearing?: string;
-  hearingWhen?: string; decision?: Decision; settlement?: { terms: string; amount: number; due: string; acceptedBy?: string; acceptedOn?: string }; demandOn?: string; demandDue?: string;
+  vid?: string; hearingWhen?: string; decision?: Decision; settlement?: { terms: string; amount: number; due: string; acceptedBy?: string; acceptedOn?: string }; demandOn?: string; demandDue?: string;
 };
 export type Case = { ref: string; state: string; kind: "hoa" | "condo"; hoa_name: string | null; owner_name: string | null; owner_address: string | null; data: CaseData; stage: string; cure_due: string | null; test: boolean };
 export type Person = { id: string; ref: string; role: Role; name: string | null; email: string | null };

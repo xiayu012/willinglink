@@ -20,7 +20,7 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\
 const okEmail = (e: string) => EMAIL.test(e) && e.length <= 254 && e !== mailbox.toLowerCase();
 const stamp = (d: Date) => new Date(d).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Los_Angeles" });
 
-export async function startEvidence(body: Body, ip: string, team: boolean) {
+export async function startEvidence(body: Body, ip: string, team: boolean, vid: string | null = null) {
   const a = (body.answers && typeof body.answers === "object" ? body.answers : {}) as Body;
   const state = text(a.state, 40);
   if (!(MEETING_STATES as readonly string[]).includes(state)) throw new Refused("Choose your state first.");
@@ -37,7 +37,7 @@ export async function startEvidence(body: Body, ip: string, team: boolean) {
   const email = text(body.email, 254).toLowerCase();
   if (!okEmail(email)) throw new Refused("Check your email address.");
   const ref = newCaseRef();
-  const data = { rule: "", section: "", observed: act, observedOn: "", unit: text(a.home, 200), name, role: "", evidence: true, ...(harass ? { evidenceFor: "harassment" } : record ? { evidenceFor: "record" } : {}) };
+  const data = { rule: "", section: "", observed: act, observedOn: "", unit: text(a.home, 200), name, role: "", evidence: true, ...(harass ? { evidenceFor: "harassment" } : record ? { evidenceFor: "record", ...(vid ? { vid } : {}) } : {}) };
   const hoa = text(a.hoaName, 200) || null;
   const id = await withDb(async (sql) => {
     if (await overLimit(sql, `ip:${ip}`, team ? 50 : 5) || await overLimit(sql, `from:${email}`, team ? 50 : 5)) throw new Refused("Please try again tomorrow.");

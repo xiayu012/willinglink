@@ -1,0 +1,36 @@
+import "server-only";
+
+import { queueDue, testLetter, trialState } from "@/lib/fretgone/brain/due-step";
+import { askDueStep } from "@/workers/gmail/due-step-call.mjs";
+import { noteEvent } from "@/workers/gmail/note-event.mjs";
+import { type Case, photosOf, withDb } from "./store";
+
+// 照片记录添了照片：记一条事件，让 AI 在开这本记录的那段网页对话里走一步，把记录接进它写过的信（走到期那一步同一条路）。
+// 只接得上开记录时那个浏览器的对话；对话里没写过信就不叫模型。连拍几张半小时只走一次。
+
+const textOf = (content: unknown) => Array.isArray(content) ? content.map((p) => (p as { text?: string }).text ?? "").join("") : String(content ?? "");
+
+/** 对话里最近那封 AI 写的信。 */
+export function letterIn(state: unknown) {
+  const messages = (state as { messages?: { role: string; content?: unknown }[] } | undefined)?.messages ?? [];
+  return testLetter(undefined, messages.filter((m) => m.role === "assistant").map((m) => textOf(m.content)).reverse());
+}
+
+const stamp = (d: Date) => new Date(d).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Los_Angeles" });
+/** 照片记录写成几行：时间，有说明就接说明。 */
+export const recordLines = (photos: { at: Date | string; note?: string | null }[]) =>
+  photos.map((p, i) => `${i + 1}. ${stamp(new Date(p.at))}${p.note ? ` — ${p.note}` : ""}`).join("\n");
+
+export async function photoStep(c: Case, personId: string, photoId: string) {
+  const vid = c.data.vid;
+  if (!vid) return;
+  const key = `web:${vid}`;
+  const photos = await withDb(async (sql) => (await photosOf(sql, c.ref)).filter((p) => p.person_id === personId));
+  // 半小时里前面已经拍过的，那一张走过了。
+  if (photos.some((p) => p.id !== photoId && Date.now() - new Date(p.at).getTime() < 30 * 60_000)) return;
+  await withDb((sql) => noteEvent(sql, "photos_added", c.ref, { photos: photos.length }, key));
+  const letter = letterIn(await trialState(key, ""));
+  if (!letter) return;
+  const id = await queueDue(key, { case: c.ref, letter, photos: recordLines(photos) });
+  if (id) await askDueStep({ vid, id });
+}

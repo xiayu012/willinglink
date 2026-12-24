@@ -5,7 +5,8 @@ import { Refused } from "@/lib/fretgone/violation/actions";
 import { afterPhoto, openPhoto, savePhoto } from "@/lib/fretgone/violation/photos";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+// 照片记录传完照片后在后台叫 AI 在原对话里走一步（lib/fretgone/violation/photo-step.ts），那一步可能要几分钟。
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   try {

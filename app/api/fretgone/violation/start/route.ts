@@ -1,4 +1,4 @@
-import { readTeam } from "@/lib/fretgone/visit";
+import { readTeam, readVid } from "@/lib/fretgone/visit";
 import { Refused, startCase } from "@/lib/fretgone/violation/actions";
 import { startEvidence } from "@/lib/fretgone/violation/evidence";
 
@@ -10,7 +10,8 @@ export async function POST(request: Request) {
   if (!body || typeof body !== "object") return Response.json({ error: "Please try again." }, { status: 400 });
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   try {
-    await (body.evidence === true ? startEvidence : startCase)(body, ip, readTeam(request.headers));
+    if (body.evidence === true) await startEvidence(body, ip, readTeam(request.headers), readVid(request.headers));
+    else await startCase(body, ip, readTeam(request.headers));
     return Response.json({ ok: true }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof Refused) return Response.json({ error: error.message }, { status: 400 });
