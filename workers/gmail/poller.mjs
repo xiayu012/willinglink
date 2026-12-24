@@ -23,6 +23,7 @@ import { handlePublicRecordsMail, publicRecordsClock, publicRecordsReference } f
 import { handleHazardMail, hazardClock, hazardReference } from './report-hazard.mjs';
 import { courtDateClock, courtDateReference, handleCourtDateMail, storedBody } from './court-date.mjs';
 import { escalationClock, escalationReference, handleEscalationMail } from './escalation.mjs';
+import { signedBySender } from './binding.mjs';
 import { groupClock, groupReference, handleGroupMail } from './group-tally.mjs';
 import { assessmentClock, assessmentReference, handleAssessmentMail } from './special-assessment.mjs';
 import { handleViolationMail, violationClock, violationReference } from './violation-case.mjs';
@@ -659,7 +660,7 @@ async function saveMessage(db, id, enableReply = false) {
   if (esRef) {
     if (!enableReply || !inserted.length) return null;
     const recips = String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [];
-    await handleEscalationMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday() }).catch(e => console.error('Escalation mail failed:', e.message));
+    await handleEscalationMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday(), signed: signedBySender(m, parseMailboxAddress(h.get('from'))) }).catch(e => console.error('Escalation mail failed:', e.message));
     return null;
   }
   // 让物业回话 [FG-FU]：业主发起、物业回信、业主 DONE。
