@@ -61,4 +61,5 @@ assert.doesNotMatch(neighborsLetter({ newGroup: true }), /undefined|\[|§| It {2
 // 家里的东西照用；修正案、表决、会费不是“不许的东西”
 for (const x of ['a boat in my driveway', 'my privacy fence', 'two parked trailers']) assert.equal(ruleAtHome(x), x);
 for (const x of ['the amendment to require all owners to join, which failed at the 2023 annual meeting', 'yearly dues', 'joining the association']) assert.equal(ruleAtHome(x), '', x);
+assert.doesNotMatch(authorityRequestLetter({ rule: 'the amendment to require all owners to join', today: '2026-12-23' }), /notice about|does not allow/);
 console.log('authority-request tests passed');

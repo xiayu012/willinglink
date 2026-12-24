@@ -1,14 +1,11 @@
-import { authorityHolderLetter, authorityRequestLetter, neighborsLetter, ruleAtHome } from "@/workers/gmail/authority-request.mjs";
+import { authorityHolderLetter, authorityRequestLetter, neighborsLetter } from "@/workers/gmail/authority-request.mjs";
 import { checks, SIGN, texts, type Answers, type FeatureManifest } from "../types";
 
 // 这个 HOA 凭什么管我、我必须加入付费吗（2026-12-17，覆盖地图缺口约 270 帖）。没有后台流程，不引法条：只要求书面出示权力来源，并请求出示前不记录留置权。业主从自己的邮箱发出。
 // 2026-12-23（r/HOA 1gprgh9，弗州）：从没成立过协会，开发商还握着登记的限制、打算转给一群邻居。加 informal、developerHolds、plan，
 // 并给开发商一封第二封信：要动工的人先请真正有权的人书面答复。开发商是小区外的人，那封不抄送我们。
 // 协会的权力转没转手，这封信只问；其他业主有时也能自己依登记的限制起诉，步骤里照实说。
-const facts = (a: Answers) => {
-  const f = { ...a, ...checks(a, "noDeed", "newlyFormed", "leave", "informal", "developerHolds", "unregistered", "noDues", "paid", "selfAppointed"), ...texts(a, "holder", "plan", "rule", "since", "forWhat") };
-  return Object.assign(f, { rule: ruleAtHome(f.rule as string | undefined) });
-};
+const facts = (a: Answers) => ({ ...a, ...checks(a, "noDeed", "newlyFormed", "leave", "informal", "developerHolds", "unregistered", "noDues", "paid", "selfAppointed"), ...texts(a, "holder", "plan", "rule", "since", "forWhat") });
 
 // 2026-12-23（r/fuckHOA wh8w0q）：几户邻居后来自己成立协会、没选举，又要钱又要罚。加 selfAppointed、rule、since、forWhat；违规通知在这一封里一起争，
 // 不另写“请改规矩”的信（那等于先认了它管得着）；第二封给每一户。不引法条。
