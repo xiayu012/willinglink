@@ -24,6 +24,7 @@ import {
   tweakWork,
   wordsOfWork,
 } from "../lib/stream/record";
+import { stress } from "../lib/stream/record/workflows";
 
 const work = {
   id: "00000000-0000-4000-8000-000000000001",
@@ -308,6 +309,28 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
   assert.deepEqual(roomy([0, 0, 1, 1]), [0, 0, 1, 1]);
   const house = roomy([0.4, 0.7, 0.6, 0.8]);
   assert.ok(Math.abs(house[3] - 0.8) < 1e-9 && house[1] < 0.57, "只往上长");
+  const person: [number, number, number, number] = [0.42, 0.62, 0.58, 0.84];
+  assert.equal(
+    roomy([0.43, 0.84, 0.57, 0.94], [person])[1],
+    0.84,
+    "不盖到上面的人"
+  );
+  assert.equal(
+    roomy([0.68, 0.62, 0.82, 0.83], [[0.47, 0.68, 0.65, 0.82]])[0],
+    0.65
+  );
+  assert.deepEqual(
+    roomy([0.45, 0.7, 0.55, 0.8], [person]),
+    roomy([0.45, 0.7, 0.55, 0.8])
+  );
+  // 标签串里新加的说重一点；白话和大改的不动
+  const list = Array.from({ length: 20 }, (_, n) => `tag${n}`).join(", ");
+  assert.equal(stress(list, `night, ${list}`), `(night:1.25), ${list}`);
+  assert.equal(
+    stress(`(night:1.25), ${list}`, `(night:1.25), ${list}`),
+    `(night:1.25), ${list}`
+  );
+  assert.equal(stress("a red fox", "a blue fox"), "a blue fox");
   assert.equal(
     strong("cat, sitting, path, leaves"),
     "(cat, sitting:1.3), path, leaves"

@@ -71,6 +71,23 @@ const borrowed = (kind: string, ref: string): Ingredient => ({
 const only = (stages: Stage[], kind: string) =>
   stages.flatMap((s) => s.ingredients).filter((i) => i.kind === kind);
 
+/**
+ * 标签串里新加的那几个说重一点：六十来个旧标签里添一个“晚上”，不加重画出来还是白天（2026-12-24 试画）。
+ * 不是标签串的、改动大到像重写的，一个字不动。
+ */
+export function stress(before: string, after: string): string {
+  const tags = (s: string) => s.split(",").map((t) => t.trim());
+  const old = new Set(tags(before));
+  const now = tags(after);
+  const fresh = now.filter((t) => t && !old.has(t));
+  if (old.size < 15 || fresh.length === 0 || fresh.length > 8) {
+    return after;
+  }
+  return now
+    .map((t) => (fresh.includes(t) && !/[():]/.test(t) ? `(${t}:1.25)` : t))
+    .join(", ");
+}
+
 /** 描述里属于某个槽位的料（槽位是从真实提示词里聚出来的，见 slots/cluster.ts）。 */
 function slotsIn(prompts: string[]): Ingredient[] {
   const slotOf = loadCorpus()?.slots.slotOf;
@@ -200,7 +217,7 @@ const comfy: Workflow = {
       spots: spots.length > 0 ? spots : undefined,
       // 沿用这张图自己那份；他嘴上明说要换画法才换
       flow: intent.style ? COMFY_FLOWS[intent.style] : genome.flow,
-      prompt: intent.words.slice(0, 2000),
+      prompt: stress(genome.prompt, intent.words).slice(0, 2000),
       seed: intent.again ? comfySeed(rng) : genome.seed,
     });
     return next ? [next] : [];
