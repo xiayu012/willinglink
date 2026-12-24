@@ -8,7 +8,7 @@
 //
 // 2026-12-09 核对过原文（或官方/镜像全文）的：CA 5855 一带、FL 718.303/720.305、IL 605/18.4(l)
 // 与 735 ILCS 5/9-102、MO 448.3-102、ME 1603-102、NE 76-860、KY 381.9167、DC 42-1903.08、HI 514B-104、
-// NJ 46:8B-15(f)、TN 66-27-402、LA 9:1123.102、MD 11B-111.10、OH 5312.11/5311.081、ID 55-115、
+// NJ 46:8B-15(f)、TN 66-27-402、LA 9:1123.102、MD 11B-111.10、OH 5312.11/5311.081、ID 55-3206、
 // MI 559.206、NM 47-16-18、UT 57-8a-208、KS 58-4608、WI 703.24、IN 32-25.5-3-12。
 // 其余州按统一共有产权法（UCIOA / UCA §3-102(a)(11)："after notice and an opportunity to be heard"）
 // 的各州版本条文号书写；不确定的数字一律不写，只写"合理"。
@@ -162,13 +162,13 @@ export const FINE_RULES = {
   },
   Idaho: {
     hoa: {
-      law: 'Idaho Code §55-115(2)',
+      law: 'Idaho Code §55-3206(1)',
       hearing: 'Yes. The board must vote on the fine at a meeting, and you get written notice of that meeting first.',
       ask: 'Notice by personal service or certified mail at least 30 days before the vote. If you start fixing the violation before the meeting, no fine.',
       who: 'The board, by majority vote.',
       cap: NOT_STATED,
       worst: 'In Idaho, the HOA cannot charge you attorney\'s fees for a fine until it has followed this procedure.',
-      basis: 'Under Idaho Code §55-115(2), a fine may be imposed only if the covenants clearly authorize it, by majority vote of the board, after written notice of the meeting by personal service or certified mail at least 30 days before the vote.',
+      basis: 'Under Idaho Code §55-3206(1), a fine may be imposed only if the covenants clearly authorize it, by majority vote of the board, after written notice of the meeting by personal service or certified mail at least 30 days before the vote.',
       replyDays: 30,
     },
   },
