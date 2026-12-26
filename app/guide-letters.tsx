@@ -72,7 +72,7 @@ function InlinePage({ slug, title, values, zh, start }: { slug: string; title: s
 
 // 聊天里直接出信（2026-12-19 jimmy：开发和 AI 要一体，“无非就是连一种连接的动作”）。信就是各功能说明书里现成的纯函数，
 // 这里拿导购问到的答案去调它：功能改了、新增了，这里自动跟着有，不用另外做页面。
-export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?: boolean; /** 信是这一轮刚写好或改过的：展开；只是接着问话时收成一行，别把新问题顶出屏幕。 */ fresh?: boolean; items: { id: string; title: string; href: string; values: Answers; lawNote?: string; alsoAsk?: string[] }[]; onOpen: (id: string) => void }) {
+export function GuideLetters({ items, onOpen, zh = false, fresh = true, home }: { /** 他话里说过的州（只说了一个时）：功能页打开就选好，不再问一遍。 */ home?: string; zh?: boolean; /** 信是这一轮刚写好或改过的：展开；只是接着问话时收成一行，别把新问题顶出屏幕。 */ fresh?: boolean; items: { id: string; title: string; href: string; values: Answers; lawNote?: string; alsoAsk?: string[] }[]; onOpen: (id: string) => void }) {
   const [edits, setEdits] = useState<Record<string, { from: string; text: string }>>({});
   const [to, setTo] = useState<Record<string, string>>({});
   const [ref] = useState(() => Math.random().toString(36).slice(2, 10));
@@ -89,6 +89,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
     const second = m.second?.(answers);
     return [{ m, item, answers, body, second: null as null | { recipient: string; subject: string; watch?: boolean } }, ...(second ? [{ m, item: { ...item, id: `${item.id}:second`, title: second.title }, answers, body: second.body, second }] : [])];
   });
+  const atHome = (values: Answers): Answers => (home && !values.state ? { ...values, state: home } : values);
   const pages = items.filter((i) => !MANIFESTS.some((x) => x.id === i.id) && PAGES[slugOf(i.href)]);
   // 单独页面的功能（/amendment、/settlement、/inspection）：给个按钮过去，答案先存好。
   const away = items.filter((i) => !MANIFESTS.some((x) => x.id === i.id) && !PAGES[slugOf(i.href)]);
@@ -123,7 +124,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
         );
       })}
       {pages.map((i, n) => (
-        <InlinePage key={i.id} slug={slugOf(i.href)} title={(zh && cardText(i.id, i.title, "").zh?.title) || i.title} values={i.values} zh={zh} start={fresh && !letters.length && n === pages.length - 1} />
+        <InlinePage key={i.id} slug={slugOf(i.href)} title={(zh && cardText(i.id, i.title, "").zh?.title) || i.title} values={atHome(i.values)} zh={zh} start={fresh && !letters.length && n === pages.length - 1} />
       ))}
       {away.map((i) => (
         <a
@@ -134,7 +135,8 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
           onClick={() => {
             onOpen(i.id);
             try {
-              if (Object.keys(i.values).length) sessionStorage.setItem(`fg-prefill:${slugOf(i.href)}`, JSON.stringify(i.values));
+              const values = atHome(i.values);
+              if (Object.keys(values).length) sessionStorage.setItem(`fg-prefill:${slugOf(i.href)}`, JSON.stringify(values));
             } catch {}
           }}
         >
