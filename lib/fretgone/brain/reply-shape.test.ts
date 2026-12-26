@@ -22,3 +22,19 @@ assert.deepEqual(kinds(honest("I've put two letters in your cart:\n\n1. Ask for 
 assert.deepEqual(kinds(typedOffers('Do this first.\n\n[Offer: before-you-buy, "Ask before you buy"]').text), []);
 assert.equal(typedOffers("Here is the letter:\n\n---\n\n\n\nTo the Board").text, "Here is the letter:\n\n---\n\nTo the Board");
 console.log("reply-shape ok");
+
+// 内部叫法换成人话。
+import { featureById } from "@/lib/fretgone/features/registry";
+const title = featureById("fell-on-mine")!.title;
+assert.equal(typedOffers("I've put the fell-on-mine letter in your cart.").text, `I've put "${title}" in your cart.`);
+assert.equal(typedOffers("The fell-on-mine letter goes to the board.").text, `The "${title}" letter goes to the board.`);
+assert.equal(typedOffers("I've put a tow-notice in your cart.").text, `I've put "${featureById("tow-notice")!.title}" in your cart.`);
+assert.equal(typedOffers("要求开业主大会（hold-meeting）：三年没开。").text, "要求开业主大会：三年没开。");
+assert.equal(typedOffers("要求选举（board-election，逾期任期）").text, "要求选举（逾期任期）");
+assert.equal(typedOffers("Ask for the new-owner packet.").text, "Ask for the new-owner packet.");
+assert.equal(typedOffers("Our North Carolina library does not show it; see the public library.").text.includes("public library"), true);
+assert.equal(typedOffers("as far as our library shows").text, "as far as the law text I read shows");
+assert.equal(typedOffers("来自我们的法条库，以下是要点").text, "来自我读到的法条，以下是要点");
+// 上一句删掉后，接着讲它的 “Until then, …” 一起删。
+assert.ok(!honest("I've put a letter in your cart. Until then, keep the limb.\n\nReport the damage today.", [], []).includes("Until then"));
+console.log("plain words ok");
