@@ -1,6 +1,7 @@
 /**
  * 跟他这件事最像的几条走法（fretgone.route_book，读帖积累的；以后我们自己走成的线也写进同一张表，source 以 run: 开头）。
- * 只给内行参考，不是法条。算不出来或没有够像的就返回空，不影响回话。还没接进 brain.ts。
+ * 只给内行参考，不是法条。算不出来或没有够像的就返回空，不影响回话。
+ * 库里统一英文（scripts/route-english.mjs）；还没翻的中文行不拿出来：看着中文走法，回话的语言会跟着跑（2026-12-26）。
  */
 import postgres from "postgres";
 import { isBill, stateCode, withScope } from "./law-search";
@@ -43,9 +44,9 @@ export function routeLines(f: Pick<Found, "endsWhen" | "steps" | "cites">, state
   const steps = f.steps.split("\n");
   const lines = steps.map((line, i) => {
     const here = cites.filter((c) => c.line === i).map(name);
-    return here.length ? `${line}（${here.join("、")}）` : line;
+    return here.length ? `${line} (${here.join(", ")})` : line;
   });
-  let text = `${lines.join("\n")}\n走到头：${f.endsWhen}`;
+  let text = `${lines.join("\n")}\nEnds when: ${f.endsWhen}`;
   const seen = new Set<string>();
   let room = most;
   for (const c of cites) {
@@ -55,12 +56,13 @@ export function routeLines(f: Pick<Found, "endsWhen" | "steps" | "cites">, state
     // 只在部分县适用的限制跟着原文走（withScope 写在前面或另给一段）。
     const quote = withScope(c.state, [{ url: p.url, text: excerpt(p.body, c.sec, `${about} ${steps[c.line] ?? ""}`) }]).map((x) => x.text).join("\n").slice(0, Math.min(room, 1200));
     if (quote.length < 80) break;
-    text += `\n原文 ${name(c)}：${quote}`;
+    text += `\nText of ${name(c)}: ${quote}`;
     room -= quote.length;
   }
   return text;
 }
 
+const CHINESE = "[\u4e00-\u9fff]";
 let db: ReturnType<typeof postgres> | undefined;
 
 /** 他的话变成一串数字；同一轮走法和提醒都要用，只算一次。没有钥匙或没话就是空的。 */
@@ -88,13 +90,12 @@ export async function nearRoutes(said: string): Promise<Found[]> {
   const got = await asked(said);
   if (!got) return [];
   const { q, sql: db } = got;
-  const rows = await db`select ends_when, steps, cites, vec::text as vec, vec <=> ${q}::halfvec as d from fretgone.route_book where source not like ${"note:%"} order by vec <=> ${q}::halfvec limit 12`;
+  const rows = await db`select ends_when, steps, cites, vec::text as vec, vec <=> ${q}::halfvec as d from fretgone.route_book where source not like ${"note:%"} and steps !~ ${CHINESE} order by vec <=> ${q}::halfvec limit 12`;
   return rows.map((r) => ({ endsWhen: r.ends_when as string, steps: r.steps as string, v: JSON.parse(r.vec as string) as number[], d: Number(r.d), cites: (typeof r.cites === "string" ? JSON.parse(r.cites) : r.cites) as Cited[] }));
 }
 
 export async function similarRoutes(said: string): Promise<string[]> {
-  // 走法是中文写的：他也用中文时，回话偶尔变成英文（2026-12-26 线上 12 次里 2 次，加走法以前没有）。翻成英文之前，中文的先不给。
-  if (/[\u4e00-\u9fff]/.test(said) && process.env.FRETGONE_ROUTES_ZH !== "1") return [];
+  if (/[\u4e00-\u9fff]/.test(said) && process.env.FRETGONE_ROUTES_ZH === "0") return [];
   try {
     const picked = pickRoutes(await nearRoutes(said), farFor(said));
     const state = stateCode(stateNamed(said)[0] ?? "");
@@ -117,7 +118,7 @@ export async function nearNotes(said: string, most = 5): Promise<string[]> {
     const got = await asked(said);
     if (!got) return [];
     const state = stateCode(stateNamed(said)[0] ?? "");
-    const rows = await got.sql`select steps, vec <=> ${got.q}::halfvec as d from fretgone.route_book where source like ${"note:%"} order by vec <=> ${got.q}::halfvec limit 16`;
+    const rows = await got.sql`select steps, vec <=> ${got.q}::halfvec as d from fretgone.route_book where source like ${"note:%"} and steps !~ ${CHINESE} order by vec <=> ${got.q}::halfvec limit 16`;
     return [...new Set(rows.filter((r) => Number(r.d) <= FAR && fitsState(r.steps as string, state)).map((r) => r.steps as string))].slice(0, most);
   } catch (e) {
     console.warn("near notes failed", e instanceof Error ? e.message.slice(0, 200) : "unknown");
