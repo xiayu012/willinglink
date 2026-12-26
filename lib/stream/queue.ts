@@ -416,10 +416,11 @@ async function keep(
     made === null ? (timing?.why ?? "RunPod 没交回图") : "存图失败"
   );
   if (saved) {
-    lookLater(job.artifact_id, made.bytes);
-    // 场记板从他钱包出的那几分钱，画成了才收（credit/README.md）
-    await settleScene(job.artifact_id).catch((error) =>
-      console.error("[stream/settle]", job.artifact_id, (error as Error).name)
+    // 场记板从他钱包出的那几分钱，画成了、看图检查也没当场撤下，才收（credit/README.md）
+    lookLater(job.artifact_id, made.bytes, () =>
+      settleScene(job.artifact_id).catch((error) =>
+        console.error("[stream/settle]", job.artifact_id, (error as Error).name)
+      )
     );
   }
 }

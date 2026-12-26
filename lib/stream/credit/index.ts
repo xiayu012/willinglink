@@ -26,7 +26,7 @@ const oneAtATime = (sql: Sql, visitor: string) =>
 
 /**
  * 送的还剩多少，从下载和场记板的记录里算。
- * 场记板的只算画成的和正在画的；刚记下、还没排上队的先占着，30 秒没排上就不算。
+ * 场记板的只算画成的和正在画的，被看图检查撤下的不算（老板 2026-12-26；人放回来就又算）；刚记下、还没排上队的先占着，30 秒没排上就不算。
  */
 async function giftOf(sql: Sql, visitor: string): Promise<number> {
   const [row] = await sql<{ spent: number }[]>`
@@ -34,7 +34,11 @@ async function giftOf(sql: Sql, visitor: string): Promise<number> {
       (select coalesce(sum(gift_cents), 0) from stream.download where visitor = ${visitor})
       + (select coalesce(sum(s.gift_cents), 0) from stream.scene s
         left join stream.job j on j.artifact_id = s.id
-        where s.visitor = ${visitor} and (j.status in ('queued', 'running', 'done')
+        where s.visitor = ${visitor}
+          and not exists (select 1 from stream.moderation m
+            join stream.report r on r.artifact_id = m.artifact_id and r.visitor = 'check'
+            where m.artifact_id = s.id and m.hidden_at is not null)
+          and (j.status in ('queued', 'running', 'done')
           or (j.id is null and s.created_at > now() - interval '30 seconds')))
     )::int as spent`;
   return Math.max(0, GIFT - row.spent);
@@ -366,7 +370,7 @@ export async function chargeScene(
   }
 }
 
-/** 画成了：把他签好的单子送出去。送不成就当送他的，不找他要。 */
+/** 画成了、没被看图检查撤下：把他签好的单子送出去。送不成就当送他的，不找他要。 */
 export async function settleScene(id: string) {
   const sql = db();
   try {
