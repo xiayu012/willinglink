@@ -86,6 +86,7 @@ export const surveyStartMail = (s, p, homes = [], unreached = 0) => letter(s, p.
   `The last day to answer is ${s.close_text}.`, '',
   'To send it, reply to this email with the single word YES. To drop it, reply STOP. To change the question, the choices or the last day, open your page.', '',
   'Once it is out, our AI assistant reminds the homes that have not answered, counts one answer per home, and sends you the result.', '',
+  'If this survey was started in a chat on our website, the result also shows in that chat.', '',
   'If you did not ask for this, ignore this email and nothing happens. This link is yours alone, so please do not forward it.']);
 
 /** 董事在自己页面上看到的预览也是这一封。 */
