@@ -7,6 +7,7 @@ const post = "A board member came out with an axe after telling my kids to leave
 const letter = "Dear Members of the Board,\n\nWhich provision or resolution authorizes him to keep my children off the common areas? Please answer in writing within 14 days, and send me a copy of any rule you rely on.\n\nIf there is none, please confirm that he has no such authority.\n\nSincerely,\n[Your name]";
 (async () => {
   assert.equal(onlyTheLetter(`Here it is.\n\n**Subject: Authority**\n\n${letter}\n\n---\n\n**Notes before sending:**\n- Have a lawyer review it.`), `Subject: Authority\n\n${letter}`);
+  assert.equal(onlyTheLetter(`Subject: Authority\n\n${letter}\n[Date]\n\nNotes before sending:\n- Send it by certified mail.\n- If the Board refuses, that is useful for a lawyer.`), `Subject: Authority\n\n${letter}\n[Date]`);
   assert.equal(onlyTheLetter("I cannot write that."), "");
 
   const run = (answers: string[], p = post) => {

@@ -1,7 +1,7 @@
 import type { BrainReply, BrainState } from "./brain";
 import { ENGINE_MODEL, plain } from "./engine";
 import { gateway } from "./gateway";
-import { LETTER_STARTS, sealLetter } from "./own-letter";
+import { LETTER_STARTS, letterSpan, sealLetter } from "./own-letter";
 import { personSaid, WHOLE_MATTER } from "./own-words";
 import { FIND_POINT, findPoint } from "./turning-point";
 
@@ -16,10 +16,13 @@ export const relayOn = () => process.env.FRETGONE_RELAY !== "0";
 /** 他用中文写的，照试成的那次点明用中文；别的语言跟着点走（点是用他的语言写的）。 */
 const say = (post: string) => (/[\u4e00-\u9fff]/.test(post) ? SAY_WHY.replace("In a few sentences,", "In a few sentences, in Chinese,") : SAY_WHY);
 
-/** 只留信本身：主题行（或称呼）之前的话、分隔线之后的交代都不要。 */
+/** 只留信本身：主题行（或称呼）之前的话、分隔线之后的交代、落款之后的交代都不要。
+ *  2026-12-26 线上：“Notes before sending:” 前面没有分隔线，跟着信一起交出去了。 */
 export function onlyTheLetter(text: string): string {
   const t = plain(text), from = t.search(LETTER_STARTS);
-  return from < 0 ? "" : t.slice(from).split(/^[ \t]*-{3,}[ \t]*$/m)[0].trim();
+  if (from < 0) return "";
+  const body = t.slice(from).split(/^[ \t]*-{3,}[ \t]*$/m)[0], at = letterSpan(body);
+  return (at ? body.slice(0, at.end) : body).trim();
 }
 
 type Relayed = { reply?: BrainReply; point: string; usd: number };
