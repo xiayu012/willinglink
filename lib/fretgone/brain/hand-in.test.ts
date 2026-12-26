@@ -43,6 +43,7 @@ const reply = (text: string) => ({ text, state: state(text), steps: [] as string
   let asked = 0;
   await handIn(reply("Call them first."), 1, async () => { asked++; return null; });
   await handIn(got, 1, async () => { asked++; return null; });
+  await handIn(reply("You can reply:\n\n> Subject: Lawn\n>\n> Dear Board,\n>\n> Please confirm.\n>\n> Thank you,\n\nKeep the emails."), 1, async () => { asked++; return null; });
   assert.equal(asked, 0, "没有信、或已经单独交过的，不问");
   assert.equal(endsAt("a\nDear Board,\nPay me.\nBo\nBye", 2, "Dear Board,\nPay me.\nBo"), 24);
 
