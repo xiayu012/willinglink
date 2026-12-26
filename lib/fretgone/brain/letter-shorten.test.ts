@@ -30,3 +30,8 @@ assert.equal(tidy("I paid on [payment date], by [payment method], amount $[amoun
 assert.equal(tidy("Dear [Owner name],\nStatements for [period, e.g. [date] through [date]], so by [deadline date]."), "Dear Owner,\nStatements for [period].");
 assert.equal(tidySubject("[Case number] – Request for an account", now), "Request for an account");
 console.log("ok: exam cases");
+
+// 2026-12-26 手机走查的滞纳金信：七格只剩署名。
+assert.equal(tidy("I paid my dues of $[amount] by [method]. Remove the late fee of $[amount]. Send a statement from [start date, e.g., January 1] to today. I have attached [proof of payment, such as a check]."), "I paid my dues. Remove the late fee. Send a statement to date. I have attached proof of payment.");
+assert.equal(tidySubject("Dispute of late fee on [unit number]", now), "Dispute of late fee");
+console.log("ok: walk case");
