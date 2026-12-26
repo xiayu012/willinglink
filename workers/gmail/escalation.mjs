@@ -203,6 +203,9 @@ export const reopenAck = (ref, due) => ({ subject: `Reopened ${escalationTag(ref
 const isReopen = (body) => /^\s*reopen\b/i.test(stripQuoted(body).split('\n').find((l) => l.trim()) || '');
 const isDone = (body) => /^\s*done\b/i.test(stripQuoted(body).split('\n').find((l) => l.trim()) || '');
 
+/** 这一路认“自动回复”看信头：邮件组转来的信（只有 List-Id 或 Precedence: list）是真回信，和 unanswered-mail.mjs 的 automated 不同。 */
+export const autoReplyHeader = (h) => (h.get('auto-submitted') || 'no').toLowerCase() !== 'no' || h.has('x-autoreply') || /bulk|junk|auto_reply/i.test(h.get('precedence') || '');
+
 // 公共邮箱：同一个域名说明不了是同一家。
 const PUBLIC_MAIL = /^(?:(?:gmail|googlemail|ymail|rocketmail|msn|icloud|aol|protonmail|foxmail)\.com|(?:yahoo|hotmail|outlook|live|gmx)\.[a-z]{2,3}(?:\.[a-z]{2})?|(?:[a-z0-9-]+\.)?rr\.com|me\.com|mac\.com|proton\.me|pm\.me|comcast\.net|att\.net|sbcglobal\.net|bellsouth\.net|verizon\.net|cox\.net|charter\.net|spectrum\.net|earthlink\.net|frontier\.com|windstream\.net|centurylink\.net|q\.com|optonline\.net|juno\.com|netzero\.net|mail\.com|zoho\.com|yandex\.com|fastmail\.com|hey\.com|qq\.com|163\.com|126\.com|sina\.com|agentmail\.to)$/;
 const domainOf = (address) => String(address || '').toLowerCase().split('@')[1] || '';
