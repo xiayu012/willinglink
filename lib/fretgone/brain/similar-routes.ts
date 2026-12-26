@@ -93,6 +93,8 @@ export async function nearRoutes(said: string): Promise<Found[]> {
 }
 
 export async function similarRoutes(said: string): Promise<string[]> {
+  // 走法是中文写的：他也用中文时，回话偶尔变成英文（2026-12-26 线上 12 次里 2 次，加走法以前没有）。翻成英文之前，中文的先不给。
+  if (/[\u4e00-\u9fff]/.test(said) && process.env.FRETGONE_ROUTES_ZH !== "1") return [];
   try {
     const picked = pickRoutes(await nearRoutes(said), farFor(said));
     const state = stateCode(stateNamed(said)[0] ?? "");
