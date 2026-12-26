@@ -1,4 +1,5 @@
-import { saveBoardForm, saveSharedBoardForm } from "@/lib/fretgone/emergency/board";
+import { noteBoardTalk, saveBoardForm, saveSharedBoardForm } from "@/lib/fretgone/emergency/board";
+import { readVid } from "@/lib/fretgone/visit";
 
 export const dynamic = "force-dynamic";
 
@@ -11,5 +12,7 @@ export async function POST(request: Request) {
     return result === "sent" ? Response.json({ ok: true }) : Response.json({ error: result }, { status: 400 });
   }
   const ok = await saveBoardForm(body);
+  // 私人链接（不是业主手上那条公共链接）提交的：记下董事的对话，修理公司回话时接回来。
+  if (ok) await noteBoardTalk(body.token, readVid(request.headers));
   return ok ? Response.json({ ok: true }) : new Response("not accepted", { status: 400 });
 }

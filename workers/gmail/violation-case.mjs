@@ -7,6 +7,9 @@
 //  4) 照片只说看得见什么，是不是违规由人决定。
 //  5) 不替协会写起诉状：加州填法院自己的表格；别州给事实陈述和去处；要律师的给材料包。
 // 这里只有纯函数和收信、时钟两段；网页那边在 lib/fretgone/violation。
+import { bindCaseMail } from './binding.mjs';
+import { isAutoReply } from './reply-steps.mjs';
+import { ownerAnswered } from './violation-step.mjs';
 import { boardViolationNoticeLetter, cureDaysFor } from './board-violation-notice.mjs';
 import { human } from './dates.mjs';
 import { addDays, stripForward } from './fine-dispute.mjs';
@@ -331,7 +334,7 @@ const reply = (body) => {
 };
 
 /** 业主、董事、邻居直接回信：记进案子，告诉董事。认不出的发件人不记进案子，只转给董事看一眼。 */
-export async function handleViolationMail({ db, send, subject, body, sender, mailbox }) {
+export async function handleViolationMail({ db, send, subject, body, sender, mailbox, signed = false, step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
   const ref = violationReference(subject);
   const from = t(sender).toLowerCase();
   if (!ref || !from || from === String(mailbox).toLowerCase()) return null;
@@ -350,8 +353,16 @@ export async function handleViolationMail({ db, send, subject, body, sender, mai
     if (asker.email && asker.email.toLowerCase() !== from) await send(asker.email, boardMail(c, asker.id, 'A reply came in', [`${who ? who.name || from : `Someone at ${from}, whom you did not ask,`} wrote:`, '', text])).catch(() => {});
     return who ? who.role : 'stranger';
   }
+  // 业主本人、发信域名核验过的回信：接回发起的董事的对话。接手了且寄得到他邮箱的，不再另发这封给他。
+  let taken = null;
+  if (signed && who?.role === 'owner' && c.stage !== 'closed' && !isAutoReply(body)) taken = await ownerAnswered(db, ref, from, text, step);
+  // 那位董事自己从邮箱回的信带着案号：浏览器和邮箱记成同一个人。
+  if (signed && who?.role === 'board') {
+    const [tap] = await db`select detail from fretgone.funnel_event where flow = 'letter_ref' and ref = ${ref} and vid is not null order by id limit 1`;
+    if (tap?.detail === who.id) await bindCaseMail(db, ref, from);
+  }
   const label = !who ? `Someone at ${from}, who is not part of this matter,` : who.role === 'owner' ? 'The owner' : who.role === 'neighbor' ? `A neighbor (${who.name || from})` : who.name || from;
-  for (const p of people.filter((x) => x.role === 'board' && x.email && x.email.toLowerCase() !== from)) {
+  for (const p of people.filter((x) => x.role === 'board' && x.email && x.email.toLowerCase() !== from && x.id !== taken)) {
     await send(p.email, boardMail(c, p.id, `${who?.role === 'owner' ? 'The owner wrote back' : 'A reply came in'}: ${stripForward(lead(c))}`, [`${label} wrote:`, '', text])).catch(() => {});
   }
   return who ? who.role : 'stranger';

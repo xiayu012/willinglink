@@ -32,6 +32,7 @@ import { consentClock, boardConsentReference, handleConsentMail } from './board-
 import { handleSurveyMail, sendSurveyMail, surveyClock, surveyReference } from './owner-survey.mjs';
 import { handleWhoMail, whoClock, whoReference } from './who-handles.mjs';
 import { answerIfSilent, automated } from './unanswered-mail.mjs';
+import { fineReplyBack, replyBack } from './reply-back.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
 import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
 import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
@@ -382,7 +383,7 @@ async function escalationClockTick() {
   await recordsReplyClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Records reply clock failed:', e.message));
   await hazardClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Hazard clock failed:', e.message));
   await escalationClock({ db: sql, send: sendPlain, today: fineToday(), step: askDueStep });
-  await groupClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Group clock failed:', e.message));
+  await groupClock({ db: sql, send: sendPlain, today: fineToday(), step: askDueStep }).catch(e => console.error('Group clock failed:', e.message));
   await violationClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Violation clock failed:', e.message));
   await assessmentClock({ db: sql, send: sendPlain, today: fineToday(), step: askDueStep }).catch(e => console.error('Special assessment clock failed:', e.message));
   await consentClock({ db: sql, send: sendPlain, step: (due) => void askDueStep(due).catch(e => console.error('Consent step not run:', due.id, e.message)) }).catch(e => console.error('Board consent clock failed:', e.message));
@@ -497,14 +498,14 @@ async function saveMessage(db, id, enableReply = false) {
   if (publicRecordsReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
     const recips = String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [];
-    await handlePublicRecordsMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday() }).catch(e => console.error('Public records mail failed:', e.message));
+    await handlePublicRecordsMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday(), signed: signedBySender(m, parseMailboxAddress(h.get('from'))) && !automated(h), relay: replyBack, step: (due) => pendingSteps.push(due) }).catch(e => console.error('Public records mail failed:', e.message));
     return null;
   }
   // 董事会答复查账请求 [FG-BR]：答复抄送给我们，按州法盯期限，只提醒董事会。
   if (recordsReplyReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
     const recips = String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [];
-    await handleRecordsReplyMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday() }).catch(e => console.error('Records reply mail failed:', e.message));
+    await handleRecordsReplyMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday(), signed: signedBySender(m, parseMailboxAddress(h.get('from'))) && !automated(h), relay: replyBack, step: (due) => pendingSteps.push(due) }).catch(e => console.error('Records reply mail failed:', e.message));
     return null;
   }
   // 向监管部门举报 [FG-RH]：举报抄送给我们就开始计日子，三天问编号，到期没人管给下一级的办法。
@@ -549,6 +550,8 @@ async function saveMessage(db, id, enableReply = false) {
   if (fnRef) {
     const sender = parseMailboxAddress(h.get('from'));
     if (!enableReply || !inserted.length || !sender || sender === mailbox) return null;
+    // 不是业主本人的回信：接回业主那段对话，别的不动。
+    if (await fineReplyBack(db, { reference: fnRef, sender, body, signed: signedBySender(m, sender) && !automated(h), mailbox, step: (due) => pendingSteps.push(due) }).catch(e => (console.error('Fine reply not relayed:', e.message), false))) return null;
     // 业主直接发给董事会、抄送我们：记成已寄出，开始计时，只回业主一句。
     const direct = parseDirectFineSubject(h.get('subject'));
     if (direct) {
@@ -625,7 +628,7 @@ async function saveMessage(db, id, enableReply = false) {
   // 违规案 [FG-VC]：业主、董事、邻居直接回信 → 记进案子，告诉董事。
   if (violationReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
-    await handleViolationMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }).catch(e => console.error('Violation mail failed:', e.message));
+    await handleViolationMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, signed: signedBySender(m, parseMailboxAddress(h.get('from'))), step: (due) => pendingSteps.push(due) }).catch(e => console.error('Violation mail failed:', e.message));
     return null;
   }
   // 特别摊派 [FG-SA]：业主直接回信 → 记下来，转给董事；邮件里说同意不算票，告诉他去哪投。
@@ -668,7 +671,7 @@ async function saveMessage(db, id, enableReply = false) {
     if (!enableReply || !inserted.length) return null;
     const recips = String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [];
     await answerIfSilent({ db, send: sendPlain, headers: h, body, sender: parseMailboxAddress(h.get('from')), mailbox,
-      handle: (send) => handleGroupMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday() }) }).catch(e => console.error('Group mail failed:', e.message));
+      handle: (send) => handleGroupMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday(), signed: signedBySender(m, parseMailboxAddress(h.get('from'))), step: (due) => pendingSteps.push(due) }) }).catch(e => console.error('Group mail failed:', e.message));
     return null;
   }
   // 升级接力 [FG-ES]：业主发出的信抄送我们 → 记个案，14 天后给他一封写好的第二封；业主回 DONE 就停。
@@ -715,7 +718,7 @@ async function saveMessage(db, id, enableReply = false) {
       // 邻居回信附的签字委托票（照片或扫描件）：只有选举凑票用得到，用到才下载。
       signedFiles: () => loadSignedForms(collectAttachmentParts(m.payload), async (id) => (await api(`/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(id)}`)).data),
     });
-    else if (acRef) await handleAccountDisputeMail({ ...mail, ref: acRef }, deps);
+    else if (acRef) await handleAccountDisputeMail({ ...mail, ref: acRef }, { ...deps, signed: signedBySender(m, mail.sender) && !automated(h), relay: replyBack, step: (due) => pendingSteps.push(due) });
     else if (epRef) await handleEmergencyPlanMail({ ...mail, ref: epRef }, deps);
     else {
       // 报修照片（需求 #6）：只有开了开关的小区才下载、转发邮件里的图片附件。
@@ -723,7 +726,7 @@ async function saveMessage(db, id, enableReply = false) {
         ? await loadPhotos(collectAttachmentParts(m.payload), async (id) => (await api(`/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(id)}`)).data)
           .catch(e => { console.error('Emergency photos failed:', emRef.ref, e.message); return []; })
         : [];
-      await handleEmergencyReportMail({ ...mail, ref: emRef.ref, number: emRef.number, photos }, { ...deps, sendPlain: sendAny });
+      await handleEmergencyReportMail({ ...mail, ref: emRef.ref, number: emRef.number, photos }, { ...deps, sendPlain: sendAny, signed: signedBySender(m, mail.sender), step: (due) => pendingSteps.push(due) });
     }
     return null;
   }

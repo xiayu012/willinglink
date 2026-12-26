@@ -7,6 +7,7 @@
 // 5. 修理公司回 DONE 结案，董事收一行记录。不问金额。
 // 火灾、燃气味、有人受伤：第一句就是先打 911。
 
+import { vendorAnswered } from './emergency-step.mjs';
 import { applySettingChange, dispatchOffEmail, featureOn, parseSettingChange, settingChangedEmail } from './self-serve.mjs';
 import { alertPerson, consentRequestEmail, emergencyText, isStopCalls, requestConsents, revokeByEmail, shortLabel as shortLabelOf, toE164 } from './ai-call.mjs';
 
@@ -654,7 +655,7 @@ export async function handleEmergencyPlanMail({ ref, subject, body, sender, reci
 }
 
 /** [FG-EM-…]：新报修、供应商 CONFIRMED / DONE、董事 TAKE / DONE、互相转话。 */
-export async function handleEmergencyReportMail({ ref, number, body, sender, photos = [] }, { db, sendPlain, replyText, mailbox }) {
+export async function handleEmergencyReportMail({ ref, number, subject = '', body, sender, photos = [] }, { db, sendPlain, replyText, mailbox, signed = false, step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
   if (!sender || sender === mailbox) return;
   const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('emergency_report', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
   // 返回 true = 邮件服务接收了；false = 发送失败（2026-12-11：回执不能在发送失败时还说「已发」）。
@@ -682,12 +683,18 @@ export async function handleEmergencyReportMail({ ref, number, body, sender, pho
     || (report.vendor_email === sender ? { name: report.vendor_name, email: report.vendor_email, phone: '' } : null);
 
   // 派过工的供应商
+  // 接单或拒接：核验过的回信接回批方案那位董事的对话。
+  const tellDirector = () => signed && vendorAnswered(db, ref, number, {
+    letter: reportCopyToDirectors(ref, number, plan, { what: report.what, where: report.location, phone: report.phone }, vendor).body,
+    sender, reply: `${subject}\n\n${text}`, step,
+  });
   if (vendor) {
     if (r?.kind === 'confirm' && ['open', 'dispatched'].includes(report.status)) {
       const won = await db`update fretgone.emergency_report set status='confirmed', confirmed_at=now(), vendor_name=${vendor.name}, vendor_email=${vendor.email} where reference=${ref} and number=${number} and status in ('open', 'dispatched') returning number`;
       if (!won.length) return;
       await send(report.reporter_email, confirmedToOwner(ref, number, vendor, noteAfterFirstLine(text), text));
       await event('confirmed', String(number));
+      await tellDirector();
       return;
     }
     if (r?.kind === 'done' && report.vendor_email === sender) {
@@ -703,6 +710,7 @@ export async function handleEmergencyReportMail({ ref, number, body, sender, pho
       await askOthers(ref, number, { db, sendPlain });
       await send(vendor.email, { subject: reportSubject(ref, number, 'Noted'), body: 'Thanks, we will find someone else.' });
       await event('vendor_declined', String(number));
+      await tellDirector();
       return;
     }
     if (text) await send(report.reporter_email, relayEmail(ref, number, vendor.name, text));
