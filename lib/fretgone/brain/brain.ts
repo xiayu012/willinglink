@@ -93,7 +93,7 @@ import { ownCompany } from "@/workers/gmail/home-choice.mjs";
 import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { fineStory, isSued, moneyStory, recordsWanted } from "./own-facts";
 import { stateNamed } from "./states";
-import { countyFooter, legalBasis, offTopic, searchLaw, searchSamples, unmentioned, gotSections } from "./law-search";
+import { countyFooter, legalBasis, offTopic, searchLaw, searchSamples, unmentioned, gotSections, stateCode } from "./law-search";
 import { ASK_OWNER, PAID_LINE, COLLECTOR_LINE, EVIDENCE_LINE, ASKED_LINE, APPROVED_LINE, REACHED_LINE, CLOSING_LINE, RENTER_LINE } from "@/workers/gmail/situations.mjs";
 import { closingSaid, reachedSaid, approvalSaid, askedSaid, evidenceSaid, collectorSaid, paidSaid } from "@/lib/fretgone/features/said-facts";
 import { homeKind, isBuyer, isRenter, onlyTheirKind, otherHasLawyer, quorumKept, worriedAboutMoney, notForDirector } from "@/lib/fretgone/features/home-kind";
@@ -1127,7 +1127,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         const passages = await searchLaw(String(args.state ?? ""), [String(args.question ?? ""), String(args.legal_wording ?? ""), `Which communities does this law apply to: condominium, homeowners or property owners association, opting in, date of creation, exclusions. ${String(args.question ?? "")}`]).catch((e) => { console.warn("read_law failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return []; });
         // 切蛋糕（2026-12-21 jimmy）：让一个只看得到问题和这几段的小模型读，不背网站那四万字说明。
         // 实测同一道题：干净上下文 6 次两种情况全讲清；网站里直接读常漏掉第二个条件。
-        const read = passages.length ? await call({ system: LAW_READER, note: "", messages: [{ role: "user", content: `${passages.slice(0, 45).map((p) => p.text).join("\n---\n")}\n\nState: ${String(args.state ?? "")}\nQuestion: ${String(args.question ?? "")}` }], tools: [], timeout: thin ? 60_000 : 25_000, maxTokens: 4000, effort: "low", ...(thin ? { model: lawModel ?? CHAT_MODEL } : {}) }) : null;
+        const read = passages.length ? await call({ system: LAW_READER, note: "", messages: [{ role: "user", content: `${passages.slice(0, 45).map((p) => p.text).join("\n---\n")}\n\nState: ${stateCode(String(args.state ?? "")) ? String(args.state) : "not given; these passages are federal law"}\nQuestion: ${String(args.question ?? "")}` }], tools: [], timeout: thin ? 60_000 : 25_000, maxTokens: 4000, effort: "low", ...(thin ? { model: lawModel ?? CHAT_MODEL } : {}) }) : null;
         usd += read?.usd ?? 0;
         let reading = String(read?.message.content ?? "").trim();
         // 读法交了空卷（2026-12-24 线上罢免：6 次查法条有 6 次把 4.5 到 5.9 万字原文整包喂给主模型，每次白等一趟）。
