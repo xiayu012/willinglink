@@ -784,6 +784,13 @@
   padding: 13px 17px;
   gap: 15px;
 }
+/* 第三个按钮单独占一行：挤在半栏里按钮折成三行，左边还多一道竖线（2026-12-26 手机走查）。
+   写两个类是为了压过后面手机断点里的 .servicePath + .servicePath。 */
+.freeActions .servicePath:nth-child(3) {
+  grid-column: 1 / -1;
+  padding-left: 0;
+  border-left: 0;
+}
 .recordsEntry {
   display: flex;
   flex-direction: column;
@@ -1547,11 +1554,12 @@
 /* 开始之后：一条细的步骤条贴在屏幕最上面（盖在功能弹层 z-index 100 之上），弹层自己往下让出位置，互不遮挡。 */
 /* 手机窄屏：输入框占满一行，按钮在下面占满一行；购物车和步骤条收紧。 */
 @media (max-width: 560px) {
-  /* 手机上外层卡片的留白很宽：导购这一块往两边各借一点，标题不至于一行两三个词。 */
+  /* 手机上外层卡片的留白很宽：导购这一块往两边各借一点，标题不至于一行两三个词。
+     借满 26px 时提示语和按钮会贴着卡片边线（2026-12-26 手机走查），留 9px。 */
   .askSearch {
     max-width: none;
-    margin-right: -26px;
-    margin-left: -26px;
+    margin-right: -16px;
+    margin-left: -16px;
   }
   /* 回答问题时：输入框和“Answer”并排一行，省一屏高度。 */
   .askSearchBox[data-guide] {
