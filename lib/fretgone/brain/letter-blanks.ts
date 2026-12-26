@@ -55,9 +55,38 @@ function signOff(text: string): string {
 /** 进信框前代码能定的：日期、抬头称呼里的名字、落款里用不上的行。 */
 export const tidyBlanks = (letter: string, now = new Date()) => signOff(fillDates(letter, now)).split("\n").map(heading).join("\n");
 
-export const NAME_BLANK = /\[(?:your |owner(?:['’]s)? )?(?:full |printed )?name\]/gi;
+// 只认写明是“他的”的空：光一个 [name]、[address] 常是别人的（出口把关换掉的也是这种），不拿他的填。
+export const NAME_BLANK = /\[(?:your (?:full |printed )?|owner(?:['’]s)? (?:full |printed )?)name\]/gi;
 /** “[Unit #]”“[Unit / address]”“Unit [unit number]”“[Your address]”。 */
-export const UNIT_BLANK = /(?:\b(?:unit|lot)[ \t]*#?[ \t]*)?\[(?:your )?(?:(?:unit|lot)(?![a-z])[^\]\n]*|(?:(?:property|street|home) )?address(?: ?(?:\/|or|and) ?unit[^\]\n]*)?)\]/gi;
+export const UNIT_BLANK = /(?:\b(?:unit|lot)[ \t]*#?[ \t]*)?\[(?:your )?(?:unit|lot)(?![a-z])[^\]\n]*\]|\[(?:your (?:(?:property|street|home) )?address|(?:property|home) address|address ?(?:\/|or|and) ?unit)[^\]\n]*\]/gi;
+
+/** 没说是哪个的空：每一处可能是不同的事（付款日和回复期限都写 [date]），一处一格。写明是谁、是什么的一格管到底。 */
+const EACH = /^\[(?:date|amount|number|time|month|day|year|name|address|title|email|phone)\]$/i;
+const BLANK = /\[[^\]\n]*\]/g;
+export type Blank = { key: string; blank: string; /** 格子上的提示：一处一格的带前后几个词。 */ label: string };
+
+const words = (s: string) => s.replace(BLANK, "…").trim().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+const keys = (text: string, at: string) => {
+  const seen: Record<string, number> = {};
+  return [...text.matchAll(BLANK)].map((m) => {
+    const b = m[0];
+    if (!EACH.test(b)) return { key: b, blank: b, label: b.slice(1, -1) };
+    seen[b] = (seen[b] ?? 0) + 1;
+    const before = words(text.slice(0, m.index).split(/\n|[.!?;]\s/).pop()!).slice(-3);
+    const after = words(text.slice(m.index + b.length).split(/\n|[.!?;](?:\s|$)/)[0]).slice(0, 2);
+    return { key: `${at}${b}${seen[b]}`, blank: b, label: [...before, b, ...after].join(" ") };
+  });
+};
+
+/** 标题和正文里要给他几格。[FG-…] 是追踪编号，不是空。 */
+export const blanksIn = (title: string, body: string): Blank[] => [...new Map([...keys(title, "title"), ...keys(body, "")].filter((x) => !/^\[FG-/.test(x.blank)).map((x) => [x.key, x])).values()];
+
+/** 按格子里填的换上；没填的留着方括号。at 是标题时传 "title"。 */
+export function fillBlankSlots(text: string, values: Record<string, string>, at: "title" | "" = ""): string {
+  const slots = keys(text, at);
+  let i = 0;
+  return text.replace(BLANK, (b) => values[slots[i++].key] || b);
+}
 
 /** 他自己说过的姓名、门牌单元填进信里。facts 来自 self-facts.ts，home 是“门牌, Unit 12”有哪样放哪样。只要单元号的空不放门牌。 */
 export function fillHis(letter: string, facts: { name?: string; home?: string }): string {
