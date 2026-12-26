@@ -1,6 +1,7 @@
 """打底稿和改图用的模型：写实 FireRed-Image-Edit-1.1（约 30GB），动漫 FLUX.3 Image Klein（约 11GB），一个节点装一套。
 
-每张图只用得到一套，用到哪套才下哪套到本机盘；下过的机器直接用。
+两套都放在老板 Hugging Face 私有仓库的主分支，RunPod 提前铺到显卡机器上，开机时 link-models.sh 接好，直接读。
+铺着旧版本的机器上没有这些文件，才在用到时现下。
 ComfyUI 自带的加载节点在交单时就查文件在不在，没下过的机器会当场退单，所以要自己包一层。
 """
 
@@ -72,13 +73,14 @@ def klein_files():
 
 
 def fetch(wanted):
-    """机器一关盘就清空，每次开机改图都要重下，所以几个文件一起下。"""
+    """平时一个都不用下（已经铺在机器上）；机器上还是旧版本时才下，几个文件一起下。"""
     from huggingface_hub import hf_hub_download
 
     def one(file):
         repo, revision, path, kind, name = file
         dest = os.path.join(folder_paths.models_dir, kind, name)
         if os.path.exists(dest):
+            print(f"stream-edit: {name} is already on the machine", flush=True)
             return
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         # 先下到旁边再挪过去：下到一半断了，不会留下一个残的当成好的

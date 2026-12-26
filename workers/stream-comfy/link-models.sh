@@ -9,7 +9,10 @@ set -u
 roots=()
 if [ -n "${HF_MODEL_REPO:-}" ]; then
   snap="/runpod-volume/huggingface-cache/hub/models--${HF_MODEL_REPO//\//--}/snapshots"
-  [ -d "$snap" ] && roots+=("$(ls -d "$snap"/*/ | head -n 1)")
+  # 机器上可能还留着旧版本：先接最新铺下来的那版，它没有的再从旧的里补
+  if [ -d "$snap" ]; then
+    while read -r dir; do roots+=("$dir"); done < <(ls -dt "$snap"/*/)
+  fi
 fi
 roots+=("/runpod-volume")
 for root in "${roots[@]}"; do
