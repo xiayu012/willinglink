@@ -63,6 +63,9 @@ export async function POST(request: Request) {
     .slice(0, 100)
     .map(cleanJudgment)
     .filter((j): j is Judgment => j !== null);
+  const have = (Array.isArray(body.have) ? body.have : [])
+    .slice(-1000)
+    .filter((id): id is string => typeof id === "string" && UUID.test(id));
   const want = Math.max(0, Math.min(20, Number(body.want ?? 10) || 0));
   try {
     await recordJudgments(visitor, judgments);
@@ -77,7 +80,7 @@ export async function POST(request: Request) {
     const fill = Math.max(0, Math.min(20, Number(body.fill ?? want)));
     const n = Number.isFinite(fill) ? fill : want;
     const [items, pending] = await Promise.all([
-      recommend(visitor, n),
+      recommend(visitor, n, have),
       backlogOf(visitor),
     ]);
     return NextResponse.json({ items, pending });
