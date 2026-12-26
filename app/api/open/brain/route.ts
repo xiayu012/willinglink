@@ -12,7 +12,7 @@ import { needsRecall } from "@/lib/fretgone/brain/first-step";
 import { linkwheel } from "@/lib/fretgone/brain/linkwheel";
 import { ownSurveyHref } from "@/lib/fretgone/owner-survey/own-draft";
 import { urgentHandoff } from "@/lib/fretgone/brain/urgent";
-import { answersWords, lastLetter, claimDue, dueWords, finishDue, keepsLive, photoWords, replyLive, replyWords, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
+import { answersWords, lastLetter, claimDue, dueWords, finishDue, keepsLive, photoWords, queueFiling, replyLive, replyWords, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
 import { cleanBrainState, letterDone, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
 import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/plate";
 import { hashIp, signWho } from "@/workers/gmail/who.mjs";
@@ -251,6 +251,8 @@ export async function POST(request: Request) {
       if (reply && vid && channel === "web" && team && body.test === true && body.bare === true) await saveTrialState(`web:${vid}`, reply.state);
       // 真用户的网页对话也留底稿（FRETGONE_DUE_LIVE=0 关）。
       if (reply && vid && keepsLive(channel, team, bare)) await saveTrialState(`web:${vid}`, reply.state, true);
+      // 他说向州里递了投诉：替他盯着日子。
+      if (reply && vid && bare && !notice) await queueFiling(`web:${vid}`, words, theirLines(reply.state.messages).join("\n"));
       // 换渠道的这一轮也记回原对话，下一封接着它。
       if (reply && resumed) await saveTrialState(resumed.origin, reply.state);
       // 团队测试把这一轮发生的事记一笔（workers/gmail/path-run.mjs）。换渠道回来的记在原对话那一行。
