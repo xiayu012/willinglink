@@ -72,11 +72,16 @@ def changed(old, new):
     boxes = ndimage.find_objects(lab)
     for i in keep:
         rows, cols = boxes[i - 1]
+        # 往外看多远跟着它自己的大小走：只看固定的 60 点，暗处的红大衣改成蓝的，
+        # 右半边和下摆还留着红，边上一刀切（2026-12-26 线上写实图试出来的）
+        far = max(60, max(rows.stop - rows.start, cols.stop - cols.start) // 2)
         near = (
-            slice(max(0, rows.start - 60), rows.stop + 60),
-            slice(max(0, cols.start - 40), cols.stop + 40),
+            slice(max(0, rows.start - far), rows.stop + far),
+            slice(max(0, cols.start - far), cols.stop + far),
         )
-        touching = np.unique(faint[near][mask[near]])
+        # 隔着一条黑褶子的袖子也是它的一部分：挨得很近就算连着
+        reach = ndimage.binary_dilation(mask[near], iterations=20)
+        touching = np.unique(faint[near][reach])
         mask[near] |= np.isin(faint[near], touching[touching > 0])
     mask = ndimage.binary_fill_holes(ndimage.binary_dilation(mask, iterations=20))
     return np.clip(ndimage.gaussian_filter(mask.astype(np.float32), 8), 0, 1)
