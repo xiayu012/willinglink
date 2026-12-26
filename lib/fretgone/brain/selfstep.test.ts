@@ -12,6 +12,8 @@ const reply = (text: string, more: Partial<R> = {}) => ({ text, steps: [], draft
   assert.ok(holdsLetter(letter));
   assert.ok(!holdsLetter("Write to the board and ask for the rule. Thank you."));
   assert.ok(needsStep(reply("Ask the board in writing for the rule.")));
+  assert.ok(!needsStep(reply("What made you think something is wrong?")), "事情没说清，先问");
+  assert.ok(needsStep(reply("I've put the leak letters in your cart. Has a plumber found the source?", { offers: [{ id: "neighbor-leak" }] as never })), "认出是什么事了，边问边写");
   // 线上实测（2026-12-24）：这三种开头的信以前认不出，又追了一封。
   const long = "We ask the board to send the minutes of that meeting and to pause collection. ".repeat(8);
   for (const head of ["To: Board of Directors, [HOA name]\nRe: the assessment", "> To: Saguaro Ridge HOA\n> Re: Second Notice", "> Re: Second Notice of Violation", "PETITION TO CALL A SPECIAL MEETING OF MEMBERS"]) {
