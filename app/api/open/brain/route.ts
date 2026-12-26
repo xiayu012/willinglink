@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import postgres from "postgres";
+import { WHOLE_MATTER } from "@/lib/fretgone/brain/own-words";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { answerFirst, heldStream } from "@/lib/fretgone/brain/answer-first";
 import { afterthought } from "@/lib/fretgone/brain/afterthought";
@@ -240,7 +241,7 @@ export async function POST(request: Request) {
       // 第一次说一件事：答的那一轮不摆功能、多想一档，写信那一轮再摆。两样少一样都不管用（各问三次比过）。
       // 正在漏水这类急事、明说要换董事的，照旧直接摆。FRETGONE_THINK_FIRST=0 可关；团队测试带 thinkFirst: false 也不走。
       const thinkFirst = !natural && bare && !mail && !notice && !signing && !activeNow([said]) && process.env.FRETGONE_THINK_FIRST !== "0" && !(team && body.test === true && body.thinkFirst === false) && !start?.messages.some((m) => m.role === "user");
-      let reply = await talk(start, said, { ...options, ...(natural ? { natural, nearTools: async () => [], routes: async () => [] } : {}), ...(thinkFirst ? { nearTools: async () => [], effort: "high" as const } : { letterTool: (bare || mail) && !notice }), ...(held ? { onText: held.write } : {}), askLine: ordered && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
+      let reply = await talk(start, said, { ...options, ...(natural ? { natural, nearTools: async () => [], routes: async () => [] } : {}), ...(thinkFirst ? { nearTools: async () => [], effort: "high" as const, ...(process.env.FRETGONE_WHOLE_MATTER !== "0" ? { frame: WHOLE_MATTER } : {}) } : { letterTool: (bare || mail) && !notice }), ...(held ? { onText: held.write } : {}), askLine: ordered && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
       held?.end();
       if (reply && ordered) { const text = answerFirst(reply.text); if (text !== reply.text) reply = { ...reply, text, steps: [...reply.steps, "answer-first"] }; }
       if (reply && bare && mayStep && twice && !reply.steps.includes("ask_homes:draft") && !reply.steps.includes("owner_vote:draft") && !ownPlace(reply.offers, said) && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say, open) => talk(state, say, { ...options, open, letterTool: true, askEvery: undefined, invite: undefined, holdVote: undefined, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null));

@@ -60,6 +60,10 @@ import { talk } from "./brain";
   assert.deepEqual(nat[0].tools.sort(), ["ask_every_home", "open_page", "read_law", "read_sample_documents", "search_web", "set_reminder", "state_office", "write_letter"]);
   assert.match(free!.text, /^Ask for the tow records first\.\n{2,}\u2063{3}\nSubject: Tow records\n\nDear Board,/);
   assert.ok(!seen[0].tools.includes("write_letter"));
+  // 想的那一轮：批准的那段放在最前面，原来的说明一字不少。
+  const sys: string[] = [];
+  for (const frame of [undefined, "WHOLE"]) await talk(undefined, post, { channel: "web", bare: true, frame, pick: never, fill: never, engine: (async (a: { system: string }) => { sys.push(a.system); return { text: "ok", usd: 0, timing: { tools: [] } }; }) as never });
+  assert.equal(sys[1], `WHOLE\n\n${sys[0]}`);
   // 话里引了没读过的条号，被叫重答一次：话换新的，交上来的信还在。
   const redone = await talk(undefined, post, { channel: "web", bare: true, letterTool: true, pick: never, fill: never, call: (async () => ({ message: { role: "assistant", content: "Ask for the records in writing." }, usd: 0 })) as never, engine: (async (a: { use: (n: string, x: Record<string, unknown>) => Promise<unknown> }) => {
     await a.use("write_letter", { to: "the board", subject: "Tow records", text: "Dear Board,\n\nPlease send me the tow records.\n\nSincerely,\n[Your name]" });
