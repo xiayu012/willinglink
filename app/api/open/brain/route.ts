@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import postgres from "postgres";
 import { WHOLE_MATTER } from "@/lib/fretgone/brain/own-words";
-import { relay, relayOn } from "@/lib/fretgone/brain/relay";
+import { relay, relayAnswer, relayOn } from "@/lib/fretgone/brain/relay";
 import { findPoint, pointsOn, wholeMatter } from "@/lib/fretgone/brain/turning-point";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { answerFirst, heldStream } from "@/lib/fretgone/brain/answer-first";
@@ -246,7 +246,7 @@ export async function POST(request: Request) {
       // 答之前它先对自己说一句：整件事的扭转点在哪（turning-point.ts）。
       const whole = thinkFirst && pointsOn() && wholeMatter(said);
       // 接力：找点、写信、说话（relay.ts）。带了文件的、有往来背景的不走。没成就带着想好的点走原来的路。
-      const inner: Awaited<ReturnType<typeof relay>> = whole && relayOn() && !options.attached && !options.background ? await relay(said) : whole ? await findPoint(said) : { point: "", usd: 0 };
+      const inner: Awaited<ReturnType<typeof relay>> = theirs && before && relayOn() ? /* 对方回信了 */ await relayAnswer(before, { letter, theirs, notice: said }) : whole && relayOn() && !options.attached && !options.background ? await relay(said) : whole ? await findPoint(said) : { point: "", usd: 0 };
       const relayed = inner.reply;
       if (relayed) options.onText?.(relayed.text.split("\u2063")[0].trim());
       let reply: Awaited<ReturnType<typeof talk>> = relayed ?? await talk(start, said, { ...options, ...(natural ? { natural, nearTools: async () => [], routes: async () => [] } : {}), ...(thinkFirst ? { nearTools: async () => [], effort: "high" as const, ...(process.env.FRETGONE_WHOLE_MATTER !== "0" ? { frame: WHOLE_MATTER } : {}), ...(inner.point ? { point: inner.point } : {}) } : { letterTool: (bare || mail) && !notice }), ...(held ? { onText: held.write } : {}), askLine: ordered && !inner.point && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
