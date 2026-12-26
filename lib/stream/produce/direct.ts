@@ -257,10 +257,15 @@ function understood(
     .slice(0, 300);
   // 他的原话放在前面一起交给改图模型：“把猫去掉”被改写成“用落叶盖住猫”，猫就还在
   // （2026-12-26 同一张图试过，加上原话就去掉了）。改写的那句说清是哪一样、改完什么样。
-  const told = ask
-    ? { ask: `${words.trim().slice(0, 90)}. ${ask}`.slice(0, 400) }
-    : {};
   const drawn = can ? spotIn(raw?.spot) : null;
+  // 去掉、换掉一样东西，只交原话：改写的那句会列出那儿该有什么（“积雪、落叶、草丛”），
+  // 改图模型就把整片地都铺成那样（2026-12-26 线上试出来的）。原话只说“它”的，还得靠改写说清是哪一样。
+  const own = words.trim().slice(0, 90);
+  const plain =
+    drawn?.how === "replace" && !/[它他她这那]|\b(it|this|that|them)\b/i.test(own);
+  const told = ask
+    ? { ask: plain ? `${own}.` : `${own}. ${ask}`.slice(0, 400) }
+    : {};
   const lit = can ? lightIn(raw?.light) : null;
   // 换光和添东西一起要（“变成晚上，要有月亮”），那一整句已经两样都说了：按整张改，不另画那一小块。
   // 跟着小块走的话，只有月亮那个小框会变晚上（2026-12-26 线上试出来的）
