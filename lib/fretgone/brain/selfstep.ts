@@ -16,8 +16,10 @@ const PETITION = /^[ \t>*#]*(?:[A-Z]+ )?PETITION\b/m;
 /** 回话里已经是一封成段的信：有称呼、抬头（To: / Re:）、主题行或联名书标题，并且有落款或够长。 */
 export const holdsLetter = (text: string) => (LETTER_STARTS.test(text) || PETITION.test(text)) && (/^\s*(?:sincerely|thank you|thanks|regards|best|respectfully)\b[,.]?\s*$/im.test(text) || text.length > 500);
 
-/** 缺了就写不了的问题：以问句收尾，而且这一轮没读过法条。 */
-const stillAsking = (r: Reply) => /[?？]["'”’）)]*\s*$/.test(r.text.trim()) && !r.steps.some((s) => s.startsWith("read_law:"));
+/** 事情还没说清，先问他：以问句收尾，没读过法条，也没认出是哪一类事（一样功能都没递）。
+ *  已经递了功能就是认出来了，问句照留，信也照写：不知道的事信里会绕开（no-blanks.ts）。
+ *  2026-12-26：他明说“帮我写信给董事会”，8 次里有 1 次只反问一句、没给信。 */
+const stillAsking = (r: Reply) => !r.offers?.length && /[?？]["'”’）)]*\s*$/.test(r.text.trim()) && !r.steps.some((s) => s.startsWith("read_law:"));
 
 export const needsStep = (r: Reply) => !letterDone(r.steps, r.drafts) && !holdsLetter(r.text) && !stillAsking(r);
 
