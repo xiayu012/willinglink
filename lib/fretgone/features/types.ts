@@ -112,8 +112,8 @@ export type FeatureManifest = {
   paper?: boolean | ((a: Answers) => boolean);
   /** 挂号信以外还要怎么寄的一句话（例如法条要求加寄一份平信）；没有就返回 null。 */
   paperExtra?: (a: Answers) => string | null;
-  /** 信下面另挂的一块（照片证据、盯期限、举报递交这类），页面按这个字段挂，不按功能编号认。 */
-  block?: "owner-seats" | "evidence" | "harassment-evidence" | "assessment" | "lien-deadline" | "public-records-date" | "hazard-filing" | "presuit-deadline";
+  /** 信下面另挂的一块（照片证据、盯期限、举报递交这类），页面按这个字段挂，不按功能编号认。"office-call" 页面上不画东西：到期由 AI 代打电话的功能，信要由代码起（标题带案号、正文带办公电话）。 */
+  block?: "owner-seats" | "evidence" | "harassment-evidence" | "assessment" | "lien-deadline" | "public-records-date" | "hazard-filing" | "presuit-deadline" | "office-call";
   /** 能替用户直接填好的法院表格；这个州没有就返回空列表。 */
   forms?: (a: Answers) => CourtForm[];
   /** 要去法院（或检察官办公室）递交的功能：页面给“查我的法院”，当场查那个地方怎么递交。 */
