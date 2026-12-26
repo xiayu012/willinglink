@@ -114,4 +114,10 @@ function fake(over = {}) {
   const start = surveyStartMail(base, people[0], homes, 1).body;
   for (const part of ['Who keeps the wall?', '1. The association keeps the wall', 'It goes to 2 homes.', '1 of them has no email', 'Thursday, January 14', 'single word YES', 'reply STOP']) assert.ok(start.includes(part), part);
 }
+// 编号带理由的算数；带条件、提到别的选项或数字的不算。
+{
+  const three = [{ text: 'Repaint it' }, { text: 'Replace it' }, { text: 'Get prices first' }];
+  for (const [said, n] of [['2, because the old one leaks', 2], ['1. The wood is still fine', 1], ['Option 3 since we need the cost', 3], ['2，因为旧的漏水', 2], ['b - it is falling apart', 2]]) assert.deepEqual(readChoice(said, three)?.picked, [n], said);
+  for (const said of ['2, but only under $500', '2, if the board pays', '1 or 2', '2, replace it unless repaint it is cheaper', '2, and 3', '2 people live here', '1, 2', '3, no idea what it costs']) assert.equal(readChoice(said, three), null, said);
+}
 console.log('owner survey reply tests passed');

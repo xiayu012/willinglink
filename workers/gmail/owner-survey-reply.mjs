@@ -29,6 +29,7 @@ const AFFIRM = /^(yes|approve|agree|for\b|in favor|in favour|support|同意|赞�
 const DENY = /^(no\b|against|do not|don't|disagree|oppose|reject|不|反对)/;
 const SPLIT = /\s*(?:,|，|、|&|\+|\band\b|和)\s*/;
 
+const numberOf = (x) => (/^\d/.test(x) ? Number(x) : x.charCodeAt(0) - 96);
 function pickOne(line, options) {
   const said = bare(line);
   if (!said) return null;
@@ -44,6 +45,9 @@ function pickOne(line, options) {
       return aff.length === 1 && den.length === 1 ? [texts.indexOf((yes ? aff : den)[0]) + 1] : null;
     }
   }
+  // “2, because the old one leaks”：编号后面跟着理由（2026-12-26）。理由里有条件、别的数字、别的选项的不算；记下以后会回信告诉他，记错了再回一次就改。
+  const why = /^(?:(?:option|number|choice)\s*)?(\d{1,2}|[a-h](?=\s*[,.:;—–-]))\s*(?:[,.:;—–-]|\bbecause\b|\bsince\b|因为|，|。)\s*(\D.*)$/.exec(said.replace(LEAD, ''));
+  if (why && !UNSURE.test(why[2]) && !/^(?:and|和|[a-h]\b)/.test(why[2]) && !texts.some((x, i) => i + 1 !== numberOf(why[1]) && why[2].includes(x))) return [numberOf(why[1])];
   const rest = said.replace(LEAD, '').replace(LEAD_ZH, '').replace(/\s*(号|个|项)$/, '');
   const parts = rest.split(SPLIT).map((p) => p.replace(/^第?\s*|\s*(号|个|项)$|[.)]$/g, ''));
   if (parts.every((p) => /^\d{1,2}$/.test(p))) return parts.map(Number);
