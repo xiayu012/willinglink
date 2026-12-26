@@ -13,6 +13,9 @@ import shutil
 
 import folder_paths
 import nodes
+import torch
+
+from .changed import keep_changed
 
 BRANCH = "qwen"
 UNET = "qwen_image_edit_2511_fp8mixed.safetensors"
@@ -67,5 +70,24 @@ class StreamQwen:
         return (model, clip, vae)
 
 
-NODE_CLASS_MAPPINGS = {"StreamQwen": StreamQwen}
+class StreamKeepChanged:
+    """只留真改了的地方，别处用回上一张。"""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"old": ("IMAGE",), "new": ("IMAGE",)}}
+
+    RETURN_TYPES = ("IMAGE",)
+    FUNCTION = "keep"
+    CATEGORY = "stream"
+
+    def keep(self, old, new):
+        out = keep_changed(old[0].cpu().numpy(), new[0].cpu().numpy())
+        return (torch.from_numpy(out).float().unsqueeze(0),)
+
+
+NODE_CLASS_MAPPINGS = {
+    "StreamQwen": StreamQwen,
+    "StreamKeepChanged": StreamKeepChanged,
+}
 print("stream-qwen: ready", flush=True)

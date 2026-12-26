@@ -235,22 +235,6 @@ export const grow = (width: number, height: number) =>
 const SPOT_MARGIN = 0.06;
 const REPLACE_MARGIN = 0.03;
 
-/** 贴回去时边上化开多少像素 */
-const SOFT = 32;
-
-/** 千问改完贴回多大一块：四边各放宽一点；会漫出去的（着火、加东西）多放，往上再多放 */
-export function wider([l, t, r, b]: Spot["box"], how: SpotHow): Spot["box"] {
-  const grows = how === "area" || how === "add";
-  const x = Math.max(0.05, (r - l) * (grows ? 0.2 : 0.1));
-  const y = Math.max(0.05, (b - t) * (grows ? 0.2 : 0.1));
-  return [
-    Math.max(0, l - x),
-    Math.max(0, t - y * (how === "area" ? 2 : 1)),
-    Math.min(1, r + x),
-    Math.min(1, b + y),
-  ];
-}
-
 /**
  * 局部重画：照框裁一块下来，在里面按文字找到那样东西重画，再贴回原处。
  * 先裁再找，所以“左边那棵树”不会把右边的也改了。找不到就原样贴回去。
@@ -288,10 +272,11 @@ function redraw(
     const whole = asked !== null || spot.how === "area" || spot.how === "add";
     const earlier = spots.slice(0, i).filter((s) => !s.light);
     const taken = earlier.map((s) => s.box);
-    // 千问看得见整张、别的东西不会乱动，框只管贴回多大一块：放宽一点，不用躲开以前改过的
-    const area = asked
-      ? wider(spot.box, spot.how)
-      : roomy(spot.how === "add" ? aside(spot.box, taken) : spot.box, taken);
+    // 交给千问的用不着框：它自己认得改哪里，改完只贴回真变了的地方（qwen-node/changed.py）
+    const area = roomy(
+      spot.how === "add" ? aside(spot.box, taken) : spot.box,
+      taken
+    );
     const left = at(area[0], width);
     const top = at(area[1], height);
     const box: Record<string, number> = {
@@ -303,11 +288,6 @@ function redraw(
         (spot.box[2] - spot.box[0]) * width,
         (spot.box[3] - spot.box[1]) * height
       ),
-      // 贴到画面边上的那一侧不羽化，不然边上会露出一条旧图
-      "@soft-left": left > 0 ? SOFT : 0,
-      "@soft-top": top > 0 ? SOFT : 0,
-      "@soft-right": at(area[2], width) < width ? SOFT : 0,
-      "@soft-bottom": at(area[3], height) < height ? SOFT : 0,
     };
     const part = asked
       ? asked[spot.light ? "all" : "part"]
