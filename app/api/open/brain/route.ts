@@ -267,7 +267,7 @@ export async function POST(request: Request) {
         if (href) reply = { ...reply, offers: reply.offers?.map((o) => (o.id === "ask-owners" ? { ...o, href } : o)) };
       }
       // 自写信的发信按钮要不要直接抄送带案号：看称呼行和卡上的对方是谁。
-      const own = ownFound ? { ...ownFound, blanks, ...(check.length ? { check: linesInLetter(check, ownFound.body) } : {}), ...(unchecked ? { unchecked } : {}), watch: mailed ? mailWatch(ownFound.body, mailed.talk, filled?.cards?.[0]?.other) : letterWatch(ownFound.body, filled?.cards?.[0]?.other) } : undefined;
+      const own = ownFound ? { ...ownFound, blanks, ...(check.length ? { check: linesInLetter(check, ownFound.body) } : {}), ...(unchecked ? { unchecked } : {}), watch: mailed ? mailWatch(ownFound.body, mailed.talk, filled?.cards?.[0]?.other, theirLines(reply.state.messages).join("\n")) : letterWatch(ownFound.body, filled?.cards?.[0]?.other, theirLines(reply.state.messages).join("\n")) } : undefined;
       // 它要请人进来：发给谁、说什么、对方会看到什么，由代码原样写在回话最后，等他点头。
       if (reply && inviting.length) {
         const tail = inviting.join("\n\n"), last = reply.state.messages.at(-1);

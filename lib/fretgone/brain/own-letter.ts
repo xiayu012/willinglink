@@ -179,13 +179,45 @@ export function ownLetter(text: string): OwnLetter | undefined {
 
 const INSIDE_DEPARTMENT = /\b(?:accounting|accounts(?: receivable)?|billing|assessments?|management|resident services|customer service) department\b/gi;
 
+/** 称呼行里的人名（“Hi Bo,”“Dear Mr. Lee and Dana,”）。“All”“Sir or Madam”这类不是人名。 */
+const NOT_A_NAME = /\b(?:all|everyone|team|sir|madam|there|committee|members?|owners?|homeowners?|residents?|friends?|fellow|whom|the|hoa|association|community|condominium|office|folks)\b/i;
+function greetingNames(line: string): string[] {
+  const rest = /^[ \t>*]*(?:dear|hi|hello|to|attn|attention)\b\*{0,2}:?\*{0,2}[ \t]*(.*?)[ \t]*[,:!—–]?\*{0,2}[ \t]*$/i.exec(line)?.[1] ?? "";
+  return rest.split(/\s+(?:and|&)\s+|\s*[,/]\s*/).map((part) => part.replace(/^(?:Mr|Mrs|Ms|Mx|Miss|Dr)\.?\s+/i, "").trim())
+    .filter((part) => /^\p{Lu}[\p{L}'’.-]*(?: \p{Lu}[\p{L}'’.-]*){0,2}$/u.test(part) && !NOT_A_NAME.test(part));
+}
+
+const INSIDE_ROLE = "(?:board (?:president|member|chair(?:man|woman|person)?|secretary|treasurer|director)|(?:vice[- ])?president|secretary|treasurer|director|chair(?:man|woman|person)|manager|managing agent|management(?: company| office| team)?)";
+const OUTSIDE_ROLE = "(?:(?:home)?owners?|neighbou?rs?|tenants?|renters?|residents?|contractors?|vendors?|plumb(?:er|ing)|roof(?:er|ing)|electrician|landscap(?:er|ing)|towing|construction|attorneys?|lawyers?|counsel|insurance|insurer|adjuster|claims|collectors?|collections?|agent|realtor|inspector|seller|buyer|landlord|city|county)";
+/** 名字前面紧挨着的身份：“board president Bo”“our manager, Dana”“the president's name is Bo”。 */
+const before = (role: string, tail: string) => new RegExp(`\\b${role}${tail}(?:'s name is|,| is| named|\\s*[(:—–])?\\s*(?:(?:mr|mrs|ms|mx|dr)\\.?\\s+)?$`, "i");
+/** 名字后面紧挨着的身份：“Bo, our treasurer”“Bo (the president)”“Dana from the management company”。 */
+const after = (role: string, words: string) => new RegExp(`^(?:\\s*[,(—–]|\\s+-|,?\\s*(?:who\\s+)?(?:is|was)\\b|\\s+(?:from|at|with|of|on)\\b)\\s*(?:${words}\\s+){0,4}?${role}\\b`, "i");
+const INSIDE_BEFORE = before(INSIDE_ROLE, ""), INSIDE_AFTER = after(`(?:${INSIDE_ROLE}|(?<=\\b(?:from|on|of) (?:our|the) )board)`, "(?:our|the|my|a|an|also|current|new|hoa|property|community|association)");
+const OUTSIDE_BEFORE = before(OUTSIDE_ROLE, "(?:'s)?(?:\\s+(?:manager|agent|rep|guy|company|president))?"), OUTSIDE_AFTER = after(OUTSIDE_ROLE, "[\\w'’-]+");
+
+/** 他自己的话里这个名字写的是董事会或物业的身份，而且从没写成外人。没写身份的按外人。 */
+function insideByName(name: string, said: string): boolean {
+  const forms = [name, ...name.split(" ").filter((w) => w.length > 1)].map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  let inside = false;
+  for (const m of said.matchAll(new RegExp(`(?<![\\p{L}])(?:${forms.join("|")})(?![\\p{L}])`, "giu"))) {
+    const head = said.slice(Math.max(0, m.index - 60), m.index), tail = said.slice(m.index + m[0].length, m.index + m[0].length + 80).split(/[.!?;\n]/)[0];
+    if (OUTSIDE_BEFORE.test(head) || OUTSIDE_AFTER.test(tail)) return false;
+    inside ||= INSIDE_BEFORE.test(head) || INSIDE_AFTER.test(tail);
+  }
+  return inside;
+}
+
 /** 收信的是小区里的人（董事会、经理、管理公司）：发信按钮直接抄送我们带案号（watch=true）。其余一律 "remind"，信里没有我们
  * （jimmy 2026-12-10：小区以外的人不抄送、不报名字）。称呼行写着外人时，不管卡上怎么填都算外人。 */
-export function letterWatch(body: string, other?: string): true | "remind" {
+export function letterWatch(body: string, other?: string, said?: string): true | "remind" {
   const greeting = body.split("\n").find((l) => /^[ \t>*]*(?:dear\b|to\b|hello\b|hi\b|attn|attention)/i.test(l)) ?? "";
   // 物业公司里的“Accounting Department”不是政府部门。
   if (/neighbou?r|county|city of|department|insur|contractor|vendor|attorney|counsel|law (?:firm|office)|collection/i.test(greeting.replace(INSIDE_DEPARTMENT, ""))) return "remind";
   if (/\b(board|manager|management|directors|president|secretary|treasurer)\b/i.test(greeting)) return true;
-  // 称呼只是人名（Dear Dana,）时看卡上的对方。fellow_directors 是董事写给其他董事。
+  // 称呼是人名（Hi Bo,）时只认他自己话里写在这个名字旁边的身份（2026-12-26：“The board president Bo …”写成 “Hi Bo,”，整件事就丢了）。
+  const names = said === undefined ? [] : greetingNames(greeting);
+  if (names.length) return names.every((name) => insideByName(name, said!)) ? true : "remind";
+  // 没有称呼名字的（Hello,）和没给他的话时看卡上的对方。fellow_directors 是董事写给其他董事。
   return ["board", "manager", "management_company", "fellow_directors"].includes(other ?? "") ? true : "remind";
 }
