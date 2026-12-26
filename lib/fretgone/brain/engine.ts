@@ -15,7 +15,9 @@ export const HELPER_MODEL = "anthropic/claude-haiku-5.5";
 // 主模型从 Haiku 换成 Terra（jimmy 2026-12-26：“表现相差大就打算换terra了。即使贵。毕竟 haiku一开始意识不到关键”）。
 // 斧头案各问六次，打乱了读：自己想到“公共区域凭哪条规矩”的，Terra 5 次、Haiku 3 次；禁止令和致董事会的信都摆上的，6 次对 2 次。
 // 同一时刻一起问，Terra 还快一些。每次约 5 美分，Haiku 不到 1 美分。要换回去：FRETGONE_ENGINE_MODEL=anthropic/claude-haiku-5.5。
-export const ENGINE_MODEL = process.env.FRETGONE_ENGINE_MODEL?.trim() || "openai/gpt-6.1-terra";
+// 同一天又从 Terra 换成 Sonnet（jimmy：“彻底换成sonnet。彻底不要terra”“全面改用 Sonnet”）：业委会回信说“私人纠纷，与我们无关”，
+// 同一份材料 Terra 只会把问题再问一遍，Sonnet 看得出这等于承认那个人没有权力（各跑一次）。一轮约 5 美分。
+export const ENGINE_MODEL = process.env.FRETGONE_ENGINE_MODEL?.trim() || "anthropic/claude-sonnet-5.5";
 /** 网关单价，美元每百万字元：进、出、读缓存、写缓存（2026-12-26 查）。原来一律按 Haiku 算，别的模型的花费报少了十来倍。 */
 const PRICES: [RegExp, [number, number, number, number]][] = [[/gpt-6\.1-terra$/, [1, 5, 0.05, 1.25]], [/haiku-5\.5$/, [0.1, 0.5, 0.01, 0.125]]];
 /** 不认识的模型按贵的算，宁可多报。 */

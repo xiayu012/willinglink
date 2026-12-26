@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import postgres from "postgres";
 import { WHOLE_MATTER } from "@/lib/fretgone/brain/own-words";
+import { relay, relayOn } from "@/lib/fretgone/brain/relay";
 import { findPoint, pointsOn, wholeMatter } from "@/lib/fretgone/brain/turning-point";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { answerFirst, heldStream } from "@/lib/fretgone/brain/answer-first";
@@ -243,12 +244,16 @@ export async function POST(request: Request) {
       // 正在漏水这类急事、明说要换董事的，照旧直接摆。FRETGONE_THINK_FIRST=0 可关；团队测试带 thinkFirst: false 也不走。
       const thinkFirst = !natural && bare && !mail && !notice && !signing && !activeNow([said]) && process.env.FRETGONE_THINK_FIRST !== "0" && !(team && body.test === true && body.thinkFirst === false) && !start?.messages.some((m) => m.role === "user");
       // 答之前它先对自己说一句：整件事的扭转点在哪（turning-point.ts）。
-      const inner = thinkFirst && pointsOn() && wholeMatter(said) ? await findPoint(said) : { point: "", usd: 0 };
-      let reply = await talk(start, said, { ...options, ...(natural ? { natural, nearTools: async () => [], routes: async () => [] } : {}), ...(thinkFirst ? { nearTools: async () => [], effort: "high" as const, ...(process.env.FRETGONE_WHOLE_MATTER !== "0" ? { frame: WHOLE_MATTER } : {}), ...(inner.point ? { point: inner.point } : {}) } : { letterTool: (bare || mail) && !notice }), ...(held ? { onText: held.write } : {}), askLine: ordered && !inner.point && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
+      const whole = thinkFirst && pointsOn() && wholeMatter(said);
+      // 接力：找点、写信、说话（relay.ts）。带了文件的、有往来背景的不走。没成就带着想好的点走原来的路。
+      const inner: Awaited<ReturnType<typeof relay>> = whole && relayOn() && !options.attached && !options.background ? await relay(said) : whole ? await findPoint(said) : { point: "", usd: 0 };
+      const relayed = inner.reply;
+      if (relayed) options.onText?.(relayed.text.split("\u2063")[0].trim());
+      let reply: Awaited<ReturnType<typeof talk>> = relayed ?? await talk(start, said, { ...options, ...(natural ? { natural, nearTools: async () => [], routes: async () => [] } : {}), ...(thinkFirst ? { nearTools: async () => [], effort: "high" as const, ...(process.env.FRETGONE_WHOLE_MATTER !== "0" ? { frame: WHOLE_MATTER } : {}), ...(inner.point ? { point: inner.point } : {}) } : { letterTool: (bare || mail) && !notice }), ...(held ? { onText: held.write } : {}), askLine: ordered && !inner.point && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
       held?.end();
-      if (reply && inner.usd) reply = { ...reply, usd: reply.usd + inner.usd };
-      if (reply && ordered) { const text = answerFirst(reply.text); if (text !== reply.text) reply = { ...reply, text, steps: [...reply.steps, "answer-first"] }; }
-      if (reply && bare && mayStep && twice && !reply.steps.includes("ask_homes:draft") && !reply.steps.includes("owner_vote:draft") && !ownPlace(reply.offers, said) && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say, open) => talk(state, say, { ...options, open, letterTool: true, askEvery: undefined, invite: undefined, holdVote: undefined, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null));
+      if (reply && inner.usd && !relayed) reply = { ...reply, usd: reply.usd + inner.usd };
+      if (reply && ordered && !relayed) { const text = answerFirst(reply.text); if (text !== reply.text) reply = { ...reply, text, steps: [...reply.steps, "answer-first"] }; }
+      if (reply && !relayed && bare && mayStep && twice && !reply.steps.includes("ask_homes:draft") && !reply.steps.includes("owner_vote:draft") && !ownPlace(reply.offers, said) && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say, open) => talk(state, say, { ...options, open, letterTool: true, askEvery: undefined, invite: undefined, holdVote: undefined, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null));
       // 信没用工具单独交、还写在话里的：把头尾标死，后面每一步照它认（hand-in.ts）。
       if (reply && (bare || mail) && !notice) reply = await handIn(reply, start?.messages.length ?? 0).catch(() => reply);
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
