@@ -97,13 +97,13 @@ export const unsaid = (block: string, said: string) => block.trim().split(/\n{2,
 
 const wordsIn = (p: string) => new Set(p.toLowerCase().match(/[a-z0-9$§.'’]+|[\u4e00-\u9fff]/g) ?? []);
 /** 换几个词又说一遍的整段也去掉（2026-12-26 走长线时：递完按钮回来，把上面三段几乎原样又说了一遍）。
- *  只看够长的段（十二个词以上），八成五的词一样才算；这一段里带着信就一个字不动。 */
+ *  只看够长的段（十二个词以上），四分之三的词一样才算；这一段里带着信就一个字不动。 */
 export const notAgain = (block: string, said: string) => {
   if (letterAt(block)) return block.trim();
   const before = said.split(/\n{2,}/).map(wordsIn).filter((w) => w.size >= 12);
   return block.trim().split(/\n{2,}/).filter((p) => {
     const mine = wordsIn(p);
-    return mine.size < 12 || !before.some((w) => [...mine].filter((x) => w.has(x)).length / Math.max(mine.size, w.size) >= 0.85);
+    return mine.size < 12 || !before.some((w) => [...mine].filter((x) => w.has(x)).length / Math.max(mine.size, w.size) >= 0.75);
   }).join("\n\n");
 };
 
