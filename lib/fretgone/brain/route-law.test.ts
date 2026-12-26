@@ -29,7 +29,7 @@ assert.ok(excerpt(text + " More words follow here.".repeat(60), "209.006", "cure
 
 const f = { endsWhen: "撤销", steps: "业主→董事会：要听证\n业主→账户：停计费", cites: [{ line: 0, state: "TX", sec: "209.006", id: "own" }] };
 const shown = routeLines(f, "TX", [p("own", text)], "fine notice");
-assert.ok(shown.includes("要听证（§ 209.006）") && shown.includes("原文 § 209.006"), shown);
+assert.ok(shown.includes("要听证 (§ 209.006)") && shown.includes("Text of § 209.006"), shown);
 assert.ok(!routeLines(f, "FL", [p("own", text)]).includes("209.006"));
 assert.ok(!routeLines(f, "", [p("own", text)]).includes("209.006"));
 // 佛州整章页（2026-12-26：720.305 出现 95 次，全被当成库里没有）。
