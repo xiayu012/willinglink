@@ -351,7 +351,7 @@ export const gotMail = (c) => mail(c.reference, 'Read these four things first', 
 ]);
 
 /** 带标签的来信。返回 true 表示归我们处理。 */
-export async function handlePublicRecordsMail({ db, send, subject, body, sender, recipients = /** @type {string[]} */ ([]), mailbox = MAILBOX, today = fineToday() }) {
+export async function handlePublicRecordsMail({ db, send, subject, body, sender, recipients = /** @type {string[]} */ ([]), mailbox = MAILBOX, today = fineToday(), signed = false, relay = /** @type {((db: any, mail: any) => Promise<boolean>) | undefined} */ (undefined), step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
   const reference = publicRecordsReference(subject);
   if (!reference || !sender || sender === mailbox) return false;
   const [c] = await db`select reference, owner_email, state, recipients, facts, stage, next_step, to_char(sent_on,'YYYY-MM-DD') as sent, to_char(due_on,'YYYY-MM-DD') as due from fretgone.public_records_case where reference=${reference}`;
@@ -360,7 +360,10 @@ export async function handlePublicRecordsMail({ db, send, subject, body, sender,
   if (/^(mailer-daemon|postmaster)@/i.test(sender)) return true;
   if (c && c.owner_email !== sender) {
     /* 部门回复全部：只记下谁哪天写过，不替他判断算不算答复，也不让外人改进度。 */
-    if (c.stage !== 'closed') await db`update fretgone.public_records_case set facts=${db.json({ ...c.facts, wrote: { from: sender, on: today } })}, updated_at=now() where reference=${reference}`;
+    if (c.stage !== 'closed') {
+      await db`update fretgone.public_records_case set facts=${db.json({ ...c.facts, wrote: { from: sender, on: today } })}, updated_at=now() where reference=${reference}`;
+      await relay?.(db, { reference, code: 'PR', owner: c.owner_email, sender, body, signed, mailbox, step });
+    }
     return true;
   }
   const { kind, date, rest } = publicRecordsCommand(body);

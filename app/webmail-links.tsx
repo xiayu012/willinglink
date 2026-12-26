@@ -47,8 +47,9 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   // "remind"：收信的是小区以外的人，信里没有我们。业主寄出后点一下，从自己邮箱发一封只给我们的“寄了”。
   const remind = watch === "remind";
   const tracked = watch === true || remind;
-  // 催办信（标题自带 [FG-FU-案号]）也记：电话打完、物业回信时，follow-up.mjs 靠它找回是哪段对话。
-  const called = subjectIn.match(/\[FG-FU-([a-z0-9]{6,12})\]/i)?.[1]?.toLowerCase();
+  // 标题自带案号的信也记：催办（FU）、罚款异议（FN）、账户纠正（AC）、公开记录（PR）、记录回信（BR）。
+  // 对方回信或电话打完时，收信程序靠它找回是哪段对话。
+  const called = subjectIn.match(/\[FG-(?:FU|FN|AC|PR|BR)-([a-z0-9]{6,12})\]/i)?.[1]?.toLowerCase();
   const noteTap = () => {
     if (called) noteLetterTap(called);
     else if (tracked) noteLetterTap(ref);
