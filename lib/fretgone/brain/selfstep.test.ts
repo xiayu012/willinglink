@@ -21,6 +21,7 @@ const reply = (text: string, more: Partial<R> = {}) => ({ text, steps: [], draft
   }
   assert.ok(!needsStep(reply(letter)));
   assert.ok(!needsStep(reply("Which state is the home in?")));
+  assert.ok(needsStep(reply(`${"The board has to show you the written rule before it can keep your children off the common area. ".repeat(6)}\n\nWhich state is the home in?`)), "答了一大段再问一句，信照写");
   // 读过法条之后的问句不算缺了就写不了。
   assert.ok(needsStep(reply("Florida law bars this. Do you want it in writing?", { steps: ["read_law:"] })));
   assert.ok(!needsStep(reply("It is ready.", { steps: ["draft_letter:records"], drafts: [{ id: "records", body: "x", missing: [] }] as never })));
@@ -31,7 +32,7 @@ const reply = (text: string, more: Partial<R> = {}) => ({ text, steps: [], draft
   // 第二轮只取信：它前后说的话不接上去，会话里也不留。
   assert.ok(got.text.startsWith("Ask for the rule.\n\nDear Board,") && !got.text.includes("Here is the message."), got.text);
   const none = await selfstep(reply("Ask for the rule."), async () => reply("Which date was it?"));
-  assert.deepEqual([none.text, none.steps], ["Ask for the rule.", ["selfstep:no-letter"]]);
+  assert.deepEqual([none.text, none.steps], ["Ask for the rule.", ["selfstep:no-letter Which date was it?"]]);
   // 第二轮没写出信：从原来的地方再来一次，只一次，花费都算上。
   let tries = 0;
   const later = await selfstep(reply("Ask for the rule."), async () => (++tries === 1 ? reply("Which date was it?", { usd: 1 }) : reply(letter, { usd: 2 })));

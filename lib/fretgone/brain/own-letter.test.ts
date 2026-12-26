@@ -73,6 +73,15 @@ for (const court of [
   "To the Court,\n1. Denied.\nWHEREFORE, Defendant asks for dismissal.\n\nRespectfully,\n[Your name]",
 ]) assert.equal(ownLetter(court), undefined, court);
 assert.ok(ownLetter("Dear Board,\nI was served with your lawsuit. Please agree to more time to answer and send me the ledger.\n\nSincerely,\n[Your name]"));
+// “To:” 起头、落款只有一行带好几样的占位。
+{
+  const reply = "Was there a sign at the entrance?\n\nTo: Board of Directors and [manager's name], [HOA name]\nCopy: [towing company]\n\nRe: Tow of my vehicle\n\nOn [date], you towed my car from my own space. I paid $300.\n\nPlease refund the $300.\n\n[Your name, unit, phone, email]";
+  const found = ownLetter(reply);
+  assert.ok(found?.body.startsWith("To: Board of Directors") && found.body.includes("refund the $300"), JSON.stringify(found));
+  assert.ok(!found!.body.includes("sign at the entrance"));
+}
+// 聊天话里的 “To:” 没有署名，不算信。
+assert.equal(ownLetter("Send it like this.\n\nTo: the board and the manager\n\nThen wait ten days."), undefined);
 console.log("ok: own-letter");
 process.exit(0);
 

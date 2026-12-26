@@ -65,13 +65,14 @@ function plain(text: string): Span | undefined {
 /** 信后面对他说的话：问他的、交代怎么寄的。不进信。 */
 const TO_HIM = /[?？]["'”’）)*]*$|^[ \t*]*(?:before you|send (?:this|it)|attach|keep a|if you\b|note:|next\b|once you|let me know|one question\b)|\bthe letter\b|\bI['’]ll\b/i;
 /** 署名那一段：信到这里为止，后面都是对他说的。 */
-const SIGNED = /\[your name\]|^[ \t]*(?:sincerely|thank you|thanks|regards|best|respectfully)\b[,.]?[ \t]*(?:\n|$)/i;
+const SIGNED = /\[your (?:full )?name\b[^\]\n]*\]|^[ \t]*(?:sincerely|thank you|thanks|regards|best|respectfully)\b[,.]?[ \t]*(?:\n|$)/i;
 
 /** 认不出落款的信（2026-12-24 邮件抽问两种：只有主题行；“To the Board of Directors” 起头、落款只是姓名房号、前后用 --- 隔开）。
  *  从主题行或称呼行认到末尾，末尾问他的话和交代除外。 */
 function unsigned(text: string): Span | undefined {
   const subject = SUBJECT.exec(text);
-  const head = subject ?? /^[ \t>*]*(?:dear\b|to (?:the |my |\[))[^\n]{0,80}(?<![.!?])$/im.exec(text);
+  // “To: Board of Directors …” 起头、落款只有一行 “[Your name, unit, phone, email]”（2026-12-26 线上拖车那封：没认出来，信没进框，日期也没核）。
+  const head = subject ?? /^[ \t>*]*(?:dear\b|to (?:the |my |\[)|to\*{0,2}[ \t]*:)[^\n]{0,80}(?<![.!?])$/im.exec(text);
   if (!head) return;
   const from = head.index + (subject ? head[0].length : 0);
   let rest = text.slice(from);

@@ -20,7 +20,9 @@ export const holdsLetter = (text: string) => (LETTER_STARTS.test(text) || PETITI
 /** 事情还没说清，先问他：以问句收尾，没读过法条，也没认出是哪一类事（一样功能都没递）。
  *  已经递了功能就是认出来了，问句照留，信也照写：不知道的事信里会绕开（no-blanks.ts）。
  *  2026-12-26：他明说“帮我写信给董事会”，8 次里有 1 次只反问一句、没给信。 */
-const stillAsking = (r: Reply) => !r.offers?.length && /[?？]["'”’）)]*\s*$/.test(r.text.trim()) && !r.steps.some((s) => s.startsWith("read_law:"));
+/** 已经答了一大段的，末尾问一句不算“还没说清”（2026-12-26 斧头案：答得很全，只因没递功能、最后问在哪个州，信就没写）。 */
+const brief = (t: string) => t.trim().length < (/[\u4e00-\u9fff]/.test(t) ? 160 : 420);
+const stillAsking = (r: Reply) => brief(r.text) && !r.offers?.length && /[?？]["'”’）)]*\s*$/.test(r.text.trim()) && !r.steps.some((s) => s.startsWith("read_law:"));
 
 export const needsStep = (r: Reply) => !letterDone(r.steps, r.drafts) && !holdsLetter(r.text) && !stillAsking(r);
 
@@ -93,7 +95,7 @@ export async function selfstep(first: Reply, again: (state: Reply["state"], line
   const court = [...(first.offers ?? []), ...(second.offers ?? [])].some((o) => o.id === "harassment-order");
   const letter = court && !toOffice(wrote) ? "" : wrote;
   if (wrote && !letter) return { ...first, steps: [...first.steps, "selfstep:not-to-him"], usd: first.usd + second.usd };
-  if (!letter && !letterDone(second.steps, second.drafts)) return { ...first, steps: [...first.steps, "selfstep:no-letter"], usd: first.usd + second.usd };
+  if (!letter && !letterDone(second.steps, second.drafts)) return { ...first, steps: [...first.steps, `selfstep:no-letter ${second.text.replace(/\s+/g, " ").slice(0, 160)}`], usd: first.usd + second.usd };
   // 会话里也只留信：它那段没给人看过的话留着，下一轮会当自己说过。
   const last = second.state.messages.at(-1);
   if (letter && last?.role === "assistant") second.state.messages[second.state.messages.length - 1] = { ...last, content: letter };
