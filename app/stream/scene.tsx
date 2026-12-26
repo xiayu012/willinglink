@@ -19,6 +19,8 @@ const GIVE_UP_MS = 12 * 60_000;
 const UNKNOWN_MS = 90_000;
 /** 画不了的那句话摆多久 */
 const NOTE_MS = 9000;
+/** 长话（拒画的原因）多留一会儿，看得完 */
+const LONG_NOTE_MS = 25_000;
 
 export type Scene = {
   id: string;
@@ -280,9 +282,12 @@ function Note({
   onGone: (id: string) => void;
 }) {
   useEffect(() => {
-    const timer = window.setTimeout(() => onGone(scene.id), NOTE_MS);
+    const timer = window.setTimeout(
+      () => onGone(scene.id),
+      (scene.say?.length ?? 0) > 60 ? LONG_NOTE_MS : NOTE_MS
+    );
     return () => window.clearTimeout(timer);
-  }, [scene.id, onGone]);
+  }, [scene.id, scene.say, onGone]);
   return (
     <button
       className={styles.note}

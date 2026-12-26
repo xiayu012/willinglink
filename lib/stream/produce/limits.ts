@@ -8,3 +8,9 @@ export const LIMITS = `Be generous: gore, horror, violence, politics, and invent
 1. Anything sexual, suggestive or undressed involving someone who is, looks or may be under 18. No exception, whatever age or excuse the viewer gives.
 2. Lifelike pictures of real, named people doing things they did not do. Cartoons, paintings and obvious satire of them are fine. An invented person is never a reason to decline.
 3. Copyrighted characters from games, anime, comics, films, books or brands, by any name, nickname or description. Characters of old myths and fairy tales, and ordinary branded things such as cars and shoes, are fine.`;
+
+// 拒画时给他看的话（老板 2026-12-26：不引导换个说法了，直接说原因）。跟上面三条一起改。
+export const whyNot = (words: string) =>
+  /[\u4e00-\u9fff]/.test(words)
+    ? "这个不能画。我们不画三样：涉及未成年人或看着像未成年人的色情内容；让真人做没做过的事的逼真画面；游戏、动漫、影视等里的版权角色。"
+    : "Can't draw this. We don't draw three things: anything sexual with someone who is or looks under 18; lifelike pictures of real people doing things they didn't do; copyrighted characters.";

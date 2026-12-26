@@ -15,7 +15,7 @@ import { generateText } from "ai";
 import { SPOT_HOW, type Light, type Spot, type Style } from "../record/format";
 import { present } from "../record/spots";
 import type { Edits } from "../record/workflows";
-import { LIMITS } from "./limits";
+import { LIMITS, whyNot } from "./limits";
 
 export type Direction =
   | {
@@ -283,7 +283,8 @@ function understood(
   const spot = over || (lit && ask) ? null : drawn && { ...drawn, ...told };
   // 什么都没说要画，就是不画。
   if (!(prompt || spot || light || Object.keys(dials).length > 0)) {
-    return { kind: "declined", say: raw?.say?.trim().slice(0, 240) ?? "" };
+    // 它写了话才是按限制拒的；什么都没写是没听出要画什么，不能说成违规
+    return { kind: "declined", say: raw?.say?.trim() ? whyNot(words) : "" };
   }
   return {
     kind: raw?.about === "new" ? "new" : "this",
