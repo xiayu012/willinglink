@@ -26,6 +26,11 @@ import { talk } from "./brain";
   assert.ok(note.includes("<features>\npet-rule: ") && !note.includes("no-such-thing"), note);
   await talk(undefined, "They fined me for my dog.", { bare: true, engine, nearTools: async () => [] }).catch(() => null);
   assert.ok(!note.includes("<features>"));
+  // 最像的走法也进附注；没有就不提。
+  await talk(undefined, "They fined me for my dog.", { bare: true, engine, nearTools: async () => [], routes: async () => ["业主→董事会：要听证\n走到头：罚款撤销"] }).catch(() => null);
+  assert.ok(note.includes("<similar_matters>\n业主→董事会：要听证"), note);
+  await talk(undefined, "They fined me for my dog.", { bare: true, engine, nearTools: async () => [], routes: async () => [] }).catch(() => null);
+  assert.ok(!note.includes("similar_matters"));
   console.log("at-hand ok");
   process.exit(0);
 })();
