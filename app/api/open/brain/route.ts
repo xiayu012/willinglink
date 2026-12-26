@@ -12,6 +12,7 @@ import { needsRecall } from "@/lib/fretgone/brain/first-step";
 import { linkwheel } from "@/lib/fretgone/brain/linkwheel";
 import { ownSurveyHref } from "@/lib/fretgone/owner-survey/own-draft";
 import { urgentHandoff } from "@/lib/fretgone/brain/urgent";
+import { linesInLetter } from "@/lib/fretgone/brain/check-list";
 import { talkMatchesLetter } from "@/lib/fretgone/brain/talk-letter";
 import { answersWords, lastLetter, claimDue, dueWords, finishDue, keepsLive, photoWords, queueFiling, replyLive, replyWords, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
 import { cleanBrainState, letterDone, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
@@ -244,7 +245,7 @@ export async function POST(request: Request) {
         if (href) reply = { ...reply, offers: reply.offers?.map((o) => (o.id === "ask-owners" ? { ...o, href } : o)) };
       }
       // 自写信的发信按钮要不要直接抄送带案号：看称呼行和卡上的对方是谁。
-      const own = ownFound ? { ...ownFound, blanks, ...(check.length ? { check: check.filter((x) => ownFound.body.includes(x)) } : {}), ...(unchecked ? { unchecked } : {}), watch: mailed ? mailWatch(ownFound.body, mailed.talk, filled?.cards?.[0]?.other) : letterWatch(ownFound.body, filled?.cards?.[0]?.other) } : undefined;
+      const own = ownFound ? { ...ownFound, blanks, ...(check.length ? { check: linesInLetter(check, ownFound.body) } : {}), ...(unchecked ? { unchecked } : {}), watch: mailed ? mailWatch(ownFound.body, mailed.talk, filled?.cards?.[0]?.other) : letterWatch(ownFound.body, filled?.cards?.[0]?.other) } : undefined;
       // 正在漏水这类处境：代码把催维修和紧急维修放进车里，热线跟着这段对话走（lib/fretgone/brain/urgent.ts）。
       let urgent = false;
       if (reply && channel === "web" && !notice) ({ reply, urgent } = urgentHandoff(reply, theirLines(reply.state.messages)));
