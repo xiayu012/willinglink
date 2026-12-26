@@ -3,6 +3,7 @@ import "server-only";
 import { sqlClient } from "@/lib/fretgone/emergency/store";
 import { vendorList } from "@/workers/gmail/emergency-repair.mjs";
 import { parseOwnerLines } from "@/workers/gmail/emergency-intake.mjs";
+import { noteDirectorTap } from "@/workers/gmail/violation-step.mjs";
 
 // 董事链接表单（app/board/[token]）的读写。凭链接里的随机 token 认人，不用登录。
 export type Company = { trade: string; name: string; phone: string; email: string };
@@ -65,6 +66,20 @@ export async function saveBoardForm(input: { token?: unknown; vote?: unknown; co
         from fretgone.emergency_plan_director d where d.form_token = ${token} and p.reference = d.reference`;
     }
     return rows.length > 0;
+  } finally {
+    await sql.end().catch(() => {});
+  }
+}
+
+/** 董事用自己的私人链接提交时，记下这个浏览器里的对话（workers/gmail/emergency-step.mjs）。记不上不影响提交。 */
+export async function noteBoardTalk(token: unknown, vid: string | null) {
+  if (!vid || !TOKEN.test(String(token ?? ""))) return;
+  const sql = sqlClient();
+  try {
+    const [d] = await sql<{ reference: string }[]>`select reference from fretgone.emergency_plan_director where form_token = ${String(token)}`;
+    if (d) await noteDirectorTap(sql, d.reference, vid);
+  } catch (e) {
+    console.warn("board talk not noted", e instanceof Error ? e.message.slice(0, 120) : "unknown");
   } finally {
     await sql.end().catch(() => {});
   }
