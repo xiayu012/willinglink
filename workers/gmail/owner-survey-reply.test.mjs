@@ -112,7 +112,7 @@ function fake(over = {}) {
   assert.ok(!inviteMail(base, { ...people[1], email: null }, people[0], 2).body.includes('reply to this email'));
   assert.ok(surveyRemindMail(base, people[1], false, 2).body.includes('2. Each owner keeps their part.'));
   const start = surveyStartMail(base, people[0], homes, 1).body;
-  for (const part of ['Who keeps the wall?', '1. The association keeps the wall', 'It goes to 2 homes.', '1 of them has no email', 'Thursday, January 14', 'single word YES', 'reply STOP']) assert.ok(start.includes(part), part);
+  for (const part of ['Who keeps the wall?', '1. The association keeps the wall', 'It goes to 2 homes.', '1 of them has no email', 'Thursday, January 14', 'single word YES', 'reply STOP', 'also shows in that chat']) assert.ok(start.includes(part), part);
 }
 // 编号带理由的算数；带条件、提到别的选项或数字的不算。
 {
