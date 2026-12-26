@@ -1,6 +1,6 @@
-import { nearFeatures } from "./near-features";
+import { meantInCart, nearFeatures } from "./near-features";
 import { personSaid, personTurns, withSelfLine } from "./own-words";
-import { honest, unbacked } from "./claimed";
+import { honest, unbacked, cartSaid } from "./claimed";
 import { ballotSaid } from "@/workers/gmail/vague-ballot.mjs";
 import { oneOwnersIdea } from "@/workers/gmail/owner-idea.mjs";
 import { isRoad, takeoverSaid } from "@/workers/gmail/road-repair.mjs";
@@ -1444,11 +1444,24 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       state.shown = [sign.id, ...(state.shown ?? []).filter((x) => x !== sign.id)].slice(0, 3);
       steps.push("sign-link");
     }
+    // 它说“放进购物车了”却没真放：替它放上，让这句话是真的（2026-12-25 线上 15 帖有 5 帖这样，以前把整句删掉，剩下没头的半截话，功能也没递出去）。
+    const carted = new Set<string>();
+    if (stripped) for (const s of cartSaid(said)) {
+      const id = offers.length ? undefined : meantInCart(s, [...looked]);
+      const item = id && !gateFor(state, id) ? listed.find((f) => f.id === id) : undefined;
+      if (item) {
+        offers.push({ id: item.id, ...cardText(item.id, item.title, item.what) });
+        offer = item.id;
+        state.cart = [...(state.cart ?? []).filter((x) => x !== item.id), item.id].slice(-6);
+        steps.push(`cart-true:${item.id}`);
+      }
+      if (offers.length) carted.add(s.trim());
+    }
     const claims: string[] = [];
     // 自己写的信里，他说过的姓名、单元号由代码填（letter-blanks.ts）。
     const at = bare ? letterSpan(said) : undefined;
     if (at) said = said.slice(0, at.start) + fillHis(said.slice(at.start, at.end), selfFacts(theirWords(state))) + said.slice(at.end);
-    const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")), bare && (channel === "web" || channel === "email"), claims);
+    const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")), bare && (channel === "web" || channel === "email"), claims, undefined, carted);
     for (const s of claims.map((c) => `cut-claim:${c.slice(0, 300)}`)) if (!steps.includes(s)) steps.push(s);
     if (reply !== said && !steps.includes("overclaimed")) steps.push("overclaimed");
     return reply;

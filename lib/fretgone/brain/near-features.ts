@@ -16,6 +16,18 @@ const index = (list: Listed[]) => {
 };
 let built: ReturnType<typeof index> | undefined;
 
+/** 它说“放进购物车了”的那一句指的是哪个功能。先看这一轮它真读过的（只读过一个就是它），再按字面找；
+ *  字面上要对得中功能名字里一个少见的词，或简介里两个；只对中“letter、notice”这种到处都有的不算。认不出就不猜。 */
+export function meantInCart(sentence: string, looked: string[]): string | undefined {
+  const read = [...new Set(looked)].filter((id) => ALL_FEATURES.some((f) => f.id === id));
+  if (read.length === 1) return read[0];
+  const { rows, weight } = (built ??= index(ALL_FEATURES as Listed[]));
+  const best = nearFeatures(sentence.replace(/\bcart\b/gi, " "), "", 1)[0];
+  const row = rows.find((r) => r.f.id === best?.id);
+  const rare = [...new Set(words(sentence))].filter((w) => weight(w) > 3);
+  return row && (rare.some((w) => row.name.has(w)) || rare.filter((w) => row.about.has(w)).length > 1) ? best.id : undefined;
+}
+
 /** guess：它猜的名字；said：这个人说过的话，只用来在猜中的几个里分先后。一个字都对不上就不给。 */
 export function nearFeatures(guess: string, said = "", most = 4): { id: string; title: string; what: string }[] {
   const { rows, weight } = (built ??= index(ALL_FEATURES as Listed[]));
