@@ -247,9 +247,10 @@ function understood(text: string, front: Front | null): Direction {
   const told = ask ? { ask } : {};
   const drawn = can ? spotIn(raw?.spot) : null;
   const lit = can ? lightIn(raw?.light) : null;
-  const spot = drawn && { ...drawn, ...told };
-  // 一句话只说一件事；两样一起要时，整句已经跟着那一小块了
-  const light = lit && { ...lit, ...(spot ? {} : told) };
+  // 换光和添东西一起要（“变成晚上，要有月亮”），那一整句已经两样都说了：按整张改，不另画那一小块。
+  // 跟着小块走的话，只有月亮那个小框会变晚上（2026-12-26 线上试出来的）
+  const light = lit && { ...lit, ...told };
+  const spot = lit && ask ? null : drawn && { ...drawn, ...told };
   // 什么都没说要画，就是不画。
   if (!(prompt || spot || light || Object.keys(dials).length > 0)) {
     return { kind: "declined", say: raw?.say?.trim().slice(0, 240) ?? "" };
@@ -261,7 +262,7 @@ function understood(text: string, front: Front | null): Direction {
     dials,
     spot,
     light,
-    of: ofIn((raw?.spot as { of?: unknown } | null)?.of, front),
+    of: spot ? ofIn((raw?.spot as { of?: unknown } | null)?.of, front) : null,
     again: raw?.again === true,
     from:
       Number.isInteger(raw?.from) &&
