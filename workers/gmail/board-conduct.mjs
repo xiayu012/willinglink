@@ -36,7 +36,7 @@ export const RETALIATION_LAWS = {
 const sentence = (s) => { const t = String(s ?? '').trim().replace(/\s+/g, ' '); return t ? (/[.!?]$/.test(t) ? t : `${t}.`) : ''; };
 const t = (x) => String(x ?? '').trim().replace(/[.\s]+$/, '');
 
-export function boardConductLetter({ kind = '', who = '', what = '', when = '', police = '', director = false, notCondo = false, state = '', hoaName = '', name = '', home = '', renter = false, today = fineToday() }) {
+export function boardConductLetter({ kind = '', who = '', what = '', when = '', police = '', banned = '', director = false, notCondo = false, state = '', hoaName = '', name = '', home = '', renter = false, today = fineToday() }) {
   const due = addDays(today, CONDUCT_DAYS);
   // 董事私下指挥员工、物业或承包商的（原来这里的 orders 一种），2026-12-23 搬到 staff-orders.mjs，多附一份能表决的决议。
   // “主席，还有物业在某事里的份”整句塞进“是否得到授权”里读不通：说人的地方只留人（2026-12-23，18df650）。
@@ -48,6 +48,7 @@ export function boardConductLetter({ kind = '', who = '', what = '', when = '', 
   const hands = kind === 'hands';
   // 佛州公寓、华盛顿：同一封信寄挂号就是法定的书面询问，董事会 30 天内必须答，不必另写一封。
   // 挂号书面询问的 30 天和各州的反报复条文写的是业主，租客版不引（2026-12-24）。
+  const ban = t(banned), n = kind === 'threat' ? 8 : hands ? 7 : 6;
   const legal = !renter && mustCertify({ state, notCondo });
   const by = legal ? 'within 30 days after you receive this letter' : `by ${due}`;
   const whole = threat && (!t(who) || /\b(the board|board of directors|management|manager|hoa|association|company|attorney|lawyer)\b/i.test(who) && !/president|treasurer|secretary|director /i.test(who));
@@ -83,6 +84,12 @@ export function boardConductLetter({ kind = '', who = '', what = '', when = '', 
       '7. Until the board has answered, please do not fine, charge or take action against me for raising these matters, and keep all related messages and records.',
     ] : []),
     ...(hands ? ['6. Keep any camera recordings, messages and notes about what happened.'] : []),
+    // 斧头案（jimmy 2026-12-26：“索取那个章程文件之类的，以及索取这个董事会是否被授权之类的”）：一位董事说不许孩子在公共区域玩。
+    // 光问授权不够，还要他拿出是哪一条、怎么定的；拿不出就请董事会书面说可以照常。不断言一定没有这条规矩。
+    ...(ban ? [
+      `${n}. ${person === 'a member of the board' ? 'A member of the board' : person.replace(/^the\b/, 'The')} told us this is not allowed: ${ban}. Send me a copy of the written rule that says so, with its section and date, and the minutes of the meeting where the board adopted it.`,
+      `${n + 1}. If there is no such rule, confirm in writing that this is allowed and that ${person} has been told so.`,
+    ] : []),
     ...(law ? ['', law] : []),
     ...(legal ? ['', 'I am sending this by certified mail, return receipt requested, as a written inquiry to the board.', '', inquiryRule({ state, notCondo })?.law ?? ''] : []),
     '',
