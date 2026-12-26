@@ -175,6 +175,8 @@ export function OwnLetter({ subject, body, check = [], notes = [], unchecked = f
     <details className={`${styles.idrDraftWrap} ${styles.letterCard}`} open>
       <summary style={{ minHeight: 48, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 700, fontSize: 16, lineHeight: 1.35 }}>{zh ? "写好了：您的信" : "Ready: your letter"}</summary>
       <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : "Who it goes to (email)"} aria-label={zh ? "收信人邮箱" : "Who it goes to (email)"} value={to} onChange={(e) => setTo(e.target.value)} />
+      {/* 框上面写明这是什么：信是英文，中文用户看不出这一框是主题（2026-12-26 手机走查）。 */}
+      <p aria-hidden="true" style={{ margin: "6px 0 2px", fontSize: 15, lineHeight: 1.35 }}>{zh ? "邮件标题" : "Email subject"}</p>
       <AutoGrow className={styles.idrTo} label={zh ? "邮件标题" : "Email subject"} value={shownTitle} onChange={(v) => edit(v.replace(/\n/g, " "), shown)} />
       {slots.length > 0 && (
         <div>
