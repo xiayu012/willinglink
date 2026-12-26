@@ -51,6 +51,15 @@ export type Recipe = {
       area?: PartFlow;
       add?: PartFlow;
     };
+    /** 听一整句话改图的模型（千问）。有它、那一条又写了 ask，就不用上面几种 */
+    edit?: {
+      /** 每一条各接一遍的节点。"@ask" 是那句话，框和羽化的数字同下 */
+      part: PartFlow;
+      /** 整张都换（变晚上）时用的，不按框贴回 */
+      all: PartFlow;
+      /** 模型只装一次，几条共用。编号和大工作流里的不能重 */
+      nodes: Record<string, Node>;
+    };
   };
 };
 
@@ -226,6 +235,22 @@ export const grow = (width: number, height: number) =>
 const SPOT_MARGIN = 0.06;
 const REPLACE_MARGIN = 0.03;
 
+/** 贴回去时边上化开多少像素 */
+const SOFT = 32;
+
+/** 千问改完贴回多大一块：四边各放宽一点；会漫出去的（着火、加东西）多放，往上再多放 */
+export function wider([l, t, r, b]: Spot["box"], how: SpotHow): Spot["box"] {
+  const grows = how === "area" || how === "add";
+  const x = Math.max(0.05, (r - l) * (grows ? 0.2 : 0.1));
+  const y = Math.max(0.05, (b - t) * (grows ? 0.2 : 0.1));
+  return [
+    Math.max(0, l - x),
+    Math.max(0, t - y * (how === "area" ? 2 : 1)),
+    Math.min(1, r + x),
+    Math.min(1, b + y),
+  ];
+}
+
 /**
  * 局部重画：照框裁一块下来，在里面按文字找到那样东西重画，再贴回原处。
  * 先裁再找，所以“左边那棵树”不会把右边的也改了。找不到就原样贴回去。
@@ -242,6 +267,15 @@ function redraw(
   }
   const [width, height] = plan.size;
   let image = plan.from;
+  const { edit } = plan;
+  if (edit && spots.some((s) => s.ask)) {
+    for (const [name, node] of Object.entries(edit.nodes)) {
+      if (flow[name]) {
+        throw new Error(`workflow already has a node ${name}`);
+      }
+      flow[name] = structuredClone(node);
+    }
+  }
   spots.forEach((spot, i) => {
     const at = (n: number, size: number) =>
       Math.round((Math.max(0, Math.min(1, n)) * size) / 8) * 8;
@@ -250,13 +284,14 @@ function redraw(
     const y = at(spot.box[1] - margin, height);
     const id = (what: string) => `spot${i}-${what}`;
     // 整个框重画：交整张图，画的时候看得见四周，光线和大小才接得上。别的改法只交裁下来的那块。
-    const whole = spot.how === "area" || spot.how === "add";
+    const asked = edit && spot.ask ? edit : null;
+    const whole = asked !== null || spot.how === "area" || spot.how === "add";
     const earlier = spots.slice(0, i).filter((s) => !s.light);
     const taken = earlier.map((s) => s.box);
-    const area = roomy(
-      spot.how === "add" ? aside(spot.box, taken) : spot.box,
-      taken
-    );
+    // 千问看得见整张、别的东西不会乱动，框只管贴回多大一块：放宽一点，不用躲开以前改过的
+    const area = asked
+      ? wider(spot.box, spot.how)
+      : roomy(spot.how === "add" ? aside(spot.box, taken) : spot.box, taken);
     const left = at(area[0], width);
     const top = at(area[1], height);
     const box: Record<string, number> = {
@@ -268,8 +303,15 @@ function redraw(
         (spot.box[2] - spot.box[0]) * width,
         (spot.box[3] - spot.box[1]) * height
       ),
+      // 贴到画面边上的那一侧不羽化，不然边上会露出一条旧图
+      "@soft-left": left > 0 ? SOFT : 0,
+      "@soft-top": top > 0 ? SOFT : 0,
+      "@soft-right": at(area[2], width) < width ? SOFT : 0,
+      "@soft-bottom": at(area[3], height) < height ? SOFT : 0,
     };
-    const part = plan.parts[spot.how];
+    const part = asked
+      ? asked[spot.light ? "all" : "part"]
+      : plan.parts[spot.how];
     if (!part) {
       throw new Error(`workflow cannot redraw by ${spot.how}`);
     }
@@ -316,6 +358,7 @@ function redraw(
             .replace("@find", () => find)
             .replace("@others", () => (whole ? others(spot.draw) : ""))
             .replace("@draw", () => said)
+            .replace("@ask", () => spot.ask ?? "")
         : value;
     };
     for (const [name, node] of Object.entries(part)) {

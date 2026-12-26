@@ -69,10 +69,14 @@ export type Spot = {
   look?: Pick<Spot, "find" | "draw" | "box"> & { how: "change" | "replace" };
   /** 整张换时间时的一块（天、树、路）：整张里找到它、照原轮廓刷。排在清单最前，整组一起换 */
   light?: true;
+  /** 说给改图模型（Qwen）听的一整句话：改什么、改完什么样。早先的作品没有，照旧用上面的词画 */
+  ask?: string;
+  /** 后来又变成别的样子了。千问是对着上一步的图改的，所以这一步照样要重放，只是不再算“现在有的东西” */
+  past?: true;
 };
 
 /** 整张换时间：新的光线用词，和画面里要刷的几大块 */
-export type Light = { words: string; parts: string[] };
+export type Light = { words: string; parts: string[]; ask?: string };
 
 /** 为什么要改一张作品：有人留下了它（要几张变体），或者有人对着它说了一句话。 */
 export type Intent =

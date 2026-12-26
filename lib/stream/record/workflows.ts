@@ -31,7 +31,7 @@ import {
   type Stage,
   workRef,
 } from "./format";
-import { listed, relit } from "./spots";
+import { current, listed, relit } from "./spots";
 
 export type Edits = { dials: Record<string, number>; spots: Spot[] };
 
@@ -210,15 +210,18 @@ const comfy: Workflow = {
     // 换了种子，画面全变了，原来圈的那几小块就不作数；旋钮是他要的味道，留着。
     const before = intent.again ? [] : (genome.spots ?? []);
     // 整张换时间的那几块单独放在最前面，不算进改过的东西的编号
-    const things = before.filter((s) => !s.light);
+    // 交给千问的（带 ask）都按先后排，整张换光也一样，不挪到前面
+    const old = (s: Spot) => s.light && !s.ask;
+    const light = intent.light && !intent.again ? relit(intent.light) : [];
+    const things = before.filter((s) => !old(s));
     const spots = [
-      ...(intent.light && !intent.again
-        ? relit(intent.light)
-        : before.filter((s) => s.light)),
-      ...(isSpot(intent.spot)
-        ? listed(things, intent.spot, intent.again ? null : intent.of)
-        : things
-      ).slice(-MAX_SPOTS),
+      ...(light.length > 0 && !intent.light?.ask ? light : before.filter(old)),
+      ...[
+        ...(isSpot(intent.spot)
+          ? listed(things, intent.spot, intent.again ? null : intent.of)
+          : things),
+        ...(intent.light?.ask ? light : []),
+      ].slice(-MAX_SPOTS),
     ];
     const next = comfy.describe({
       ...genome,
@@ -236,7 +239,7 @@ const comfy: Workflow = {
     const { dials, spots } = comfy.restore(stages) as ComfyGenome;
     return {
       dials: Object.fromEntries(DIALS.map((d) => [d, dials?.[d] ?? 0])),
-      spots: (spots ?? []).filter((s) => !s.light),
+      spots: (spots ?? []).filter(current),
     };
   },
   make: {

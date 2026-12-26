@@ -13,6 +13,7 @@ import {
   grow,
   roomy,
   strong,
+  wider,
 } from "../lib/stream/comfy/fill";
 import { listed, present, relit, steps } from "../lib/stream/record/spots";
 import {
@@ -24,6 +25,7 @@ import {
 import {
   allWordsOfWork,
   describeWork,
+  editsOfWork,
   genomeFrom,
   tweakWork,
   wordsOfWork,
@@ -519,7 +521,6 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
     "blurry"
   );
 }
-console.log("ok: comfy factory record, edit and fill");
 
 {
   const night = relit({ words: "night, moonlight", parts: ["sky", "road"] });
@@ -527,3 +528,55 @@ console.log("ok: comfy factory record, edit and fill");
   assert.ok(night.every((s) => s.light && s.how === "change"));
   assert.deepEqual(night[0].box, [0, 0, 1, 1]);
 }
+
+// 千问：说一整句话改眼前这张。每一步按先后重放，换了样子的旧步骤照放但不再给 Luna 看，模型只装一次
+{
+  const asks = (n: number, more: object = {}) => ({
+    spot: { ...spot, find: `thing${n}`, ask: `Change thing ${n}.`, ...more },
+  });
+  let now = { ...work, genome: say(work, asks(1)) };
+  now = { ...work, genome: say(now, asks(2)) };
+  now = { ...work, genome: say(now, { ...asks(3), of: 1 }) };
+  const light = { words: "night", parts: ["sky"], ask: "Make it night." };
+  now = { ...work, genome: say(now, { light }) };
+  const spots = now.genome.spots as Spot[];
+  assert.ok(isComfyGenome(now.genome));
+  assert.deepEqual(
+    spots.map((s) => s.ask),
+    ["Change thing 1.", "Change thing 2.", "Change thing 3.", "Make it night."]
+  );
+  assert.deepEqual(
+    editsOfWork(now)?.spots.map((s) => s.find),
+    ["thing2", "thing3"]
+  );
+  assert.ok(allWordsOfWork(now).includes("Change thing 1."), "过去的话也复查");
+  assert.ok(allWordsOfWork(now).includes("Make it night."));
+  const plan = able.spot as NonNullable<Recipe["spot"]>;
+  const out = (inputs: Record<string, unknown>) => ({
+    "@out": { class_type: "Edit", inputs: { model: ["edit-model", 0], ...inputs } },
+  });
+  const flow = fillWorkflow(
+    full,
+    {
+      ...able,
+      spot: {
+        ...plan,
+        edit: {
+          nodes: { "edit-model": { class_type: "Load", inputs: {} } },
+          part: out({ image: "@image", say: "@ask Keep.", soft: "@soft-left" }),
+          all: out({ image: "@image", say: "@ask" }),
+        },
+      },
+    },
+    now.genome,
+    "x.png"
+  );
+  assert.equal(flow["edit-model"].class_type, "Load");
+  assert.equal(flow["spot0-out"].inputs.say, "Change thing 1. Keep.");
+  assert.equal(flow["spot0-out"].inputs.soft, 0, "贴着左边，不羽化");
+  assert.deepEqual(flow["spot3-out"].inputs.image, ["spot2-out", 0]);
+  assert.equal(flow["spot3-out"].inputs.soft, undefined);
+  assert.deepEqual(flow["12"].inputs.images, ["spot3-out", 0]);
+  assert.deepEqual(wider([0, 0, 1, 1], "area"), [0, 0, 1, 1]);
+}
+console.log("ok: comfy factory record, edit and fill");
