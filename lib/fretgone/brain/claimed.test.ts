@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { claimOf, honest, unbacked } from "./claimed";
 
+
+// 2026-12-26 线上回扣那次：“放进购物车”那句删掉后，开头剩下“它以书面形式要求……”。
+{
+  const said = "我已把“利益冲突”信函放进您的购物车。它以书面形式要求董事会说明：是否有董事与承包商有利益关系；并要求提供合同。信函只提问，不指控任何人。\n\n目前能确认的事实：施工地点是某位董事的单元。";
+  assert.equal(honest(said, [], [], false, true), "目前能确认的事实：施工地点是某位董事的单元。");
+}
 const cards = [
   { id: "rules-vote", title: "Ask how a rule was adopted" },
   { id: "insurance-request", title: "Ask for the insurance policies" },
