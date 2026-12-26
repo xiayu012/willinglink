@@ -5,6 +5,7 @@
 // 日期、钱数、门牌这类核不上的仍只换那个词。
 // 法条条号和期限不归这里（法条闸管）。
 import { sentences } from "./cited";
+import { unsaidDuesStop, unsaidPromise } from "./letter-promises";
 import { letterSpan } from "./own-letter";
 
 const MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
@@ -107,8 +108,15 @@ function gateText(text: string, said: string, law: string, flagged: Set<string>)
     const { lead, rest, judged } = lineParts(line);
     if (!judged) return [/^I left out /.test(rest) || !rest.trim() ? line : lead + facts(rest)];
     // 带方括号的句子本来就要他填，不再列出来请他核对（手机走查：列出来的几乎全是待填的空）。
-    for (const x of judged) if (flagged.has(x.trim()) && !/\[[^\]\n]*\]/.test(x) && !check.includes(x.trim())) check.push(x.trim());
-    return [lead + judged.map(facts).join("")];
+    // 停付会费他没说过就不要；没说过的打算和威胁列进清单，原句留着（letter-promises.ts）。带空的也列：里面的打算照样是替他说的。
+    const kept = judged.filter((x) => !unsaidDuesStop(x, said));
+    // 清单里放挖过空之后的那句，和信里对得上。
+    const made = kept.map((x) => {
+      const out = facts(x), line = out.trim();
+      if ((unsaidPromise(x, said) || (flagged.has(x.trim()) && !/\[[^\]\n]*\]/.test(x))) && !check.includes(line)) check.push(line);
+      return out;
+    });
+    return made.join("").trim() ? [lead + made.join("").trimEnd()] : [];
   });
   const out = lines.join("\n");
   return { text: out, blanks, check };
