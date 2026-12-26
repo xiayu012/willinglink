@@ -15,7 +15,7 @@ import folder_paths
 import nodes
 import torch
 
-from .changed import closer, keep_changed, put_back, recolored
+from .changed import closer, keep_changed, put_back
 
 BRANCH = "qwen"
 UNET = "qwen_image_edit_2511_fp8mixed.safetensors"
@@ -90,25 +90,6 @@ class StreamKeepChanged:
         return tensor(out), tensor(mask)
 
 
-class StreamTrueColor:
-    """整张都换的时候，照着“什么都别改”那一张，把千问弄艳的颜色还原回来。"""
-
-    @classmethod
-    def INPUT_TYPES(cls):
-        return {
-            "required": {"old": ("IMAGE",), "same": ("IMAGE",), "new": ("IMAGE",)}
-        }
-
-    RETURN_TYPES = ("IMAGE",)
-    FUNCTION = "restore"
-    CATEGORY = "stream"
-
-    def restore(self, old, same, new):
-        return (
-            tensor(recolored(*(x[0].cpu().numpy() for x in (old, new, same)))),
-        )
-
-
 class StreamCloser:
     """把改了的那一块裁出来放大，好让他自己的画图模型在上面再描一遍。"""
 
@@ -159,7 +140,6 @@ class StreamPutBack:
 NODE_CLASS_MAPPINGS = {
     "StreamQwen": StreamQwen,
     "StreamKeepChanged": StreamKeepChanged,
-    "StreamTrueColor": StreamTrueColor,
     "StreamCloser": StreamCloser,
     "StreamPutBack": StreamPutBack,
 }
