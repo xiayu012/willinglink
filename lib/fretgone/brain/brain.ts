@@ -71,7 +71,7 @@ import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/worker
 import { obligationsLetterDraft, obligationsLetterSubject } from "@/workers/gmail/financial-obligations.mjs";
 import { neighborRulesJointItems } from "@/workers/gmail/neighbor-rules.mjs";
 import { hasBlocks, type Answers } from "@/lib/fretgone/features/types";
-import { callerFacts } from "./caller-facts";
+import { selfFacts } from "./self-facts";
 import { neighborNeeds } from "@/workers/gmail/shared-spot.mjs";
 import { boardAnswersChange, onTheirRoof } from "@/workers/gmail/answer-change-request.mjs";
 import { familyCalls, forAnotherHome, helpOffered, noticeSaid, residentFrail, sitsOnBoard } from "@/workers/gmail/resident-notice.mjs";
@@ -598,8 +598,11 @@ export function draftLetter(state: BrainState, id: string, given: Record<string,
     const most = f2.long ? 3000 : 900;
     got[f2.key] = t.length <= most ? t : t.slice(0, most).replace(/(?<=[.!?。！？])[^.!?。！？]*$/, "").trim();
   }
-  // 代打电话的那封信：他说过的办公电话、姓名、单元号由代码填（caller-facts.ts）。
-  if (id === "owner-request") for (const [k, x] of Object.entries(callerFacts(said))) if (!got[k] && !old?.values[k]) got[k] = x;
+  // 代打电话的那封信：他说过的办公电话、姓名、门牌单元号由代码填（self-facts.ts）。
+  if (id === "owner-request") {
+    const { officePhone: phone, ...me } = selfFacts(said);
+    for (const [k, x] of Object.entries({ phone, ...me })) if (x && !got[k] && !old?.values[k]) got[k] = x;
+  }
   const blanks: string[] = [];
   // 抠掉空格子时整句没了的栏位：照样告诉它，不然它以为都在（2026-12-23 读帖 15x8tgz，北卡围栏帖：四条过渡办法只剩两条，它还叫人去填括号）。
   const cut: string[] = [];
@@ -1008,7 +1011,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   const steps: string[] = [];
   let usd = 0;
   // 催办信先起了、电话后说的：这一轮补进去。
-  if (!notice && state.drafts.some((d) => d.id === "owner-request" && !d.values.phone) && callerFacts(theirWords(state)).phone) draftLetter(state, "owner-request", {}, channel);
+  if (!notice && state.drafts.some((d) => d.id === "owner-request" && !d.values.phone) && selfFacts(theirWords(state)).officePhone) draftLetter(state, "owner-request", {}, channel);
   let offer: string | undefined;
   const offers: CartItem[] = [];
   let build: Build | undefined;
