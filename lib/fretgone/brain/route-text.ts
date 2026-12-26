@@ -1,9 +1,9 @@
 /**
  * 读帖时写下的走法（研究库 post_chain）变成网站 AI 可以参考的几行字（2026-12-26 jimmy：把一件事前前后后的流程积累成固定的知识资产）。
  * 库是给模型看的，所以这里拿掉：条号（没核过原文，法条只走 read_law）、认得出人的东西（人名、小区名、金额、日期、任何数字）、
- * 读帖人自己的备注（“本帖没读”“评论称”）。law、gap、card 这几栏根本不取。
+ * 读帖人自己的备注（“本帖没读”“评论称”）。gap、card 不取。law 栏不抄进文字，原样另给一份，由 route-law.ts 认成条号去对法条库。
  */
-export type Step = { from?: string; to?: string; asks?: string; then?: string };
+export type Step = { from?: string; to?: string; asks?: string; then?: string; law?: string };
 
 const KEPT = new Set(("I A HOA HOAs HO CC CCR CCRs R Rs ADR IDR ARC ACC PM CAI EV FHA ADA HUD DOJ LLC CPA RV AC HVAC TV PDF USPS Zoom Airbnb POA COA" +
   " The This That If No Yes Ask Send Get Then And Or But Board Owner Owners Neighbor Manager Court").split(" "));
@@ -31,14 +31,14 @@ export function clean(raw: string): string {
 }
 
 /** 一件事的走法：几行“谁→谁：要什么；然后：…”。不够两步、或本来就没有纠纷的，不收。 */
-export function routeText(endsWhen: string, steps: Step[]): { endsWhen: string; steps: string } | undefined {
+export function routeText(endsWhen: string, steps: Step[]): { endsWhen: string; steps: string; laws: string[] } | undefined {
   if (!endsWhen?.trim() || /经验帖|无具体纠纷|非纠纷/.test(endsWhen) || !Array.isArray(steps)) return;
   const lines = steps.flatMap((x) => {
     const asks = clean(x.asks ?? "");
     if (!asks) return [];
     const then = clean(x.then ?? "");
-    return [`${clean(x.from ?? "") || "业主"}→${clean(x.to ?? "") || "对方"}：${asks}${then ? `；然后：${then}` : ""}`];
+    return [{ line: `${clean(x.from ?? "") || "业主"}→${clean(x.to ?? "") || "对方"}：${asks}${then ? `；然后：${then}` : ""}`, law: x.law ?? "" }];
   });
   const end = clean(endsWhen);
-  return lines.length >= 2 && end ? { endsWhen: end, steps: lines.join("\n") } : undefined;
+  return lines.length >= 2 && end ? { endsWhen: end, steps: lines.map((l) => l.line).join("\n"), laws: lines.map((l) => l.law) } : undefined;
 }
