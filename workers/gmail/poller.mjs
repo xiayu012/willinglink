@@ -67,6 +67,9 @@ import {
   MAX_ATTACHMENTS_PER_MESSAGE,
 } from './financial-records.mjs';
 
+// 回信接回网页对话时带上 From 信头，好写明是谁写的。
+const relayFrom = (h) => (db, mail) => replyBack(db, { ...mail, from: h.get('from') });
+
 const required = (name) => { const v = process.env[name]?.trim(); if (!v) throw new Error(`Missing ${name}`); return v; };
 const mailbox = (process.env.GOOGLE_GMAIL_WATCHED_ADDRESS || 'contact@fretgone.com').trim().toLowerCase();
 const oauth = new OAuth2Client(required('GOOGLE_GMAIL_CLIENT_ID'), required('GOOGLE_GMAIL_CLIENT_SECRET'));
@@ -501,14 +504,14 @@ async function saveMessage(db, id, enableReply = false) {
   if (publicRecordsReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
     const recips = String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [];
-    await handlePublicRecordsMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday(), signed: signedBySender(m, parseMailboxAddress(h.get('from'))) && !automated(h), relay: replyBack, step: (due) => pendingSteps.push(due) }).catch(e => console.error('Public records mail failed:', e.message));
+    await handlePublicRecordsMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday(), signed: signedBySender(m, parseMailboxAddress(h.get('from'))) && !autoReplyHeader(h), relay: relayFrom(h), step: (due) => pendingSteps.push(due) }).catch(e => console.error('Public records mail failed:', e.message));
     return null;
   }
   // 董事会答复查账请求 [FG-BR]：答复抄送给我们，按州法盯期限，只提醒董事会。
   if (recordsReplyReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
     const recips = String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [];
-    await handleRecordsReplyMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday(), signed: signedBySender(m, parseMailboxAddress(h.get('from'))) && !automated(h), relay: replyBack, step: (due) => pendingSteps.push(due) }).catch(e => console.error('Records reply mail failed:', e.message));
+    await handleRecordsReplyMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday(), signed: signedBySender(m, parseMailboxAddress(h.get('from'))) && !autoReplyHeader(h), relay: relayFrom(h), step: (due) => pendingSteps.push(due) }).catch(e => console.error('Records reply mail failed:', e.message));
     return null;
   }
   // 向监管部门举报 [FG-RH]：举报抄送给我们就开始计日子，三天问编号，到期没人管给下一级的办法。
@@ -554,7 +557,7 @@ async function saveMessage(db, id, enableReply = false) {
     const sender = parseMailboxAddress(h.get('from'));
     if (!enableReply || !inserted.length || !sender || sender === mailbox) return null;
     // 不是业主本人的回信：接回业主那段对话，别的不动。
-    if (await fineReplyBack(db, { reference: fnRef, sender, body, signed: signedBySender(m, sender) && !automated(h), mailbox, step: (due) => pendingSteps.push(due) }).catch(e => (console.error('Fine reply not relayed:', e.message), false))) return null;
+    if (await fineReplyBack(db, { reference: fnRef, sender, body, signed: signedBySender(m, sender) && !autoReplyHeader(h), from: h.get('from'), mailbox, step: (due) => pendingSteps.push(due) }).catch(e => (console.error('Fine reply not relayed:', e.message), false))) return null;
     // 业主直接发给董事会、抄送我们：记成已寄出，开始计时，只回业主一句。
     const direct = parseDirectFineSubject(h.get('subject'));
     if (direct) {
@@ -721,7 +724,7 @@ async function saveMessage(db, id, enableReply = false) {
       // 邻居回信附的签字委托票（照片或扫描件）：只有选举凑票用得到，用到才下载。
       signedFiles: () => loadSignedForms(collectAttachmentParts(m.payload), async (id) => (await api(`/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(id)}`)).data),
     });
-    else if (acRef) await handleAccountDisputeMail({ ...mail, ref: acRef }, { ...deps, signed: signedBySender(m, mail.sender) && !automated(h), relay: replyBack, step: (due) => pendingSteps.push(due) });
+    else if (acRef) await handleAccountDisputeMail({ ...mail, ref: acRef }, { ...deps, signed: signedBySender(m, mail.sender) && !autoReplyHeader(h), relay: relayFrom(h), step: (due) => pendingSteps.push(due) });
     else if (epRef) await handleEmergencyPlanMail({ ...mail, ref: epRef }, deps);
     else {
       // 报修照片（需求 #6）：只有开了开关的小区才下载、转发邮件里的图片附件。
