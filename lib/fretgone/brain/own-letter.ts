@@ -18,8 +18,29 @@ const signature = (line: string) => PLACEHOLDER.test(line) || (line.trim().lengt
 type Span = { start: number; end: number };
 const linesOf = (text: string) => [...text.matchAll(/^.*$/gm)].map((m) => ({ text: m[0], start: m.index, end: m.index + m[0].length }));
 
+// 单独交上来的信（write_letter、hand-in.ts）：头尾各一行看不见的字符，后面每一步照它认，不猜。
+const OPEN = "\u2063\u2063\u2063", CLOSE = "\u2063\u2063";
+const SEALED = /^\u2063{3}\n([\s\S]*?)\n\u2063{2}$/gm;
+function sealedAt(text: string): (Span & { inner: string }) | undefined {
+  const m = [...text.matchAll(SEALED)].pop();
+  return m && { start: m.index, end: m.index + m[0].length, inner: m[1] };
+}
+export const sealed = (text: string) => Boolean(sealedAt(text));
+/** 去掉头尾记号，给不经过信框的出口用。 */
+export const unsealed = (text: string) => text.replace(/^\u2063{2,3}\n?/gm, "");
+
+/** 给信标死头尾。称呼只写了“Hello,”的，补上写给谁（手机走查伊州那封：看不出是写给物业还是董事会）。 */
+export function sealLetter(letter: string, to = ""): string {
+  const who = to.replace(/<[^>]*>|\S+@\S+/g, "").replace(/\s+/g, " ").replace(/[\s,;:.]+$/, "").trim().replace(/^the /i, "");
+  const inner = unsealed(letter).trim();
+  const named = who && who.length <= 60 && !/[\u4e00-\u9fff[\]]/.test(who) ? inner.replace(/^[ \t]*(?:hello|hi|dear)[ \t]*,?[ \t]*$/im, `Dear ${who.charAt(0).toUpperCase()}${who.slice(1)},`) : inner;
+  return `${OPEN}\n${named}\n${CLOSE}`;
+}
+
 /** 整封放在 ``` 代码块或 markdown 引用里的：框就是头尾，不用认落款。取最后一个像信的框。 */
 function boxed(text: string): (Span & { inner: string }) | undefined {
+  const sure = sealedAt(text);
+  if (sure) return sure;
   const found = [
     ...[...text.matchAll(/^[ \t]*```[^\n]*\n([\s\S]*?)^[ \t]*```[ \t]*$/gm)].map((m) => ({ start: m.index, end: m.index + m[0].length, inner: m[1] })),
     ...[...text.matchAll(/(?:^[ \t]*>.*(?:\n|$))+/gm)].map((m) => ({ start: m.index, end: m.index + m[0].trimEnd().length, inner: m[0].replace(/^[ \t]*>[ \t]?/gm, "") })),
@@ -96,6 +117,8 @@ function unsigned(text: string): Span | undefined {
 
 /** 信在回话里的起止位置；有两封取后一封。 */
 export function letterSpan(text: string): Span | undefined {
+  const sure = sealedAt(text);
+  if (sure) return { start: sure.start, end: sure.end };
   const box = boxed(text), open = plain(text);
   if (box && (!open || open.start < box.end)) return { start: box.start, end: box.end };
   return open ?? unsigned(text);
