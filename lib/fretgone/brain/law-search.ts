@@ -79,7 +79,8 @@ export function federalPick<T extends { id: string; dist: number }>(stateDists: 
 const PLAIN_WORDS = /^(association|associations|homeowners?|owners?|property|community|communities|condominium|texas|florida|state|statute|what|when|which|where|whether|does|this|that|their|they|them|with|from|have|apply|applies|about|under|must|shall|exceptions?|including|there|would|could)$/;
 export const headWords = (question: string) => [...new Set(question.toLowerCase().match(/[a-z]{4,}/g) ?? [])].filter((w) => !PLAIN_WORDS.test(w)).slice(0, 16);
 
-const sectionAt = (text: string) => text.match(/^\s*(?:Sec(?:tion|\.)?|§)?\s*(\d[\w.\-:]*?)[.:]?\s/)?.[1];
+// 长条文切开后，后面几段以 “[§ 3604, continued]” 开头（scripts/law-fill.mjs），也认。
+const sectionAt = (text: string) => (text.match(/^\s*\[§\s*(\d[\w.\-:\/]*), continued\]/) ?? text.match(/^\s*(?:Sec(?:tion|\.)?|§)?\s*(\d[\w.\-:]*?)[.:]?\s/))?.[1];
 
 /** 记进步骤：这次取到了哪几条（段首认得出条号的）。带 * 的是原来的语义、词面两路也取到的，不带的只靠对标题。 */
 export const gotSections = (passages: { text: string; head?: boolean; old?: boolean }[]) => [...new Set(passages.flatMap((p) => { const n = sectionAt(p.text); return n ? [`${n}${!p.head || p.old ? "*" : ""}`] : []; }))].join(",").slice(0, 600);
