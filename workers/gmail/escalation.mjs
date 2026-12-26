@@ -219,7 +219,7 @@ export function fromOtherSide(sender, recipients, owner) {
 }
 
 /** 给 AI 的回信前写明是谁写的，格式同 invite.mjs。From 头里认得出姓名就带上。 */
-const signedBy = (from, sender) => {
+export const signedBy = (from, sender) => {
   const name = /^\s*"?([^"<]*?)"?\s*</.exec(String(from || ''))?.[1]?.replace(/\s+/g, ' ').trim().slice(0, 80) || '';
   return name && !name.includes('=?') && name.toLowerCase() !== sender ? `${name} (${sender}) wrote:` : `${sender} wrote:`;
 };

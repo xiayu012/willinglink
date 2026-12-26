@@ -40,7 +40,7 @@ assert.equal(await replyBack(w.db, mail()), true);
 assert.equal(w.due()[0].step, 'web:v1');
 const detail = JSON.parse(w.due()[0].detail);
 assert.match(detail.letter, /Please correct my account/);
-assert.equal(detail.reply, 'We meet on January 5.');
+assert.equal(detail.reply, 'board@example.org wrote:\nWe meet on January 5.');
 assert.equal(await replyBack(w.db, mail()), false);
 assert.equal(await replyBack(w.db, mail({ body: 'We moved it to January 9.' })), true);
 assert.equal(w.due().length, 2);
@@ -54,7 +54,8 @@ for (const over of [{ signed: false }, { sender: OTHER }, { body: 'Out of office
 }
 // 同一公司域名的同事接手回的也接；公共邮箱的不接。
 w = world();
-assert.equal(await replyBack(w.db, mail({ sender: 'clerk@example.org' })), true);
+assert.equal(await replyBack(w.db, mail({ sender: 'clerk@example.org', from: 'Kim Lee <clerk@example.org>' })), true);
+assert.equal(JSON.parse(w.due()[0].detail).reply, 'Kim Lee (clerk@example.org) wrote:\nWe meet on January 5.');
 assert.match(JSON.parse(w.due()[0].detail).letter, /Please correct my account/);
 w = world();
 assert.equal(await replyBack(w.db, mail({ sender: 'clerk@gmail.com' })), false);
