@@ -1,7 +1,7 @@
 import { meantInCart, nearFeatures } from "./near-features";
 import { atHand } from "./at-hand";
 import { similarRoutes } from "./similar-routes";
-import { personSaid, personTurns, withAskLine, withSelfLine } from "./own-words";
+import { personSaid, personTurns, SELF_LINE, withAskLine, withSelfLine } from "./own-words";
 import { honest, unbacked, cartSaid } from "./claimed";
 import { ballotSaid } from "@/workers/gmail/vague-ballot.mjs";
 import { oneOwnersIdea } from "@/workers/gmail/owner-idea.mjs";
@@ -1049,7 +1049,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   // 新路不给全目录，只把离他说的事最近的七个放到手边（at-hand.ts）；这个人用不上的不给。和别的准备同时跑。
   // 跟他这件事最像的几条走法（similar-routes.ts）：别人的同类事先找谁、要什么、怎样算完，给它当参考。FRETGONE_ROUTES=0 关掉。
   const alike = stripped && process.env.FRETGONE_ROUTES !== "0" ? routes(theirWords(state)).catch(() => []) : Promise.resolve([]);
-  const nearest = stripped && process.env.FRETGONE_AT_HAND !== "0" ? nearTools(theirWords(state), notice ? "" : text) : Promise.resolve([]);
+  const nearest = stripped && process.env.FRETGONE_AT_HAND !== "0" ? /* 代码替他说的那一句不算他刚说的 */ nearTools(theirWords(state), notice || text === SELF_LINE ? "" : text) : Promise.resolve([]);
   const close = engine && !outsider && !stripped && !leanMail && channel !== "sms" ? sampled({ state: stateNamed(theirWords(state))[0] ?? "", question: text }) : Promise.resolve([]);
   // 已写的信带着法条就用那封的；第一次提问还没有信，按他说的州去翻我们读过的。
   const ownLaw = (query: string) => {

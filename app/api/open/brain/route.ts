@@ -98,7 +98,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; noRoutes?: unknown; noHand?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; noRoutes?: unknown; noHand?: unknown; thinkFirst?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -211,7 +211,10 @@ export async function POST(request: Request) {
       // 网页：开口就说购物车的，答案挪到前面（answer-first.ts）。FRETGONE_ANSWER_FIRST=0 可关。
       const ordered = bare && !notice && process.env.FRETGONE_ANSWER_FIRST !== "0";
       const held = ordered && options.onText ? heldStream(options.onText) : undefined;
-      let reply = await talk(start, said, { ...options, ...(held ? { onText: held.write } : {}), askLine: ordered && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
+      // 先想再递（2026-12-26 斧头案：功能一摆到眼前，它递上两个就开口，不想这里谁破了哪条规矩；不摆就想得到）。
+      // 第一次说一件事：答的那一轮不摆功能，写信那一轮再摆。现在只有团队测试带 thinkFirst 才这样，等 jimmy 点头。
+      const thinkFirst = team && body.test === true && body.thinkFirst === true && bare && !notice && !start?.messages.some((m) => m.role === "user");
+      let reply = await talk(start, said, { ...options, ...(thinkFirst ? { nearTools: async () => [] } : {}), ...(held ? { onText: held.write } : {}), askLine: ordered && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
       held?.end();
       if (reply && ordered) { const text = answerFirst(reply.text); if (text !== reply.text) reply = { ...reply, text, steps: [...reply.steps, "answer-first"] }; }
       if (reply && bare && mayStep && twice && !ownPlace(reply.offers) && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => talk(state, say, { ...options, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null));
