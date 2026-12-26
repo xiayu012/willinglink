@@ -4,6 +4,7 @@ import { leftOut } from "./applies";
 import { letterDone, type talk } from "./brain";
 import { footer, sentences } from "./cited";
 import { letterAt, LETTER_STARTS } from "./own-letter";
+import { toOffice } from "./own-place";
 import { SELF_LINE } from "./own-words";
 
 export { SELF_LINE };
@@ -88,7 +89,10 @@ export async function selfstep(first: Reply, again: (state: Reply["state"], line
   }
   // 第二轮没答上：第一轮照样给人。
   if (!second) return { ...first, steps: [...first.steps, "selfstep:failed"] };
-  const letter = onlyLetter(second.text);
+  const wrote = onlyLetter(second.text);
+  const court = [...(first.offers ?? []), ...(second.offers ?? [])].some((o) => o.id === "harassment-order");
+  const letter = court && !toOffice(wrote) ? "" : wrote;
+  if (wrote && !letter) return { ...first, steps: [...first.steps, "selfstep:not-to-him"], usd: first.usd + second.usd };
   if (!letter && !letterDone(second.steps, second.drafts)) return { ...first, steps: [...first.steps, "selfstep:no-letter"], usd: first.usd + second.usd };
   // 会话里也只留信：它那段没给人看过的话留着，下一轮会当自己说过。
   const last = second.state.messages.at(-1);
