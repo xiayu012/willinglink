@@ -17,6 +17,8 @@ export const ownerRequest: FeatureManifest = {
     { title: "Email your manager", text: "Put the manager's email first and add the board if you like. They reply to you directly." },
     { title: "No reply in 2 business days", text: "If you gave their office phone, our AI assistant calls the office and emails you what they said. Keep the copy to contact@fretgone.com so it can." },
   ],
+  // 两个工作日没回要代打电话：标题里的案号和办公电话只有代码起的这封信才带。
+  block: "office-call",
   recipient: "Manager email first, then the board (optional)",
   fields: [
     STATE,
