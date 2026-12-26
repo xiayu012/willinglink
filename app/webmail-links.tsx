@@ -50,8 +50,10 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   // 标题自带案号的信也记：催办（FU）、罚款异议（FN）、账户纠正（AC）、公开记录（PR）、记录回信（BR）。
   // 对方回信或电话打完时，收信程序靠它找回是哪段对话。
   const called = subjectIn.match(/\[FG-(?:FU|FN|AC|PR|BR)-([a-z0-9]{6,12})\]/i)?.[1]?.toLowerCase();
+  // 联名请愿的开头信（special-meeting.mjs）也记；邻居的 Sign / Vote 信不记。
+  const opened = /^(sign|vote):/i.test(subjectIn) ? undefined : subjectIn.match(/\[FG-SM-([a-z0-9]{6,12})\]/i)?.[1]?.toLowerCase();
   const noteTap = () => {
-    if (called) noteLetterTap(called);
+    if (called || opened) noteLetterTap((called || opened)!);
     // 邻居邀请（FG-GA）也记：邻居回信、到期汇总时 group-tally.mjs 靠它找回是哪段对话。
     else if (tracked || watch === "group") noteLetterTap(ref);
   };

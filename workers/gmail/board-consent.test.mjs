@@ -136,4 +136,53 @@ assert.match(doc[0].lead[0], /under KRS 273\.375\. Each of the 3 directors has s
 assert.equal(doc[0].items[0].rows.length, 3);
 assert.match(doc[1].lead.join(' '), /no quorum/);
 assert.equal(doc[1].items[0].rows[2].answer, 'Did not vote');
+// 接回发起人的对话
+const talk = (f) => {
+  const rows = [{ flow: 'letter_ref', step: 'tap', ref: f.c.ref, vid: 'vid-start-1' }, { flow: 'starter_talk', step: 'bound', ref: f.c.ref, detail: 'vid-start-1' }, { flow: 'trial_state_live', step: 'web:vid-start-1' }];
+  const db = (s, ...v) => {
+    if (!s.raw) return s;
+    const q = s.join('?').replace(/\s+/g, ' ');
+    if (!q.includes('funnel_event')) return f.db(s, ...v);
+    const where = (x) => Promise.resolve(rows.filter(x));
+    if (q.startsWith('select 1 as seen from fretgone.funnel_event where flow in')) return where((r) => v[0].includes(r.flow) && r.step === v[1]);
+    if (q.includes("flow='letter_ref'")) return where((r) => r.flow === 'letter_ref' && r.ref === v[0]);
+    if (q.includes("step='reply_ai' and ref=")) return where((r) => r.step === 'reply_ai' && r.ref === v[0]);
+    if (q.includes("step in ('bound', 'opened')")) return where((r) => r.flow === 'starter_talk' && r.ref === v[0] && r.detail === v[1]);
+    if (q.includes("flow = 'starter_talk'")) return where((r) => r.flow === 'starter_talk' && r.ref === v[0] && r.detail === v[1]);
+    if (q.includes("values ('escalation', 'reply_ai'")) rows.push({ flow: 'escalation', step: 'reply_ai', ref: v[0], detail: v[1] });
+    else if (q.includes("values ('starter_talk'")) rows.push({ flow: 'starter_talk', step: 'answers', ref: v[0], detail: v[1] });
+    else if (q.includes("values ('due_step'")) { const d = JSON.parse(q.includes("'waiting', ?") ? v.at(-1) : '{}'); rows.push({ flow: 'due_step', step: v[0], detail: d }); return Promise.resolve([{ id: rows.length }]); }
+    return Promise.resolve([]);
+  };
+  return { db, rows, due: () => rows.filter((r) => r.flow === 'due_step') };
+};
+const mailIn = async (f, k, opts, body = 'I will sign tonight') => {
+  const sent = [];
+  await handleConsentMail({ db: k.db, send: async (to) => { sent.push(to); }, subject: `Re: ${consentTag(f.c.ref)}`, body, sender: 'b@example.com', mailbox: 'contact@fretgone.com', ...opts });
+  return sent;
+};
+f = fake();
+let k = talk(f);
+assert.deepEqual(await mailIn(f, k, { signed: true }), ['b@example.com', 'c@example.com']);
+assert.equal(k.due().length, 1);
+assert.match(k.due()[0].detail.reply, /I will sign tonight/);
+assert.ok(!k.due()[0].detail.letter.includes('/board-consent/'));
+await mailIn(f, k, { signed: true });
+assert.equal(k.due().length, 1, '同一封不接两遍');
+for (const opts of [{}, { signed: true, auto: true }]) {
+  f = fake(); k = talk(f);
+  assert.deepEqual(await mailIn(f, k, opts), ['b@example.com', 'a@example.com', 'c@example.com']);
+  assert.equal(k.due().length, 0);
+}
+f = fake(); k = talk(f); k.rows.length = 0;
+assert.deepEqual(await mailIn(f, k, { signed: true }), ['b@example.com', 'a@example.com', 'c@example.com']);
+assert.equal(k.due().length, 0, '找不到对话照旧');
+// 到期接一次结果，结果信照发
+f = fake({ votes: [['a', 'i1', 'sign', 'yes'], ['b', 'i1', 'sign', 'yes']] });
+k = talk(f);
+const got2 = [];
+for (let i = 0; i < 2; i++) await settle({ db: k.db, send: async (to) => { got2.push(to); }, ref: f.c.ref, now: new Date('2027-01-08T00:01:00Z') });
+assert.equal(got2.length, 3);
+assert.equal(k.due().length, 1);
+assert.match(k.due()[0].detail.answers, /goes to the board meeting[\s\S]*Pat Lee, item 1[\s\S]*b@example.com, item 1/);
 console.log('board consent ok');

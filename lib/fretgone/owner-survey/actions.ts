@@ -1,5 +1,6 @@
 import "server-only";
 
+import { bindStarter } from "@/workers/gmail/starter-talk.mjs";
 import { amount, readOwners, Refused } from "@/lib/fretgone/assessment/actions";
 import { formatWhen } from "@/lib/fretgone/board-meeting/rules";
 import { recordStep } from "@/lib/fretgone/funnel";
@@ -149,7 +150,7 @@ export const noteSurveyTap = (ref: string, vid: string) =>
 /** 排好的信在网页回应之后接着寄；没寄完的由收信程序每 10 分钟接手。 */
 export const flushSurvey = (ref: string) => withDb((sql) => sendSurveyMail({ db: sql, send: mail, ref, until: Date.now() + 40_000 }));
 
-export async function act(key: string, b: Body): Promise<{ said: string; ref: string }> {
+export async function act(key: string, b: Body, vid?: string | null): Promise<{ said: string; ref: string }> {
   return withDb(async (sql) => {
     const x = await load(sql, key);
     if (!x) throw new Refused("This link does not open anything. Check that you copied all of it.");
@@ -213,6 +214,7 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
         await tx(async (db) => {
           if (!(await openSurvey(db, s, people))) throw new Refused("This has already been sent.");
         });
+        if (me.starter && me.email) await bindStarter(sql, ref, vid, me.email);
         await recordStep("owner_survey", "sent", ref, String(homes.length));
         return done(byLink(s) ? "It is open. The link to pass on is on this page, and in your email." : "It is on its way to the owners.");
       }

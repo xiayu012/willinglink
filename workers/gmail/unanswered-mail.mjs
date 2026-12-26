@@ -67,7 +67,8 @@ export function organizerNote(c) {
  */
 export async function answerIfSilent({ db, send, handle, headers, body, sender, mailbox }) {
   let sent = 0;
-  await handle((...mail) => { sent++; return send(...mail); });
+  // 第二个参数：没发信但话已经接给了发起人的对话（starter-talk.mjs），也算办了。
+  await handle((...mail) => { sent++; return send(...mail); }, () => { sent++; });
   const from = String(sender || '').trim().toLowerCase();
   const own = String(mailbox).toLowerCase();
   if (sent || !from || from === own || NOT_A_PERSON.test(from) || automated(headers)) return false;

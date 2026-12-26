@@ -222,4 +222,60 @@ function fake(over = {}) {
   assert.doesNotMatch(notice, /\$0/);
 }
 
+// 接回发起人的对话
+{
+  const talk = { by: 'b'.repeat(20), letter: 'The roof notice.' };
+  const subject = `Re: Proposed special assessment ${assessmentTag('abcdefghij')}`;
+  // 带对话的库：认得出 tap、有底稿，其余照 fake。
+  const talking = (over = {}, tap = true) => {
+    const f = fake({ ...over, data: { talk, ...over.data } });
+    const rows = [];
+    const db = (q, ...v) => {
+      if (!q.raw) return q;
+      const text = q.join('?');
+      if (text.includes("where flow='letter_ref'")) return Promise.resolve(tap ? [{ vid: 'vid-starter-1' }] : []);
+      if (text.startsWith('select 1 as seen from fretgone.funnel_event where flow in')) return Promise.resolve([{ seen: 1 }]);
+      if (text.includes("step='reply_ai' and ref=")) return Promise.resolve(rows.filter((r) => r.kind === 'reply'));
+      if (text.includes("step in ('bound', 'opened')")) return Promise.resolve(v[1] === 'vid-starter-1' ? [{ seen: 1 }] : []);
+      if (text.includes("flow = 'starter_talk'")) return Promise.resolve(rows.filter((r) => r.kind === 'answers' && r.detail === v[1]));
+      if (text.includes("values ('escalation', 'reply_ai'")) rows.push({ kind: 'reply', detail: v[1] });
+      else if (text.includes("values ('starter_talk'")) rows.push({ kind: 'answers', detail: v[1] });
+      else if (text.includes("values ('due_step'")) { rows.push({ kind: 'due', detail: v[1] }); return Promise.resolve([{ id: rows.length }]); }
+      else return f.db(q, ...v);
+      return Promise.resolve([]);
+    };
+    return { ...f, db, due: () => rows.filter((r) => r.kind === 'due').map((r) => JSON.parse(r.detail)) };
+  };
+  const steps = [];
+  const f = talking();
+  let heard = 0;
+  const mail = (over) => handleAssessmentMail({ db: f.db, send: f.send, subject, body: 'Why so much?', sender: 'o1@example.com', mailbox: 'contact@example.com', signed: true, step: (d) => steps.push(d), heard: () => heard++, ...over });
+  await mail();
+  assert.equal(f.sent.length, 0, 'AI 接手了，发起人不再收转发');
+  assert.deepEqual([steps.length, heard, f.due()[0].letter], [1, 1, 'The roof notice.']);
+  assert.match(f.due()[0].reply, /Owner 1, .*wrote:\nWhy so much\?/);
+  await mail();
+  assert.equal(f.due().length, 1, '同一封不接两遍');
+  f.sent.length = 0;
+  await mail({ body: 'Another question', signed: false });
+  await mail({ body: 'Out of office', auto: true });
+  await mail({ body: 'hello', sender: 'x@example.com' });
+  assert.equal(f.due().length, 1, '没核验、自动回复、名单外的不接');
+  assert.equal(f.sent.filter((x) => x[0] === 'pat@example.com').length, 3);
+  const none = talking({}, false);
+  await handleAssessmentMail({ db: none.db, send: none.send, subject, body: 'Why?', sender: 'o1@example.com', mailbox: 'contact@example.com', signed: true });
+  assert.deepEqual([none.due().length, none.sent.map((x) => x[0])], [0, ['pat@example.com']], '找不到对话照旧');
+  // 票齐、会开完。
+  const all = talking({ votes: eight.map((h) => ({ home: h.home, yes: true, counted: true })) });
+  const later = async (d) => { steps.push(d); };
+  steps.length = 0;
+  await assessmentClock({ db: all.db, send: all.send, today: '2027-02-10', now: day(1), step: later });
+  await assessmentClock({ db: all.db, send: all.send, today: '2027-02-10', now: day(1), step: later });
+  assert.equal(all.due().length, 2);
+  assert.match(all.due()[0].answers, /8 for/);
+  assert.match(all.due()[1].answers, /meeting is over/);
+  assert.ok(!all.sent.some((x) => x[0] === 'pat@example.com' && /Close the vote/.test(x[1])));
+  assert.equal(steps.length, 2);
+}
+
 console.log('special assessment ok');

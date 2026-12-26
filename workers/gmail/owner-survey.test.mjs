@@ -180,3 +180,34 @@ for (const [stage, answered, expected] of [['open', ['1', '2', '3', '4'], 1], ['
   if (expected) { assert.ok(due[0].letter.startsWith(base.question)); assert.match(due[0].answers, /Did not answer/); assert.doesNotMatch(due[0].letter + due[0].answers, /https?:|@/); }
 }
 console.log('owner survey event tests passed');
+
+{ // 回信里另外写的话接回发起人的对话
+  const rows = [];
+  const talking = (f, bound = true) => (q, ...v) => {
+    if (!q.raw) return q;
+    const text = q.join('?');
+    if (text.includes("where flow='letter_ref'")) return Promise.resolve(bound ? [{ vid: 'vid-starter-1' }] : []);
+    if (text.includes("step in ('bound', 'opened')")) return Promise.resolve([{ seen: 1 }]);
+    if (text.startsWith('select 1 as seen from fretgone.funnel_event where flow in')) return Promise.resolve([{ seen: 1 }]);
+    if (text.includes("step='reply_ai' and ref=")) return Promise.resolve(rows.filter((r) => r.kind === 'mark'));
+    if (text.includes("values ('escalation', 'reply_ai'")) { rows.push({ kind: 'mark', detail: v[1] }); return Promise.resolve([]); }
+    if (text.includes("values ('due_step'")) { rows.push({ kind: 'due', detail: v[1] }); return Promise.resolve([{ id: rows.length }]); }
+    return f.db(q, ...v);
+  };
+  const steps = [];
+  const get = async (bound, more = {}) => {
+    const f = fake({});
+    const out = [];
+    await handleSurveyMail({ db: talking(f, bound), send: async (to) => { out.push(to); }, subject: `Re: q ${surveyTag('0123456789')}`, body: 'Please fix the gate first.', sender: 'c@example.com', mailbox: 'contact@fretgone.com', signed: true, step: (d) => steps.push(d), ...more });
+    return out;
+  };
+  assert.ok((await get(false)).includes('pat@example.com'));
+  assert.ok((await get(true, { signed: false })).includes('pat@example.com'));
+  assert.equal(steps.length, 0);
+  assert.ok(!(await get(true)).includes('pat@example.com'));
+  assert.equal(steps.length, 1);
+  assert.match(JSON.parse(rows.find((r) => r.kind === 'due').detail).reply, /Please fix the gate first/);
+  assert.ok((await get(true)).includes('pat@example.com')); // 同一封不接两遍
+  assert.equal(steps.length, 1);
+}
+console.log('owner survey talk ok');

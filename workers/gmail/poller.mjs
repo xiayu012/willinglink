@@ -385,10 +385,10 @@ async function escalationClockTick() {
   await escalationClock({ db: sql, send: sendPlain, today: fineToday(), step: askDueStep });
   await groupClock({ db: sql, send: sendPlain, today: fineToday(), step: askDueStep }).catch(e => console.error('Group clock failed:', e.message));
   await violationClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Violation clock failed:', e.message));
-  await assessmentClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Special assessment clock failed:', e.message));
-  await consentClock({ db: sql, send: sendPlain }).catch(e => console.error('Board consent clock failed:', e.message));
+  await assessmentClock({ db: sql, send: sendPlain, today: fineToday(), step: askDueStep }).catch(e => console.error('Special assessment clock failed:', e.message));
+  await consentClock({ db: sql, send: sendPlain, step: (due) => void askDueStep(due).catch(e => console.error('Consent step not run:', due.id, e.message)) }).catch(e => console.error('Board consent clock failed:', e.message));
   await surveyClock({ db: sql, send: sendPlain, step: askDueStep }).catch(e => console.error('Owner survey clock failed:', e.message));
-  await whoClock({ db: sql, send: sendPlain }).catch(e => console.error('Who handles clock failed:', e.message));
+  await whoClock({ db: sql, send: sendPlain, step: askDueStep }).catch(e => console.error('Who handles clock failed:', e.message));
 }
 
 /** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次，紧急报修每分钟看一次。 */
@@ -423,7 +423,7 @@ async function redditFeatureClocks() {
     .catch(e => console.error('Intake failed:', e.message));
   if (Date.now() - lastCaseClock < 600_000) return;
   lastCaseClock = Date.now();
-  await specialMeetingClock({ sql, sendPlain }).catch(e => console.error('Special meeting clock failed:', e.message));
+  await specialMeetingClock({ sql, sendPlain, step: (due) => void askDueStep(due).catch(e => console.error('Special meeting step not run:', due.id, e.message)) }).catch(e => console.error('Special meeting clock failed:', e.message));
   await accountDisputeClock({ sql, sendPlain }).catch(e => console.error('Account dispute clock failed:', e.message));
   await evClock({ sql, sendPlain }).catch(e => console.error('EV charger clock failed:', e.message));
   await repairClock({ sql, sendPlain }).catch(e => console.error('Repair clock failed:', e.message));
@@ -635,14 +635,14 @@ async function saveMessage(db, id, enableReply = false) {
   if (assessmentReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
     await answerIfSilent({ db, send: sendPlain, headers: h, body, sender: parseMailboxAddress(h.get('from')), mailbox,
-      handle: (send) => handleAssessmentMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }) }).catch(e => console.error('Special assessment mail failed:', e.message));
+      handle: (send, heard) => handleAssessmentMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: automated(h), step: (due) => pendingSteps.push(due), heard }) }).catch(e => console.error('Special assessment mail failed:', e.message));
     return null;
   }
   // 董事书面同意 [FG-BC]：董事回邮件 → 转给其他董事，告诉他回信不是签名。
   if (boardConsentReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
     await answerIfSilent({ db, send: sendPlain, headers: h, body, sender: parseMailboxAddress(h.get('from')), mailbox,
-      handle: (send) => handleConsentMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }) }).catch(e => console.error('Board consent mail failed:', e.message));
+      handle: (send) => handleConsentMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: automated(h), step: (due) => pendingSteps.push(due) }) }).catch(e => console.error('Board consent mail failed:', e.message));
     return null;
   }
   // 请进来的人 [FG-IN]：回信只转给业主和 AI，在业主那段对话里接着走（invite.mjs）。
@@ -655,14 +655,14 @@ async function saveMessage(db, id, enableReply = false) {
   if (surveyReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
     await answerIfSilent({ db, send: sendPlain, headers: h, body, sender: parseMailboxAddress(h.get('from')), mailbox,
-      handle: (send) => handleSurveyMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: automated(h) }) }).catch(e => console.error('Owner survey mail failed:', e.message));
+      handle: (send, heard) => handleSurveyMail({ db, send, heard, step: (due) => pendingSteps.push(due), subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: automated(h) }) }).catch(e => console.error('Owner survey mail failed:', e.message));
     return null;
   }
   // 各方各认各的事 [FG-WH]：回邮件 → 转给发起人，告诉他去自己的页面选。
   if (whoReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
     await answerIfSilent({ db, send: sendPlain, headers: h, body, sender: parseMailboxAddress(h.get('from')), mailbox,
-      handle: (send) => handleWhoMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }) }).catch(e => console.error('Who handles mail failed:', e.message));
+      handle: (send, heard) => handleWhoMail({ db, send, heard, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: automated(h), step: (due) => pendingSteps.push(due) }) }).catch(e => console.error('Who handles mail failed:', e.message));
     return null;
   }
   // 大家一起 [FG-GA]：业主给邻居的邀请抄送我们 → 记个案；邻居回复全部 → 记答案；7 天后把统计发给发起人。
@@ -714,6 +714,7 @@ async function saveMessage(db, id, enableReply = false) {
     const deps = { db, sendPlain, replyText, mailbox };
     if (smRef) await handleSpecialMeetingMail({ ...mail, ref: smRef }, {
       ...deps,
+      signed: signedBySender(m, mail.sender), auto: automated(h), step: (due) => pendingSteps.push(due),
       // 邻居回信附的签字委托票（照片或扫描件）：只有选举凑票用得到，用到才下载。
       signedFiles: () => loadSignedForms(collectAttachmentParts(m.payload), async (id) => (await api(`/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(id)}`)).data),
     });

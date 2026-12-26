@@ -115,6 +115,57 @@ const all = 'a@example.com,b@example.com,c@example.com';
   assert.equal((await get('a@example.com'))[0], null);
   assert.equal((await get('b@example.com', fake({ stage: 'draft' })))[0], null);
 }
+{ // 接回发起人的对话：fake 之上只加 starter-talk 和 replyStep 用到的几句
+  const events = [];
+  const wrap = (f) => {
+    const db = async (st, ...v) => {
+      if (!st.raw) return st;
+      const q = st.join('?').replace(/\s+/g, ' ');
+      if (!q.includes('funnel_event')) return f.db(st, ...v);
+      const has = (fn) => events.filter(fn);
+      if (q.includes("flow='letter_ref'")) return has((e) => e.flow === 'letter_ref' && e.ref === v[0]);
+      if (q.startsWith('select 1 as seen from fretgone.funnel_event where flow in')) return has((e) => e.flow === 'trial_state' && e.step === v[1]);
+      if (q.includes("step='reply_ai' and ref=?") && q.startsWith('select')) return has((e) => e.flow === 'reply_ai' && e.ref === v[0]);
+      if (q.includes("step in ('bound', 'opened')")) return has((e) => e.flow === 'starter_talk' && e.ref === v[0] && e.detail === v[1]);
+      if (q.includes("flow = 'starter_talk'") && q.startsWith('select')) return has((e) => e.flow === 'starter_talk' && e.ref === v[0] && e.detail === v[1]);
+      if (q.includes("values ('letter_ref'")) events.push({ flow: 'letter_ref', ref: v[0], vid: v[1] });
+      else if (q.includes("'reply_ai'")) events.push({ flow: 'reply_ai', ref: v[0], detail: v[1] });
+      else if (q.includes("values ('starter_talk'")) events.push({ flow: 'starter_talk', ref: v[0], detail: v[1] });
+      else if (q.includes("values ('due_step'")) { events.push({ flow: 'due_step', step: v[0], detail: v[1] }); return [{ id: events.length }]; }
+      return [];
+    };
+    db.begin = (fn) => fn(db);
+    return { db, s: f.s };
+  };
+  const mail = async (f, extra) => {
+    const got = [], steps = [];
+    const r = await handleWhoMail({ db: f.db, send: async (t) => { got.push(t); }, subject: `Re: q ${whoTag(C.ref)}`, body: 'Not us.', sender: 'b@example.com', mailbox: 'contact@fretgone.com', signed: true, step: (d) => steps.push(d), ...extra });
+    return [r, got, steps.length];
+  };
+  // 没有对话：照旧发给发起人
+  assert.deepEqual(await mail(wrap(fake({}))), ['party', ['a@example.com', 'b@example.com'], 0]);
+  events.push({ flow: 'trial_state', step: 'web:vid-starter' }, { flow: 'letter_ref', ref: C.ref, vid: 'vid-starter' }, { flow: 'starter_talk', ref: C.ref, detail: 'vid-starter' });
+  assert.deepEqual(await mail(wrap(fake({})), { signed: false }), ['party', ['a@example.com', 'b@example.com'], 0]);
+  assert.deepEqual(await mail(wrap(fake({})), { auto: true }), ['party', ['a@example.com', 'b@example.com'], 0]);
+  const f = wrap(fake({}));
+  assert.deepEqual(await mail(f), ['party', ['b@example.com'], 1]);
+  assert.equal((await mail(f))[2], 0);
+  // 都答完：别的人照旧收信，发起人那封换成对话里接着走；对话里没有任何人的私密链接
+  const g = wrap(fake({}, [no(L, 'i1', 'x'), no(H, 'i1', 'y'), yes(L, 'i2', '2027-01-20')]));
+  const got = [], steps = [];
+  await whoClock({ db: g.db, send: async (t) => { got.push(t); }, now: new Date('2027-01-08T00:00:00Z'), step: (d) => { steps.push(d); } });
+  await new Promise(setImmediate);
+  assert.deepEqual([got.sort(), steps.length], [['b@example.com', 'c@example.com'], 1]);
+  const told = events.filter((e) => e.flow === 'due_step').map((e) => JSON.parse(e.detail));
+  assert.ok(told.at(-1).answers.startsWith('No one has taken:'));
+  assert.doesNotMatch(JSON.stringify(told), /who-handles\//);
+  // 过了认下的日子没办：同样接回，不另发
+  const k = wrap(fake({ stage: 'agreed' }, [yes(L, 'i1', '2027-01-20'), yes(H, 'i2', '2027-01-20')]));
+  const late = [];
+  await whoClock({ db: k.db, send: async (t) => { late.push(t); }, now: new Date('2027-01-24T13:00:00Z'), step: () => {} });
+  assert.ok(!late.includes('a@example.com'));
+  assert.ok(events.some((e) => e.flow === 'due_step' && JSON.parse(e.detail).answers?.includes('not marked done')));
+}
 assert.equal(loose(mixed).length, 1);
 assert.deepEqual(['José Núñez', '李明', null].map(sentAs), ['Assistant for Jose Nunez', 'Automated assistant', 'Automated assistant']);
 console.log('who handles tests passed');
