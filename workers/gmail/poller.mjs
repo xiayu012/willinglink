@@ -40,6 +40,8 @@ import { emailAiClock } from './email-ai.mjs';
 import { correctionClock } from './corrections.mjs';
 import { filingWatchClock } from './filing-watch.mjs';
 import { reminderClock } from './reminder.mjs';
+import { handleInviteMail, inviteReference } from './invite.mjs';
+import { ownWords } from './reply-steps.mjs';
 import { outboxClock } from './outbox.mjs';
 import { memoryClock } from './memory.mjs';
 import { refreshProductNotes } from './brain.mjs';
@@ -638,6 +640,12 @@ async function saveMessage(db, id, enableReply = false) {
     if (!enableReply || !inserted.length) return null;
     await answerIfSilent({ db, send: sendPlain, headers: h, body, sender: parseMailboxAddress(h.get('from')), mailbox,
       handle: (send) => handleConsentMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }) }).catch(e => console.error('Board consent mail failed:', e.message));
+    return null;
+  }
+  // 请进来的人 [FG-IN]：回信只转给业主和 AI，在业主那段对话里接着走（invite.mjs）。
+  if (inviteReference(h.get('subject'))) {
+    if (!enableReply || !inserted.length) return null;
+    await handleInviteMail({ db, send: sendPlain, subject: h.get('subject'), text: ownWords(body), sender: parseMailboxAddress(h.get('from')), signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: automated(h), step: (due) => pendingSteps.push(due) }).catch(e => console.error('Invite mail failed:', e.message));
     return null;
   }
   // 征求业主意见 [FG-OS]：业主回邮件认得出就记为回答；认不出的转给董事并问一次（owner-survey.mjs 规矩 6）。
