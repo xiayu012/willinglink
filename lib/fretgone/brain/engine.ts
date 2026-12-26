@@ -14,7 +14,7 @@ export const ENGINE_MODEL = process.env.FRETGONE_ENGINE_MODEL?.trim() || "anthro
 
 type Spec = { function: { name: string; description?: string; parameters?: unknown } };
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
-type Args = { /** 见 record。 */ whole?: boolean; /** 开口前用多大力气想（SDK 的 effort）。不给就是默认。 */ effort?: Effort; system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; unfinished?: (text: string, again?: boolean) => string | undefined | Promise<string | undefined>; /** 我们自己测试时换模型（只由带 team 标记的测试请求设）。 */ model?: string; /** 瘦环境：连引擎自带的记事工具也不给。 */ bare?: boolean; notice?: boolean };
+type Args = { /** 一个字的说明都不给（见 brain.ts NATURAL_TOOLS）。 */ natural?: boolean; /** 见 record。 */ whole?: boolean; /** 开口前用多大力气想（SDK 的 effort）。不给就是默认。 */ effort?: Effort; system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; unfinished?: (text: string, again?: boolean) => string | undefined | Promise<string | undefined>; /** 我们自己测试时换模型（只由带 team 标记的测试请求设）。 */ model?: string; /** 瘦环境：连引擎自带的记事工具也不给。 */ bare?: boolean; notice?: boolean };
 
 const HANDS = "\n\nHow to see yourself: you are the AI in this person's hands, a tool they use. Do not call yourself an assistant, and do not speak as someone with a will or a stake of your own. Anything that goes to other people is written as the person in their role, not as you. Say each thing once: never repeat an answer you have already written.";
 
@@ -114,7 +114,7 @@ export const notAgain = (block: string, said: string) => {
 /** 收尾检查叫它“重写”：前面那版作废，换成新的。叫它“接着做”的（补信、补按钮）不算，前面的话照留。 */
 export const replacesReply = (reason: string) => reason.startsWith("Reviewer:") || isRedoNote(reason) || /\bRewrite the reply\b/.test(reason);
 
-export async function runEngine({ system, note, history, message, tools, use, onText, unfinished, model, bare, notice, effort, whole }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
+export async function runEngine({ system, note, history, message, tools, use, onText, unfinished, model, bare, notice, effort, whole, natural }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
   const began = Date.now();
   const timing: Timing = { tools: [] };
   let text = "";
@@ -160,7 +160,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
       prompt: promptFor(note, past, message, notice),
       options: {
         model: model || ENGINE_MODEL, env, cwd: "/tmp", pathToClaudeCodeExecutable: binary(), abortController: stop, persistSession: false,
-        systemPrompt: system.includes(BASICS) ? system : `${system}${HANDS}\n\n${BASICS}`, includePartialMessages: true,
+        systemPrompt: natural ? "" : system.includes(BASICS) ? system : `${system}${HANDS}\n\n${BASICS}`, includePartialMessages: true,
         mcpServers: { fg: server }, strictMcpConfig: true, settingSources: [],
         tools: bare ? [] : ["TodoWrite"], ...(effort ? { effort, thinking: { type: "adaptive" as const } } : {}), allowedTools: bare ? ["mcp__fg__*"] : ["mcp__fg__*", "TodoWrite"], permissionMode: "dontAsk", maxTurns: 24,
         // 收尾前看一眼：该做的没做完，就让它接着做。每一种只叫一次（unfinished 自己记着），免得没完没了。

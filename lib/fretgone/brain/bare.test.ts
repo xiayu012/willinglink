@@ -46,6 +46,20 @@ import { talk } from "./brain";
   }) as never });
   assert.deepEqual(homes, [["Fence?", "Ask everyone about the fence. I am ana@example.com."]]);
   assert.ok(polled!.steps.includes("ask_homes:draft") && !seen[0].tools.includes("ask_every_home"));
+  // 天然的 AI 加轮子：说明一个字不给，只有他的话、日期和轮子；写的信接在回话后面。
+  const nat: { system: string; note: string; tools: string[]; natural?: boolean }[] = [];
+  const free = await talk(undefined, post, { channel: "web", bare: true, natural: true, pick: never, fill: never, routes: async () => ["x"], nearTools: async () => ["records"], remind: async () => ({}), askEvery: async () => ({}), engine: (async (a: { system: string; note: string; natural?: boolean; tools: { function: { name: string; description?: string } }[]; use: (n: string, x: object) => Promise<unknown> }) => {
+    nat.push({ system: a.system, note: a.note, natural: a.natural, tools: a.tools.map((t) => t.function.name) });
+    assert.equal(a.tools.find((t) => t.function.name === "write_letter")?.function.description, "Write a letter for this person to check and send. Give who it goes to, the subject and the full text, in English.");
+    await a.use("write_letter", { to: "the board", subject: "Tow records", text: "Dear Board,\n\nPlease send me the tow records.\n\nSincerely,\n[Your name]" });
+    return { text: "Ask for the tow records first.", usd: 0, timing: { tools: [] } };
+  }) as never });
+  assert.equal(nat[0].system, "");
+  assert.equal(nat[0].natural, true);
+  assert.ok(!/<features>|<similar_matters>|Channel/.test(nat[0].note), nat[0].note);
+  assert.deepEqual(nat[0].tools.sort(), ["ask_every_home", "open_page", "read_law", "read_sample_documents", "search_web", "set_reminder", "state_office", "write_letter"]);
+  assert.match(free!.text, /^Ask for the tow records first\.\n{2,}Subject: Tow records\n\nDear Board,/);
+  assert.ok(!seen[0].tools.includes("write_letter"));
   // 邮件第一步：目录拿掉、工具照新路（邮件本来没有按钮那一样），信同样由 AI 自己写。
   await talk(undefined, post, { channel: "email", bare: true, engine, pick: never, fill: never });
   assert.ok(!seen[3].system.includes("<features>") && !seen[3].tools.includes("draft_letter") && !seen[3].tools.includes("offer_feature") && !seen[3].tools.includes("save_move"));
