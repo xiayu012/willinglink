@@ -73,7 +73,7 @@ import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/worker
 import { obligationsLetterDraft, obligationsLetterSubject } from "@/workers/gmail/financial-obligations.mjs";
 import { neighborRulesJointItems } from "@/workers/gmail/neighbor-rules.mjs";
 import { hasBlocks, type Answers } from "@/lib/fretgone/features/types";
-import { fillHis } from "./letter-blanks";
+import { rightYear, fillHis } from "./letter-blanks";
 import { fromSaid } from "./letter-shorten";
 import { letterSpan } from "./own-letter";
 import { selfFacts } from "./self-facts";
@@ -1473,7 +1473,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const claims: string[] = [];
     // 自己写的信里，他说过的姓名、单元号由代码填（letter-blanks.ts）。
     const at = bare ? letterSpan(said) : undefined;
-    if (at) said = said.slice(0, at.start) + fillHis(fromSaid(said.slice(at.start, at.end), theirWords(state)), selfFacts(theirWords(state))) + said.slice(at.end);
+    if (at) said = said.slice(0, at.start) + rightYear(fillHis(fromSaid(said.slice(at.start, at.end), theirWords(state)), selfFacts(theirWords(state))), theirWords(state)) + said.slice(at.end);
     const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")), bare && (channel === "web" || channel === "email"), claims, undefined, carted);
     for (const s of claims.map((c) => `cut-claim:${c.slice(0, 300)}`)) if (!steps.includes(s)) steps.push(s);
     if (reply !== said && !steps.includes("overclaimed")) steps.push("overclaimed");

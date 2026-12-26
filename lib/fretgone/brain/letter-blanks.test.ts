@@ -1,6 +1,6 @@
 // npx tsx lib/fretgone/brain/letter-blanks.test.ts
 import assert from "node:assert/strict";
-import { blanksIn, fillBlankSlots, fillDates, fillHis, tidyBlanks } from "./letter-blanks";
+import { rightYear, blanksIn, fillBlankSlots, fillDates, fillHis, tidyBlanks } from "./letter-blanks";
 import { ownLetter } from "./own-letter";
 
 // 2026-12-26 是周六（太平洋时间），UTC 已经是 27 号。
@@ -36,4 +36,11 @@ assert.equal(one.length, 2);
 const typed = { [one[0].key]: "$50", [one[1].key]: "Unit 12" };
 assert.equal(fillBlankSlots(fee, typed), "Late fee of $50 on Unit 12.");
 assert.equal(fillBlankSlots("Late fee, Unit [number]", typed, fee), "Late fee, Unit 12");
+// 年底说“1 月 12 号听证”，信里写成了今年（2026-12-26 线上）。
+{
+  const dec = new Date("2026-12-26T12:00:00Z"), said = "The board set my fine hearing for January 12 at 6 pm.";
+  assert.equal(rightYear("I have been set for a hearing on January 12, 2026 at 6:00 pm.", said, dec), "I have been set for a hearing on January 12, 2027 at 6:00 pm.");
+  // 过去的事、他说过年份的、离得不够远的，一个字不动。
+  for (const [t, w] of [["The hearing was held on January 12, 2026.", said], ["The board denied my request on January 12, 2026.", said], ["I have a hearing on January 12, 2026.", "hearing January 12, 2026"], ["The hearing is set for December 1, 2026.", said], ["I applied on March 4, 2026.", said], ["A hearing is set for January 12, 2027.", said]]) assert.equal(rightYear(t, w, dec), t, t);
+}
 console.log("ok: letter-blanks");
