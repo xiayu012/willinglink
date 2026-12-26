@@ -6,6 +6,9 @@
 // → 够了法定比例就把整理好的请愿书发给发起人，由他从自己的邮箱发给董事会 → SENT 后按州法
 // 期限盯着，董事会不理就发下一步；MEETING 日期 → 前一天发清单 → DONE 结案。
 // 邻居的邮箱只留在我们这里，发起人只拿到姓名和房号。全部确定性模板，不调模型、不替任何人给 HOA 发信。
+import { bindCaseMail } from './binding.mjs';
+import { tappedFrom } from './escalation.mjs';
+import { tellAnswers, tellStarter } from './starter-talk.mjs';
 import { addDays, fineToday, parseDate } from './fine-dispute.mjs';
 import { electionClock, handleElectionMail, openElection } from './election-votes.mjs';
 import { aboutBudget, budgetTool, developerTool, meetingRule, petitionNeedLine, removalNeeded, ruleFor, signaturesNeeded } from './special-meeting-states.mjs';
@@ -534,11 +537,26 @@ const signersOf = (db, ref) => db`select name, home, to_char(signed_at at time z
   from fretgone.special_meeting_signature where reference=${ref} order by signed_at`;
 const homesOf = (signers) => new Set(signers.map(s => s.home_key)).size;
 
+const MOST_SIGNED = 8;
+// 哪段对话在发起信到我们这里时就定下：案号随邀请传给邻居和董事会，之后才出现的点击不认。
+async function pinTalk(db, ref, sender) {
+  const tap = await tappedFrom(db, ref);
+  if (!tap) return;
+  await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('starter_talk', 'opened', ${ref}, ${tap.vid})`;
+  await bindCaseMail(db, ref, sender);
+}
+async function talks(db, ref) {
+  const tap = await tappedFrom(db, ref);
+  if (!tap) return false;
+  const [r] = await db`select 1 as seen from fretgone.funnel_event where flow='starter_talk' and step='opened' and ref=${ref} and detail=${tap.vid}`;
+  return !!r;
+}
+
 /**
  * 收信程序调用：带 [FG-SM-…] 的信都归这里。deps: { db, sendPlain, replyText, mailbox }。
  * 只在这封信第一次入库时处理（重放、全量同步都不重复发）。
  */
-export async function handleSpecialMeetingMail({ ref, subject, body, sender }, { db, sendPlain, replyText, mailbox, signedFiles }) {
+export async function handleSpecialMeetingMail({ ref, subject, body, sender }, { db, sendPlain, replyText, mailbox, signedFiles, signed = false, auto = false, step }) {
   if (!sender || sender === mailbox) return;
   const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('special_meeting', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
   const send = (to, mail) => sendPlain(to, mail).catch(e => console.error('Special meeting email failed:', ref, e.message));
@@ -555,6 +573,7 @@ export async function handleSpecialMeetingMail({ ref, subject, body, sender }, {
     if (p.name && p.home) {
       await db`insert into fretgone.special_meeting_signature (reference, email, name, home, home_key) values (${ref}, ${sender}, ${p.name}, ${p.home}, ${homeKey(p.home)}) on conflict do nothing`;
     }
+    if (signed && !auto) await pinTalk(db, ref, sender);
     await send(sender, buildOpeningEmail(ref, p));
     await event('invitation_emailed', `${p.state} ${p.kind} ${p.mode}`);
     return;
@@ -599,6 +618,8 @@ export async function handleSpecialMeetingMail({ ref, subject, body, sender }, {
       const signers = await signersOf(db, ref);
       const delivery = boardDelivery(ref, p, signers);
       for (const to of r.emails) await send(to, delivery);
+      // 记下投给了谁：他们回到我们这里的信，发起人原来看不到。
+      for (const to of r.emails) await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('starter_talk', 'board', ${ref}, ${to.toLowerCase()})`.catch(() => {});
       await send(sender, { subject: `Copy: ${delivery.subject}`, body: delivery.body });
       const due = addDays(today, isLetter(p) ? LETTER_ANSWER_DAYS + 1 : (rule.waitDays || rule.boardDays || 30) + 1);
       await db`update fretgone.special_meeting_petition set stage='waiting', board_sent_on=${today}, board_due=${due}, updated_at=now() where reference=${ref}`;
@@ -615,6 +636,7 @@ export async function handleSpecialMeetingMail({ ref, subject, body, sender }, {
     return;
   }
 
+  const talk = signed && !auto && await talks(db, ref);
   // 邻居：签名或撤回。
   if (isWithdraw(text)) {
     const gone = await db`delete from fretgone.special_meeting_signature where reference=${ref} and email=${sender} returning email`;
@@ -624,6 +646,10 @@ export async function handleSpecialMeetingMail({ ref, subject, body, sender }, {
   const s = parseSignature(text);
   if (!s.name || !s.home || !homeKey(s.home)) {
     const [known] = await db`select 1 from fretgone.special_meeting_signature where reference=${ref} and email=${sender}`;
+    if (!known && talk) {
+      const [board] = await db`select 1 as seen from fretgone.funnel_event where flow='starter_talk' and step='board' and ref=${ref} and detail=${sender.toLowerCase()}`;
+      if (board && await tellStarter(db, { reference: ref, letter: boardDelivery(ref, p, await signersOf(db, ref)).body }, sender, text, step)) return;
+    }
     if (!known) await send(sender, signatureNeedsDetails(ref));
     return;
   }
@@ -634,17 +660,24 @@ export async function handleSpecialMeetingMail({ ref, subject, body, sender }, {
   await send(sender, signatureAck(ref, p.community, count, p.mode));
   await event('signed');
   const need = neededFor(p);
+  // 只交名字和住户（回信里别的话答应过不给人看）；户数多了只在够数时说，免得一户叫一次 AI。
+  if (talk && count <= MOST_SIGNED) await tellStarter(db, { reference: ref, letter: invitationText(ref, p) }, sender, `Name: ${s.name}\nHome: ${s.home}`, step);
   if (need && count >= need && !p.notified_at) {
     const claimed = await db`update fretgone.special_meeting_petition set notified_at=now() where reference=${ref} and notified_at is null returning reference`;
     if (claimed.length) {
       await send(p.organizer_email, petitionReadyEmail(ref, p, signers, count));
       await event('threshold_reached', String(count));
+      if (step && await talks(db, ref)) await tellAnswers(db, { reference: ref, letter: invitationText(ref, p), answers: `Signed: ${count} homes\nNeeded: ${need} homes` }, 'threshold', step);
     }
   }
 }
 
 /** 到期：董事会没开会 → 下一步；会议前一天 → 清单。先改状态再发，绝不重复发。 */
-export async function specialMeetingClock({ sql, sendPlain }) {
+export async function specialMeetingClock({ sql, sendPlain, step }) {
+  // 固定邮件照发：里面有要转发的信和投递办法，AI 那句话给不了。
+  const back = async (p, mark, letter, lines) => {
+    if (step && await talks(sql, p.reference)) await tellAnswers(sql, { reference: p.reference, letter, answers: lines.join('\n') }, mark, step);
+  };
   const today = fineToday();
   const tomorrow = addDays(today, 1);
   const cols = sql`reference, organizer_email, organizer_name, state, kind, community, homes, items, bylaws_pct, mode,
@@ -655,6 +688,7 @@ export async function specialMeetingClock({ sql, sendPlain }) {
   for (const p of due) {
     await sendPlain(p.organizer_email, deadlineReminder(p.reference, p)).catch(e => console.error('Joint letter reminder failed:', p.reference, e.message));
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('special_meeting', 'deadline_reminded', ${p.reference})`.catch(() => {});
+    await back(p, 'deadline', invitationText(p.reference, p), [`Signed: ${homesOf(await signersOf(sql, p.reference))} homes`, `Deadline: ${p.deadline}`]).catch(e => console.error('Joint letter step failed:', p.reference, e.message));
   }
   const late = await sql`update fretgone.special_meeting_petition set stage='followup_sent', updated_at=now()
     where stage='waiting' and board_due <= ${today} returning ${cols}`;
@@ -662,6 +696,7 @@ export async function specialMeetingClock({ sql, sendPlain }) {
     const signers = await signersOf(sql, p.reference);
     await sendPlain(p.organizer_email, boardSilentEmail(p.reference, p, homesOf(signers))).catch(e => console.error('Special meeting follow-up failed:', p.reference, e.message));
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('special_meeting', 'followup_emailed', ${p.reference})`.catch(() => {});
+    await back(p, 'board_silent', boardDelivery(p.reference, p, signers).body, [`Signed: ${homesOf(signers)} homes`, `Delivered: ${p.board_sent_on}`, 'Written answer from the board: none recorded']).catch(e => console.error('Special meeting step failed:', p.reference, e.message));
   }
   const soon = await sql`update fretgone.special_meeting_petition set stage='reminded', updated_at=now()
     where stage='meeting' and meeting_on <= ${tomorrow} and meeting_on >= ${today} returning ${cols}`;

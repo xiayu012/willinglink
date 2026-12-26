@@ -49,8 +49,10 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   const tracked = watch === true || remind;
   // 催办信（标题自带 [FG-FU-案号]）也记：电话打完、物业回信时，follow-up.mjs 靠它找回是哪段对话。
   const called = subjectIn.match(/\[FG-FU-([a-z0-9]{6,12})\]/i)?.[1]?.toLowerCase();
+  // 联名请愿的开头信（special-meeting.mjs）也记；邻居的 Sign / Vote 信不记。
+  const opened = /^(sign|vote):/i.test(subjectIn) ? undefined : subjectIn.match(/\[FG-SM-([a-z0-9]{6,12})\]/i)?.[1]?.toLowerCase();
   const noteTap = () => {
-    if (called) noteLetterTap(called);
+    if (called || opened) noteLetterTap((called || opened)!);
     else if (tracked) noteLetterTap(ref);
   };
   const tapped = () => { noteTap(); onOpen?.(); };
