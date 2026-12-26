@@ -27,6 +27,16 @@ import { talk } from "./brain";
   // 真用户渠道给了反馈和开发单这两样，新路里照旧在。
   await talk(undefined, post, { channel: "web", bare: true, engine, pick: never, fill: never, mayBuild: true, saveFeedback: async () => {} });
   assert.ok(["leave_feedback", "hand_to_dev"].every((t) => seen[2].tools.includes(t)) && seen[2].tools.length === 13);
+  // 提醒的轮子：认得出是谁才给它；叫了就记下，记上了才留一步。
+  const asked: unknown[] = [];
+  const reminded = await talk(undefined, "My hearing is January 12.", { channel: "web", bare: true, pick: never, fill: never, remind: async (x) => { asked.push(x); return { set: true, on: "2027-01-11" }; }, engine: (async (a: { tools: { function: { name: string; description?: string } }[]; use: (n: string, x: object) => Promise<unknown> }) => {
+    assert.equal(a.tools.find((t) => t.function.name === "set_reminder")?.function.description, "Set a reminder for this person. On that day we write to them here or by email. Give the date and what to remind them of.");
+    await a.use("set_reminder", { on: "2027-01-11", about: "Your hearing is tomorrow." });
+    return { text: "I will remind you on January 11.", usd: 0, timing: { tools: [] } };
+  }) as never });
+  assert.deepEqual(asked, [{ on: "2027-01-11", about: "Your hearing is tomorrow." }]);
+  assert.ok(reminded!.steps.includes("reminder:2027-01-11"));
+  assert.ok(!seen[0].tools.includes("set_reminder"));
   // 邮件第一步：目录拿掉、工具照新路（邮件本来没有按钮那一样），信同样由 AI 自己写。
   await talk(undefined, post, { channel: "email", bare: true, engine, pick: never, fill: never });
   assert.ok(!seen[3].system.includes("<features>") && !seen[3].tools.includes("draft_letter") && !seen[3].tools.includes("offer_feature") && !seen[3].tools.includes("save_move"));
