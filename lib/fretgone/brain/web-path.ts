@@ -1,5 +1,6 @@
 // 网页聊天走哪条路（2026-12-24 起默认“减到底”：bare + 自己接着写 + 自写信框 + 信出口把关）。
 // 回退：环境变量 FRETGONE_BARE=0 整个网页回原来的路；团队带 old 只让这一个请求走原来的路。邮件、短信不变。
+import { activeNow } from "./urgent";
 import type { BrainState } from "./brain";
 import { gateLetters, letterSentences } from "./letter-gate";
 import { judgeSentences } from "./letter-judge";
@@ -24,6 +25,18 @@ export function webBare(channel: string, team: boolean, body: Flags, env = proce
 export function mailBare(channel: string, team: boolean, body: Flags & { outsider?: unknown }, env = process.env.FRETGONE_EMAIL_BARE): boolean {
   if (channel !== "email" || body.outsider === true || env === "0") return false;
   return !(team && body.old === true);
+}
+
+/** 他在问，或者已经说了要什么：用不着替他补问话。 */
+const ASKS = /[?？]|\b(?:how (?:do|can|should|much|long)|what (?:can|do|should|are|is|now|if)|can (?:i|we|they|you)|could you|do (?:i|we) have|is (?:it|this|that) (?:legal|allowed|ok)|should (?:i|we)|please|help me|(?:i|we) (?:want|need|would like|'d like|’d like) (?:to|you|a|an|the|help)|write|draft|looking for|any (?:advice|ideas?|suggestions?))\b/i;
+const ASKS_ZH = /怎么|如何|吗|呢|能不能|可不可以|可以.{0,6}么|什么|哪|该不该|是否|多少|帮我|帮忙|请|给我|我想|我要|想要|写一?封|写信/;
+/** 第一次说这件事、只讲遭遇没有问：代码替他补一句问话（own-words.ts ASK_LINE，2026-12-26 jimmy 点赞批准）。
+ *  不补时它常常只说“信放进购物车了”再反问一句：16 次里 11 次讲到法，补了 16 次都讲到。此刻正在出事的不补，先救急。FRETGONE_ASK_FIRST=0 可关。 */
+export function mayAsk(before: BrainState | undefined, words: string): boolean {
+  const zh = /[\u4e00-\u9fff]/.test(words);
+  if (process.env.FRETGONE_ASK_FIRST === "0" || words.trim().length < (zh ? 12 : 40)) return false;
+  if (before?.messages.some((m) => m.role === "user")) return false;
+  return !(zh ? ASKS_ZH.test(words) || /[?？]/.test(words) : ASKS.test(words)) && !onlyThanks(words) && !activeNow([words]);
 }
 
 /** 要不要替他追加那一句：打招呼和短应答不追加；这段对话里已经出过信的不再追加；第一轮已经很久的不追加（整个请求有时限）。 */

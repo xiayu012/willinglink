@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL, ownWords, withSelfLine } from "./own-words";
+import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL, ASK_LINE, ownWords, withAskLine, withSelfLine } from "./own-words";
 import { gateLetters } from "./letter-gate";
 import { SELF_LINE } from "./selfstep";
-import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, newInMail, onlyThanks, webBare, mailLetter, mailWatch, wroteThemselves } from "./web-path";
+import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, newInMail, onlyThanks, webBare, mailLetter, mailWatch, wroteThemselves, mayAsk } from "./web-path";
 
 // 真用户默认走新路；回退开关和 old 各管各的；邮件短信不动。
 assert.ok(webBare("web", false, {}, undefined));
@@ -68,6 +68,14 @@ const fail = async () => ({ flagged: new Set<string>(), usd: 0, ok: false });
   assert.ok(got.reply.text.includes("violation") && (got.reply.steps as string[]).includes("letter-check:1"));
   assert.deepEqual(got.check, ["You sent me a violation notice."]);
   assert.ok(!got.unchecked && Math.abs(got.reply.usd! - 0.011) < 1e-9);
-  console.log("ok: web-path");
+  // 只讲遭遇没有问：补一句问话；问了的、要东西的、正在出事的、说过话的都不补。
+for (const yes of ["I'm the new treasurer of our Washington HOA. The old one won't give me the bank login or the books.", "My Arizona HOA turned down my solar panels because they face the street.", "物业收了我两次滞纳金，我明明按时交了。加州。"]) assert.ok(mayAsk(undefined, yes), yes);
+for (const no of ["My HOA fined me $150 for a basketball hoop. Can they do that?", "My HOA fined me for a hoop and I want to fight it at the hearing next week.", "Write a letter to my board about the broken elevator in our building.", "Water is pouring through my ceiling and the manager does not answer the phone.", "They fined me.", "物业收了我两次滞纳金，我该怎么办", "帮我写一封信给董事会，电梯坏了六个星期。"]) assert.ok(!mayAsk(undefined, no), no);
+assert.ok(!mayAsk({ drafts: [], messages: [{ role: "user", content: post }] }, "The manager told me yesterday that the board already voted on this."));
+// 替他补的那句不算他说过的话，给模型的原句一个字不差。
+assert.deepEqual(ASK_LINE, { en: "What are my rights, and what should I do first?", zh: "我该怎么办？" });
+for (const said of [post, "物业收了我两次滞纳金。"]) assert.equal(ownWords(withAskLine(said)), said);
+assert.equal(hisWords({ drafts: [], messages: [{ role: "user", content: withAskLine(post) }] }), post);
+console.log("ok: web-path");
   process.exit(0);
 })();

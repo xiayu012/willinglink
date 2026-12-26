@@ -19,8 +19,8 @@ const solid = (p: string) => !about(p) && !asks(p) && p.trim().length >= (zh(p) 
 /** 开头第一句就是“放进购物车了”。 */
 export const opensWithCart = (text: string) => {
   const first = text.trimStart().split(/(?<=[.!?])\s|(?<=[。！？])|\n/)[0] ?? "";
-  // 不看是哪种说法（“放进”“里放了”“I put”“I can put”都有）：第一句以“我”开头、说到购物车就算。
-  return /^(?:I\b|我)/.test(first) && /\bcart\b|购物车/i.test(first);
+  // 不看是哪种说法（“放进”“里放了”“I put”“I can put”都有）：第一句以“我”或“您的”开头、说到购物车就算。
+  return /^(?:I\b|Your\b|我|[您你]的)/.test(first) && /\bcart\b|购物车/i.test(first);
 };
 
 export function answerFirst(text: string): string {
