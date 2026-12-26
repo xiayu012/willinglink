@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { honest } from "./claimed";
+import { flaws } from "./reply-shape";
+import { typedOffers } from "./typed-calls";
+
+const kinds = (t: string) => flaws(t).map((f) => f.kind);
+// 每类一条自编的例子。
+assert.deepEqual(kinds("It also asks the board to name a date.\n\nSend it by mail."), ["headless"]);
+assert.deepEqual(kinds("1. Ask for the minutes.\n2. Ask for the budget."), ["bare-list"]);
+assert.deepEqual(kinds("The letter asks for:"), ["empty-lead"]);
+assert.deepEqual(kinds('Do this first.\n\n[Offer: before-you-buy, "Ask before you buy"]'), ["marker"]);
+assert.deepEqual(kinds("Keep a dated copy of everything you send to the board.\n\nKeep a dated copy of everything you send to the board."), ["repeat"]);
+assert.deepEqual(kinds("First.\n\n\n\nSecond."), ["gap"]);
+assert.deepEqual(kinds("The board must answer ()."), ["debris"]);
+// 正常回话不报。
+assert.deepEqual(kinds("It depends on your bylaws. Here is what to do:\n\n1. Ask for them.\n\n## Then\n\nIt's usually quick..."), []);
+
+// 上面几类里，发出去之前代码能收拾的：收拾完不再报。
+const card = [{ id: "repair", title: "Get it repaired" }];
+assert.deepEqual(kinds(honest("I've put a letter in your cart. It also asks the board for a date.\n\nReport the damage today and keep the photos.", card, [])).filter((k) => k === "headless"), []);
+assert.deepEqual(kinds(honest("I've put two letters in your cart:\n\n1. Ask for an election.\n2. Ask for a meeting.", card, [])).filter((k) => k === "bare-list"), []);
+assert.deepEqual(kinds(typedOffers('Do this first.\n\n[Offer: before-you-buy, "Ask before you buy"]').text), []);
+assert.equal(typedOffers("Here is the letter:\n\n---\n\n\n\nTo the Board").text, "Here is the letter:\n\n---\n\nTo the Board");
+console.log("reply-shape ok");
