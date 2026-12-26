@@ -13,11 +13,14 @@ import { talk } from "./brain";
     if (texts.length > 1) return texts.map((_, i) => texts.map((_x, k) => (k === i ? 1 : 0)));
     return [ALL_FEATURES.map((_, k) => (k === at("pet-rule") ? 0.9 : k === at("petition") ? 0.4 : 0))];
   };
-  await assert.doesNotReject(async () => assert.deepEqual(await atHand("x", async () => { throw new Error("down"); }), []), "算不出来就不给");
-  assert.deepEqual(await atHand("They fined me for my dog.", fake), ["pet-rule", "petition"]);
-  await atHand("again", fake);
+  await assert.doesNotReject(async () => assert.deepEqual(await atHand("x", "", async () => { throw new Error("down"); }), []), "算不出来就不给");
+  assert.deepEqual(await atHand("They fined me for my dog.", "", fake), ["pet-rule", "petition"]);
+  await atHand("again", "again", fake);
   assert.equal(calls, 3, "功能那一份只算一次");
-  assert.deepEqual(await atHand("  ", fake), []);
+  assert.deepEqual(await atHand("  ", "", fake), []);
+  // 聊了几轮：刚说的这一句单独找，排在前面，和整件事的轮流。
+  const both: Embed = async (texts) => (texts.length > 1 ? fake(texts) : [ALL_FEATURES.map((_, k) => (texts[0] === "Can you call them?" ? (k === at("owner-request") ? 0.9 : 0) : k === at("pet-rule") ? 0.9 : k === at("petition") ? 0.4 : 0))]);
+  assert.deepEqual(await atHand("They fined me for my dog.\nCan you call them?", "Can you call them?", both), ["owner-request", "pet-rule", "petition"]);
 
   // 进到引擎那一轮的附注里，只有原来目录的那几行；关掉就没有。
   let note = "";
