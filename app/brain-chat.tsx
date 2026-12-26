@@ -308,7 +308,7 @@ export function BrainChat() {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <strong style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}>{(zh && x.zh?.title) || x.title}</strong>
                   {/* 手机上说明最多三行、14 号字、颜色加深（2026-12-23/24 手机界面检查：九行占半屏；两行又小又淡读不全）。 */}
-                  <span onClick={() => setWide(wide === x.id ? "" : x.id)} style={wide === x.id ? { display: "block", fontSize: 14, lineHeight: 1.45, opacity: 0.85 } : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 14, lineHeight: 1.45, opacity: 0.85 }}>{(zh && x.zh?.what) || x.what}</span>
+                  <span onClick={() => setWide(wide === x.id ? "" : x.id)} style={wide === x.id || items.length === 1 ? { display: "block", fontSize: 14, lineHeight: 1.45, opacity: 0.85 } : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 14, lineHeight: 1.45, opacity: 0.85 }}>{(zh && x.zh?.what) || x.what}</span>
                 </div>
                 {x.href ? <a href={withLang(x.href, zh)} target="_blank" rel="noopener" style={{ flex: "none", minHeight: 44, padding: "8px 16px", display: "inline-flex", alignItems: "center", textDecoration: "none", borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</a> : <button type="button" onClick={() => say(zh ? `好，加上：${x.zh?.title ?? x.title}` : `Yes, please: ${x.title}`)} style={{ flex: "none", minHeight: 44, padding: "8px 16px", border: 0, borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</button>}
               </div>
