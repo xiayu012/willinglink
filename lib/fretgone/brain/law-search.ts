@@ -63,6 +63,18 @@ export const withScope = (code: string, found: { url: string; text: string; head
 
 let db: ReturnType<typeof postgres> | undefined;
 
+/** 联邦条文（state = 'US'）另查一路，只接在本州结果后面，本州的一段不少。
+ *  门槛：比本州语义排第 12 的那段还远的不要（和问题不沾边的联邦条文不带进来）；本州一段也没有时不设门槛。 */
+const FEDERAL_RANK = 12;
+export const FEDERAL_MAX = 4;
+export function federalPick<T extends { id: string; dist: number }>(stateDists: number[], federal: T[]): T[] {
+  const sorted = [...stateDists].sort((a, b) => a - b);
+  const cut = sorted[Math.min(FEDERAL_RANK, sorted.length) - 1] ?? Infinity;
+  const best = new Map<string, T>();
+  for (const r of [...federal].sort((a, b) => a.dist - b.dist)) if (r.dist <= cut && !best.has(r.id)) best.set(r.id, r);
+  return [...best.values()].slice(0, FEDERAL_MAX);
+}
+
 /** 问法里这些词哪条标题都可能带，拿去对标题只会添噪音。 */
 const PLAIN_WORDS = /^(association|associations|homeowners?|owners?|property|community|communities|condominium|texas|florida|state|statute|what|when|which|where|whether|does|this|that|their|they|them|with|from|have|apply|applies|about|under|must|shall|exceptions?|including|there|would|could)$/;
 export const headWords = (question: string) => [...new Set(question.toLowerCase().match(/[a-z]{4,}/g) ?? [])].filter((w) => !PLAIN_WORDS.test(w)).slice(0, 16);
@@ -102,10 +114,13 @@ export async function searchLaw(state: string, questions: string[]): Promise<{ u
     const rows = await db`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and body ~ '^\\s*(Sec\\.|Section|§|[0-9])' and to_tsvector('english', left(body, 90)) @@ to_tsquery('english', ${tq}) order by ts_rank(to_tsvector('english', left(body, 90)), to_tsquery('english', ${tq})) desc, length(body) limit 4`.catch(() => [] as never);
     for (const r of rows) found.set(r.id as string, { url: r.url as string, text: (r.body as string).slice(0, 1800), head: true });
   }
+  const federal: { id: string; url: string; body: string; dist: number }[] = [];
   for (const d of data) {
     const v = d.embedding.slice(0, DIM), n = Math.hypot(...v) || 1;
     const vq = `[${v.map((x) => (x / n).toFixed(4)).join(",")}]`;
-    const byVec = await db`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) order by v <=> ${vq}::halfvec limit 20`;
+    const byVec = await db`select id, url, body, (v <=> ${vq}::halfvec)::float8 as dist from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) order by v <=> ${vq}::halfvec limit 20`;
+    const us = await db`select id, url, body, (v <=> ${vq}::halfvec)::float8 as dist from fretgone.law_passage where state = 'US' order by v <=> ${vq}::halfvec limit ${FEDERAL_MAX}`;
+    federal.push(...federalPick(byVec.map((r) => r.dist as number), us as unknown as typeof federal));
     // 词面一路：问题里的英文词（法条腔那种问法）用 OR 查全文；语义抓意思，词面抓条文里的原话。
     // 2026-12-22 用 200 道“已核对原句的条号能不能找回”的题测：每问取语义前 6 段 56%，前 12 段 71%，前 20 段 80%，前 30 段 84%；再补 3 段词面几乎不加分（73%）。所以取 12 段加 3 段词面，三个问法合并后更多；多取比换排序更有用。
     const words = [...new Set(asked[data.indexOf(d)].toLowerCase().match(/[a-z]{4,}/g) ?? [])].slice(0, 24);
@@ -121,7 +136,8 @@ export async function searchLaw(state: string, questions: string[]): Promise<{ u
       else found.set(r.id as string, { url: r.url as string, text: (r.body as string).slice(0, 1800) });
     }
   }
-  return withScope(code, [...found.values()]);
+  const extra = [...new Map(federal.sort((a, b) => a.dist - b.dist).map((r) => [r.id, r])).values()].filter((r) => !found.has(r.id)).slice(0, FEDERAL_MAX);
+  return [...withScope(code, [...found.values()]), ...extra.map((r) => ({ url: r.url, text: r.body.slice(0, 1800) }))];
 }
 
 /** 别的小区的章程样本（2026-12-22 jimmy：“就跟那些法律法条一样”接上）。同州几段、外州几段，一份文件最多一段，免得一家的写法占满。 */
