@@ -147,6 +147,18 @@
   pointer-events: none;
 }
 
+.gone {
+  position: absolute;
+  top: 42%;
+  left: 14%;
+  right: 24%;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 16px;
+  line-height: 1.45;
+  text-align: center;
+}
+
 .placeholderLabel {
   font-size: 13px;
   letter-spacing: 0.08em;

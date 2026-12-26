@@ -167,6 +167,7 @@ const Slide = memo(function Slide({
   onFull,
 }: SlideProps) {
   const [wide, setWide] = useState(false);
+  const [gone, setGone] = useState(false);
   return (
     <section
       aria-hidden={!active}
@@ -183,6 +184,7 @@ const Slide = memo(function Slide({
             decoding="async"
             draggable={false}
             key={item.id}
+            hidden={gone}
             onLoad={(event) => setWide(isWide(event.currentTarget))}
             // 图在页面接手之前就加载完了，onLoad 不会再来：挂上时自己量一次
             ref={(img) => {
@@ -193,12 +195,21 @@ const Slide = memo(function Slide({
             onError={(event) => {
               // 还没搬到文件托管的旧图：改从我们自己的地址拿。
               const own = `/api/stream/img/${item.id}`;
-              if (!event.currentTarget.src.includes(own)) {
+              if (event.currentTarget.src.includes(own)) {
+                // 两处都没有：多半是看图检查撤下来了（lib/stream/moderate），说一声，不留一个破图标
+                setGone(true);
+              } else {
                 event.currentTarget.src = own;
               }
             }}
             src={item.src}
           />
+          {gone ? (
+            <p className={styles.gone}>
+              This picture isn&apos;t available. Our automatic safety check may
+              have taken it down.
+            </p>
+          ) : null}
           {/* 他下载过的、自己做的：对他永远不盖水印（老板 2026-12-22，额外给的好处） */}
           {clean ? null : <div aria-hidden className={styles.sign} data-sign />}
           <span className={styles.madeBy}>AI-generated</span>
