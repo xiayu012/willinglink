@@ -6,6 +6,7 @@
 // 表格 CH-115（改期）、CH-200（送达证明）、CH-700（续期）都在 courts.ca.gov。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { human } from './dates.mjs';
+import { filingReceipt } from './filing-receipt.mjs';
 
 const TAG = /\[FG-CD-([a-z0-9]{6,12})\]/i;
 export const courtDateReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
@@ -218,6 +219,7 @@ export async function handleCourtDateMail({ db, send, subject, body, sender, mai
       on conflict (reference) do update set hearing_on=excluded.hearing_on, served=excluded.served, stage='open', next_step=excluded.next_step, next_on=excluded.next_on, updated_at=now()`;
     await reply(dateAck(ref, date, served, today));
     await db`insert into fretgone.funnel_event (flow, step, ref) values ('court_date', 'date_set', ${ref})`.catch(() => {});
+    await filingReceipt(db, ref, { en: `Noted: your court date is ${human(date)}. We will email you before each deadline.`, zh: `记下了：您的开庭日期是 ${date}。每个期限之前我们发邮件提醒您。` });
     return true;
   }
   if (kind === 'served' && c.stage === 'open') {

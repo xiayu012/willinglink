@@ -10,6 +10,8 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   board_meeting: { steps: new Set(["draft_open", "draft_click"]), ref: /^[0-9a-f-]{36}$/ },
   // 2026-12-24：点了发信或“告诉我们一声”（ref 是信上的案号，记下是哪个浏览器，app/webmail-links.tsx）。
   letter_ref: { steps: new Set(["tap"]), ref: /^[a-z0-9]{6,12}$/ },
+  // 2026-12-26：点了把递交日期或开庭日期发给我们（ref 是邮件主题里的编号；detail 记页面语言），收到信后回执接回原对话。
+  filing_ref: { steps: new Set(["tap"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-10：联名请愿开特别会议、纠正 HOA 账户、紧急维修值班（detail 只记州或勾选的问题类型）。
   special_meeting: { steps: new Set(["state_chosen", "draft_click"]), ref: /^[a-z0-9]{6,12}$/ },
   // 2026-12-13：补齐董事会空位（detail 只记州）。
@@ -65,8 +67,9 @@ export async function POST(request: Request) {
   const detail = ["fine_dispute", "board_seats", "special_meeting", "account_dispute", "financial_obligations", "injunctive_relief", "reverse_rule", "hold_meeting", "hold_election", "reject_budget", "hoa_audit", "binding_order"].includes(flow) ? String(body?.detail || "").replace(/[^A-Za-z .,]/g, "").slice(0, 60) || null : null;
   // 聊天里点开写好的信：记是哪个功能的信（只收功能编号的样子）。
   const letter = flow === "ask_search" && step === "chat_letter" && /^[a-z0-9-]{2,60}$/.test(String(body?.detail || "")) ? String(body.detail) : null;
+  const zh = flow === "filing_ref" && body?.detail === "zh" ? "zh" : null;
   const vid = readVid(request.headers);
-  await recordStep(flow, step, ref, detail ?? letter, vid);
+  await recordStep(flow, step, ref, detail ?? letter ?? zh, vid);
   // 团队测试：点了发信或“告诉我们一声”记进这段对话的那一串。
   if (flow === "letter_ref" && vid && readTeam(request.headers)) await notePath({ conversation: `web:${vid}`, ref }, [{ t: "sent_click", case: ref }]);
   return new Response(null, { status: 204 });

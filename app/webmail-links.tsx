@@ -123,3 +123,11 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
     </div>
   );
 }
+
+/** 点了把递交日期发给我们：记下编号和浏览器（cookie 带着），收到信后回执接回这段对话（workers/gmail/filing-receipt.mjs）。 */
+export function noteFiling(ref: string, zh: boolean) {
+  const data = JSON.stringify({ flow: "filing_ref", step: "tap", ref, detail: zh ? "zh" : "en" });
+  if (!navigator.sendBeacon?.("/api/fretgone/event", new Blob([data], { type: "application/json" }))) {
+    void fetch("/api/fretgone/event", { method: "POST", headers: { "content-type": "application/json" }, body: data, keepalive: true }).catch(() => {});
+  }
+}

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { CourtForm } from "@/lib/fretgone/features/types";
 import styles from "./home.module.css";
-import { DraftLinks } from "./webmail-links";
+import { DraftLinks, noteFiling } from "./webmail-links";
 
 // 法院官方表格：在用户自己的浏览器里填好（2026-12-22 jimmy：“尽量包办一切”，不只教他）。
 // 用 pdf.js 往原件里写，不改版面；填的内容（住址、受害经过）不上传。pdf.js 放在 public/vendor，点了才下载。
@@ -68,7 +68,7 @@ export function CourtDateFollow({ zh = false, urgent = false }: { zh?: boolean; 
         <span>{zh ? "开庭日期" : "Court date"}</span>
         <input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
       </label>
-      {day && <DraftLinks zh={zh} className={styles.idrOpenMail} to="contact@fretgone.com" subject={`Court date [FG-CD-${caseRef}]`} body={`DATE ${dayText}`} />}
+      {day && <DraftLinks zh={zh} onOpen={() => noteFiling(caseRef, zh)} className={styles.idrOpenMail} to="contact@fretgone.com" subject={`Court date [FG-CD-${caseRef}]`} body={`DATE ${dayText}`} />}
     </details>
   );
 }
