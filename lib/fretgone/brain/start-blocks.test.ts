@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { MANIFESTS } from "@/lib/fretgone/features/defs";
 import { hasBlocks } from "@/lib/fretgone/features/types";
 import { talk } from "./brain";
-import { callerFacts } from "./caller-facts";
+import { selfFacts } from "./self-facts";
 import type { gateway } from "./gateway";
 
 (async () => {
@@ -56,7 +56,9 @@ import type { gateway } from "./gateway";
   assert.deepEqual([full.phone, full.name, full.home], ["(415) 555-0100", "Test Person", "Unit 12"]);
   assert.match(call1.letter(full), /I tried your office at \(415\) 555-0100/);
   assert.equal((await facts("I own a home in California. My manager ignores me.", "The office number is 415-555-0100.")).phone, "415-555-0100");
-  assert.equal(callerFacts("My cell phone is (415) 555-0199, call me. My neighbor in unit 4 is loud.").phone, undefined);
-  assert.deepEqual(callerFacts("The dog in unit 4 barks. The fine was $4155550100."), {});
+  assert.equal(selfFacts("My cell phone is (415) 555-0199, call me. My neighbor in unit 4 is loud.").officePhone, undefined);
+  assert.deepEqual(selfFacts("The dog in unit 4 barks. The fine was $4155550100. The pool at 12 Oak Street is closed."), {});
+  assert.deepEqual(selfFacts("I'm Janet Fowler at 73 Sycamore Court in Richmond."), { name: "Janet Fowler", home: "73 Sycamore Court" });
+  assert.deepEqual(selfFacts("My name is Ann Li. I own a condo at 8 N. Elm St, and my unit 3B leaks."), { name: "Ann Li", home: "8 N. Elm St, Unit 3B" });
   console.log(`start-blocks ok (${n} with blocks of ${MANIFESTS.filter((x) => !x.hidden).length})`);
 })();
