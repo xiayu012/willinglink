@@ -99,7 +99,7 @@ export function listed(
 ): Spot[] {
   // 编号数的是现在还有的东西，过去的样子不算
   const old = list.filter(current)[of === null ? -1 : of - 1];
-  // 千问听的是“把眼前这张怎么改”，所以改过的每一步按先后原样重放，新的接在最后（jimmy 2026-12-26 换千问）
+  // 改图模型听的是“把眼前这张怎么改”，所以改过的每一步按先后原样重放，新的接在最后
   if (spot.ask) {
     return [
       ...list.map((s) =>

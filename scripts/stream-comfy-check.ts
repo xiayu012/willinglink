@@ -530,7 +530,7 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
   assert.deepEqual(night[0].box, [0, 0, 1, 1]);
 }
 
-// 千问：说一整句话改眼前这张。每一步按先后重放，换了样子的旧步骤照放但不再给 Luna 看，模型只装一次
+// 改图模型：说一整句话改眼前这张。每一步按先后重放，换了样子的旧步骤照放但不再给 Luna 看，模型只装一次
 {
   const asks = (n: number, more: object = {}) => ({
     spot: { ...spot, find: `thing${n}`, ask: `Change thing ${n}.`, ...more },

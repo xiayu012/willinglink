@@ -1,11 +1,8 @@
-"""改图用的千问（Qwen-Image-Edit-2511）三个模型加八步加速包，一个节点一起装。
+"""改图用的 FireRed-Image-Edit-1.1（主模型、读字的模型、VAE）加八步加速包，一个节点一起装。
 
-三个文件约 30GB，只有改图用得到。放在主分支上的话，画新图的机器开机也要多下这 30GB，
-所以放在同一个私有仓库的 qwen 分支，第一次真要改图时才下到本机盘；下过的机器直接用。
+四个文件约 30GB，只有改图用得到。放在主分支上的话，画新图的机器开机也要多下这 30GB，
+所以第一次真要改图时才下到本机盘；下过的机器直接用。
 ComfyUI 自带的加载节点在交单时就查文件在不在，没下过的机器会当场退单，所以要自己包一层。
-
-一定要带加速包（八步、cfg 1）：2026-12-26 同一张图试过，不带的话每改一次颜色就硬一截、
-叫猫躺下它还坐着；带上以后连改三次都对，树叶也更贴原图，四次改动从四分多钟降到一分半。
 """
 
 import os
@@ -18,19 +15,14 @@ import torch
 
 from .changed import closer, keep_changed, put_back
 
-BRANCH = "qwen"
-UNET = "qwen_image_edit_2511_fp8mixed.safetensors"
-CLIP = "qwen_2.5_vl_7b_fp8_scaled.safetensors"
-VAE = "qwen_image_vae.safetensors"
-LORA = "Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors"
-# 公开的加速包（Apache 2.0），钉在试过的那一版
-LORA_REPO = "lightx2v/Qwen-Image-Edit-2511-Lightning"
-LORA_REVISION = "107d238d68b8387e32843d0b4a2e24ceb0d3ad86"
-# FireRed-Image-Edit-1.1（小红书在千问底子上做的，Apache 2.0；jimmy 2026-12-26 选它换掉千问）。
-# 读字的模型和 VAE 跟千问是同一套，照旧从 qwen 分支拿。主模型官方只放了 41GB 的全精度和压得很小的 GGUF，
-# 24G 卡用别人从官方转好的 fp8（21GB）。都钉死版本。
+# FireRed（小红书在 Qwen-Image-Edit 底子上做的，Apache 2.0；jimmy 2026-12-26 选定）。
+# 主模型官方只放了 41GB 的全精度和压得很小的 GGUF，24G 卡用别人从官方转好的 fp8（21GB）。都钉死版本。
 FIRE = "FireRed-Image-Edit-1.1_fp8mixed_comfy.safetensors"
 FIRE_LORA = "FireRed-Image-Edit-1.1-Lightning-8steps-v1.2.safetensors"
+# 读字的模型和 VAE 沿用底子那一套，在老板私有仓库的 qwen 分支里。FireRed 离了它们跑不了，别删
+BRANCH = "qwen"
+CLIP = "qwen_2.5_vl_7b_fp8_scaled.safetensors"
+VAE = "qwen_image_vae.safetensors"
 
 
 def mine(kind, name):
@@ -39,17 +31,10 @@ def mine(kind, name):
     return (os.environ["HF_MODEL_REPO"], BRANCH, path, kind, name)
 
 
-WORDS = [("vae", VAE), ("text_encoders", CLIP)]
-
-
-def qwen_files():
-    return [mine(*f) for f in [*WORDS, ("diffusion_models", UNET)]] + [
-        (LORA_REPO, LORA_REVISION, LORA, "loras", LORA)
-    ]
-
-
 def fire_files():
-    return [mine(*f) for f in WORDS] + [
+    return [
+        mine("vae", VAE),
+        mine("text_encoders", CLIP),
         (
             "cocorang/FireRed-Image-Edit-1.1-FP8_And_BF16",
             "587fe19ea1965d3dbfca831f90c8f6c674e302bc",
@@ -82,28 +67,20 @@ def fetch(wanted):
             repo,
             path,
             revision=revision,
-            local_dir=os.path.join(folder_paths.models_dir, ".qwen-download"),
+            local_dir=os.path.join(folder_paths.models_dir, ".edit-download"),
         )
         shutil.move(got, dest)
-        print(f"stream-qwen: fetched {name}", flush=True)
+        print(f"stream-edit: fetched {name}", flush=True)
 
     with ThreadPoolExecutor(len(wanted)) as pool:
         list(pool.map(one, wanted))
-
-
-def load(unet, lora):
-    (model,) = nodes.UNETLoader().load_unet(unet, "default")
-    (model,) = nodes.LoraLoaderModelOnly().load_lora_model_only(model, lora, 1.0)
-    (clip,) = nodes.CLIPLoader().load_clip(CLIP, "qwen_image")
-    (vae,) = nodes.VAELoader().load_vae(VAE)
-    return (model, clip, vae)
 
 
 def tensor(x):
     return torch.from_numpy(x).float().unsqueeze(0)
 
 
-class StreamQwen:
+class StreamFireRed:
     @classmethod
     def INPUT_TYPES(cls):
         return {"required": {}}
@@ -113,14 +90,14 @@ class StreamQwen:
     CATEGORY = "stream"
 
     def load(self):
-        fetch(qwen_files())
-        return load(UNET, LORA)
-
-
-class StreamFireRed(StreamQwen):
-    def load(self):
         fetch(fire_files())
-        return load(FIRE, FIRE_LORA)
+        (model,) = nodes.UNETLoader().load_unet(FIRE, "default")
+        (model,) = nodes.LoraLoaderModelOnly().load_lora_model_only(
+            model, FIRE_LORA, 1.0
+        )
+        (clip,) = nodes.CLIPLoader().load_clip(CLIP, "qwen_image")
+        (vae,) = nodes.VAELoader().load_vae(VAE)
+        return (model, clip, vae)
 
 
 class StreamKeepChanged:
@@ -187,10 +164,9 @@ class StreamPutBack:
 
 
 NODE_CLASS_MAPPINGS = {
-    "StreamQwen": StreamQwen,
     "StreamFireRed": StreamFireRed,
     "StreamKeepChanged": StreamKeepChanged,
     "StreamCloser": StreamCloser,
     "StreamPutBack": StreamPutBack,
 }
-print("stream-qwen: ready", flush=True)
+print("stream-edit: ready", flush=True)
