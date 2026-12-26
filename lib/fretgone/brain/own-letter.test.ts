@@ -93,6 +93,13 @@ assert.equal(letterWatch("Dear Neighbor,\nPlease stop.", "board"), "remind");
 assert.equal(letterWatch("Dear County Code Board,\nPlease inspect.", "government"), "remind");
 assert.equal(letterWatch("Dear Mr. Lee,\nPlease fix it.", "vendor"), "remind");
 assert.equal(letterWatch("Hello,\nPlease fix it."), "remind");
+// 称呼是人名：看卡上的对方。
+assert.equal(letterWatch("Dear Dana,\nPlease fix it.", "manager"), true);
+assert.equal(letterWatch("Dear Dana,\nPlease fix it.", "board"), true);
+assert.equal(letterWatch("Dear Dana,\nPlease fix it.", "fellow_directors"), true);
+assert.deepEqual(["neighbor", "vendor", "insurer", "government", "collector_or_law_firm", "developer", "buyer_or_seller", "other", undefined].filter((other) => letterWatch("Dear Dana,\nPlease fix it.", other) !== "remind"), []);
+assert.equal(letterWatch("Dear Accounting Department,\nPlease correct the ledger.", "manager"), true);
+assert.equal(letterWatch("Dear Fire Department,\nPlease inspect.", "manager"), "remind");
 
 // 信里写明的答复日期。
 assert.equal(replyBy("Please reply in writing by January 7.", "2026-12-24"), "2027-01-07");
