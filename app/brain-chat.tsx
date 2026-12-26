@@ -359,7 +359,7 @@ export function BrainChat() {
           data-brain-input=""
           aria-label="Talk to our AI assistant"
           // width 100%：按内容定大小的输入框在手机上会缩成一条窄竖列，一行六七个字（2026-12-24 手机界面检查）。
-          style={{ flex: 1, minWidth: 0, width: "100%", border: 0, background: "transparent", font: "inherit", fontSize: 16, padding: "12px 14px", resize: "none", outline: "none", fieldSizing: "content", maxHeight: 180 } as React.CSSProperties}
+          style={{ flex: 1, minWidth: 0, width: "100%", border: 0, background: "transparent", font: "inherit", fontSize: 16, padding: "12px 4px", resize: "none", outline: "none", fieldSizing: "content", maxHeight: 180 } as React.CSSProperties}
         />
         {mic.can && (
           <button type="button" aria-label={mic.listening ? "Stop listening" : "Talk instead of typing"} onClick={mic.toggle} disabled={busy} style={{ padding: 13, background: mic.listening ? "#b3261e" : "transparent", color: mic.listening ? "#fff" : "var(--teal)" }}>
