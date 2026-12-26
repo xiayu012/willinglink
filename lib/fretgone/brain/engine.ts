@@ -5,6 +5,7 @@ import { z } from "zod/v4";
 import { BASICS } from "./basics";
 import type { GatewayMessage } from "./gateway";
 import { letterAt } from "./own-letter";
+import { SELF_LINE } from "./own-words";
 
 // 个人版 AI 的引擎（jimmy 2026-12-20：“至少跟你自己一模一样”）：Claude Agent SDK，跑在网页接口里（Vercel 大函数）。
 // 每个人的“一盘菜”＝系统提示＋常识稿＋他自己的记录；工具就是老循环那几个（brain.ts 的 useTool），这里不重写。
@@ -13,7 +14,7 @@ export const ENGINE_MODEL = process.env.FRETGONE_ENGINE_MODEL?.trim() || "anthro
 
 type Spec = { function: { name: string; description?: string; parameters?: unknown } };
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
-type Args = { /** 开口前用多大力气想（SDK 的 effort）。不给就是默认。 */ effort?: Effort; system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; unfinished?: (text: string, again?: boolean) => string | undefined | Promise<string | undefined>; /** 我们自己测试时换模型（只由带 team 标记的测试请求设）。 */ model?: string; /** 瘦环境：连引擎自带的记事工具也不给。 */ bare?: boolean; notice?: boolean };
+type Args = { /** 见 record。 */ whole?: boolean; /** 开口前用多大力气想（SDK 的 effort）。不给就是默认。 */ effort?: Effort; system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; unfinished?: (text: string, again?: boolean) => string | undefined | Promise<string | undefined>; /** 我们自己测试时换模型（只由带 team 标记的测试请求设）。 */ model?: string; /** 瘦环境：连引擎自带的记事工具也不给。 */ bare?: boolean; notice?: boolean };
 
 const HANDS = "\n\nHow to see yourself: you are the AI in this person's hands, a tool they use. Do not call yourself an assistant, and do not speak as someone with a will or a stake of your own. Anything that goes to other people is written as the person in their role, not as you. Say each thing once: never repeat an answer you have already written.";
 
@@ -31,8 +32,10 @@ export const plain = (text: string) => text.replace(/\[[^\]\n]*\]\(\s*offer_feat
 export const gist = (said: string) => { const t = plain(said).replace(/\s+/g, " ").trim(); return t.length > 200 ? `${t.slice(0, 200)}…` : t; };
 
 /** 以前聊过的话拼成一段记录。工具查来的长内容不带。 */
-export function record(history: GatewayMessage[]) {
-  const lines = history.flatMap((m) => (m.content && (m.role === "user" || m.role === "assistant") ? [m.role === "user" ? `Them: ${m.content}` : `You (shortened): ${gist(String(m.content))}`] : []));
+/** whole：说完再想那一步，这一轮自己说过的整段都给，不然它不知道自己说过什么，会再说一遍。 */
+export function record(history: GatewayMessage[], whole = false) {
+  const turn = whole ? history.findLastIndex((m) => m.role === "user" && m.content !== SELF_LINE) : history.length;
+  const lines = history.flatMap((m, i) => (m.content && (m.role === "user" || m.role === "assistant") ? [m.role === "user" ? `Them: ${m.content}` : i > turn ? `You: ${plain(String(m.content))}` : `You (shortened): ${gist(String(m.content))}`] : []));
   return lines.join("\n\n").slice(-40_000);
 }
 
@@ -111,7 +114,7 @@ export const notAgain = (block: string, said: string) => {
 /** 收尾检查叫它“重写”：前面那版作废，换成新的。叫它“接着做”的（补信、补按钮）不算，前面的话照留。 */
 export const replacesReply = (reason: string) => reason.startsWith("Reviewer:") || isRedoNote(reason) || /\bRewrite the reply\b/.test(reason);
 
-export async function runEngine({ system, note, history, message, tools, use, onText, unfinished, model, bare, notice, effort }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
+export async function runEngine({ system, note, history, message, tools, use, onText, unfinished, model, bare, notice, effort, whole }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
   const began = Date.now();
   const timing: Timing = { tools: [] };
   let text = "";
@@ -145,7 +148,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
   };
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 240_000);
-  const past = record(history);
+  const past = record(history, whole);
   let usd = 0;
   const live = streamer(() => text, (piece) => {
     timing.firstTextMs ??= Date.now() - began;
