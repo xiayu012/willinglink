@@ -4,7 +4,7 @@
 import { HELPER_MODEL } from "./engine";
 import { gateway } from "./gateway";
 import { blanksIn, NAME_BLANK } from "./letter-blanks";
-import { isPleading, letterAt, ownLetter } from "./own-letter";
+import { isPleading, letterAt, ownLetter, sealed, sealLetter } from "./own-letter";
 
 /** jimmy 2026-12-26 批过的原句，改动要先问他。 */
 export const NO_BLANKS = "Rewrite this letter so it can be sent without filling anything in, except the signature. Where a fact in brackets is not in what they said, say it another way or leave it out. Add no facts. Return only the letter.";
@@ -63,7 +63,7 @@ export async function noBlanks<R extends { text: string; state: { messages: { ro
   const swap = (t: string) => {
     const at = letterAt(t);
     if (!at || ownLetter(t)?.body !== mine.body) return t;
-    const out = `${t.slice(0, at[0]).trimEnd()}\n\n${next}\n\n${t.slice(at[1]).trimStart()}`.trim();
+    const out = `${t.slice(0, at[0]).trimEnd()}\n\n${sealed(t) ? sealLetter(next) : next}\n\n${t.slice(at[1]).trimStart()}`.trim();
     return ownLetter(out)?.body === seen!.body ? out : t;
   };
   const text = swap(reply.text);
