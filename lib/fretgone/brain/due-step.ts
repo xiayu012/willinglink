@@ -90,6 +90,22 @@ export const trialState = (key: string, letter: string) =>
   withDb<unknown>(undefined, async (sql) =>
     pickState((await sql`select detail from fretgone.funnel_event where flow in ${sql(stateFlows())} and step = ${key} and created_at > now() - interval '60 days' order by id desc limit 8`).map((r) => r.detail), letter));
 
+// 一件事只有一段对话（2026-12-26 从头走了一遍：董事会回了两次信，业主回到网页，AI 不知道，还叫她自己贴过来）。
+// 董事会回信、信到期时，AI 在服务器那份底稿里已经接着走了；网页手里还是旧的。下一次说话时用走在前面的那一份。
+type Told = { cid?: string; messages: { role: string; content?: unknown }[] };
+/** stored 是不是同一段对话、而且比 mine 多走了几步：mine 的最后一条在 stored 里找得到，后面还有。 */
+export function ahead<S extends Told>(stored: S | undefined, mine: Told): S | undefined {
+  const last = mine.messages.at(-1);
+  if (!stored?.messages || !mine.cid || stored.cid !== mine.cid || !last) return undefined;
+  const at = stored.messages.findLastIndex((m) => m.role === last.role && String(m.content ?? "") === String(last.content ?? ""));
+  return at >= 0 && at < stored.messages.length - 1 ? stored : undefined;
+}
+export const newerState = (key: string, mine: Told) =>
+  withDb<unknown>(undefined, async (sql) => {
+    const [r] = await sql`select detail from fretgone.funnel_event where flow in ${sql(stateFlows())} and step = ${key} and strpos(detail, ${`"cid":"${mine.cid ?? "-"}"`}) > 0 and created_at > now() - interval '60 days' order by id desc limit 1`;
+    return r ? ahead(parse<Told>(r.detail) as Told, mine) : undefined;
+  });
+
 /** 认领一条（只认这个浏览器自己的，同时只走一次），返回信的原文；回信那一步连回信一起。 */
 export const claimDue = (key: string, id: number) =>
   withDb({ letter: "", reply: "", photos: "", answers: "", days: 14 }, async (sql) => {

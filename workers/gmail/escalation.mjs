@@ -5,6 +5,7 @@
 // 写明不回就请求排进下次公开董事会议议程并抄送每位董事），带“用邮箱发出”的链接。
 // 业主回一个 DONE 就停。每个个案最多提醒一次，不自动对董事会发任何东西（发信的永远是业主自己）。
 // 不引法条，不威胁：第二封只说“请求排议程”“抄送每位董事”，都是业主本来就能做的事。
+import { createHash } from 'node:crypto';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { everyHomeUrl } from './every-home-link.mjs';
 import { bindCaseMail } from './binding.mjs';
@@ -215,7 +216,7 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
       const auto = isAutoReply(body);
       await noteEvent(db, 'reply_received', ref, { from: sender, addressee: fromAddressee, auto, kind: fromAddressee && !auto ? replyKind(body) : '', stage: existing.stage, subject: existing.subject || '', text: ownWords(body).slice(0, 2000) });
       if (existing.stage === 'waiting' || existing.stage === 'reminded') {
-        if (signed && fromAddressee && !auto) await replyStep(db, existing, sender, ownWords(body).slice(0, 2000), step);
+        const taken = signed && fromAddressee && !auto ? await replyStep(db, existing, sender, ownWords(body).slice(0, 2000), step) : false;
         const [seen] = await db`select 1 as seen from fretgone.funnel_event where flow='escalation' and step='reply' and ref=${ref} and detail=${sender}`;
         if (!seen) {
           await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('escalation', 'reply', ${ref}, ${sender})`.catch(() => {});
@@ -224,7 +225,8 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
           const kind = addressee ? replyKind(body) : '';
           if (addressee) await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('escalation', 'answered', ${ref}, ${kind})`.catch(() => {});
           const after = stepsAfterReply(kind, { to: [sender], subject: existing.subject || '' });
-          await send(existing.owner_email, answeredNote(ref, sender, today, after)).catch((e) => console.error('Escalation answered note failed:', e.message));
+          // AI 已经接手在写下一步的，不再另发这封固定的：同一封回信，业主一分钟里收到两封，说法还不一样（2026-12-26 走一遍时看到）。
+          if (!taken) await send(existing.owner_email, answeredNote(ref, sender, today, after)).catch((e) => console.error('Escalation answered note failed:', e.message));
         }
       }
       return true;
@@ -273,18 +275,22 @@ export async function tappedFrom(db, ref) {
 
 /**
  * 对方回信到了：和到期走同一条路（lib/fretgone/brain/due-step.ts）。只认收信人本人、不是自动回复、发信域名核验过的；
- * 认得出网页对话才记待办。同一案同一回信人只记一次，单独判重：自动回复不占这一次。FRETGONE_REPLY_LIVE=0 关。
+ * 认得出网页对话才记待办。原来同一回信人只接第一次：董事会第二次回信说哪天开会，我们一声没吭（2026-12-26）。
+ * 现在每封不一样的回信都接，同一封不接两遍，一案一人最多 MOST_REPLIES 封，免得和对方的机器人来回。回 true 表示 AI 接手了。FRETGONE_REPLY_LIVE=0 关。
  * 收信在一个事务里，网站读不到还没提交的待办，所以 step 只把它交给收信程序，提交以后再叫网站。
  */
+const MOST_REPLIES = 8;
 export async function replyStep(db, c, sender, reply, step) {
-  if (process.env.FRETGONE_REPLY_LIVE === '0' || !reply) return;
+  if (process.env.FRETGONE_REPLY_LIVE === '0' || !reply) return false;
   const tap = await tappedFrom(db, c.reference);
-  if (!tap) return;
-  const [seen] = await db`select 1 as seen from fretgone.funnel_event where flow='escalation' and step='reply_ai' and ref=${c.reference} and detail=${sender}`;
-  if (seen) return;
-  await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('escalation', 'reply_ai', ${c.reference}, ${sender})`;
+  if (!tap) return false;
+  const mark = `${sender}|${createHash('sha256').update(reply.replace(/\s+/g, ' ').trim()).digest('hex').slice(0, 16)}`;
+  const had = (await db`select detail from fretgone.funnel_event where flow='escalation' and step='reply_ai' and ref=${c.reference}`).map((r) => String(r.detail));
+  if (had.includes(mark) || had.filter((d) => d.startsWith(`${sender}|`)).length >= MOST_REPLIES) return false;
+  await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('escalation', 'reply_ai', ${c.reference}, ${mark})`;
   const [made] = await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step', ${`web:${tap.vid}`}, 'waiting', ${JSON.stringify({ case: c.reference, letter: c.letter, reply })}) returning id::int as id`;
   step?.({ vid: tap.vid, id: made.id });
+  return true;
 }
 
 /** 到期的个案：先改状态再发，绝不重复发。 */

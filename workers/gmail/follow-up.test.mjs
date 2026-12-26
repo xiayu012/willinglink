@@ -183,6 +183,7 @@ console.log('follow-up tests passed');
       if (q.startsWith('select * from fretgone.follow_up_case where reference')) return Promise.resolve([kase]);
       if (q.startsWith('update fretgone.follow_up_case')) return Promise.resolve([]);
       if (q.startsWith('select vid from fretgone.funnel_event')) return Promise.resolve(tapped ? [{ vid: 'v1' }] : []);
+      if (/step='reply_ai'/.test(q) && q.startsWith('select detail')) return Promise.resolve([...seen].map((detail) => ({ detail })));
       if (q.startsWith('select 1 as seen')) return Promise.resolve(seen.has(v[1]) ? [{ seen: 1 }] : []);
       if (q.startsWith("insert into fretgone.funnel_event (flow, step, ref, detail) values ('escalation', 'reply_ai'")) { seen.add(v[1]); return Promise.resolve([]); }
       if (q.startsWith("insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step'")) { due.push({ key: v[0], ...JSON.parse(v[1]) }); return Promise.resolve([{ id: 7 }]); }
