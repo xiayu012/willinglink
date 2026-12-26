@@ -71,6 +71,12 @@ import { talk } from "./brain";
     return { text: "ok", usd: 0, timing: { tools: [] } };
   }) as never });
   assert.ok(!seen[0].tools.includes("invite_person"));
+  // 办表决：说明是批准的原句，同样只在接上时才有。
+  await talk(undefined, post, { channel: "web", bare: true, holdVote: async () => ({ sent: false }), pick: never, fill: never, engine: (async (a: { tools: { function: { name: string; description?: string } }[] }) => {
+    assert.equal(a.tools.find((t) => t.function.name === "hold_owner_vote")?.function.description, "Hold the owners' vote on dues or a one-time charge. Give the amount, the budget, the meeting and the homes. We write the notice, email it to each home, and count the votes by the state's rule. Nothing goes out until a director says yes.");
+    return { text: "ok", usd: 0, timing: { tools: [] } };
+  }) as never });
+  assert.ok(!seen[0].tools.includes("hold_owner_vote"));
   // 我们的功能当轮子：整份目录原样摆上，能读、能放进购物车，别的一句不加。
   await talk(undefined, post, { channel: "web", bare: true, natural: "features", pick: never, fill: never, routes: async () => [], nearTools: async () => [], engine: (async (a: { system: string; note: string; natural?: boolean; tools: { function: { name: string } }[]; use: (n: string, x: object) => Promise<unknown> }) => {
     nat.push({ system: a.system, note: a.note, natural: a.natural, tools: a.tools.map((t) => t.function.name) });
