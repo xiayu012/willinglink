@@ -59,6 +59,9 @@ export function unbacked(reply: string, cards: Card[], drafts: Written[], passed
   });
 }
 
+/** 接着讲刚才那封信、那个功能的句子。只认“它会做什么”，“It is …”“They must …”这种可能在讲别的，不动。 */
+const ABOUT_GONE = /^(?:It|They)\s+(?:also\s+|then\s+|both\s+)?(?:asks?|sends?|goes|go|writes?|tells?|quotes?|cites?|demands?|requests?|names?|notes?|sets?|gives? (?:them|the board)|makes? no)\b|^(?:它|这封信|这两封信)(?:还|也|们)*(?:会|要求|请|写)/;
+
 /** 发出去之前：说过头的句子换成实话。 */
 export function honest(reply: string, cards: Card[], drafts: Written[], passedOn = false, keepLetter = false, /** 删掉或换掉的原句。 */ cut: string[] = [], own = keepLetter && Boolean(ownLetter(reply)), carted: ReadonlySet<string> = new Set()): string {
   // keepLetter 只在瘦身测试里开，真用户照旧。
@@ -73,9 +76,16 @@ export function honest(reply: string, cards: Card[], drafts: Written[], passedOn
   if (!bad.size) return reply;
   const zh = /[\u4e00-\u9fff]/.test(reply);
   const used = new Set<string>();
+  // 整句删掉、没有换上别的话时，后面接着讲它的“It asks …”也一起删，不然没头没尾（2026-12-26 线上：开头第一句就是“It sends a second written demand”）。
+  let gone = false;
   return split(reply).map((s) => {
     const x = bad.get(s);
-    if (!x) return s;
+    if (!x) {
+      if (gone && !s.trim()) return s;
+      gone &&= ABOUT_GONE.test(s.trim());
+      if (gone) cut.push(s.trim());
+      return gone ? (/\n$/.test(s) ? "\n" : "") : s;
+    }
     cut.push(s.trim());
     const lead = s.match(/^\s*/)![0];
     let line = "";
@@ -88,6 +98,7 @@ export function honest(reply: string, cards: Card[], drafts: Written[], passedOn
         ? (zh ? `「${title}」这封信已经写好。` : `The "${title}" letter is written.`)
         : (zh ? `「${title}」在下面的购物车里，这封信还没写。` : `"${title}" is in your cart below; that letter is not written yet.`);
     }
+    gone = !line;
     if (!line || used.has(line)) return /\n$/.test(s) ? "\n" : "";
     used.add(line);
     return `${lead}${line}${/\n$/.test(s) ? "\n" : ""}`;
