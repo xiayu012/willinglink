@@ -1,0 +1,65 @@
+// 替董事会办业主表决：定会费或一次性收费（2026-12-26 从头走了一遍：董事说“帮我把会和表决办起来”，AI 只会递一个页面叫他自己填）。
+// 底下是现成的那一套（lib/fretgone/assessment）：通知、会议、每户一票、按州法计票。先只给董事自己发一封，他点头之前业主一个都不联系。
+// 这里只管：邮箱必须是他自己打过的（AI 不许编），缺什么如实退回去让 AI 去问，会议时间按当地钟点算。
+export type Vote = {
+  for?: unknown; monthly?: unknown; monthly_now?: unknown; total?: unknown; reserves?: unknown; what_it_pays?: unknown; why?: unknown; budget?: unknown;
+  association?: unknown; state?: unknown; condo?: unknown; meeting?: unknown; time_zone?: unknown; starts_on?: unknown;
+  their_name?: unknown; their_email?: unknown; other_directors?: unknown; homes?: unknown; documents_percent?: unknown;
+};
+type Start = (body: Record<string, unknown>) => Promise<unknown>;
+
+const line = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, most);
+const list = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => line(x, 500)).filter(Boolean);
+const MAIL = /[\w.+%-]+@[\w-]+(?:\.[\w-]+)+/g;
+
+/** 当地钟点 “2027-01-20T19:00” 换成确切时刻；写得不对或时区不认识时是空。 */
+export function localTime(at: string, zone: string): string {
+  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/.exec(at);
+  if (!m) return "";
+  const wall = Date.parse(`${m[1]}T${m[2]}:00Z`);
+  if (Number.isNaN(wall)) return "";
+  try {
+    const shown = (t: number) => {
+      const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(t).map((x) => [x.type, x.value]));
+      return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`);
+    };
+    // 算两遍：夏令时换挡那天，第一遍的偏移可能差一小时。
+    let t = wall - (shown(wall) - wall);
+    t = wall - (shown(t) - t);
+    return new Date(t).toISOString();
+  } catch {
+    return "";
+  }
+}
+
+/** said：他自己说过的全部话（含邮件渠道已核验的寄件地址）。start：建草稿、给他自己发信那一步；填得不对时抛出说得明白的话。 */
+export async function ownerVote(ask: Vote, said: string, start: Start): Promise<Record<string, unknown>> {
+  const dues = ask.for === "dues", charge = ask.for === "charge";
+  const name = line(ask.their_name, 100), email = line(ask.their_email, 254).toLowerCase(), homes = list(ask.homes), directors = list(ask.other_directors);
+  const association = line(ask.association, 200), state = line(ask.state, 40), budget = String(ask.budget ?? "").trim().slice(0, 6000);
+  const zone = line(ask.time_zone, 60), at = localTime(line(ask.meeting, 40), zone);
+  const missing = [
+    !dues && !charge && "for", !association && "association", !state && "state", !name && "their_name", !email && "their_email", !homes.length && "homes",
+    !zone && "time_zone", !at && "meeting", !line(ask.starts_on, 10) && "starts_on", !line(ask.what_it_pays, 300) && "what_it_pays",
+    dues && !line(ask.monthly, 40) && "monthly", dues && !line(ask.monthly_now, 40) && "monthly_now", dues && !budget && "budget", charge && !line(ask.total, 40) && "total",
+  ].filter(Boolean);
+  if (missing.length) return { sent: false, missing };
+  const heard = new Set((said.match(MAIL) ?? []).map((x) => x.toLowerCase()));
+  const unheard = [email, ...[...homes, ...directors].flatMap((h) => h.match(MAIL) ?? [])].map((x) => x.toLowerCase()).filter((x) => !heard.has(x));
+  if (unheard.length) return { sent: false, error: `they never gave this address: ${[...new Set(unheard)].slice(0, 3).join(", ")}` };
+  const pct = line(ask.documents_percent, 12);
+  try {
+    await start({
+      answers: {
+        state, condo: ask.condo === true, hoaName: association, name, role: "director", project: line(ask.what_it_pays, 300), reason: String(ask.why ?? "").trim().slice(0, 1500),
+        ...(charge ? { total: line(ask.total, 40), reserves: line(ask.reserves, 40) } : {}), ...(pct ? { docs: "vote", docsPct: pct } : {}),
+      },
+      ...(dues ? { dues: { now: line(ask.monthly_now, 40), monthly: line(ask.monthly, 40), lines: budget } } : {}),
+      directors: [email, ...directors.flatMap((d) => d.match(MAIL) ?? []).map((x) => x.toLowerCase())].join("\n"),
+      owners: homes.join("\n"), at, tz: zone, dueOn: line(ask.starts_on, 10),
+    });
+  } catch (e) {
+    return { sent: false, error: e instanceof Error && e.name !== "PostgresError" ? e.message.slice(0, 300) : "could not save it just now" };
+  }
+  return { sent: false, waiting_for: `${name}'s yes; the email we just sent to ${email} opens the notice to read, change and approve`, homes: homes.length };
+}
