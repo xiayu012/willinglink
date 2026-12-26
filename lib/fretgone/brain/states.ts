@@ -34,6 +34,10 @@ const HOME_CITY = new RegExp(`(?:\\b(?:[Mm]y|[Oo]ur|[Aa]n?|[Tt]he|[Tt]his)\\b[^.
 // “I live in a Chicago condo”“our Seattle townhouse”：城市放在房子前面当形容词（2026-12-24 读帖抽查：芝加哥公寓仍被反问在哪个州）。
 const CITY_HOME = new RegExp(`(?:\\b(?:[Mm]y|[Oo]ur)|\\b(?:[Ww]e|I)(?:['’](?:re|m)| are| am)? (?:live|own|rent|have|bought)(?: in)? an?)(?: [\\w-]+){0,2}? (${Object.keys(CITIES).join("|")})(?: [\\w-]+){0,2}? (?:condos?|condominiums?|apartment|HOA|building|complex|townhouses?|townhomes?|co-?op)\\b`, "g");
 
+// 中文说的州（2026-12-26：他写“加州的公寓”“新泽西的公寓”，代码一直当他没说州，按州给的法条和功能都对不上）。
+const ZH_STATES = ("Alabama 阿拉巴马|Alaska 阿拉斯加|Arizona 亚利桑那|Arkansas 阿肯色|California 加州 加利福尼亚|Colorado 科罗拉多 科州|Connecticut 康涅狄格 康州|Delaware 特拉华|Florida 佛州 佛罗里达|Georgia 佐治亚 乔治亚|Hawaii 夏威夷|Idaho 爱达荷|Illinois 伊利诺伊 伊州|Indiana 印第安纳|Iowa 爱荷华|Kansas (?<!阿)堪萨斯|Kentucky 肯塔基|Louisiana 路易斯安那|Maine 缅因|Maryland 马里兰 马州|Massachusetts 马萨诸塞 麻州 麻省|Michigan 密歇根 密西根|Minnesota 明尼苏达 明州|Mississippi 密西西比|Missouri 密苏里|Montana 蒙大拿|Nebraska 内布拉斯加|Nevada 内华达|New Hampshire 新罕布什尔|New Jersey 新泽西 新州|New Mexico 新墨西哥|New York 纽约|North Carolina 北卡|North Dakota 北达科他|Ohio 俄亥俄|Oklahoma 俄克拉|Oregon 俄勒冈 俄州|Pennsylvania 宾夕法尼亚 宾州|Rhode Island 罗德岛|South Carolina 南卡|South Dakota 南达科他|Tennessee 田纳西|Texas 德州 得州 德克萨斯 得克萨斯|Utah 犹他|Vermont 佛蒙特|Virginia (?<!西)弗吉尼亚 维州|Washington 华盛顿州 华州|West Virginia 西弗吉尼亚|Wisconsin 威斯康星 威州|Wyoming 怀俄明")
+  .split("|").map((x) => { const at = x.search(/[^A-Za-z ]/), name = x.slice(0, at).trim(); return [name.toLowerCase(), new RegExp(x.slice(at).split(" ").join("|"))] as const; });
+
 /** 一段话里提到的州（小写）。 */
 export const stateNamed = (text: string) => {
   const named = statesWritten(text);
@@ -42,6 +46,7 @@ export const stateNamed = (text: string) => {
 const statesWritten = (text: string) => [
   ...new Set([
     ...[...text.matchAll(STATE_NAMES)].map((m) => m[1].toLowerCase()),
+    ...(/[\u4e00-\u9fff]/.test(text) ? ZH_STATES.filter(([, re]) => re.test(text)).map(([name]) => name) : []),
     ...SHORT.flatMap((re, n) => [...text.matchAll(re)].filter((m) => CODES[m[1]] && (n === 0 || !WORDS.has(m[1]))).map((m) => CODES[m[1]].toLowerCase())),
   ]),
 ];
