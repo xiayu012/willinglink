@@ -32,7 +32,7 @@ import { consentClock, boardConsentReference, handleConsentMail } from './board-
 import { handleSurveyMail, sendSurveyMail, surveyClock, surveyReference } from './owner-survey.mjs';
 import { handleWhoMail, whoClock, whoReference } from './who-handles.mjs';
 import { answerIfSilent, automated } from './unanswered-mail.mjs';
-import { fineReplyBack, replyBack } from './reply-back.mjs';
+import { fineReplyBack, heardEmail, heardFrom, replyBack } from './reply-back.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
 import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
 import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
@@ -360,7 +360,10 @@ async function fineDisputeClock() {
   const late = await sql`update fretgone.fine_dispute_case set stage='followup_sent', updated_at=now()
     where stage='waiting' and follow_due < ${today} returning ${cols}`;
   for (const c of late) {
-    await sendPlain(c.owner_email, followUpEmail(c.reference, c)).catch(e => console.error('Fine follow-up email failed:', c.reference, e.message));
+    // 对方回过信的不说“没答复”：AI 接手了的不发，没接手的发如实的一封（reply-back.mjs）。
+    const got = await heardFrom(sql, { reference: c.reference, code: 'FN', owner: c.owner_email }).catch(e => (console.error('Reply check failed:', c.reference, e.message), null));
+    if (got?.ai) continue;
+    await sendPlain(c.owner_email, got ? heardEmail('FN', c.reference, c.letter_sent_on, got.on) : followUpEmail(c.reference, c)).catch(e => console.error('Fine follow-up email failed:', c.reference, e.message));
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('fine_dispute', 'followup_emailed', ${c.reference})`.catch(() => {});
   }
   const soon = await sql`update fretgone.fine_dispute_case set stage='reminded', updated_at=now()
@@ -424,7 +427,7 @@ async function redditFeatureClocks() {
   if (Date.now() - lastCaseClock < 600_000) return;
   lastCaseClock = Date.now();
   await specialMeetingClock({ sql, sendPlain, step: (due) => void askDueStep(due).catch(e => console.error('Special meeting step not run:', due.id, e.message)) }).catch(e => console.error('Special meeting clock failed:', e.message));
-  await accountDisputeClock({ sql, sendPlain }).catch(e => console.error('Account dispute clock failed:', e.message));
+  await accountDisputeClock({ sql, sendPlain, heard: heardFrom, heardMail: heardEmail }).catch(e => console.error('Account dispute clock failed:', e.message));
   await evClock({ sql, sendPlain }).catch(e => console.error('EV charger clock failed:', e.message));
   await repairClock({ sql, sendPlain }).catch(e => console.error('Repair clock failed:', e.message));
   await featureRequestClock({ sql }).catch(e => console.error('Feature request clock failed:', e.message));
