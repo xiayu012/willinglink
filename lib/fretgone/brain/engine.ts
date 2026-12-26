@@ -10,7 +10,16 @@ import { isSelfLine } from "./own-words";
 // 个人版 AI 的引擎（jimmy 2026-12-20：“至少跟你自己一模一样”）：Claude Agent SDK，跑在网页接口里（Vercel 大函数）。
 // 每个人的“一盘菜”＝系统提示＋常识稿＋他自己的记录；工具就是老循环那几个（brain.ts 的 useTool），这里不重写。
 // 引擎自带的读写文件、跑命令一律不给：说话的人是陌生人。
-export const ENGINE_MODEL = process.env.FRETGONE_ENGINE_MODEL?.trim() || "anthropic/claude-haiku-5.5";
+/** 做小活的（补空格之类），便宜的够用。 */
+export const HELPER_MODEL = "anthropic/claude-haiku-5.5";
+// 主模型从 Haiku 换成 Terra（jimmy 2026-12-26：“表现相差大就打算换terra了。即使贵。毕竟 haiku一开始意识不到关键”）。
+// 斧头案各问六次，打乱了读：自己想到“公共区域凭哪条规矩”的，Terra 5 次、Haiku 3 次；禁止令和致董事会的信都摆上的，6 次对 2 次。
+// 同一时刻一起问，Terra 还快一些。每次约 5 美分，Haiku 不到 1 美分。要换回去：FRETGONE_ENGINE_MODEL=anthropic/claude-haiku-5.5。
+export const ENGINE_MODEL = process.env.FRETGONE_ENGINE_MODEL?.trim() || "openai/gpt-6.1-terra";
+/** 网关单价，美元每百万字元：进、出、读缓存、写缓存（2026-12-26 查）。原来一律按 Haiku 算，别的模型的花费报少了十来倍。 */
+const PRICES: [RegExp, [number, number, number, number]][] = [[/gpt-6\.1-terra$/, [1, 5, 0.05, 1.25]], [/haiku-5\.5$/, [0.1, 0.5, 0.01, 0.125]]];
+/** 不认识的模型按贵的算，宁可多报。 */
+export const priceOf = (model: string) => PRICES.find(([re]) => re.test(model))?.[1] ?? [2, 10, 0.1, 2.5];
 
 type Spec = { function: { name: string; description?: string; parameters?: unknown } };
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
@@ -202,8 +211,8 @@ export async function runEngine({ system, note, history, message, tools, use, on
       if (m.type === "result") {
         const u = m.usage as { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
         Object.assign(timing, { cacheRead: u.cache_read_input_tokens, cacheWrite: u.cache_creation_input_tokens, fresh: u.input_tokens, out: u.output_tokens });
-        // Haiku 5.5 在网关上的单价（2026-12-20 查）：进 0.1、出 0.5、读缓存 0.01、写缓存 0.125 美元每百万字元。
-        usd = ((u.input_tokens ?? 0) * 0.1 + (u.output_tokens ?? 0) * 0.5 + (u.cache_read_input_tokens ?? 0) * 0.01 + (u.cache_creation_input_tokens ?? 0) * 0.125) / 1e6;
+        const [input, output, read, write] = priceOf(model || ENGINE_MODEL);
+        usd = ((u.input_tokens ?? 0) * input + (u.output_tokens ?? 0) * output + (u.cache_read_input_tokens ?? 0) * read + (u.cache_creation_input_tokens ?? 0) * write) / 1e6;
       }
     }
   } finally {
