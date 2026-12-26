@@ -2,6 +2,7 @@ import { after } from "next/server";
 import postgres from "postgres";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
+import { ownPlace } from "@/lib/fretgone/brain/own-place";
 import { gateReply, mailBare, maySelfstep, webBare, newInMail, onlyThanks, mailLetter, mailWatch } from "@/lib/fretgone/brain/web-path";
 import { letterAt, letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
@@ -206,7 +207,7 @@ export async function POST(request: Request) {
       const mayStep = !notice && (bare || mail) && !signing && !(mail && onlyThanks(fresh));
       const twice = !mail && process.env.FRETGONE_SELF_ONCE !== "1";
       let reply = await talk(start, said, { ...options, selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
-      if (reply && bare && mayStep && twice && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => talk(state, say, { ...options, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null));
+      if (reply && bare && mayStep && twice && !ownPlace(reply.offers) && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => talk(state, say, { ...options, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null));
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
       let blanks = 0, unchecked = false, check: string[] = [];
       // 只有回话里真有信才会问判断模型。
