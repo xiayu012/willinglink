@@ -82,7 +82,8 @@ export function honest(reply: string, cards: Card[], drafts: Written[], passedOn
     const x = bad.get(s);
     if (!x) {
       if (gone && !s.trim()) return s;
-      gone &&= ABOUT_GONE.test(s.trim());
+      // 领着一张清单的（“It asks for:”）留着，不然清单没了头。
+      gone &&= ABOUT_GONE.test(s.trim()) && !/[:：]$/.test(s.trim());
       if (gone) cut.push(s.trim());
       return gone ? (/\n$/.test(s) ? "\n" : "") : s;
     }
