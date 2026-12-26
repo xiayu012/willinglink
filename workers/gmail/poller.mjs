@@ -24,7 +24,7 @@ import { handleHazardMail, hazardClock, hazardReference } from './report-hazard.
 import { courtDateClock, courtDateReference, handleCourtDateMail, storedBody } from './court-date.mjs';
 import { escalationClock, escalationReference, handleEscalationMail } from './escalation.mjs';
 import { signedBySender } from './binding.mjs';
-import { askDueStep } from './due-step-call.mjs';
+import { askDueStep, retryDueSteps } from './due-step-call.mjs';
 import { groupClock, groupReference, handleGroupMail } from './group-tally.mjs';
 import { assessmentClock, assessmentReference, handleAssessmentMail } from './special-assessment.mjs';
 import { handleViolationMail, violationClock, violationReference } from './violation-case.mjs';
@@ -1100,6 +1100,7 @@ while (!stopping) {
   await courtRecordsClock().catch(e => console.error('Court records clock failed:', e.message));
   await fineDisputeClock().catch(e => console.error('Fine dispute clock failed:', e.message));
   await escalationClockTick().catch(e => console.error('Escalation clock failed:', e.message));
+  await retryDueSteps({ sql }).catch(e => console.error('Due step retry failed:', e.message));
   // 邮件渠道上的 AI：和固定流程分开跑，不挡收信。
   if (!emailAiBusy) {
     emailAiBusy = true;
