@@ -136,6 +136,8 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     pathname.startsWith("/api/fretgone/bank-access") ||
     pathname.startsWith("/api/fretgone/board-meeting") ||
     pathname.startsWith("/api/fretgone/emergency/") ||
+    // 催办电话的 Twilio 回调，路由自己验签（2026-12-26 发现漏了：被转去访客登录，电话接通后没有声音）。
+    pathname.startsWith("/api/fretgone/followup/") ||
     pathname === "/api/fretgone/call-consent" ||
     pathname === "/api/fretgone/unsubscribe" ||
     pathname === "/api/fretgone/event" ||
