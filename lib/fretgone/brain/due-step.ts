@@ -5,7 +5,7 @@
 //   flow='due_step'：ref 是 waiting（待走）/ told（正在走）/ said（话得出来了），detail 是 {case, letter, days?, reply?, photos?, words?}。
 //   flow='trial_state' / 'trial_state_live'：团队测试 / 真用户对话的底稿（整段 state）。
 import postgres from "postgres";
-import { filingToWatch } from "@/workers/gmail/filing-watch.mjs";
+import { datesToWatch } from "@/workers/gmail/filing-watch.mjs";
 import { ownLetter } from "./own-letter";
 import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL } from "./own-words";
 import { stateNamed } from "./states";
@@ -116,13 +116,23 @@ export const finishDue = (key: string, id: number, words: string) =>
     return about;
   });
 
-/** 他说向官方递了投诉：记下哪天递的和编号，到日子由收信程序问他有没有回音（workers/gmail/filing-watch.mjs）。同一个编号只记一次。 */
+/** 他说递了投诉、寄了挂号信、立了案、哪天开庭、对方答应哪天答复：记下来，到日子由收信程序问他（workers/gmail/filing-watch.mjs）。同一件事只记一次。 */
 export const queueFiling = (key: string, said: string, all: string) => {
-  const watch = filingToWatch(said, { state: stateNamed(all)[0] ?? "", condo: /\bcondo|公寓/i.test(all), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }) });
-  return watch ? withDb(false, async (sql) => {
-    const rows = await sql`insert into fretgone.funnel_event (flow, step, ref, detail) select 'filing_watch', ${key}, 'waiting', ${JSON.stringify(watch)}
-      where not exists (select 1 from fretgone.funnel_event where flow = 'filing_watch' and step = ${key} and created_at > now() - interval '30 days' and strpos(detail, ${JSON.stringify(watch.number)}) > 0) returning id`;
-    return rows.length > 0;
+  const watches = datesToWatch(said, { state: stateNamed(all)[0] ?? "", condo: /\bcondo|公寓/i.test(all), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }) });
+  return watches.length ? withDb(false, async (sql) => {
+    let added = false;
+    for (const watch of watches) {
+      // 他说改期了：原来那个日子的提醒不再发。
+      if (watch.moved) await sql`update fretgone.funnel_event set ref = 'moved' where flow = 'filing_watch' and step = ${key} and ref = 'waiting' and strpos(detail, ${`"kind":"${watch.kind}"`}) > 0 and strpos(detail, ${`"key":"${watch.key}"`}) = 0`;
+      // 递投诉那一种按编号认（30 天内）；别的按“哪一种 + 哪一天”认。
+      const rows = watch.key
+        ? await sql`insert into fretgone.funnel_event (flow, step, ref, detail) select 'filing_watch', ${key}, 'waiting', ${JSON.stringify(watch)}
+            where not exists (select 1 from fretgone.funnel_event where flow = 'filing_watch' and step = ${key} and ref <> 'moved' and strpos(detail, ${`"key":"${watch.key}"`}) > 0) returning id`
+        : await sql`insert into fretgone.funnel_event (flow, step, ref, detail) select 'filing_watch', ${key}, 'waiting', ${JSON.stringify(watch)}
+            where not exists (select 1 from fretgone.funnel_event where flow = 'filing_watch' and step = ${key} and created_at > now() - interval '30 days' and strpos(detail, '"kind":') = 0 and strpos(detail, ${`"number":${JSON.stringify(watch.number)}`}) > 0) returning id`;
+      added = rows.length > 0 || added;
+    }
+    return added;
   }) : Promise.resolve(false);
 };
 
