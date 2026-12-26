@@ -91,5 +91,8 @@ void (async () => {
   const d = r!.drafts.find((x) => x.id === "records");
   assert.ok(d, "records drafted");
   assert.deepEqual(d.values.need, ["financial"]);
-  console.log("records need ok");
+  // 整句删掉以后，接着讲它的话也走；别的话不动。
+assert.equal(honest("I've put a letter in your cart. It sends a second demand to the board. It also cites the law. Florida gives them 10 working days.\n\nIt is a short deadline.", [], []), "Florida gives them 10 working days.\n\nIt is a short deadline.");
+assert.equal(honest("我已经把信放进您的购物车。它会要求董事会交出账单。佛州给他们十个工作日。", [], []), "佛州给他们十个工作日。");
+console.log("records need ok");
 })();
