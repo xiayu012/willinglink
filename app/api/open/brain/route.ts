@@ -11,7 +11,7 @@ import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { needsRecall } from "@/lib/fretgone/brain/first-step";
 import { linkwheel } from "@/lib/fretgone/brain/linkwheel";
 import { ownSurveyHref } from "@/lib/fretgone/owner-survey/own-draft";
-import { urgentHandoff } from "@/lib/fretgone/brain/urgent";
+import { activeNow, urgentHandoff } from "@/lib/fretgone/brain/urgent";
 import { linesInLetter } from "@/lib/fretgone/brain/check-list";
 import { talkMatchesLetter } from "@/lib/fretgone/brain/talk-letter";
 import { answersWords, lastLetter, claimDue, dueWords, finishDue, keepsLive, photoWords, queueFiling, replyLive, replyWords, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
@@ -214,12 +214,13 @@ export async function POST(request: Request) {
       const ordered = bare && !notice && process.env.FRETGONE_ANSWER_FIRST !== "0";
       const held = ordered && options.onText ? heldStream(options.onText) : undefined;
       // 先想再递（2026-12-26 斧头案：功能一摆到眼前，它递上两个就开口，不想这里谁破了哪条规矩；不摆就想得到）。
-      // 第一次说一件事：答的那一轮不摆功能，写信那一轮再摆。现在只有团队测试带 thinkFirst 才这样，等 jimmy 点头。
-      const thinkFirst = team && body.test === true && body.thinkFirst === true && bare && !notice && !start?.messages.some((m) => m.role === "user");
-      let reply = await talk(start, said, { ...options, ...(thinkFirst ? { nearTools: async () => [] } : {}), ...(held ? { onText: held.write } : {}), askLine: ordered && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
+      // 第一次说一件事：答的那一轮不摆功能、多想一档，写信那一轮再摆。两样少一样都不管用（各问三次比过）。
+      // 正在漏水这类急事、明说要换董事的，照旧直接摆。FRETGONE_THINK_FIRST=0 可关；团队测试带 thinkFirst: false 也不走。
+      const thinkFirst = bare && !mail && !notice && !signing && !activeNow([said]) && process.env.FRETGONE_THINK_FIRST !== "0" && !(team && body.test === true && body.thinkFirst === false) && !start?.messages.some((m) => m.role === "user");
+      let reply = await talk(start, said, { ...options, ...(thinkFirst ? { nearTools: async () => [], effort: "high" as const } : {}), ...(held ? { onText: held.write } : {}), askLine: ordered && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
       held?.end();
       if (reply && ordered) { const text = answerFirst(reply.text); if (text !== reply.text) reply = { ...reply, text, steps: [...reply.steps, "answer-first"] }; }
-      if (reply && bare && mayStep && twice && !ownPlace(reply.offers) && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => talk(state, say, { ...options, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null));
+      if (reply && bare && mayStep && twice && !ownPlace(reply.offers, said) && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => talk(state, say, { ...options, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null));
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
       let blanks = 0, unchecked = false, check: string[] = [];
       // 只有回话里真有信才会问判断模型。
