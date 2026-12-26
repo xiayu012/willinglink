@@ -1,6 +1,7 @@
 import "server-only";
 
-import { mail, withDb } from "@/lib/fretgone/violation/store";
+import { GmailSendError, sendGmailMessage } from "@/lib/fretgone/gmail-send";
+import { withDb } from "@/lib/fretgone/violation/store";
 import { approveInvites, askInvite, inviteMail, saysYes, sentLine, undoInvite } from "@/workers/gmail/invite.mjs";
 import type { BrainState } from "./brain";
 
@@ -13,6 +14,17 @@ export const inviteOn = (key: string, lines: string[]) => (ask: Record<string, u
     return got;
   });
 
+/** 抄送业主本人。结果不明的算没发出去的反面：可能已经到了，不重发。 */
+async function deliver(to: string, owner: string, m: { subject: string; body: string }) {
+  try {
+    await sendGmailMessage({ to: [to], cc: [owner], subject: m.subject, text: m.body });
+    return true;
+  } catch (e) {
+    console.warn("invite mail failed", e instanceof Error ? e.message.slice(0, 120) : "unknown");
+    return e instanceof GmailSendError && e.outcome === "unknown";
+  }
+}
+
 /** 他单独回了一句同意、而且上一句我们正问着：发出去，回要对他说的话和接上这两句的对话。别的情况是 undefined，照常问 AI。 */
 export async function sendInvited(key: string, words: string, state: BrainState): Promise<{ text: string; state: BrainState } | undefined> {
   const last = state.messages.at(-1);
@@ -23,7 +35,7 @@ export async function sendInvited(key: string, words: string, state: BrainState)
     if (!people.length) return undefined;
     const sent: string[] = [];
     // 发不出去的放回去等他再点一次，不说成已经发了。
-    for (const p of people) if ((await mail(p.email, inviteMail(p))) === "failed") await undoInvite(sql, p.row); else sent.push(p.name);
+    for (const p of people) if (await deliver(p.email, p.owner, inviteMail(p))) sent.push(p.name); else await undoInvite(sql, p.row);
     const text = sent.length ? sentLine(sent, chinese) : chinese ? "刚才没发出去，请再回一个“好”，我重发。" : "That did not go out just now. Reply YES again and we resend it.";
     return { text, state: { ...state, messages: [...state.messages, { role: "user" as const, content: words }, { role: "assistant" as const, content: text }] } };
   }).catch((e) => { console.warn("invite not sent", e instanceof Error ? e.message.slice(0, 120) : "unknown"); return undefined; });
