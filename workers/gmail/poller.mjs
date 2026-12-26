@@ -625,7 +625,7 @@ async function saveMessage(db, id, enableReply = false) {
   // 违规案 [FG-VC]：业主、董事、邻居直接回信 → 记进案子，告诉董事。
   if (violationReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
-    await handleViolationMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }).catch(e => console.error('Violation mail failed:', e.message));
+    await handleViolationMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, signed: signedBySender(m, parseMailboxAddress(h.get('from'))), step: (due) => pendingSteps.push(due) }).catch(e => console.error('Violation mail failed:', e.message));
     return null;
   }
   // 特别摊派 [FG-SA]：业主直接回信 → 记下来，转给董事；邮件里说同意不算票，告诉他去哪投。
@@ -722,7 +722,7 @@ async function saveMessage(db, id, enableReply = false) {
         ? await loadPhotos(collectAttachmentParts(m.payload), async (id) => (await api(`/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(id)}`)).data)
           .catch(e => { console.error('Emergency photos failed:', emRef.ref, e.message); return []; })
         : [];
-      await handleEmergencyReportMail({ ...mail, ref: emRef.ref, number: emRef.number, photos }, { ...deps, sendPlain: sendAny });
+      await handleEmergencyReportMail({ ...mail, ref: emRef.ref, number: emRef.number, photos }, { ...deps, sendPlain: sendAny, signed: signedBySender(m, mail.sender), step: (due) => pendingSteps.push(due) });
     }
     return null;
   }

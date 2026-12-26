@@ -9,6 +9,7 @@ import { FINE_STATES } from "@/workers/gmail/fine-dispute-states.mjs";
 import { addDays } from "@/workers/gmail/fine-dispute.mjs";
 import { approvalsNeeded, boardMail, checkNowMail, deciderMail, directorMail, ledger, neighborMail, sensed, startMail, tally, usd } from "@/workers/gmail/violation-case.mjs";
 import { newCaseRef } from "@/workers/gmail/violation-link.mjs";
+import { noteDirectorTap, ownerAnswered } from "@/workers/gmail/violation-step.mjs";
 import { fineProblem, hearingRule } from "@/workers/gmail/violation-rules.mjs";
 import { askerAct, witnessAct } from "./evidence";
 import { decisionOn, render } from "./letters";
@@ -340,7 +341,15 @@ async function neighborAct(sql: Sql, c: Case, me: Person, b: Body) {
   return {};
 }
 
-async function ownerAct(sql: Sql, c: Case, me: Person, b: Body) {
+type Step = (due: { vid: string; id: number }) => unknown;
+
+/** 业主在页面上回应：先接回发起的董事的对话（violation-step.mjs），接手了且寄得到他邮箱的不再另发给他。 */
+async function tellOfOwner(sql: Sql, c: Case, me: Person, step: Step | undefined, subject: string, lines: string[]) {
+  const taken = await ownerAnswered(sql, c.ref, `page:${me.id}`, `${subject}\n\n${lines.join("\n")}`, step).catch((e) => (console.warn("owner reply not handed over", e instanceof Error ? e.message.slice(0, 120) : "unknown"), null));
+  await tellBoard(sql, c, subject, lines, taken ?? "");
+}
+
+async function ownerAct(sql: Sql, c: Case, me: Person, b: Body, step?: Step) {
   if (c.stage === "closed") throw new Refused("This matter is closed.");
   const say = text(b.text, 5000);
   const h = await hearingNow(sql, c.ref);
@@ -350,19 +359,19 @@ async function ownerAct(sql: Sql, c: Case, me: Person, b: Body) {
       if (due <= today()) throw new Refused("Pick a date after today.");
       await patchCase(sql, c.ref, { askedTime: due });
       await note(sql, c.ref, "owner", `Asked for more time, until ${human(due)}.${say ? ` ${say}` : ""}`, true, me.id);
-      await tellBoard(sql, c, "The owner asks for more time", [`They ask for time until ${due}.`, ...(say ? ["", say] : [])]);
+      await tellOfOwner(sql, c, me, step, "The owner asks for more time", [`They ask for time until ${due}.`, ...(say ? ["", say] : [])]);
       return {};
     }
     case "hearing":
       if (!["noticed", "hearing"].includes(c.stage)) throw new Refused("The hearing has already taken place. Write to the board below.");
       await patchCase(sql, c.ref, { askedHearing: today() });
       await note(sql, c.ref, "owner", `Asked for a hearing.${say ? ` ${say}` : ""}`, true, me.id);
-      await tellBoard(sql, c, "The owner asks for a hearing", [...(say ? [say, ""] : []), "Set the time on your page. No fine can be decided before it."]);
+      await tellOfOwner(sql, c, me, step, "The owner asks for a hearing", [...(say ? [say, ""] : []), "Set the time on your page. No fine can be decided before it."]);
       return {};
     case "say":
       must(say, "Write your message.");
       await note(sql, c.ref, "owner", say, true, me.id);
-      await tellBoard(sql, c, "The owner wrote to the board", [say]);
+      await tellOfOwner(sql, c, me, step, "The owner wrote to the board", [say]);
       return {};
     case "statement":
       if (!h || h.status !== "set") throw new Refused("There is no open hearing.");
@@ -384,20 +393,25 @@ async function ownerAct(sql: Sql, c: Case, me: Person, b: Body) {
       if (owed > s.amount) await sql`insert into fretgone.violation_money (ref, on_date, kind, amount, note) values (${c.ref}, ${now}, 'credit', ${Math.round((owed - s.amount) * 100) / 100}, 'settlement')`;
       await patchCase(sql, c.ref, { settlement: { ...s, acceptedBy: name, acceptedOn: now }, ...(c.data.decision ? { decision: { ...c.data.decision, endOn: c.data.decision.endOn ?? now } } : {}) });
       await note(sql, c.ref, "owner", `${name} accepted the offer to settle`, true, me.id);
-      await tellBoard(sql, c, "The owner accepted your offer", [`${name} accepted. Due by ${s.due}.`]);
+      await tellOfOwner(sql, c, me, step, "The owner accepted your offer", [`${name} accepted. Due by ${s.due}.`]);
       return {};
     }
     default: throw new Refused("Unknown action.");
   }
 }
 
-export async function act(key: string, body: Body) {
+export async function act(key: string, body: Body, from: { vid?: string | null; step?: Step } = {}) {
   return withDb(async (sql) => {
     const who = await personOf(sql, key);
     if (!who) throw new Refused("This link is not valid.");
     if (await overLimit(sql, `act:${who.me.id}`, 150)) throw new Refused("Please try again tomorrow.");
-    if (who.me.role === "board") return boardAct(sql, who.c, who.me, body);
-    if (who.me.role === "owner") return ownerAct(sql, who.c, who.me, body);
+    if (who.me.role === "board") {
+      const done = await boardAct(sql, who.c, who.me, body);
+      // 董事用私人链接操作的这个浏览器里有对话：记下，业主回应时接回那里。
+      await noteDirectorTap(sql, who.c.ref, from.vid, who.me.id).catch(() => {});
+      return done;
+    }
+    if (who.me.role === "owner") return ownerAct(sql, who.c, who.me, body, from.step);
     if (who.me.role === "neighbor") return neighborAct(sql, who.c, who.me, body);
     if (who.me.role === "asker") return askerAct(sql, who.c, who.me, body);
     if (who.me.role === "witness") return witnessAct(sql, who.c, who.me, body);

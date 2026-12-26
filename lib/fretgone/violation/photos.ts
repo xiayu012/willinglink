@@ -3,6 +3,8 @@ import "server-only";
 import { imageSha256, isAllowedImageMime, readImageDimensions } from "@/lib/fretgone/inspection/image";
 import { INSPECTION_LIMITS } from "@/lib/fretgone/inspection/limits";
 import { boardMail } from "@/workers/gmail/violation-case.mjs";
+import { askDueStep } from "@/workers/gmail/due-step-call.mjs";
+import { ownerAnswered } from "@/workers/gmail/violation-step.mjs";
 import { evidenceMail } from "@/workers/gmail/urgent-stop-mail.mjs";
 import { Refused } from "./actions";
 import { type PhotoReading, readingText, readPhoto } from "./photo-check";
@@ -59,7 +61,9 @@ export async function afterPhoto(p: { id: string; me: Person; c: Case; bytes: Bu
     const [first] = await sql<{ n: number }[]>`select count(*)::int as n from fretgone.violation_photo where person_id=${p.me.id} and id <> ${p.id} and at > now() - interval '30 minutes'`;
     if (first.n > 0) return;
     const owner = p.me.role === "owner";
+    const skip = owner ? await ownerAnswered(sql, p.c.ref, `photo:${p.id}`, "The owner says it is fixed\n\nThey sent a photo from their page.", (d: { vid: string; id: number }) => { void askDueStep(d).catch((e) => console.error("Violation reply step not run:", d.id, e instanceof Error ? e.message : "error")); }).catch(() => null) : null;
     for (const d of await people(sql, p.c.ref, "board")) {
+      if (d.id === skip) continue;
       if (d.email) await mail(d.email, boardMail(p.c, d.id, owner ? "The owner says it is fixed" : "A neighbor sent a photo", [owner ? "They sent a photo from their page." : "It is on your page. Only the board can see who sent it.", "", readingText(reading), ...(owner ? ["", "Look at it, then close the matter or tell them what is still missing."] : [])]));
     }
   });
