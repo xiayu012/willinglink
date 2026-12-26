@@ -65,6 +65,12 @@ import { talk } from "./brain";
   await talk(undefined, post, { channel: "web", bare: true, open: ["board-conduct"], pick: never, fill: never, nearTools: async () => ["records", "board-conduct"], engine: (async (a: { note: string }) => { laid = a.note; return { text: "ok", usd: 0, timing: { tools: [] } }; }) as never });
   assert.match(laid, /<features>\nboard-conduct: [\s\S]*Its letter:\nTo the Board of Directors[\s\S]*\nrecords: [^\n]*\n<\/features>/);
   assert.equal(laid.match(/board-conduct: /g)?.length, 1);
+  // 请人进来：说明是批准的原句；没接上这个轮子的对话里没有它。
+  await talk(undefined, post, { channel: "web", bare: true, invite: async () => ({ sent: false }), pick: never, fill: never, engine: (async (a: { tools: { function: { name: string; description?: string } }[] }) => {
+    assert.equal(a.tools.find((t) => t.function.name === "invite_person")?.function.description, "Invite someone into this matter. Give their name, their email and what they are asked to do. They can see what has happened so far and answer by email. Nothing goes out until this person says yes.");
+    return { text: "ok", usd: 0, timing: { tools: [] } };
+  }) as never });
+  assert.ok(!seen[0].tools.includes("invite_person"));
   // 我们的功能当轮子：整份目录原样摆上，能读、能放进购物车，别的一句不加。
   await talk(undefined, post, { channel: "web", bare: true, natural: "features", pick: never, fill: never, routes: async () => [], nearTools: async () => [], engine: (async (a: { system: string; note: string; natural?: boolean; tools: { function: { name: string } }[]; use: (n: string, x: object) => Promise<unknown> }) => {
     nat.push({ system: a.system, note: a.note, natural: a.natural, tools: a.tools.map((t) => t.function.name) });
