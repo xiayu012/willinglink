@@ -6,14 +6,18 @@
  *  网页：第一轮答完没出信，再单独说这一句，只取信（selfstep.ts）。2026-12-24 曾跟他的话一起发、一轮答完，快一半，
  *  但提问被当成要信，开口就是“把这封信发出去”，12-25 改回。邮件仍跟着他的话一起发（withSelfLine）。 */
 export const SELF_LINE = "Write out the message I should send.";
-const TAIL = `\n\n${SELF_LINE}`;
-export const withSelfLine = (wrote: string) => `${wrote}${TAIL}`;
+/** 他用中文聊的：信是寄给美国的董事会、物业的，要写成英文（斧头案线上六次有三次没出信，至少两次是写成了中文、认不出来）。
+ *  jimmy 2026-12-26 点赞批准的原句：一个字不改、不加。用英文聊的照旧是上面那一句。 */
+export const SELF_LINE_EN = "Write out the message I should send, in English.";
+export const selfLineFor = (wrote: string) => (/[\u4e00-\u9fff]/.test(wrote) ? SELF_LINE_EN : SELF_LINE);
+export const isSelfLine = (x: unknown) => x === SELF_LINE || x === SELF_LINE_EN;
+export const withSelfLine = (wrote: string) => `${wrote}\n\n${selfLineFor(wrote)}`;
 /** 说完再想的那一句（afterthought.ts）。jimmy 2026-12-26 点赞批准的原句：一个字不改、不加。 */
 export const THOUGHT_LINE = "Is there anything important you have not told me yet? If not, reply with nothing.";
 /** 他只讲遭遇、没有问时，代码替他补的那一句问话。jimmy 2026-12-26 点赞批准的原句：一个字不改、不加（什么时候补见 web-path.ts mayAsk）。 */
 export const ASK_LINE = { en: "What are my rights, and what should I do first?", zh: "我该怎么办？" };
 export const withAskLine = (wrote: string) => `${wrote}\n\n${/[\u4e00-\u9fff]/.test(wrote) ? ASK_LINE.zh : ASK_LINE.en}`;
-const TAILS = [TAIL, `\n\n${ASK_LINE.en}`, `\n\n${ASK_LINE.zh}`];
+const TAILS = [`\n\n${SELF_LINE}`, `\n\n${SELF_LINE_EN}`, `\n\n${ASK_LINE.en}`, `\n\n${ASK_LINE.zh}`];
 /** 去掉代码追加的那一句，只剩他自己打的。 */
 export const ownWords = (content: unknown) => { const x = String(content ?? ""), tail = TAILS.find((t) => x.endsWith(t)); return tail ? x.slice(0, -tail.length) : x; };
 
@@ -40,6 +44,6 @@ export const eventFacts = (messages: Message[]): string[] =>
 export const isNotice = (content: unknown) => NOTICE.test(String(content ?? "").split("\nWhat they just wrote:\n").at(-1) ?? "");
 
 export const personTurns = <M extends Message>(messages: M[]): M[] =>
-  messages.filter((m) => m.role === "user" && m.content !== SELF_LINE && m.content !== THOUGHT_LINE && !isNotice(m.content)).map((m) => (typeof m.content === "string" && ownWords(m.content) !== m.content ? { ...m, content: ownWords(m.content) } : m));
+  messages.filter((m) => m.role === "user" && !isSelfLine(m.content) && m.content !== THOUGHT_LINE && !isNotice(m.content)).map((m) => (typeof m.content === "string" && ownWords(m.content) !== m.content ? { ...m, content: ownWords(m.content) } : m));
 
 export const personSaid = (messages: Message[]) => personTurns(messages).map((m) => String(m.content ?? "")).join("\n");
