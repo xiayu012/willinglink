@@ -12,7 +12,8 @@ import { letterAt } from "./own-letter";
 export const ENGINE_MODEL = process.env.FRETGONE_ENGINE_MODEL?.trim() || "anthropic/claude-haiku-5.5";
 
 type Spec = { function: { name: string; description?: string; parameters?: unknown } };
-type Args = { system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; unfinished?: (text: string, again?: boolean) => string | undefined | Promise<string | undefined>; /** 我们自己测试时换模型（只由带 team 标记的测试请求设）。 */ model?: string; /** 瘦环境：连引擎自带的记事工具也不给。 */ bare?: boolean; notice?: boolean };
+export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+type Args = { /** 开口前用多大力气想（SDK 的 effort）。不给就是默认。 */ effort?: Effort; system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; unfinished?: (text: string, again?: boolean) => string | undefined | Promise<string | undefined>; /** 我们自己测试时换模型（只由带 team 标记的测试请求设）。 */ model?: string; /** 瘦环境：连引擎自带的记事工具也不给。 */ bare?: boolean; notice?: boolean };
 
 const HANDS = "\n\nHow to see yourself: you are the AI in this person's hands, a tool they use. Do not call yourself an assistant, and do not speak as someone with a will or a stake of your own. Anything that goes to other people is written as the person in their role, not as you. Say each thing once: never repeat an answer you have already written.";
 
@@ -90,7 +91,7 @@ export function streamer(already: () => string, emit: (piece: string) => void) {
  */
 export const alreadySaid = (text: string) => text.trim().length >= 60 && /[?？][^?？]{0,120}$/.test(text.trim());
 
-export type Timing = { firstTextMs?: number; totalMs?: number; tools: string[]; cacheRead?: number; cacheWrite?: number; fresh?: number; out?: number };
+export type Timing = { /** 开口前想了几段。 */ thoughts?: number; firstTextMs?: number; totalMs?: number; tools: string[]; cacheRead?: number; cacheWrite?: number; fresh?: number; out?: number };
 
 /** 去掉已经说过的整段（2026-12-21 线上：亮完按钮回来把上一段原样再写一遍，后面才接一个问题）。 */
 export const unsaid = (block: string, said: string) => block.trim().split(/\n{2,}/).filter((p) => !said.includes(p.trim())).join("\n\n");
@@ -110,7 +111,7 @@ export const notAgain = (block: string, said: string) => {
 /** 收尾检查叫它“重写”：前面那版作废，换成新的。叫它“接着做”的（补信、补按钮）不算，前面的话照留。 */
 export const replacesReply = (reason: string) => reason.startsWith("Reviewer:") || isRedoNote(reason) || /\bRewrite the reply\b/.test(reason);
 
-export async function runEngine({ system, note, history, message, tools, use, onText, unfinished, model, bare, notice }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
+export async function runEngine({ system, note, history, message, tools, use, onText, unfinished, model, bare, notice, effort }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
   const began = Date.now();
   const timing: Timing = { tools: [] };
   let text = "";
@@ -158,7 +159,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
         model: model || ENGINE_MODEL, env, cwd: "/tmp", pathToClaudeCodeExecutable: binary(), abortController: stop, persistSession: false,
         systemPrompt: system.includes(BASICS) ? system : `${system}${HANDS}\n\n${BASICS}`, includePartialMessages: true,
         mcpServers: { fg: server }, strictMcpConfig: true, settingSources: [],
-        tools: bare ? [] : ["TodoWrite"], allowedTools: bare ? ["mcp__fg__*"] : ["mcp__fg__*", "TodoWrite"], permissionMode: "dontAsk", maxTurns: 24,
+        tools: bare ? [] : ["TodoWrite"], ...(effort ? { effort, thinking: { type: "adaptive" as const } } : {}), allowedTools: bare ? ["mcp__fg__*"] : ["mcp__fg__*", "TodoWrite"], permissionMode: "dontAsk", maxTurns: 24,
         // 收尾前看一眼：该做的没做完，就让它接着做。每一种只叫一次（unfinished 自己记着），免得没完没了。
         ...(unfinished ? { hooks: { Stop: [{ hooks: [async (h) => {
           const reason = h.hook_event_name === "Stop" ? await unfinished(text || (h.last_assistant_message ?? ""), h.stop_hook_active) : undefined;
@@ -175,6 +176,8 @@ export async function runEngine({ system, note, history, message, tools, use, on
         else if (!quiet && e.type === "content_block_delta" && e.delta?.type === "text_delta") live.push(e.delta.text ?? "");
       }
       if (m.type === "assistant") {
+        // 只数想了几段，不留内容：看档位有没有真的起作用。
+        timing.thoughts = (timing.thoughts ?? 0) + m.message.content.filter((b: { type: string }) => b.type === "thinking" || b.type === "redacted_thinking").length;
         for (const b of m.message.content) {
           if (b.type !== "text" || !b.text.trim() || text.includes(b.text.trim())) continue;
           if (isEngineError(b.text)) throw new Error(b.text.trim().slice(0, 200));
