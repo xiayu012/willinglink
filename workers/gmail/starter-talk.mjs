@@ -17,6 +17,7 @@ export async function bindStarter(db, ref, vid, email) {
   try {
     if (await tappedFrom(db, ref) || !await hasTalk(db, vid)) return false;
     await db`insert into fretgone.funnel_event (flow, step, ref, vid) values ('letter_ref', 'tap', ${ref}, ${vid})`;
+    await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('starter_talk', 'bound', ${ref}, ${vid})`;
     await bindKeys(db, `web:${vid}`, `email:${email}`, 'case_mail');
     return true;
   } catch (e) {
@@ -25,9 +26,12 @@ export async function bindStarter(db, ref, vid, email) {
   }
 }
 
+// letter_ref 网页端谁都能记（/api/fretgone/event），案号又印在标题上；所以还要有服务器自己记的那一条对得上。
 async function talkOf(db, ref) {
   const tap = await tappedFrom(db, ref);
-  return tap && await hasTalk(db, tap.vid) ? tap : undefined;
+  if (!tap) return undefined;
+  const [mine] = await db`select 1 as seen from fretgone.funnel_event where flow = 'starter_talk' and step in ('bound', 'opened') and ref = ${ref} and detail = ${tap.vid}`;
+  return mine && await hasTalk(db, tap.vid) ? tap : undefined;
 }
 
 /**

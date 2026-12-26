@@ -138,7 +138,7 @@ assert.match(doc[1].lead.join(' '), /no quorum/);
 assert.equal(doc[1].items[0].rows[2].answer, 'Did not vote');
 // 接回发起人的对话
 const talk = (f) => {
-  const rows = [{ flow: 'letter_ref', step: 'tap', ref: f.c.ref, vid: 'vid-start-1' }, { flow: 'trial_state_live', step: 'web:vid-start-1' }];
+  const rows = [{ flow: 'letter_ref', step: 'tap', ref: f.c.ref, vid: 'vid-start-1' }, { flow: 'starter_talk', step: 'bound', ref: f.c.ref, detail: 'vid-start-1' }, { flow: 'trial_state_live', step: 'web:vid-start-1' }];
   const db = (s, ...v) => {
     if (!s.raw) return s;
     const q = s.join('?').replace(/\s+/g, ' ');
@@ -147,6 +147,7 @@ const talk = (f) => {
     if (q.startsWith('select 1 as seen from fretgone.funnel_event where flow in')) return where((r) => v[0].includes(r.flow) && r.step === v[1]);
     if (q.includes("flow='letter_ref'")) return where((r) => r.flow === 'letter_ref' && r.ref === v[0]);
     if (q.includes("step='reply_ai' and ref=")) return where((r) => r.step === 'reply_ai' && r.ref === v[0]);
+    if (q.includes("step in ('bound', 'opened')")) return where((r) => r.flow === 'starter_talk' && r.ref === v[0] && r.detail === v[1]);
     if (q.includes("flow = 'starter_talk'")) return where((r) => r.flow === 'starter_talk' && r.ref === v[0] && r.detail === v[1]);
     if (q.includes("values ('escalation', 'reply_ai'")) rows.push({ flow: 'escalation', step: 'reply_ai', ref: v[0], detail: v[1] });
     else if (q.includes("values ('starter_talk'")) rows.push({ flow: 'starter_talk', step: 'answers', ref: v[0], detail: v[1] });

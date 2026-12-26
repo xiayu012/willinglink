@@ -3,7 +3,8 @@ import "server-only";
 import { recordStep } from "@/lib/fretgone/funnel";
 import { okEmail, Refused, text } from "@/lib/fretgone/violation/actions";
 import { mail, overLimit, type Sql, withDb } from "@/lib/fretgone/violation/store";
-import { addedMail, answeredMail, answersOf, inviteMail, itemsOf, peopleOf, queueMail, sendWhoMail, settle, startMail, stoppedMail } from "@/workers/gmail/who-handles.mjs";
+import { addedMail, answeredMail, answersOf, inviteMail, itemsOf, newsToStarter, peopleOf, queueMail, replyToStarter, sendWhoMail, settle, startMail, stoppedMail } from "@/workers/gmail/who-handles.mjs";
+import { bindStarter } from "@/workers/gmail/starter-talk.mjs";
 import { label, linesOf } from "@/workers/gmail/who-handles-lines.mjs";
 import { newCaseRef, newPersonId, personFromKey } from "@/workers/gmail/violation-link.mjs";
 
@@ -106,14 +107,17 @@ export async function startWho(b: Body, ip: string, team: boolean) {
 /** 排好的信在网页回应之后接着寄；没寄完的由收信程序每 10 分钟接手。 */
 export const flushWho = (ref: string) => withDb((sql) => sendWhoMail({ db: sql, send: mail, ref, until: Date.now() + 40_000 }));
 
-export async function act(key: string, b: Body): Promise<{ said: string; ref: string }> {
+export type Due = { vid: string; id: number };
+export async function act(key: string, b: Body, vid: string | null = null): Promise<{ said: string; ref: string; due: Due[] }> {
   return withDb(async (sql) => {
+    const due: Due[] = [];
+    const take = (d: Due) => due.push(d);
     const x = await load(sql, key);
     if (!x) throw new Refused("This link does not open anything. Check that you copied all of it.");
     const { c, me, people, items } = x;
     const { ref } = c;
     const starter = people.find((p) => p.starter) as Person;
-    const done = (said: string) => ({ said, ref });
+    const done = (said: string) => ({ said, ref, due });
     const mineOnly = () => { if (!me.starter) throw new Refused(`Only ${label(starter)} can do that.`); };
     const running = () => { if (!live(c.stage)) throw new Refused("This list is closed."); };
     const tx = <T,>(fn: (db: Sql) => Promise<T>) => sql.begin((t) => fn(t as unknown as Sql)) as Promise<T>;
@@ -141,6 +145,7 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
           if (!now) throw new Refused("This has already been sent.");
           await queueMail(db, ref, people.filter((p) => !p.starter).map((p) => ({ p, m: inviteMail(now, p, people, items) })));
         });
+        await bindStarter(sql, ref, vid, me.email);
         await recordStep("who_handles", "sent", ref, String(people.length - 1));
         return done("It is on its way to everyone.");
       }
@@ -166,10 +171,11 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
           for (const g of got) await db`insert into fretgone.who_answer (ref, item_id, person_id, mine, note, by_date) values (${ref}, ${g.i.id}, ${me.id}, ${g.mine}, ${g.note}, ${g.by || null}::date)
             on conflict (item_id, person_id) do update set mine=excluded.mine, note=excluded.note, by_date=excluded.by_date, at=now()`;
           // 大家都答完就不等到期：没人认的马上发给所有人。已经发了那一封，就不再单独告诉发起人。
-          const moved = await settle(db, ref);
+          const moved = await settle(db, ref, new Date(), take);
           if (!moved && !me.starter) {
             const lines = linesOf(items, people, (await answersOf(db, ref)) as Answer[]).filter((l) => got.some((g) => g.i.id === l.id));
-            await queueMail(db, ref, [{ p: starter, m: answeredMail(now, starter, me, lines) }]);
+            const m = answeredMail(now, starter, me, lines);
+            if (!await newsToStarter(db, now, m, me, { people, items }, take)) await queueMail(db, ref, [{ p: starter, m }]);
           }
         });
         await recordStep("who_handles", "answered", ref, me.starter ? "starter" : "party");
@@ -197,7 +203,10 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
           const all = [...people, p];
           const until = now.stage === "open" || !now.follow_at ? now : { ...now, reply_at: now.follow_at };
           await queueMail(db, ref, [{ p, m: inviteMail(until, p, all, items, me.starter ? undefined : me) }]);
-          if (!me.starter) await queueMail(db, ref, [{ p: starter, m: addedMail({ ...now, moved: moved && now.stage !== "agreed" }, starter, p, me) }]);
+          if (!me.starter) {
+            const m = addedMail({ ...now, moved: moved && now.stage !== "agreed" }, starter, p, me);
+            if (!await newsToStarter(db, now, m, me, { people: all, items }, take)) await queueMail(db, ref, [{ p: starter, m }]);
+          }
         });
         await recordStep("who_handles", "added", ref, me.starter ? "starter" : "party");
         return done("Their link is on its way.");
@@ -231,9 +240,9 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
         const taken = item && x.answers.some((a) => a.item_id === item.id && a.mine && a.person_id === me.id);
         if (!item || !(taken || me.starter)) throw new Refused("Only the person who took this line can mark it done.");
         await tx(async (db) => {
-          await lock(db);
-          await db`update fretgone.who_item set done_at=now(), done_by=${me.id} where id=${item.id} and done_at is null`;
-          await settle(db, ref);
+          const now = await lock(db);
+          const [first] = await db`update fretgone.who_item set done_at=now(), done_by=${me.id} where id=${item.id} and done_at is null returning id`;
+          if (!await settle(db, ref, new Date(), take) && first && !me.starter) await replyToStarter(db, now, people, items, me.email, `${label(me)}:\n${item.n}. ${item.text} Done.`, take);
         });
         return done("Marked done.");
       }

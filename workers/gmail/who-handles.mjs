@@ -15,6 +15,8 @@
 import { end, t } from './owner-survey-count.mjs';
 import { cap, label, linesOf, loose, plainDay } from './who-handles-lines.mjs';
 import { personKey } from './violation-link.mjs';
+import { askDueStep } from './due-step-call.mjs';
+import { tellAnswers, tellStarter } from './starter-talk.mjs';
 
 const DAY = 864e5;
 export const FOLLOW_DAYS = 7;
@@ -99,6 +101,16 @@ export const lateMail = (c, s, l) => letter(c, s.id, `Not marked done: ${short(l
 
 export const stoppedMail = (c, p, people) => letter(c, p.id, `Withdrawn: who handles what at ${short(c.place)}`, [hello(p), '', `${cap(label(starterOf(people)))} has withdrawn this list. There is nothing more for you to do.`]);
 
+// ---- 接回发起人的网页对话（starter-talk.mjs）。内容只取发起人在页面和信里本来就看得到的。 ----
+/** 发给对方的那封，去掉对方的私密链接。 */
+const sentLetter = (c, people, items) => inviteMail(c, people.find((p) => !p.starter), people, items).body.split('\n').slice(0, -3).join('\n');
+/** 给发起人的通知信去掉称呼和链接。 */
+const gist = (m, drop = 3) => m.body.split('\n').slice(2, -drop).join('\n').trim();
+export const replyToStarter = (db, c, people, items, sender, words, step) => tellStarter(db, { reference: c.ref, letter: sentLetter(c, people, items) }, sender, words, step);
+export const newsToStarter = (db, c, s, p, by, step) => replyToStarter(db, c, by.people, by.items, p.email, gist(s), step);
+/** 提交以后再叫网站。 */
+export const runDue = (due, step = askDueStep) => Promise.all(due.map((d) => Promise.resolve(step(d)).catch((e) => console.error('Who handles step not run:', d.id, e.message))));
+
 // ---- 排队寄信 ----
 /** 发件人名字：发起人以外的人看到的是“Assistant for Dana Cole”，不是我们的牌子。gmail-send.mjs 只收这些字符，别的会退回牌子名，所以先收拾干净。 */
 export function sentAs(name) {
@@ -131,11 +143,12 @@ export const answersOf = (db, ref) => db`select item_id, person_id, mine, note, 
  * open → 到期或该答的都答了：没人认的发给所有人（follow），都有人认就是 agreed；follow → 到期还没人认：完整记录给发起人（final）；全办完 → closed。
  * 认了又反悔的，退回 follow，重新给七天。
  */
-export async function settle(db, ref, now = new Date()) {
+export async function settle(db, ref, now = new Date(), step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined)) {
   const [c] = await db`select * from fretgone.who_case where ref=${ref} and stage in ('open', 'follow', 'final', 'agreed') for update`;
   if (!c) return null;
   const people = await peopleOf(db, ref);
-  const lines = linesOf(await itemsOf(db, ref), people, await answersOf(db, ref));
+  const items = await itemsOf(db, ref);
+  const lines = linesOf(items, people, await answersOf(db, ref));
   const no = loose(lines);
   const to = async (stage, mail, who = people) => {
     if (stage === 'follow') c.follow_at = new Date(now.getTime() + FOLLOW_DAYS * DAY);
@@ -143,7 +156,9 @@ export async function settle(db, ref, now = new Date()) {
     c.stage = stage;
     // 排着没寄的提醒和旧通知作废：这一封里都有了。
     await db`delete from fretgone.who_mail where ref=${ref} and status='queued'`;
-    await queueMail(db, ref, who.map((p) => ({ p, m: mail(p) })));
+    const answers = report(lines).join('\n').trim();
+    const taken = step && await tellAnswers(db, { reference: ref, letter: sentLetter(c, people, items), answers }, `${stage}|${answers}`, step);
+    await queueMail(db, ref, who.filter((p) => !(taken && p.starter)).map((p) => ({ p, m: mail(p) })));
     return stage;
   };
   if (lines.every((l) => l.state === 'done')) return to('closed', (p) => closedMail(c, p, people, lines));
@@ -155,13 +170,16 @@ export async function settle(db, ref, now = new Date()) {
 }
 
 /** 每 10 分钟：到期往下走、提醒没答的、问认了的人办完没有、寄排队的信。 */
-export async function whoClock({ db, send, now = new Date() }) {
+export async function whoClock({ db, send, now = new Date(), step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
   await db`update fretgone.who_mail set status='unsure' where status='sending' and at < now() - interval '1 hour'`;
+  const due = [];
+  const take = step && ((d) => due.push(d));
   const rows = await db`select * from fretgone.who_case where stage in ('draft', 'open', 'follow', 'final', 'agreed') and created_at > now() - interval '200 days'`;
   for (const c of rows) {
     try { await tick(c); } catch (e) { console.error('Who handles clock failed:', c.ref, e.message); }
   }
   await sendWhoMail({ db, send, until: Date.now() + 120_000 });
+  if (step) void runDue(due, step);
 
   /** 打记号和排信同一个事务：要么都成，要么下次再来。 */
   async function once(ref, mark, list) {
@@ -172,7 +190,7 @@ export async function whoClock({ db, send, now = new Date() }) {
   }
   async function tick(c) {
     const hours = (d) => (new Date(d).getTime() - now.getTime()) / 36e5;
-    if (c.stage !== 'draft' && await db.begin((tx) => settle(tx, c.ref, now))) return;
+    if (c.stage !== 'draft' && await db.begin((tx) => settle(tx, c.ref, now, take))) return;
     const people = await peopleOf(db, c.ref);
     const s = starterOf(people);
     if (c.stage === 'draft') {
@@ -193,7 +211,14 @@ export async function whoClock({ db, send, now = new Date() }) {
       // 日期当天算他的，过了那天再问；记号带日期，改了新日期就重新算。
       for (const x of l.takers) if (hours(`${x.by}T23:59:59Z`) < -12) await once(c.ref, `due:${l.id}:${x.id}:${x.by}`, people.filter((p) => p.id === x.id).map((p) => ({ p, m: doneMail(c, p, people, l) })));
       const last = l.takers.map((x) => x.by).sort().at(-1);
-      if (hours(`${last}T23:59:59Z`) < -84 && !l.takers.every((x) => x.id === s.id)) await once(c.ref, `late:${l.id}:${last}`, [{ p: s, m: lateMail(c, s, l) }]);
+      if (hours(`${last}T23:59:59Z`) < -84 && !l.takers.every((x) => x.id === s.id)) await db.begin(async (tx) => {
+        const mark = `late:${l.id}:${last}`;
+        const [first] = await tx`update fretgone.who_case set marks=array_append(marks, ${mark}) where ref=${c.ref} and not (${mark} = any(marks)) returning ref`;
+        if (!first) return;
+        const m = lateMail(c, s, l);
+        if (take && await tellAnswers(tx, { reference: c.ref, letter: sentLetter(c, people, await itemsOf(tx, c.ref)), answers: gist(m) }, mark, take)) return;
+        await queueMail(tx, c.ref, [{ p: s, m }]);
+      });
     }
   }
 }
@@ -205,7 +230,7 @@ const own = (body) => {
   return (cut > 0 ? lines.slice(0, cut) : lines).join('\n').trim().slice(0, 5000);
 };
 /** 回邮件：转给发起人，带上他的邮箱；还有行没答的，告诉他去页面选（每人只告诉一次，免得和自动回复来回）。 */
-export async function handleWhoMail({ db, send, subject, body, sender, mailbox }) {
+export async function handleWhoMail({ db, send, subject, body, sender, mailbox, signed = false, auto = false, step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined), heard = () => {} }) {
   const ref = whoReference(subject);
   const from = t(sender).toLowerCase();
   if (!ref || !from || from === String(mailbox).toLowerCase()) return null;
@@ -216,11 +241,13 @@ export async function handleWhoMail({ db, send, subject, body, sender, mailbox }
   const me = people.find((p) => p.email?.toLowerCase() === from && !p.starter) ?? people.find((p) => p.email?.toLowerCase() === from);
   if (me?.starter) return null;
   const s = starterOf(people);
-  await send(s.email, letter(c, s.id, 'A reply to your list', [`${me ? cap(label(me)) : `Someone at ${from}, who is not on your list,`} wrote:`, '', text, '', `To answer, write to ${from}. An email does not count as an answer on the list. Your page:`])).catch(() => {});
+  const taken = !!(step && me && signed && !auto) && await replyToStarter(db, c, people, await itemsOf(db, ref), from, `${cap(label(me))} (${from}) wrote:\n${text}`, step);
+  if (!taken) await send(s.email, letter(c, s.id, 'A reply to your list', [`${me ? cap(label(me)) : `Someone at ${from}, who is not on your list,`} wrote:`, '', text, '', `To answer, write to ${from}. An email does not count as an answer on the list. Your page:`])).catch(() => {});
   if (me && ['open', 'follow', 'final'].includes(c.stage)) {
     const left = linesOf(await itemsOf(db, ref), people, await answersOf(db, ref)).some((l) => l.silent.includes(label(me)));
     const first = left && (await db`update fretgone.who_case set marks=array_append(marks, ${`mail:${me.id}`}) where ref=${ref} and not (${`mail:${me.id}`} = any(marks)) returning ref`).length > 0;
     if (first) await send(from, { ...letter(c, me.id, 'One more step to record your answer', [`${cap(label(s))} has your message. To put your answer on the list for everyone, choose on your page:`]), senderName: sentAs(s.name) }).catch(() => {});
   }
+  if (taken) heard();
   return me ? 'party' : 'stranger';
 }

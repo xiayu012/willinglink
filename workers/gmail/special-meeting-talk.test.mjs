@@ -14,6 +14,7 @@ const db = Object.assign((first, ...v) => {
   if (q.includes("step='opened'")) return found((r) => r.step === 'opened' && r.ref === v[0] && r.detail === v[1]);
   if (q.includes("step='board'")) return found((r) => r.step === 'board' && r.ref === v[0] && r.detail === v[1]);
   if (q.includes("step='reply_ai' and ref=")) return found((r) => r.step === 'reply_ai' && r.ref === v[0]);
+  if (q.includes("step in ('bound', 'opened')")) return found((r) => r.flow === 'starter_talk' && r.ref === v[0] && r.detail === v[1]);
   if (q.includes("flow = 'starter_talk'")) return found((r) => r.step === 'answers' && r.ref === v[0] && r.detail === v[1]);
   if (q.includes("values ('starter_talk'")) { const step = q.match(/'starter_talk', '(\w+)'/)[1]; rows.push({ flow: 'starter_talk', step, ref: v[0], detail: v[1] }); return ok; }
   if (q.includes("values ('escalation', 'reply_ai'")) { rows.push({ flow: 'escalation', step: 'reply_ai', ref: v[0], detail: v[1] }); return ok; }
@@ -30,7 +31,7 @@ const steps = [];
 const deps = (signed) => ({ db, sendPlain: async (to, m) => { sent.push({ to, ...m }); }, replyText: (b) => b, mailbox: 'contact@fretgone.com', signed, step: (d) => steps.push(d) });
 const open = (signed = true) => handleSpecialMeetingMail({ ref, subject: `Special meeting petition — California HOA [FG-SM-${ref}]`, body: 'Community name: Lakeview\nNumber of homes: 20', sender: 'dana@example.com' }, deps(signed));
 const reply = (sender, body, signed = true) => handleSpecialMeetingMail({ ref, subject: `Re: [FG-SM-${ref}]`, body, sender }, deps(signed));
-const reset = () => { rows = [{ flow: 'letter_ref', ref, vid: 'vid-dana-1' }, { flow: 'trial_state_live', step: 'web:vid-dana-1' }]; sigs = []; late = []; sent.length = 0; steps.length = 0; };
+const reset = () => { rows = [{ flow: 'letter_ref', ref, vid: 'vid-dana-1' }, { flow: 'starter_talk', step: 'opened', ref, detail: 'vid-dana-1' }, { flow: 'trial_state_live', step: 'web:vid-dana-1' }]; sigs = []; late = []; sent.length = 0; steps.length = 0; };
 const signature = 'Name: Kim Lee\nHome (address or unit): 4 Oak\n\nplease keep this private';
 
 reset(); await open();

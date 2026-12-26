@@ -27,6 +27,7 @@
     满 HOLD 户后发起人可以把这些话合成一封给董事会的联名信（group-action），信里不带门牌和名字，签不签各人自己定。查账信发给了谁也记着（asker.board），结束时请董事进来那一格先填好。
 不引任何州法：征询没有法律效力，也不需要达到哪一条的门槛。
 网页那边在 lib/fretgone/owner-survey；这里是信、收信和时钟。 */
+import { tellStarter } from './starter-talk.mjs';
 import { costText, countHomes, DUES_NOT_YET, duesPick, end, homesOf, NONE, NOT_A_VOTE, pickLine, resultLine, resultLines, t, tierCost, usd } from './owner-survey-count.mjs';
 import { personKey } from './violation-link.mjs';
 import { noteEvent } from './note-event.mjs';
@@ -292,7 +293,7 @@ async function draftReply({ db, send, s, people, me, body, from, signed, now }) 
 }
 
 /** 业主回邮件：认得出就记下并回一句；认不出就转给董事，问他一次。 @param {{ db: any, send: any, subject: string, body: string, sender: string, mailbox: string, signed?: boolean, auto?: boolean, now?: Date }} m */
-export async function handleSurveyMail({ db, send, subject, body, sender, mailbox, signed = false, auto = false, now = new Date() }) {
+export async function handleSurveyMail({ db, send, subject, body, sender, mailbox, signed = false, auto = false, now = new Date(), step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined), heard = () => {} }) {
   const ref = surveyReference(subject);
   const from = t(sender).toLowerCase();
   if (!ref || !from || from === String(mailbox).toLowerCase()) return null;
@@ -311,8 +312,14 @@ export async function handleSurveyMail({ db, send, subject, body, sender, mailbo
   }
   const me = mine.find((p) => p.role === 'owner') ?? mine[0];
   const label = me ? `${t(me.name) || from}${me.unit ? `, ${me.unit},` : ''}` : `Someone at ${from}, who is not on your list of owners,`;
+  // 发起的董事本来就收这封转发；他的对话接手了（starter-talk.mjs）就不再单发给他。
   const toBoard = async (note) => {
-    for (const p of people.filter((x) => x.role === 'board' && x.email && x.email.toLowerCase() !== from)) await send(p.email, letter(s, p.id, 'A reply to your survey', [`${label} wrote:`, '', text, '', `To answer, write to ${from}. ${note} Your page:`])).catch(() => {});
+    const board = people.filter((x) => x.role === 'board' && x.email && x.email.toLowerCase() !== from);
+    const asked = [s.question, ...s.options.map((o, i) => `${i + 1}. ${o.text}`)].join('\n');
+    const taken = step && me && signed && !robot && board.some((x) => x.starter)
+      && await tellStarter(db, { reference: ref, letter: asked }, from, `${label} wrote:\n${text}\n\n${note}`, step).catch((e) => { console.error('Survey talk not told:', ref, e.message); return false; });
+    if (taken) heard();
+    for (const p of board.filter((x) => !(taken && x.starter))) await send(p.email, letter(s, p.id, 'A reply to your survey', [`${label} wrote:`, '', text, '', `To answer, write to ${from}. ${note} Your page:`])).catch(() => {});
   };
   const NOT_COUNTED = 'This email was not counted as an answer to the survey.';
   const homes = new Set(mine.filter((p) => p.role === 'owner').map((p) => p.home));

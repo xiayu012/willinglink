@@ -236,6 +236,7 @@ function fake(over = {}) {
       if (text.includes("where flow='letter_ref'")) return Promise.resolve(tap ? [{ vid: 'vid-starter-1' }] : []);
       if (text.startsWith('select 1 as seen from fretgone.funnel_event where flow in')) return Promise.resolve([{ seen: 1 }]);
       if (text.includes("step='reply_ai' and ref=")) return Promise.resolve(rows.filter((r) => r.kind === 'reply'));
+      if (text.includes("step in ('bound', 'opened')")) return Promise.resolve(v[1] === 'vid-starter-1' ? [{ seen: 1 }] : []);
       if (text.includes("flow = 'starter_talk'")) return Promise.resolve(rows.filter((r) => r.kind === 'answers' && r.detail === v[1]));
       if (text.includes("values ('escalation', 'reply_ai'")) rows.push({ kind: 'reply', detail: v[1] });
       else if (text.includes("values ('starter_talk'")) rows.push({ kind: 'answers', detail: v[1] });

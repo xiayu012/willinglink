@@ -10,8 +10,8 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return Response.json({ error: "Please try again." }, { status: 400 });
   try {
-    const { said, ref } = await act(String(body.key || ""), body);
     const vid = readVid(request.headers);
+    const { said, ref } = await act(String(body.key || ""), body, vid);
     if (body.action === "send" && vid && !readTeam(request.headers)) after(() => recordForkSent(ref, vid));
     after(() => flushSurvey(ref).catch((e) => console.error("Owner survey mail failed:", e instanceof Error ? e.message : "error")));
     return Response.json({ ok: true, said }, { headers: { "Cache-Control": "no-store" } });
