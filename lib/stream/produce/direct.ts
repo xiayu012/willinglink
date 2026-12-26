@@ -255,7 +255,11 @@ function understood(
   const ask = String(raw?.ask ?? "")
     .trim()
     .slice(0, 300);
-  const told = ask ? { ask } : {};
+  // 他的原话放在前面一起交给改图模型：“把猫去掉”被改写成“用落叶盖住猫”，猫就还在
+  // （2026-12-26 同一张图试过，加上原话就去掉了）。改写的那句说清是哪一样、改完什么样。
+  const told = ask
+    ? { ask: `${words.trim().slice(0, 90)}. ${ask}`.slice(0, 400) }
+    : {};
   const drawn = can ? spotIn(raw?.spot) : null;
   const lit = can ? lightIn(raw?.light) : null;
   // 换光和添东西一起要（“变成晚上，要有月亮”），那一整句已经两样都说了：按整张改，不另画那一小块。
