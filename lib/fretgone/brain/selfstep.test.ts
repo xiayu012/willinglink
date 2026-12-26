@@ -25,8 +25,11 @@ const reply = (text: string, more: Partial<R> = {}) => ({ text, steps: [], draft
   // 读过法条之后的问句不算缺了就写不了。
   assert.ok(needsStep(reply("Florida law bars this. Do you want it in writing?", { steps: ["read_law:"] })));
   assert.ok(!needsStep(reply("It is ready.", { steps: ["draft_letter:records"], drafts: [{ id: "records", body: "x", missing: [] }] as never })));
+  // 这里只看两轮怎么拼；写信那一轮才挑齐功能、再翻开写一次的，看文件最后那一段。
+  process.env.FRETGONE_OPEN_BOOK = "0";
   const said: string[] = [];
   const got = await selfstep(reply("Ask for the rule.", { offers: [{ id: "a" }] as never, usd: 1 }), async (_s, line) => { said.push(line); return reply(letter, { offers: [{ id: "a" }, { id: "b" }] as never, usd: 2, steps: ["bare:6"] }); });
+  process.env.FRETGONE_OPEN_BOOK = "1";
   assert.deepEqual(said, [SELF_LINE]);
   assert.equal(SELF_LINE, "Write out the message I should send.");
   // 第二轮只取信：它前后说的话不接上去，会话里也不留。
@@ -55,6 +58,24 @@ const reply = (text: string, more: Partial<R> = {}) => ({ text, steps: [], draft
   assert.ok(joinReplies(one, "Which date was the meeting?").includes("not written yet"));
   assert.deepEqual([["petition"], ["harassment-order"], ["report-hazard"], ["records", "petition"], ["records"], ["neighbor-leak"], []].map((ids) => ownPlace(ids.map((id) => ({ id })))), [true, true, true, true, false, false, false]);
   for (const id of ["petition", "ask-owners", "photo-log", "inspection", "court-records", "harassment-order", "report-hazard", "emergency"]) assert.ok(ALL_FEATURES.some((f) => f.id === id), id);
-  console.log("ok: selfstep");
+  // 到写信那一轮才挑出第二个功能：翻开两个再写一次，用翻开后写的那封；第一轮就挑齐的，一次写成。
+(async () => {
+  const letter = (x: string) => `Subject: ${x}\n\nTo the Board of Directors,\n\nPlease tell me in writing whether he acted for the board.\n\nSincerely,\n[Your name]`;
+  const r = (text: string, ids: string[]) => ({ text, offers: ids.map((id) => ({ id })), steps: [], drafts: [], usd: 0.01, state: { messages: [{ role: "assistant", content: text }], drafts: [] } }) as unknown as Parameters<typeof selfstep>[0];
+  const asked: string[][] = [];
+  const late = await selfstep(r("Go to court first. The board must answer too.", ["harassment-order"]), async (_s, _l, open) => { asked.push(open); return asked.length === 1 ? r(letter("One"), ["board-conduct"]) : r(letter("Two"), []); });
+  assert.deepEqual(asked, [[], ["harassment-order", "board-conduct"]]);
+  assert.match(late.text, /Subject: Two/);
+  assert.ok(!/Subject: One/.test(late.text));
+  assert.deepEqual(late.offers?.map((o) => o.id), ["harassment-order", "board-conduct"]);
+  let times = 0;
+  await selfstep(r("Go to court first. The board must answer too.", ["harassment-order", "board-conduct"]), async (_s, _l, open) => { times++; assert.deepEqual(open, ["harassment-order", "board-conduct"]); return r(letter("One"), []); });
+  assert.equal(times, 1);
+  // 翻开后那次没写成：用前一封。
+  let k = 0;
+  const kept = await selfstep(r("Go to court first. The board must answer too.", ["harassment-order"]), async () => (++k === 1 ? r(letter("One"), ["board-conduct"]) : null));
+  assert.match(kept.text, /Subject: One/);
+})();
+console.log("ok: selfstep");
   process.exit(0);
 })();
