@@ -19,7 +19,7 @@ function dateAfter(now: Date, days: number, business = false): string {
 
 const TODAY = /^(?:insert )?(?:today['’]?s date|today|current date|date of (?:sending|this letter))$/i;
 /** 写明了几天（几小时）的期限：开头带 date，或结尾说是从今天起算。“开会后 14 天”这类从别的事起算的不认。 */
-const DUE = /^(?:insert )?(?:a )?(date\b[\s,:–-]*)?(?:(?:about|approximately|at least|within|e\.?g\.?,?) )?(\d{1,3}) (business |working |calendar )?(days?|hours?)( (?:out|from (?:today(?:['’]s date)?|now|sending|the date of this letter)|after (?:today|sending|the date of this letter|this letter)))?$/i;
+const DUE = /^(?:insert )?(?:a )?(date\b[\s,:–-]*)?(?:(?:about|approximately|at least|within|e\.?g\.?,?) )?(\d{1,3}) (business |working |calendar )?(days?|hours?)( (?:out|from (?:when|the day|the date) (?:you )?(?:send|sent|mail)\w*(?: (?:this|it))?(?: letter)?|from (?:today(?:['’]s date)?|now|sending|the date of this letter)|after (?:today|sending|the date of this letter|this letter)))?$/i;
 
 /** 期限和今天的方括号换成真日期。没写天数的 [date] 不动。 */
 export const fillDates = (text: string, now = new Date()) => text.replace(/\[([^\]\n]*)\]/g, (whole, inner: string) => {
