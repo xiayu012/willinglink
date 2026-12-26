@@ -38,3 +38,17 @@ assert.equal(typedOffers("来自我们的法条库，以下是要点").text, "�
 // 上一句删掉后，接着讲它的 “Until then, …” 一起删。
 assert.ok(!honest("I've put a letter in your cart. Until then, keep the limb.\n\nReport the damage today.", [], []).includes("Until then"));
 console.log("plain words ok");
+// 第二轮写出信以后，第一轮的话里不再说“还没写”。
+import { IN_ENGLISH, joinReplies } from "./selfstep";
+const letter = "Subject: Repair\n\nTo the Board,\n\nPlease repair the gate.\n\nSincerely,\n[your name]";
+const listed = joinReplies("「选举」在下面的购物车里，这封信还没写。\n1. 董事会选举\n2. 业主大会", letter);
+assert.ok(listed.startsWith("「选举」在下面的购物车里。\n1."));
+assert.ok(listed.includes(IN_ENGLISH));
+assert.deepEqual(kinds(listed), []);
+assert.ok(joinReplies("Before I finish it, one question: is the $400 on your statement?", letter).startsWith("One question: is the $400 on your statement?"));
+assert.ok(!joinReplies("Keep the photos of the gate. Should I write it?", letter).includes("Should I write"));
+assert.ok(!joinReplies("会费要先按时交。告诉我后，我再把信写好。", letter).includes("写好"));
+assert.ok(joinReplies("在写信之前，我需要确认一件事：有没有水管工查过？", letter).startsWith("还有一件事要确认：有没有"));
+assert.ok(!honest("I've also kept your records request in your cart.", [], []).includes("kept"));
+assert.ok(typedOffers("I don't have a shop tool for a stuck gate.").text.includes("a ready-made letter for"));
+console.log("second round ok");

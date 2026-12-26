@@ -26,6 +26,9 @@ export function plainWords(said: string): string {
       return what ? `${/^an?$/i.test(article) ? "the" : article} "${f.title}"${what}` : `"${f.title}"`;
     })
     .replace(IN_PARENS, (all, id: string) => (featureById(id) ? (/[)）]$/.test(all) ? "" : "（") : all))
+    .replace(/\b(?:a )?(?:shop tool|tool in our shop)\b/gi, "a ready-made letter")
+    .replace(/\b([Nn])one of our features\b/g, "$1one of our ready-made letters")
+    .replace(/(["」”])[ \t]*功能(?=放进|加进)/g, "$1")
     .replace(/\bwhich I read in our library\b/gi, "which I read")
     .replace(/\bas read in our library\b/gi, "as I read it")
     .replace(/\b(statutes?|law) (?:in|from) our library\b/gi, "$1 I read")
