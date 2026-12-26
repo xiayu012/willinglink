@@ -163,7 +163,7 @@ export function OwnLetter({ subject, body, check = [], unchecked = false, watch 
     } catch {}
     setFilled((x) => ({ ...saved, ...x }));
   }, [body]);
-  const shown = fillBlankSlots(text, filled), shownTitle = fillBlankSlots(title, filled, "title");
+  const shown = fillBlankSlots(text, filled), shownTitle = fillBlankSlots(title, filled, text);
   // 他直接改信：格子里填过的已经写进字里，格子清掉重数，不然后面的 [date] 会串位。
   const edit = (t: string, b: string) => { setTitle(t); setText(b); setFilled({}); };
   return (
@@ -172,9 +172,13 @@ export function OwnLetter({ subject, body, check = [], unchecked = false, watch 
       <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : "Who it goes to (email)"} aria-label={zh ? "收信人邮箱" : "Who it goes to (email)"} value={to} onChange={(e) => setTo(e.target.value)} />
       <AutoGrow className={styles.idrTo} label={zh ? "邮件标题" : "Email subject"} value={shownTitle} onChange={(v) => edit(v.replace(/\n/g, " "), shown)} />
       {slots.length > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", columnGap: 8 }}>
+        <div>
           {slots.map(({ key, blank, label }) => (
-            <input key={key} className={styles.idrTo} style={{ flex: "1 1 140px" }} placeholder={label} aria-label={label} value={filled[key] ?? ""} onChange={(e) => { const v = e.target.value; setFilled((x) => ({ ...x, [key]: v })); try { if (kept(blank)) localStorage.setItem(kept(blank), v); } catch {} }} />
+            // 名字写在格子上面，填了字也看得出是哪一处（2026-12-26 手机走查：填完就认不出了）。
+            <label key={key} style={{ display: "block", marginTop: 6, fontSize: 13, lineHeight: 1.35 }}>
+              {label}
+              <input className={styles.idrTo} style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 2 }} value={filled[key] ?? ""} onChange={(e) => { const v = e.target.value; setFilled((x) => ({ ...x, [key]: v })); try { if (kept(blank)) localStorage.setItem(kept(blank), v); } catch {} }} />
+            </label>
           ))}
         </div>
       )}
