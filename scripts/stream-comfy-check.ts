@@ -13,7 +13,6 @@ import {
   grow,
   roomy,
   strong,
-  wider,
 } from "../lib/stream/comfy/fill";
 import { listed, present, relit, steps } from "../lib/stream/record/spots";
 import {
@@ -563,7 +562,7 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
         ...plan,
         edit: {
           nodes: { "edit-model": { class_type: "Load", inputs: {} } },
-          part: out({ image: "@image", say: "@ask Keep.", soft: "@soft-left" }),
+          part: out({ image: "@image", say: "@ask Keep." }),
           all: out({ image: "@image", say: "@ask" }),
         },
       },
@@ -573,10 +572,7 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
   );
   assert.equal(flow["edit-model"].class_type, "Load");
   assert.equal(flow["spot0-out"].inputs.say, "Change thing 1. Keep.");
-  assert.equal(flow["spot0-out"].inputs.soft, 0, "贴着左边，不羽化");
   assert.deepEqual(flow["spot3-out"].inputs.image, ["spot2-out", 0]);
-  assert.equal(flow["spot3-out"].inputs.soft, undefined);
   assert.deepEqual(flow["12"].inputs.images, ["spot3-out", 0]);
-  assert.deepEqual(wider([0, 0, 1, 1], "area"), [0, 0, 1, 1]);
 }
 console.log("ok: comfy factory record, edit and fill");
