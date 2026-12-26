@@ -1,6 +1,6 @@
 // npx tsx lib/fretgone/brain/letter-shorten.test.ts
 import assert from "node:assert/strict";
-import { blanksIn, takeNotes, tidyBlanks, tidySubject } from "./letter-blanks";
+import { blanksIn, fillAsks, takeNotes, tidyBlanks, tidySubject } from "./letter-blanks";
 
 const now = new Date("2026-12-27T03:00:00Z");
 const tidy = (t: string) => tidyBlanks(t, now);
@@ -47,3 +47,14 @@ assert.equal(tidySubject("Answer by [date, 48 hours from sending]", now), "Answe
 assert.equal(blanksIn("", "[Your name] [your name] [Role] [your role]").length, 2);
 assert.deepEqual(takeNotes("We reply.\n[Counsel to confirm: the Association will not remove it.]\nBye."), { body: "We reply.\nBye.", notes: ["Counsel to confirm: the Association will not remove it."] });
 console.log("ok: round three");
+
+// 那件事来得比 14 天早：提前两天要到答复（2026-12-26 从头走一遍时看到“1 月 11 日前告诉我 1 月 1 日交多少”）。
+assert.equal(tidy("Please let me know by [date] what I should pay on January 1 without a late charge."), "Please let me know by December 30, 2026 what I should pay on January 1 without a late charge.");
+assert.equal(tidy("Please confirm by [date] whether a $250 payment for January will be accepted."), "Please confirm by December 30, 2026 whether a $250 payment for January will be accepted.");
+// 1 月 5 日前两天是周日，往前到周五。
+assert.equal(tidy("Please tell me by [date] whether the January 5 meeting will happen."), "Please tell me by January 1, 2027 whether the January 5 meeting will happen.");
+assert.equal(tidy("Please tell me by [date] whether the March 20 meeting will happen."), "Please tell me by January 11, 2027 whether the March 20 meeting will happen.");
+assert.equal(tidy("Please tell me by [date] whether you may allow it. May I also see the file?"), "Please tell me by January 11, 2027 whether you may allow it. May I also see the file?");
+// 直接寄出去的那几步只填日期，别的一个字不动。
+assert.equal(fillAsks("Reply with:\n\n> Please confirm by [date] what I owe.\n> I paid it by [date].\n\n[Your name]", now), "Reply with:\n\n> Please confirm by January 11, 2027 what I owe.\n> I paid it by [date].\n\n[Your name]");
+console.log("ok: ask dates");

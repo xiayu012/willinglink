@@ -1,6 +1,6 @@
 // 信里少填空（jimmy 2026-12-26：一封信要他填十一处）。代码能定的直接定，定不了的留给信框上面的小输入框。
 
-import { fewer, shorten, shortenSubject } from "./letter-shorten";
+import { askDates, fewer, shorten, shortenSubject } from "./letter-shorten";
 
 const PACIFIC = "America/Los_Angeles";
 const MONTHS = "January February March April May June July August September October November December".split(" ");
@@ -69,9 +69,12 @@ function header(text: string, now: Date): string {
 }
 
 /** 进信框前代码能定的：日期、抬头称呼里的名字、信头和落款里用不上的行。 */
+/** 回信、到期那几步的话直接寄到邮箱，没有信框替他填：要对方答复的日子在这里填上。 */
+export const fillAsks = (text: string, now = new Date()) => askDates(fillDates(text, now), (days, business) => dateAfter(now, days, business), now);
+
 export const tidyBlanks = (letter: string, now = new Date()) => {
   const clean = header(signOff(fillDates(letter, now)), now).split("\n").filter((l) => !SIGNATURE.test(l)).map(heading).join("\n");
-  return fewer(shorten(clean, (days, business) => dateAfter(now, days, business)), (body) => blanksIn("", body).map((x) => x.blank));
+  return fewer(shorten(clean, (days, business) => dateAfter(now, days, business), now), (body) => blanksIn("", body).map((x) => x.blank));
 };
 
 /** 标题：日期照填，单元地址不写；“答复期限”和正文一样按 14 天。 */

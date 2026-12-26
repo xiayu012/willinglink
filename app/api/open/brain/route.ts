@@ -14,7 +14,8 @@ import { linkwheel } from "@/lib/fretgone/brain/linkwheel";
 import { ownSurveyHref } from "@/lib/fretgone/owner-survey/own-draft";
 import { noteSurveyTap, startSurvey } from "@/lib/fretgone/owner-survey/actions";
 import { askHomes } from "@/lib/fretgone/brain/ask-homes";
-import { inviteOn, sendInvited } from "@/lib/fretgone/brain/invite";
+import { inviteOn, sendInvited, withoutYesLine } from "@/lib/fretgone/brain/invite";
+import { fillAsks } from "@/lib/fretgone/brain/letter-blanks";
 import { activeNow, urgentHandoff } from "@/lib/fretgone/brain/urgent";
 import { linesInLetter } from "@/lib/fretgone/brain/check-list";
 import { talkMatchesLetter } from "@/lib/fretgone/brain/talk-letter";
@@ -254,6 +255,14 @@ export async function POST(request: Request) {
       if (reply && (bare || mail)) reply = talkMatchesLetter(reply, start?.messages.length ?? 0);
       // 只给团队测试：说完再想，有要紧的才补一句（lib/fretgone/brain/afterthought.ts）。不摆功能，出错不影响回话。
       const thought = reply && bare && team && body.test === true && body.secondThought === true ? await afterthought(reply, (state, say) => talk(state, say, { ...options, nearTools: async () => [], effort: "high", silent: true, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null)) : undefined;
+      // 这一步的话直接寄到他邮箱：信里要对方答复的日子先填好。
+      if (reply && letter) {
+        const text = fillAsks(reply.text), last = reply.state.messages.at(-1);
+        if (text !== reply.text) {
+          if (last?.role === "assistant") reply.state.messages[reply.state.messages.length - 1] = { ...last, content: fillAsks(String(last.content ?? "")) };
+          reply = { ...reply, text };
+        }
+      }
       const mailed = reply && mail ? mailLetter(reply.text) : undefined;
       const ownFound = mailed ? mailed.own : reply && bare ? ownLetter(reply.text) : undefined;
       // 只给团队测试：回话定稿后代码把第一样的信起好（lib/fretgone/brain/autodraft.ts）。出错不影响回话。
@@ -267,12 +276,15 @@ export async function POST(request: Request) {
         if (href) reply = { ...reply, offers: reply.offers?.map((o) => (o.id === "ask-owners" ? { ...o, href } : o)) };
       }
       // 自写信的发信按钮要不要直接抄送带案号：看称呼行和卡上的对方是谁。
-      const own = ownFound ? { ...ownFound, blanks, ...(check.length ? { check: linesInLetter(check, ownFound.body) } : {}), ...(unchecked ? { unchecked } : {}), watch: mailed ? mailWatch(ownFound.body, mailed.talk, filled?.cards?.[0]?.other) : letterWatch(ownFound.body, filled?.cards?.[0]?.other) } : undefined;
+      const theirs0 = reply ? theirLines(reply.state.messages).join("\n") : "";
+      const own = ownFound ? { ...ownFound, blanks, ...(check.length ? { check: linesInLetter(check, ownFound.body) } : {}), ...(unchecked ? { unchecked } : {}), watch: mailed ? mailWatch(ownFound.body, mailed.talk, filled?.cards?.[0]?.other, theirs0) : letterWatch(ownFound.body, filled?.cards?.[0]?.other, theirs0) } : undefined;
       // 它要请人进来：发给谁、说什么、对方会看到什么，由代码原样写在回话最后，等他点头。
       if (reply && inviting.length) {
         const tail = inviting.join("\n\n"), last = reply.state.messages.at(-1);
-        reply = { ...reply, text: `${reply.text}\n\n${tail}`, steps: [...reply.steps, `invite:${inviting.length}`] };
-        if (last?.role === "assistant") reply.state.messages[reply.state.messages.length - 1] = { ...last, content: `${last.content ?? ""}\n\n${tail}` };
+        // 它自己也常写一句“回 YES 就发”，和下面代码写的重复。
+        const said = withoutYesLine(reply.text);
+        reply = { ...reply, text: `${said}\n\n${tail}`, steps: [...reply.steps, `invite:${inviting.length}`] };
+        if (last?.role === "assistant") reply.state.messages[reply.state.messages.length - 1] = { ...last, content: `${withoutYesLine(String(last.content ?? ""))}\n\n${tail}` };
       }
       // 正在漏水这类处境：代码把催维修和紧急维修放进车里，热线跟着这段对话走（lib/fretgone/brain/urgent.ts）。
       let urgent = false;
