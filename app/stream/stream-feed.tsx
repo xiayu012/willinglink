@@ -167,7 +167,9 @@ const Slide = memo(function Slide({
   onFull,
 }: SlideProps) {
   const [wide, setWide] = useState(false);
-  const [gone, setGone] = useState(false);
+  // 记哪张没了，不记“这一屏没了”：同一屏会换成别的图
+  const [goneId, setGoneId] = useState("");
+  const gone = goneId === item.id;
   return (
     <section
       aria-hidden={!active}
@@ -197,7 +199,7 @@ const Slide = memo(function Slide({
               const own = `/api/stream/img/${item.id}`;
               if (event.currentTarget.src.includes(own)) {
                 // 两处都没有：多半是看图检查撤下来了（lib/stream/moderate），说一声，不留一个破图标
-                setGone(true);
+                setGoneId(item.id);
               } else {
                 event.currentTarget.src = own;
               }
