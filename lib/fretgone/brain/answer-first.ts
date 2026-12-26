@@ -1,7 +1,6 @@
 // 先回答，再说东西放进购物车了（jimmy 2026-12-25：先答他问的）。他直接问的时候 AI 会先答；只说遭遇、没带问句时，
 // 它常常一开口就是“我把某某放进您的购物车了”（2026-12-26 线上 16 次里 7 次，之前存的 30 次里 19 次）。
 // 不劝它，代码把那一段挪到答案后面：只挪整段，一个字不改；后面没有像样的答案就原样不动。
-import { cartSaid } from "./claimed";
 import { letterOrHead } from "./letter-gate";
 
 const zh = (t: string) => /[\u4e00-\u9fff]/.test(t);
@@ -19,9 +18,9 @@ const solid = (p: string) => !about(p) && !asks(p) && p.trim().length >= (zh(p) 
 
 /** 开头第一句就是“放进购物车了”。 */
 export const opensWithCart = (text: string) => {
-  const first = text.trimStart().split(/\n\s*\n/)[0] ?? "";
-  const said = cartSaid(first)[0]?.trim();
-  return Boolean(said) && first.trimStart().startsWith(said);
+  const first = text.trimStart().split(/(?<=[.!?])\s|(?<=[。！？])|\n/)[0] ?? "";
+  // 不看是哪种说法（“放进”“里放了”“I put”“I can put”都有）：第一句以“我”开头、说到购物车就算。
+  return /^(?:I\b|我)/.test(first) && /\bcart\b|购物车/i.test(first);
 };
 
 export function answerFirst(text: string): string {

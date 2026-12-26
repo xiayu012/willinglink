@@ -19,6 +19,8 @@ assert.ok(out.endsWith(letter) && out.startsWith("On your question"), out);
 const zh = ["我已经把“争议账单”放进您的购物车。它会写一封信给董事会。", "加州民法典 §5660(c) 说，按时付了款，就不该承担滞纳金、利息和催收费。", "您是哪一天付的款？"];
 assert.equal(answerFirst(zh.join("\n\n")), [zh[1], zh[0], zh[2]].join("\n\n"));
 
+assert.ok(opensWithCart("我已在你的购物车里放了一项“账单争议”。它会起草一封信。") && opensWithCart("I can put a letter in your cart that asks the board.") && !opensWithCart("Probably not. I put a letter in your cart."));
+
 const stream = (text: string) => { const got: string[] = []; const s = heldStream((p) => got.push(p)); for (const p of text.match(/[\s\S]{1,7}/g) ?? []) s.write(p); const live = got.join(""); s.end(); return { live, all: got.join("") }; };
 const plain = [law, list, ask].join("\n\n");
 assert.equal(stream(plain).live, plain, "先答的照旧边写边出");
