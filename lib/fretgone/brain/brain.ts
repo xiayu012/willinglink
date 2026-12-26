@@ -69,7 +69,7 @@ import { NOTES } from "@/lib/fretgone/open/guide-notes";
 import { escalationTag, groupTag, newEscalationRef, newGroupRef } from "@/workers/gmail/thread-tags.mjs";
 import { obligationsLetterDraft, obligationsLetterSubject } from "@/workers/gmail/financial-obligations.mjs";
 import { neighborRulesJointItems } from "@/workers/gmail/neighbor-rules.mjs";
-import type { Answers } from "@/lib/fretgone/features/types";
+import { hasBlocks, type Answers } from "@/lib/fretgone/features/types";
 import { neighborNeeds } from "@/workers/gmail/shared-spot.mjs";
 import { boardAnswersChange, onTheirRoof } from "@/workers/gmail/answer-change-request.mjs";
 import { familyCalls, forAnotherHome, helpOffered, noticeSaid, residentFrail, sitsOnBoard } from "@/workers/gmail/resident-notice.mjs";
@@ -984,9 +984,22 @@ function readLetter(state: BrainState, id: string) {
 // 仓库和构建日志是公开的：交过去的是一段去掉个人信息的需求，不是原话。
 const BUILD_TOOL = { type: "function" as const, function: { name: "hand_to_dev", description: "Hand a new feature to the people who build FretGone. Use it in two cases: this person really wants us to do something we do not do (a passing question, a stock phrase or a test line is not a request); or, while helping them, you found a law or a move that clearly helps cases like theirs and none of our features carries it (put the law and its source link in the request, and go on helping them now). First check the features, and the project if unsure, that we do not already do it. Write the request in English as the builder's whole brief: what should happen, for whom, when, and the situation behind it. It goes into a public code repository, so no names, addresses, emails, phone numbers, community names or amounts that point to a person.", parameters: { type: "object", properties: { request: { type: "string" }, slug: { type: "string", description: "two to four lowercase words naming the feature" } }, required: ["request", "slug"] } } };
 
+/** 页面点购物车“开始”发来的那一句认出是哪个功能。 */
+const startClicked = (text: string) => {
+  const clicked = text.match(/^(?:好，加上：|Yes, please: )(.+)$/s)?.[1]?.trim();
+  return clicked ? listed.find((x) => x.title === clicked || cardText(x.id, x.title, x.what).zh?.title === clicked) : undefined;
+};
+/** 点了“开始”、页面上的东西要靠代码起的草稿递出来：没有 manifest 的（自带页面）和信下面挂着块的。 */
+const codeDrafts = (text: string) => {
+  const f = startClicked(text);
+  const m = f && manifestById(f.id);
+  return Boolean(f && (!m || hasBlocks(m)));
+};
+
 export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, testModel, lite = false, shelf, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, pick = pickFeatures, fill = fillCard, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "", form = false, slim = false, bare = false, notice = false, inbound = false, selfLine = false, lawModel }: { /** 在他这一条话后面跟上代码替他说的那一句（own-words.ts SELF_LINE）；代码里认“他说过的话”时不算。 */ selfLine?: boolean; /** 这一轮的话是系统通知，不是他写的：原样进模型，不截断、不挂“他刚写的”标签。 */ notice?: boolean; /** 这一轮带着别人写来的字（对方回信）：只给 INBOUND_TOOLS。 */ inbound?: boolean; /** 只给测试：减到底（见 BARE_TOOLS），代码不挑功能、不放车、不在回话后追加话。 */ bare?: boolean; /** 只给测试：瘦环境（见 SLIM_TOOLS）。 */ slim?: boolean; /** 只给测试：瘦环境里读法条那一步换谁读。 */ lawModel?: string; /** 只给测试：先让模型填表（form.ts），车和回话由代码照表出。 */ form?: boolean; /** 只给带 team 标记的测试请求用：换引擎模型。 */ testModel?: string; /** 只给测试：用精简版说明。 */ lite?: boolean; /** 这一轮刚放上架子的文件之后的新凭条。 */ shelf?: ShelfRef; /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 挑功能进购物车的那一个。 */ pick?: typeof pickFeatures; /** 填卡查路的那一个（card/fill.ts）。 */ fill?: typeof fillCard; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
   const typed = [notice ? text : text.slice(0, 6000), attached.slice(0, 16_000)].filter(Boolean).join("\n\n");
-  const wrote = selfLine && !notice ? withSelfLine(typed) : typed;
+  // 点“开始”而代码会起草稿的那一下，不再替他追加“写出来”那句，不然一轮两封。
+  const wrote = selfLine && !notice && !(bare && channel === "web" && codeDrafts(text)) ? withSelfLine(typed) : typed;
   const state: BrainState = { ...before, messages: [...(before?.messages ?? []), { role: "user", content: background ? `${background.slice(0, 9000)}\n\nWhat they just wrote:\n${wrote}` : wrote }], drafts: [...(before?.drafts ?? [])], ...(shelf ? { shelf } : {}) };
   const steps: string[] = [];
   let usd = 0;
@@ -1215,12 +1228,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   // 点了购物车的“开始”：页面发来的是“好，加上：标题 / Yes, please: 标题”。代码当场按已知的事实把那封信起草好（缺什么就报缺什么），
   // 不再让聊天的 AI 回一句“请点开始”绕回来（2026-12-21 挑刺：点开始后循环）。
   if (channel === "web" && !outsider) {
-    const clicked = text.match(/^(?:好，加上：|Yes, please: )(.+)$/s)?.[1]?.trim();
-    const f = clicked ? listed.find((x) => x.title === clicked || cardText(x.id, x.title, x.what).zh?.title === clicked) : undefined;
+    const f = startClicked(text);
     if (f) steps.push(`cartstart:${f.id}`);
     // 新路上写信类的功能不再由代码起模板信（2026-12-24）：这句话当普通的话交给 AI，由它自己写。
-    // 没有 manifest 的是自带页面的功能（联名、问每一户、照片记录等），页面要靠这份草稿递出来，照旧。
-    const aiWrites = f && stripped && manifestById(f.id) && process.env.FRETGONE_BARE_DRAFT !== "1";
+    // 照旧起草稿的两类：自带页面的功能（联名、问每一户、照片记录等），和信下面挂着块的功能（法院表格、举报递交、盯期限等）。
+    const aiWrites = f && stripped && !codeDrafts(text) && process.env.FRETGONE_BARE_DRAFT !== "1";
     if (f && !aiWrites && !gateFor(state, f.id)) {
       const every = needsEveryHome(theirWords(state));
       if (every?.add === f.id) steps.push(`forkstart:${every.fork}`);
@@ -1517,8 +1529,18 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     system = SYSTEM.replace(`<features>\n${DIRECTORY}\n</features>\n\n`, "");
     // 网页新路不给 draft_letter：信由 AI 自己写（2026-12-24 走查：功能信和自写信一轮出两封，功能信缺日期、没落款）。FRETGONE_BARE_DRAFT=1 放回。
     // 邮件新路同样（FRETGONE_EMAIL_DRAFT=1 放回）：模板信 AI 改不动。
-    const noDraft = (stripped && process.env.FRETGONE_BARE_DRAFT !== "1") || (leanMail && process.env.FRETGONE_EMAIL_DRAFT !== "1");
+    // 例外：这段对话里有挂着块的草稿、或点过这种功能的“开始”时网页保留它，只许写那几份（必填项靠它填，填上了块才出得来）。
+    const webOff = stripped && process.env.FRETGONE_BARE_DRAFT !== "1";
+    const clicks = webOff ? personTurns(state.messages).flatMap((m) => startClicked(String(m.content ?? ""))?.id ?? []) : [];
+    const open = webOff ? [...new Set([...state.drafts.map((d) => d.id), ...clicks])].filter((id) => { const m = manifestById(id); return m && hasBlocks(m); }) : [];
+    const noDraft = (webOff && !open.length) || (leanMail && process.env.FRETGONE_EMAIL_DRAFT !== "1");
     for (let i = tools.length - 1; i >= 0; i--) if ((!BARE_TOOLS.has(tools[i].function.name) && !BARE_KEPT.has(tools[i].function.name)) || (noDraft && tools[i].function.name === "draft_letter")) tools.splice(i, 1);
+    if (open.length) {
+      const at = tools.findIndex((t) => t.function.name === "draft_letter");
+      const fn = tools[at]?.function;
+      const shape = fn?.parameters as { properties: Record<string, object> } | undefined;
+      if (fn && shape) tools[at] = { type: "function", function: { ...fn, parameters: { ...shape, properties: { ...shape.properties, id: { ...shape.properties.id, enum: open } } } } } as unknown as (typeof tools)[number];
+    }
     steps.push(`bare:${tools.length}`);
   }
   if (inbound) for (let i = tools.length - 1; i >= 0; i--) if (!INBOUND_TOOLS.has(tools[i].function.name)) tools.splice(i, 1);

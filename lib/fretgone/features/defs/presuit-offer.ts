@@ -45,6 +45,7 @@ export const presuitOffer: FeatureManifest = {
       { title: `They have ${span} to answer`, text: `${{ Florida: "It counts from the day you mail it. If they do not answer or do not take part, you may sue and ask for what the attempt cost you, and they cannot recover attorney's fees even if they win.", California: "If they do not accept, you may go to court with a certificate that says so. We prepare it.", Oregon: "It counts from the day they receive it. If they do not accept, you may go to court.", Wisconsin: "In that time either side may ask for a conference, which has to be held within 30 days. If nobody asks, or it does not settle, you may go to court. If you are the owner and add three dates below, you ask for it now and the association has to take part.", Indiana: "In that time they may ask to meet in person. If they do not, or it does not settle, either side has 10 days to ask for mediation, and after that you may go to court." }[state] ?? ""} Give us the date below and we watch it.` },
     ];
   },
+  block: "presuit-deadline",
   recipient: "Their email (a copy; email alone does not count)",
   paper: true,
   paperExtra: (a) => (a.state === "Florida" ? "Florida also wants a second copy sent by regular first-class mail the same day. Ask for a certificate of mailing for it." : null),
