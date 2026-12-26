@@ -1,7 +1,6 @@
-"""改图用的 FireRed-Image-Edit-1.1（主模型、读字的模型、VAE）加八步加速包，一个节点一起装。
+"""打底稿和改图用的模型：写实 FireRed-Image-Edit-1.1（约 30GB），动漫 FLUX.3 Image Klein（约 11GB），一个节点装一套。
 
-四个文件约 30GB，只有改图用得到。放在主分支上的话，画新图的机器开机也要多下这 30GB，
-所以第一次真要改图时才下到本机盘；下过的机器直接用。
+每张图只用得到一套，用到哪套才下哪套到本机盘；下过的机器直接用。
 ComfyUI 自带的加载节点在交单时就查文件在不在，没下过的机器会当场退单，所以要自己包一层。
 """
 
@@ -52,6 +51,26 @@ def fire_files():
     ]
 
 
+# FLUX.3 Image Klein（动漫用，jimmy 2026-12-26 选定）。许可要老板本人在 Hugging Face 上点同意才下得到；
+# 年收入 500 万美元以下可以商用，条件是出图有过滤或审查（我们画前听一遍、画后看一遍）。八位压缩版，一共约 11GB。
+KLEIN_REPO = "black-forest-labs/flux-3-image-klein-comfy"
+KLEIN_REVISION = "09192d1abae1e57e1a2fcbc5b701cd1d9e2abd51"
+KLEIN = "flux3-image-klein-int8-convrot.safetensors"
+KLEIN_CLIP = "qwen3vl_4b_int8_convrot.safetensors"
+KLEIN_VAE = "flux2-vae.safetensors"
+
+
+def klein_files():
+    return [
+        (KLEIN_REPO, KLEIN_REVISION, f"{kind}/{name}", kind, name)
+        for kind, name in (
+            ("diffusion_models", KLEIN),
+            ("text_encoders", KLEIN_CLIP),
+            ("vae", KLEIN_VAE),
+        )
+    ]
+
+
 def fetch(wanted):
     """机器一关盘就清空，每次开机改图都要重下，所以几个文件一起下。"""
     from huggingface_hub import hf_hub_download
@@ -97,6 +116,15 @@ class StreamFireRed:
         )
         (clip,) = nodes.CLIPLoader().load_clip(CLIP, "qwen_image")
         (vae,) = nodes.VAELoader().load_vae(VAE)
+        return (model, clip, vae)
+
+
+class StreamKlein(StreamFireRed):
+    def load(self):
+        fetch(klein_files())
+        (model,) = nodes.UNETLoader().load_unet(KLEIN, "default")
+        (clip,) = nodes.CLIPLoader().load_clip(KLEIN_CLIP, "flux3")
+        (vae,) = nodes.VAELoader().load_vae(KLEIN_VAE)
         return (model, clip, vae)
 
 
@@ -165,6 +193,7 @@ class StreamPutBack:
 
 NODE_CLASS_MAPPINGS = {
     "StreamFireRed": StreamFireRed,
+    "StreamKlein": StreamKlein,
     "StreamKeepChanged": StreamKeepChanged,
     "StreamCloser": StreamCloser,
     "StreamPutBack": StreamPutBack,
