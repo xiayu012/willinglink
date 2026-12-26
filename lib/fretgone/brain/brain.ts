@@ -1,3 +1,4 @@
+import { nearFeatures } from "./near-features";
 import { personSaid, personTurns, withSelfLine } from "./own-words";
 import { honest, unbacked } from "./claimed";
 import { ballotSaid } from "@/workers/gmail/vague-ballot.mjs";
@@ -1067,9 +1068,13 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       let out: unknown = { error: "unknown tool" };
       // 没给它的也不许叫出来。
       if (inbound && !INBOUND_TOOLS.has(name)) return out;
+      // 这个人用不上的（州不对、身份不对）不还给它。
+      const near = (guess: string) => nearFeatures(guess, theirWords(state), 8).filter((f) => listed.some((x) => x.id === f.id) && !gateFor(state, f.id)).slice(0, 4);
       if (name === "read_feature") for (const x of Array.isArray(args.ids) ? args.ids : []) looked.add(String(x));
       if (typeof args.state === "string") lookedStates.push(args.state);
       if (name === "read_feature") out = (Array.isArray(args.ids) ? args.ids : []).slice(0, 4).map((x) => { const no = gateFor(state, String(x), args.state); if (no) return { id: String(x), error: no };
+        // 猜的名字对不上：还给它最接近的几个真名字（near-features.ts），不只说没有。
+        if (!listed.some((f) => f.id === String(x))) { const closest = near(String(x)); return { ...readFeature(String(x), ""), ...(closest.length ? { closest } : {}) }; }
         if (!thin) return readFeature(String(x), String(args.state ?? ""));
         // 州已经知道时，信和步骤按他那个州给。
         const known = String(args.state || knownFacts(state.drafts).state || "");
@@ -1176,7 +1181,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         const item = no ? undefined : listed.find((f) => f.id === id);
         if (item && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, item.title, item.what) });
         if (item) state.cart = [...(state.cart ?? []).filter((x) => x !== id), id].slice(-6);
-        out = no ? { error: no } : { shown: true };
+        const closest = no === "no such feature" ? near(id) : [];
+        out = no ? { error: no, ...(closest.length ? { closest } : {}) } : { shown: true };
       } else if (name === "read_letter") out = readLetter(state, id);
       else if (name === "draft_letter" && gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state)) out = { error: gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state) };
       else if (name === "draft_letter") out = await withLawNote(draftLetter(state, id, (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>, channel, args.alsoAsk ?? (args.facts as Record<string, unknown> | undefined)?.alsoAsk), state, id, channel, call);
