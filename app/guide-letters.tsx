@@ -175,7 +175,7 @@ export function OwnLetter({ subject, body, check = [], notes = [], unchecked = f
         <div>
           {slots.map(({ key, blank, label }) => (
             // 名字写在格子上面，填了字也看得出是哪一处（2026-12-26 手机走查：填完就认不出了）。
-            <label key={key} style={{ display: "block", marginTop: 6, fontSize: 13, lineHeight: 1.35 }}>
+            <label key={key} style={{ display: "block", marginTop: 10, fontSize: 15, lineHeight: 1.35 }}>
               {label}
               <input className={styles.idrTo} style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 2 }} value={filled[key] ?? ""} onChange={(e) => { const v = e.target.value; setFilled((x) => ({ ...x, [key]: v })); try { if (kept(blank)) localStorage.setItem(kept(blank), v); } catch {} }} />
             </label>
@@ -185,7 +185,7 @@ export function OwnLetter({ subject, body, check = [], notes = [], unchecked = f
       <AutoGrow className={styles.idrDraft} label="Editable letter" value={shown} onChange={(v) => edit(shownTitle, v)} />
       {unchecked && <p style={{ margin: "6px 0 0", fontSize: 15, fontWeight: 700 }}>{zh ? "这封信里的事实这次没能核对，寄出前请您自己看一遍。" : "We could not check the facts in this letter this time. Please read them over before you send it."}</p>}
       {check.filter((x) => shown.includes(x)).length > 0 && (
-        <div style={{ margin: "6px 0 0", fontSize: 15 }}>
+        <div style={{ margin: "10px 0 14px", padding: "12px 14px", borderRadius: 10, background: "#fbf3dc", fontSize: 15 }}>
           <p style={{ margin: 0, fontWeight: 700 }}>{zh ? "寄出前请核对信里这几句。这些您没有跟我们说过，不对的请改掉或删掉：" : "Before you send it, please check these lines in the letter. You did not tell us them, so change or delete any that are not true:"}</p>
           <ul style={{ margin: "4px 0 0", paddingLeft: 22, listStyle: "disc" }}>{check.filter((x) => shown.includes(x)).map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
@@ -197,7 +197,7 @@ export function OwnLetter({ subject, body, check = [], notes = [], unchecked = f
         </div>
       )}
       <DraftLinks zh={zh} watch={watch} className={styles.idrOpenMail} to={to} subject={shownTitle} body={shown} onOpen={onOpen} />
-      <MailOptions selfOnly letter={shown} onPick={onOpen} />
+      <MailOptions selfOnly zh={zh} letter={shown} onPick={onOpen} />
       <MailedIt zh={zh} subject={shownTitle} body={shown} outside={watch !== true} onOpen={onOpen} />
     </details>
   );
