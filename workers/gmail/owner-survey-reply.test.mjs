@@ -112,12 +112,25 @@ function fake(over = {}) {
   assert.ok(!inviteMail(base, { ...people[1], email: null }, people[0], 2).body.includes('reply to this email'));
   assert.ok(surveyRemindMail(base, people[1], false, 2).body.includes('2. Each owner keeps their part.'));
   const start = surveyStartMail(base, people[0], homes, 1).body;
-  for (const part of ['Who keeps the wall?', '1. The association keeps the wall', 'It goes to 2 homes.', '1 of them has no email', 'Thursday, January 14', 'single word YES', 'reply STOP']) assert.ok(start.includes(part), part);
+  for (const part of ['Who keeps the wall?', '1. The association keeps the wall', 'It goes to 2 homes.', '1 of them has no email', 'Thursday, January 14', 'single word YES', 'reply STOP', 'also shows in that chat']) assert.ok(start.includes(part), part);
 }
 // 编号带理由的算数；带条件、提到别的选项或数字的不算。
 {
   const three = [{ text: 'Repaint it' }, { text: 'Replace it' }, { text: 'Get prices first' }];
   for (const [said, n] of [['2, because the old one leaks', 2], ['1. The wood is still fine', 1], ['Option 3 since we need the cost', 3], ['2，因为旧的漏水', 2], ['b - it is falling apart', 2]]) assert.deepEqual(readChoice(said, three)?.picked, [n], said);
   for (const said of ['2, but only under $500', '2, if the board pays', '1 or 2', '2, replace it unless repaint it is cheaper', '2, and 3', '2 people live here', '1, 2', '3, no idea what it costs']) assert.equal(readChoice(said, three), null, said);
+}
+// 开头明写了编号的：记下，后面的话算附言。
+{
+  const opts = [{ text: 'Repaint it' }, { text: 'Replace it' }, { text: 'Get prices first' }];
+  for (const [said, n] of [['2. Not until I see the budget and the insurance bill. Did anyone get other quotes?', 2], ['2) Only if the fee stays', 2], ['Option 3: get bids first.\n\nAlso the gate is broken, please fix it.', 3], ['1. I would not spend more.\nIs there a reserve?', 1]]) assert.deepEqual(readChoice(said, opts), { picked: [n], extra: true }, said);
+  for (const said of ['1. Why now?', 'Option 3: who is bidding?', '1. What is the cost\n2. Who pays', '2. or 3', '2. Actually make that 1', '1. 2. neither works', '5. Not until I see the budget', '2. Better than repaint it, maybe', '2.5 percent is too much', '2 people live here but not me']) assert.equal(readChoice(said, opts), null, said);
+}
+{ // 原样走收信：记下，附言转给董事，本人收到记成了哪个
+  const f = fake();
+  const { out } = await f.get('a@example.com', '2. Not until I see the budget and the insurance bill. Did anyone get other quotes?');
+  assert.equal(f.wrote('insert into fretgone.owner_survey_answer').length, 1);
+  assert.deepEqual(out.map((m) => m.to), ['pat@example.com', 'a@example.com']);
+  assert.ok(out[0].body.includes('other quotes') && out[0].body.includes('It was counted as'));
 }
 console.log('owner survey reply tests passed');

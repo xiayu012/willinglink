@@ -55,14 +55,26 @@ function pickOne(line, options) {
   return null;
 }
 
+// 开头是“2.”“2)”“Option 2:”这样明写了编号的：后面说什么都记这个号，那些话交给董事（2026-12-26 测试征询里“2. Not until I see the budget…”没记上）。
+// 不算的：后面还列着别的编号（一串问题或清单）、改口或二选一、点了别的选项原文、编号后面第一句就是问句。
+const NUMBERED = /^(?:(?:option|number|choice)\s*|#\s*)?(\d{1,2})\s*(?:[.):]\s+|[。．）：]\s*)(\S.*)$/i;
+const OTHER = /^(?:and|or|和|或)(?![a-z])|^\d{1,2}\s*(?:[.),、]|$)|\b(?:option|number|choice)\s*\d|#\s*\d|\bor \d{1,2}\b|\b(?:actually|make that)\b/i;
+function numbered(first, more, options) {
+  const m = NUMBERED.exec(first);
+  if (!m) return null;
+  const n = Number(m[1]), after = m[2], rest = [after, ...more].join(' ');
+  if (n > options.length || OTHER.test(after) || OTHER.test(rest.slice(after.length).trim()) || more.some((l) => /^\d{1,2}\s*[.)、:]/.test(l))) return null;
+  if (/^[^.!。！]*[?？]/.test(after) || options.some((o, i) => i + 1 !== n && norm(rest).includes(norm(o.text)))) return null;
+  return { picked: [n], extra: true };
+}
+
 /** @returns {{ picked: number[], extra: boolean } | null} extra：除了选项还写了别的话。认不准就是 null。 */
 export function readChoice(body, options, many = false) {
   const [first, ...more] = freshLines(body);
   if (first === undefined) return null;
   const got = pickOne(first, options);
-  if (!got) return null;
   const rest = more.join(' ');
-  if (rest && (UNSURE.test(rest) || options.some((o) => norm(rest).includes(norm(o.text))))) return null;
+  if (!got || (rest && (UNSURE.test(rest) || options.some((o) => norm(rest).includes(norm(o.text)))))) return numbered(first, more, options);
   const picked = [...new Set(got)].sort((a, b) => a - b);
   if (picked.some((n) => n < 0 || n > options.length)) return null;
   if (picked.length > 1 && (!many || picked[0] === 0)) return null;
