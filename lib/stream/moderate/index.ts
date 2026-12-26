@@ -119,19 +119,20 @@ export async function reportWork(
 /** 机器看图发现的（look.ts）在举报表里的署名 */
 const MACHINE = "check";
 
-/** 机器看出涉及未成年人的：没发布的也撤，图锁起来留着。人看过放回来的不再撤。 */
-export async function lockFound(id: string) {
+/** 机器看出涉及未成年人的，或画了版权角色的：没发布的也撤，图锁起来留着。人看过放回来的不再撤。 */
+export async function lockFound(id: string, reason: "minor" | "copyright") {
   const sql = db();
   try {
     await sql`
       insert into stream.report (artifact_id, visitor, reason, hid)
-      values (${id}, ${MACHINE}, 'minor', true)
+      values (${id}, ${MACHINE}, ${reason}, true)
       on conflict (artifact_id, visitor) do nothing`;
     const locked = await sql`
       insert into stream.moderation (artifact_id, reason, hidden_at)
-      values (${id}, 'minor', now())
+      values (${id}, ${reason}, now())
       on conflict (artifact_id) do update set
-        reason = 'minor', hidden_at = coalesce(stream.moderation.hidden_at, now())
+        reason = case when stream.moderation.reason = 'minor' then 'minor' else excluded.reason end,
+        hidden_at = coalesce(stream.moderation.hidden_at, now())
       where stream.moderation.decision is distinct from 'restored'
       returning artifact_id`;
     if (locked.length > 0) {
