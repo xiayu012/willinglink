@@ -31,8 +31,8 @@ def terms(x):
     )
 
 
-def tint(old, new):
-    """算出整张颜色是怎么一起走样的。真改了的地方对不上这个变法，越对不上越不算数。"""
+def recolored(old, new):
+    """把整张一起走样的颜色还原回上一张的样子。真改了的地方对不上这个变法，越对不上越不算数。"""
     was = soft(old)[::6, ::6].reshape(-1, 3)
     now = terms(soft(new)[::6, ::6].reshape(-1, 3))
     trust = np.ones(len(now), np.float32)
@@ -41,15 +41,6 @@ def tint(old, new):
             now * trust[:, None], was * trust[:, None], rcond=None
         )
         trust = 1 / (1 + (np.abs(now @ fit - was).max(axis=1) / 0.03) ** 2)
-    return fit
-
-
-def recolored(old, new, same=None):
-    """
-    把整张一起走样的颜色还原回上一张的样子。
-    整张都换（下雪）的比不出走样，就另交一张 same：同一张图、叫千问什么都别改画出来的，走样全在它身上。
-    """
-    fit = tint(old, new if same is None else same)
     return np.clip(terms(new) @ fit, 0, 1).astype(np.float32)
 
 
