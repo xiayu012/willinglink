@@ -4,6 +4,8 @@ create table if not exists fretgone.route_book (
   source text primary key,
   ends_when text not null,
   steps text not null,
+  -- 每一步对上法条库的条号：[{line, state, sec, act?, id}]
+  cites jsonb not null default '[]',
   vec halfvec(512) not null,
   at timestamptz not null default now()
 );
