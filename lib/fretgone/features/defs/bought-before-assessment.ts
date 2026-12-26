@@ -26,7 +26,7 @@ export const boughtBeforeAssessment: FeatureManifest = {
     return [
       { title: "Look at your closing papers", text: "Find the resale certificate, estoppel certificate or HOA statement. See whether it lists this assessment, or the loan or project behind it." },
       { title: "Ask the association for the dates", text: "The letter asks for the papers it gave out for your sale, and the minutes showing when this was first discussed and when it was approved." },
-      { title: "Come back with the answers", text: "Pick what the papers show and the letter changes. If they ignore you, use “Get HOA financial records” on this site." },
+      { title: "Come back with the answers", text: "Pick what the papers show and the letter changes. If they ignore you, use “Get the HOA's rules, documents and financial records” on this site." },
       ...(fact ? [{ title: `In ${a.state}`, text: fact }] : []),
     ];
   },

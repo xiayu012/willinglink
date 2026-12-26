@@ -14,10 +14,11 @@ const small = (a: Answers) => typeof a.state === "string" && tooSmallForAct(a.st
 // 要文件、要账目。各州条文和信在 records-request.mjs；14 天没回，升级接力给业主下一步（court-records 的各州路线）。
 export const records: FeatureManifest = {
   id: "records",
-  title: "Get HOA financial records",
-  what: "Ask the board and the manager in writing for the records owners may see: budget and statements, bank statements and invoices, meeting minutes, contracts, CC&Rs, reserve studies, the evidence behind a warning. It also answers a summary, a refusal, or a board and manager who send you to each other.",
+  // 原名只说财务，网站 AI 不知道它也能要章程和规则：斧头案问了五次，都让用户自己去翻章程，没有一次用它（2026-12-26）。
+  title: "Get the HOA's rules, documents and financial records",
+  what: "Ask the board and the manager in writing for the records owners may see: the CC&Rs, bylaws and rules, meeting minutes, budget and statements, bank statements and invoices, contracts, reserve studies, the evidence behind a warning. It also answers a summary, a refusal, or a board and manager who send you to each other.",
   example: "I'm Priya Raman at 96 Willow Creek Drive in Plano, Texas, and I'm an owner in Willow Creek Estates HOA. On June 10 I asked the association for its 2023 budget, bank statements, and current reserve study, and I want to see the actual numbers behind the $310 monthly dues increase. Please send copies of those financial records to my address.",
-  pickNote: "When they want to see documents, numbers or proof, one contract included, and when an earlier request went unanswered.",
+  pickNote: "When they want to see documents, numbers or proof, one contract included, and when an earlier request went unanswered. Also when the answer turns on what their CC&Rs or rules say, or on whether a rule someone enforces is written anywhere, and they do not have the wording: this gets it for them.",
   audience: "both",
   order: 30,
   card: { group: "money", button: "Ask for the records", text: "Budget, bank statements, invoices, minutes, a contract: ask your HOA in writing, under your state's law." },
