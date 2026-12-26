@@ -170,3 +170,46 @@ console.log('follow-up tests passed');
   if (p.managerEmail !== 'office@pm.example' || p.managerPhone !== '(401) 555-0142' || p.name !== 'Janet Fowler' || p.home !== '73 Sycamore Court' || !/broken gate, by Friday/.test(p.need)) throw new Error(JSON.stringify(p));
   if (!/I asked before: by email on July 9\./.test(l) || /undefined/.test(ownerRequestLetter({}))) throw new Error(l);
 }
+
+// 通话结果和物业回信接回点出那封信的网页对话（假的通话结果，不拨电话）
+{
+  const { noAnswerNote } = await import('./follow-up.mjs');
+  const run = async ({ turns, calls = 1, tapped = true, mail }) => {
+    const due = [], outbox = [], steps = [], seen = new Set();
+    const kase = { reference: 'ee12cd34', owner_email: 'o@x', manager_email: 'office@x', manager_phone: '(401) 555-0100', need: 'the budget', home: 'Unit 12', hoa_name: 'Harbor View', owner_name: 'Dana', calls_made: calls, emailed_on: '2026-12-10', stage: 'calling', direct: true };
+    const sql = (strings, ...v) => {
+      const q = strings.join('?').replace(/\s+/g, ' ').trim();
+      if (q.startsWith('update fretgone.follow_up_call set owner_told_at')) return Promise.resolve([{ token: 'tk', reference: kase.reference, result: 'answered', turns }]);
+      if (q.startsWith('select * from fretgone.follow_up_case where reference')) return Promise.resolve([kase]);
+      if (q.startsWith('update fretgone.follow_up_case')) return Promise.resolve([]);
+      if (q.startsWith('select vid from fretgone.funnel_event')) return Promise.resolve(tapped ? [{ vid: 'v1' }] : []);
+      if (q.startsWith('select 1 as seen')) return Promise.resolve(seen.has(v[1]) ? [{ seen: 1 }] : []);
+      if (q.startsWith("insert into fretgone.funnel_event (flow, step, ref, detail) values ('escalation', 'reply_ai'")) { seen.add(v[1]); return Promise.resolve([]); }
+      if (q.startsWith("insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step'")) { due.push({ key: v[0], ...JSON.parse(v[1]) }); return Promise.resolve([{ id: 7 }]); }
+      if (q.startsWith('insert into fretgone.funnel_event')) return Promise.resolve([]);
+      if (q.startsWith('insert into fretgone.outbox')) { outbox.push(v); return Promise.resolve([]); }
+      throw new Error(q);
+    };
+    const step = (d) => steps.push(d);
+    if (mail) await handleFollowUpMail({ ref: kase.reference, subject: 'Re: Owner request', body: mail.body, sender: mail.sender, signed: mail.signed }, { db: sql, sendPlain: async () => {}, replyText: (b) => b, mailbox: 'contact@fretgone.com', today: '2026-12-14', step });
+    else await followUpCallResultClock({ sql, sendPlain: async () => {}, today: '2026-12-14', step });
+    return { due, outbox, steps };
+  };
+  const answered = await run({ turns: [{ who: 'assistant', text: 'When?' }, { who: 'them', text: 'We will send it Friday.' }] });
+  assert.equal(answered.due[0].key, 'web:v1');
+  assert.equal(answered.due[0].reply, '- We will send it Friday.');
+  assert.match(answered.due[0].letter, /My request: the budget\./);
+  assert.deepEqual(answered.steps, [{ vid: 'v1', id: 7 }]);
+  assert.equal(answered.outbox.length, 0);
+  const once = await run({ turns: [], calls: 1 });
+  assert.equal(once.due.length + once.outbox.length, 0, '第一次没人接不说话');
+  const twice = await run({ turns: [], calls: 2 });
+  assert.deepEqual(twice.outbox, [['web:v1', noAnswerNote({ manager_phone: '(401) 555-0100' }), 'call_no_answer:ee12cd34']]);
+  assert.equal(twice.due.length, 0);
+  assert.equal((await run({ turns: [], calls: 2, tapped: false })).outbox.length, 0);
+  const mailed = await run({ mail: { body: 'Budget attached.', sender: 'office@x', signed: true } });
+  assert.equal(mailed.due[0].reply, 'Budget attached.');
+  assert.equal((await run({ mail: { body: 'Budget attached.', sender: 'office@x', signed: false } })).due.length, 0);
+  assert.equal((await run({ mail: { body: 'Budget attached.', sender: 'neighbor@x', signed: true } })).due.length, 0);
+}
+console.log('follow-up chat return ok');

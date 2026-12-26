@@ -37,5 +37,12 @@ import type { gateway } from "./gateway";
   const plain = MANIFESTS.find((x) => !x.hidden && !hasBlocks(x))!;
   assert.equal((await talk(undefined, `Yes, please: ${plain.title}`, { bare: true, call }))!.drafts.length, 0);
   assert.equal(offered, undefined);
+  // 代打电话那一个：代码起的信带办公电话，标题带催办案号。
+  const call1 = MANIFESTS.find((x) => x.id === "owner-request")!;
+  const told = (await talk(undefined, "I own a home in California. Their office phone is (415) 555-0100.", { bare: true, call }))!;
+  assert.ok((await talk(told.state, `Yes, please: ${call1.title}`, { bare: true, call }))!.drafts.some((d) => d.id === "owner-request"));
+  const values = { state: "California", phone: "(415) 555-0100", request: "fix the gate" };
+  assert.match(typeof call1.subject === "string" ? call1.subject : call1.subject(values, "ab12cd34"), /\[FG-FU-ab12cd34\]/);
+  assert.match(call1.letter(values), /I tried your office at \(415\) 555-0100/);
   console.log(`start-blocks ok (${n} with blocks of ${MANIFESTS.filter((x) => !x.hidden).length})`);
 })();
