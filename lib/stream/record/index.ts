@@ -79,7 +79,7 @@ export function tweakWork(
   const flow = WORKFLOWS[source.factory];
   const stages = flow?.describe(source.genome);
   return (
-    (stages && flow.tweak?.(stages, intent, rng))?.map((next) => ({
+    (stages && flow.tweak?.(stages, intent, rng, source.id))?.map((next) => ({
       genome: flow.restore(next),
       parents: [source.id],
     })) ?? []

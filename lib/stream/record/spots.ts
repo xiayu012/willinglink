@@ -75,6 +75,12 @@ export const relit = ({ words, parts, ask }: Light): Spot[] =>
 /** 现在画面里还有的样子：不是过去的，也不是整张换光 */
 export const current = (spot: Spot) => !(spot.past || spot.light);
 
+/** 以前的几步原样排在新清单最前面（只是标成“过去的样子”不算动过） */
+export const untouched = (before: Spot[], after: Spot[]) => {
+  const bare = (s: Spot | undefined) => JSON.stringify({ ...s, past: undefined });
+  return before.every((s, i) => bare(s) === bare(after[i]));
+};
+
 /** 照清单一下一下画：加进来又换过衣服的，先加、再换 */
 export const steps = (list: Spot[]): Spot[] =>
   list.flatMap(({ look, ...spot }) => (look ? [spot, look] : [spot]));

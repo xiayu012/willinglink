@@ -5,7 +5,8 @@ import "server-only";
 // 不提前叫醒，也不画完多留，让用户多等一会儿）。画好了 RunPod 回调 /api/stream/done。
 import sharp from "sharp";
 import { type Made, type Maker, SubmitError } from "../record/format";
-import { fillWorkflow } from "./fill";
+import { fetchDraft } from "../recipe/image-host";
+import { DRAFT_FILE, fillWorkflow } from "./fill";
 import { type ComfyGenome, isComfyGenome } from "./genome";
 import { loadComfyWorkflow } from "./store";
 import { gpuSetting } from "../produce/gpu-setting";
@@ -53,7 +54,19 @@ async function submit(genomes: unknown[], webhook: string): Promise<string> {
     throw new Error(`workflow ${genome.flow} is not stored`);
   }
   const name = `size-${genome.width}x${genome.height}.png`;
-  const workflow = fillWorkflow(stored.api, stored.recipe, genome, name);
+  // 上一张的底稿还在就从它接着画；不在就照清单从头画
+  const draft =
+    genome.base && stored.recipe.draft
+      ? await fetchDraft(genome.base.work)
+      : null;
+  const draftName = "draft-in.webp";
+  const workflow = fillWorkflow(
+    stored.api,
+    stored.recipe,
+    genome,
+    name,
+    draft ? draftName : undefined
+  );
   const response = await fetch(`${RUN_BASE()}/v2/${endpoint()}/run`, {
     method: "POST",
     headers: {
@@ -63,7 +76,17 @@ async function submit(genomes: unknown[], webhook: string): Promise<string> {
     body: JSON.stringify({
       input: {
         workflow,
-        images: [{ name, image: await blank(genome.width, genome.height) }],
+        images: [
+          { name, image: await blank(genome.width, genome.height) },
+          ...(draft
+            ? [
+                {
+                  name: draftName,
+                  image: Buffer.from(draft.bytes).toString("base64"),
+                },
+              ]
+            : []),
+        ],
       },
       webhook,
     }),
@@ -78,19 +101,31 @@ async function submit(genomes: unknown[], webhook: string): Promise<string> {
   return data.id;
 }
 
-/** worker-comfyui 回的是所有存图节点的图；最后精修放大的那张最大，就要它。 */
-function collect(output: unknown): (Made | null)[] {
-  const images = (output as { images?: { type?: string; data?: string }[] })
-    ?.images;
-  const best = (Array.isArray(images) ? images : [])
-    .filter((i) => i.type === "base64" && typeof i.data === "string")
-    .sort((a, b) => (b.data?.length ?? 0) - (a.data?.length ?? 0))[0];
-  if (!best?.data) {
-    return [null];
+type Sent = { filename?: string; type?: string; data?: string };
+
+function decoded(sent: Sent | undefined) {
+  if (!sent?.data) {
+    return null;
   }
-  const bytes = new Uint8Array(Buffer.from(best.data, "base64"));
+  const bytes = new Uint8Array(Buffer.from(sent.data, "base64"));
   const png = bytes[0] === 0x89 && bytes[1] === 0x50;
-  return [{ bytes, mime: png ? "image/png" : "image/webp" }];
+  return { bytes, mime: png ? "image/png" : "image/webp" };
+}
+
+/** worker-comfyui 回的是所有存图节点的图：名字认得出的是底稿，剩下最大的那张是最后精修放大的。 */
+function collect(output: unknown): (Made | null)[] {
+  const images = (output as { images?: Sent[] })?.images;
+  const all = (Array.isArray(images) ? images : []).filter(
+    (i) => i.type === "base64" && typeof i.data === "string"
+  );
+  const isDraft = (i: Sent) => i.filename?.includes(DRAFT_FILE) ?? false;
+  const best = decoded(
+    all
+      .filter((i) => !isDraft(i))
+      .sort((a, b) => (b.data?.length ?? 0) - (a.data?.length ?? 0))[0]
+  );
+  const draft = decoded(all.find(isDraft));
+  return [best && { ...best, ...(draft ? { draft } : {}) }];
 }
 
 export const comfyMaker: Maker = {

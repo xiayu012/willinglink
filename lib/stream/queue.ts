@@ -8,9 +8,10 @@ import { createHash } from "node:crypto";
 import postgres from "postgres";
 import { settleScene } from "./credit";
 import { lookLater } from "./moderate/look";
+import { hostDraft } from "./recipe/image-host";
 import { imagesToday, saveImage } from "./recipe/store";
 import { describeWork } from "./record";
-import { type Maker, SubmitError } from "./record/format";
+import { type Made, type Maker, SubmitError } from "./record/format";
 import { WORKFLOWS } from "./record/workflows";
 
 function db() {
@@ -389,9 +390,15 @@ async function dispatchLane(lane: string, maker: Maker): Promise<number> {
 /** 做好的存起来、结单；没做好的退回去重做。 */
 async function keep(
   job: { id: string; artifact_id: string; attempts: number },
-  made: { bytes: Uint8Array; mime: string } | null,
+  made: Made | null,
   timing?: Timing
 ) {
+  // 底稿先存好再结单：一结单他就可能接着改。存不下来不耽误，下次从头画
+  if (made?.draft) {
+    await hostDraft(job.artifact_id, made.draft.bytes, made.draft.mime).catch(
+      (error) => console.error("[stream/draft]", job.id, error)
+    );
+  }
   const saved =
     made !== null &&
     (await saveImage(job.artifact_id, made.bytes, made.mime).then(
