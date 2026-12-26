@@ -1,0 +1,156 @@
+// 少填空第二轮（2026-12-26：线上 11 封真信平均还剩 6 格多，目标 3 格以内）。
+// 能改成不带空的说法就改掉，只动认得准的几种写法；认不准的原样留给他填。
+
+const BLANK = /\[[^\]\n]*\]/g;
+const cap = (s: string) => s.replace(/(^|[.!?]["”’)]?[ \t]+|\n[ \t]*(?:\d+\.[ \t]+|[-•][ \t]+)?)\u0001([a-z])/g, (_, lead: string, c: string) => lead + c.toUpperCase()).replace(/\u0001/g, "");
+
+/** “[Management company, if any]”“[account number, if known]”：没有就不用写。连同前面的 and、account 一起拿掉，整行只剩它就删行。 */
+const OPTIONAL = /(?:,?[ \t]+(?:and|or)[ \t]+|,[ \t]*)?(?:\b(?:account|case|file|reference|recording|instrument|invoice|confirmation|policy)(?:[ \t]+(?:no\.?|number|#))?[ \t]*)?\[[^\]\n]*\b(?:if any|if known|if applicable|optional)\b[^\]\n]*\]/gi;
+
+/** 说事实的日期：“On [date], I emailed”“the notice dated [date]”“served on [date]”“since [date]”“your letter of [date]”。 */
+// 要对方答复、开会这类还没发生的日子不算。
+const FACT = "\\[(?![^\\]\\n]*\\b(?:days?|deadline|answer|reply|response|respond|meeting|hearing)\\b)(?:(?:payment|notice|letter|invoice|filing) )?dates?(?![a-z])[^\\]\\n]*\\]";
+const OPENING = new RegExp(`\\b(?:On(?: or about)?|Since) ${FACT},[ \\t]*`, "g");
+const PHRASE = new RegExp(`(?:,?[ \\t]+dated|(?<!\\b(?:will|shall)\\b[^.!?\\n]{0,60})[ \\t]+on(?: or about)?|[ \\t]+since|[ \\t]+as of|(?<=\\b(?:letter|notice|email|invoice|statement|message))[ \\t]+of) ${FACT}`, "gi");
+
+/** 要对方答复的期限没写天数，按 14 天。 */
+const ASKS = /\b(?:please|will|must|need|respond|reply|answer|confirm|send|provide|pay|complete)\b/i;
+const BY_DATE = /\bby \[(?:(?:answer-by|response|reply|deadline) )?(?:date|deadline)\]/gi;
+/** 照抄对方文书上的日子：不用他填进信里。 */
+const FROM_PAPERS = /\bby \[[^\]\n]*\bfrom the (?:papers|summons|notice|letter)\]/gi;
+/** “[choose one]”这类是给他看的话，不是空。 */
+const NOTE = /[ \t]*\[(?:choose|pick|select|delete|circle|check) (?:one|as needed)[^\]\n]*\]/gi;
+/** 列表里一行一个“[e.g., …]”：留一行。 */
+function oneExample(text: string): string {
+  const example = /^[ \t]*(?:\d+[.)]|[-•])[ \t]*\[[^\]\n]*\be\.g\.[^\]\n]*\][.;]?[ \t]*$/i;
+  return text.split("\n").filter((l, i, all) => !(example.test(l) && example.test(all[i - 1] ?? ""))
+    && !(example.test(l) && example.test(all[i - 2] ?? "") && example.test(all[i - 1] ?? ""))).join("\n");
+}
+const WITHIN = /\b(within )\[(?:number|#|x|insert number)\]((?: business| calendar)? days)\b/gi;
+const RANGE = /\[(?:date,? )?(?:about |approximately )?\d{1,3}\s*[–-]\s*(\d{1,3}) (business )?days?( out| from (?:today|now))?\]/gi;
+
+/** 他没说过门牌、单元号（说过的 brain.ts 已经填上了）：信里写 my home、my unit，落款那处才留格子。 */
+const HOME = "\\[(?:your )?(?:(?:property|home|street) )?address\\]";
+const UNIT = "\\[(?:your )?unit(?: number| #)?\\]";
+const myPlace = (s: string) => s
+  .replace(new RegExp(`\\bthe (?:property|home|house|unit) (?:located )?at (?:${HOME}|${UNIT})`, "gi"), "my home")
+  .replace(new RegExp(HOME, "gi"), "\u0001my home")
+  .replace(new RegExp(`(?:\\bunit )?${UNIT}`, "gi"), "\u0001my unit");
+
+const SIGN_WORDS = /^[ \t>*]*(?:sincerely(?: yours)?|(?:best|kind|warm) regards|regards|best|respectfully(?: submitted)?|cordially|thank you|thanks)[,.]?[ \t*]*$/i;
+const SIG_BLANK = /^\[(?:your |owner(?:['’]s)? )?(?:full |printed )?(?:name|unit|apartment|lot|(?:property |mailing |home )?address|phone|e-?mail|date|title|contact)\b[^\]\n]*\]$/i;
+const NAMED = /\[(?:your |owner(?:['’]s)? )?(?:full |printed )?name\b/i;
+/** 整行只有姓名、单元、地址这类空。 */
+const sigLine = (line: string) => {
+  const blanks = line.match(BLANK);
+  return Boolean(blanks?.every((b) => SIG_BLANK.test(b))) && !line.replace(BLANK, "").replace(/\bunit\b|[\s,;|/·#*>-]/gi, "");
+};
+/** 落款从哪一行起：落款语那行；没有就是末尾连着的空行和落款空。 */
+function signedFrom(lines: string[]): number {
+  const word = lines.findLastIndex((l) => SIGN_WORDS.test(l));
+  if (word >= 0) return word + 1;
+  let from = lines.length;
+  while (from > 0 && (!lines[from - 1].trim() || sigLine(lines[from - 1]) || /\[your name\]/i.test(lines[from - 1]))) from--;
+  return from;
+}
+/** 落款合并成一格，页面记在浏览器里。 */
+function oneSignature(lines: string[], from: number): string[] {
+  const mine = lines.map((l, i) => i >= from && sigLine(l));
+  const named = lines.filter((l, i) => mine[i] && NAMED.test(l));
+  // 只有一个姓名空的不用合并。
+  const blanks = lines.flatMap((l, i) => (mine[i] ? l.match(BLANK) ?? [] : []));
+  if (blanks.length < 2 && !/[,/]| and /.test(blanks[0] ?? "")) return lines;
+  // 单元号已经写在落款里（代码填过的），就不再合成“姓名和单元”。
+  if (!named.length || lines.some((l, i) => i >= from && /\b(?:unit|lot)[ \t]+#?\d/i.test(l))) return lines;
+  const box = lines.some((l, i) => mine[i] && /\[title\]/i.test(l)) ? "[Your name and title]" : "[Your name and unit]";
+  const first = mine.indexOf(true);
+  return lines.flatMap((l, i) => (i === first ? [box] : mine[i] ? [] : [l]));
+}
+
+const CC = /^[ \t>*]*cc[ \t]*:(?:[ \t,;]|\band\b|\[[^\]\n]*\])*$/i;
+
+/** 正文：先拿掉可有可无的和说事实的日期，再填期限和门牌，合并落款。fill 是把几天后算成日期。 */
+export function shorten(letter: string, fill: (days: number, business?: boolean) => string): string {
+  let text = letter.split("\n").flatMap((l) => {
+    const out = l.replace(OPTIONAL, "");
+    return out !== l && !out.replace(/[\s,.;:()*#>-]/g, "") ? [] : CC.test(out) && out.includes("[") ? [] : [out];
+  }).join("\n");
+  // 方括号套方括号的压成一层（“[period, e.g. [date] through [date]]”）。
+  text = text.replace(/\[([^\[\]\n,]*)(?:[^\[\]\n]*\[[^\[\]\n]*\])+[^\[\]\n]*\]/g, "[$1]");
+  text = oneExample(text.replace(NOTE, "")).replace(FROM_PAPERS, "by the deadline on the papers");
+  text = cap(text.replace(OPENING, "\u0001").replace(PHRASE, ""));
+  text = text.replace(RANGE, (_, days: string, business?: string) => fill(Number(days), Boolean(business))).replace(WITHIN, "$114$2");
+  text = text.replace(BY_DATE, (m, at: number, all: string) => (ASKS.test(all.slice(0, at).split(/\n|[.!?]\s/).pop()!) ? `by ${fill(14)}` : m));
+  const lines = text.split("\n");
+  const from = signedFrom(lines);
+  // 寄信人那几行整行是空的，不改成 my home。
+  const body = cap(lines.slice(0, from).map((l) => (sigLine(l) ? l : myPlace(l))).join("\n"));
+  return oneSignature([...(from ? body.split("\n") : []), ...lines.slice(from)], from ? body.split("\n").length : 0).join("\n").trim();
+}
+
+/** 标题里的单元、地址空直接不写。 */
+export const shortenSubject = (subject: string) => reword(subject)
+  .replace(/^\[[^\]\n]*\][ \t]*[–—:-]+[ \t]*/, "")
+  .replace(OPTIONAL, "")
+  .replace(new RegExp(`(?:[,:]?[ \\t]+(?:for |at )?|^)(?:unit[ \\t]+)?(?:${HOME}|${UNIT})`, "gi"), "")
+  .trim() || "A written request";
+
+/** 换个说法意思不变的，总是换：收件人、协会名、对方回到哪儿这类。 */
+const ALWAYS: [RegExp, string][] = [
+  // 他自己的付款细节：收据已经附上，信里不必重写。
+  [/,?[ \t]+by \[payment method\]/i, ""],
+  [/,?[ \t]+(?:in the )?amount(?: of)?[ \t]+\$\[(?:amount|_+)\]/i, ""],
+  [/[ \t]*\bThe (?:confirmation|receipt|check)(?: number)? is \[[^\]\n]*\]\./i, ""],
+  [/[ \t]+in \[county\] County/i, ""],
+  [/(?<=\bdiscuss )\[amount or schedule[^\]\n]*\]/i, "a schedule"],
+  [/,?[ \t]+so by \[deadline(?: date)?\]/i, ""],
+  [/,?[ \t]+or \[date and time 2\]/i, ""],
+  [/^Dear \[(?:the )?(?:home)?owner(?:['’]s)?(?: (?:full )?name)?\]/im, "Dear Owner"],
+  [/(?:,?[ \t]+(?:and|or)[ \t]+|,[ \t]*)\[[^\]\n]*\b(?:company|manager)\b[^\]\n]*\]/i, ""],
+  [/^(To:?)[ \t]+\[[^\]\n]*\bmanager\b[^\]\n]*\]/im, "$1 the Property Manager"],
+  [/^(To:?)[ \t]+\[[^\]\n]*\bboard president\b[^\]\n]*\](?:,[ \t]*\[(?:HOA|association|community)(?: name)?\])?/im, "$1 the Board President"],
+  [/^Dear \[[^\]\n]*attorney[^\]\n]*\]/im, "Dear Counsel"],
+  [/^\[[^\]\n]*neighbou?r[^\]\n]*\]/im, "Neighbor"],
+  [/^(Hi|Hello|Dear) \[[^\]\n]*neighbou?r[^\]\n]*\]/im, "$1 Neighbor"],
+  [/^(Hi|Hello) \[[^\]\n]*name[^\]\n]*\]/im, "$1"],
+  [/(?<=\b(?:President|Secretary|Treasurer|Director)),[ \t]*\[(?:HOA|association|community)(?: name)?\]/i, ""],
+  [/\[(?:HOA|association|community)(?:['’]s)?(?: name)?\]/i, "the Association"],
+  [/[ \t]+from \[date[^\]\n]*\] to (?:today|date|the present)/i, " to date"],
+  [/[ \t]+until \[date[^\]\n]*\]/i, " for now"],
+  [/,?[ \t]+section \[(?:number|#)\]/i, ""],
+  // “direct it to [name, email]” 拿掉就没了收件人，只动 to [payment method] 和 at/via 邮箱电话。
+  [/[ \t]+(?:to \[payment method\]|(?<=\b(?:reply|respond|write)(?: to me)?[ \t]+)(?:at|via) \[(?:e-?mail|phone)[^\]\n]*\](?:[ \t]+or[ \t]+\[(?:phone|e-?mail)\])?)/i, ""],
+];
+/** 会丢掉一点内容的，只在格子超过四个时按信里先后换，换不了的留着。 */
+const IF_MANY: [RegExp, string][] = [
+  [/[ \t]+(?:for|in) \[(?:period|month|year|time period)\]/i, ""],
+  // 只拿掉修饰用的钱数（“the $[amount] late fee”“a fee of $[amount]”）；要对方付的钱数不能没有。
+  [/(?<=\b(?:the|a|this|that))[ \t]+\$\[(?:amount|_+)\](?=[ \t]+[a-z]+ (?:fee|charge|fine|assessment)|[ \t]+(?:fee|charge|fine|assessment))/i, ""],
+  [/(?<=\b(?:fee|charge|fine|assessment))[ \t]+of \$\[(?:amount|_+)\]/i, ""],
+];
+
+function swap(text: string, rules: [RegExp, string][], wanted: (blank: string) => boolean): string {
+  for (const [re, plain] of rules) {
+    for (;;) {
+      const all = new RegExp(re.source, `${re.flags}g`);
+      const hit = [...text.matchAll(all)].find((m) => m[0].match(BLANK)?.some(wanted));
+      if (!hit) break;
+      // 在原文原位换（带前后文的写法单拿匹配到的那段换不动，会死循环）。
+      const here = new RegExp(re.source, `${re.flags.replace("g", "")}y`);
+      here.lastIndex = hit.index;
+      const changed = text.replace(here, plain);
+      let put = changed.slice(hit.index, changed.length - (text.length - hit.index - hit[0].length));
+      if (!hit.index || text[hit.index - 1] === "\n") put = put.replace(/^[a-z]/, (c) => c.toUpperCase());
+      const next = text.slice(0, hit.index) + put + text.slice(hit.index + hit[0].length);
+      if (next === text) break;
+      text = next;
+    }
+  }
+  return text;
+}
+export const reword = (text: string) => swap(text, ALWAYS, () => true);
+export function fewer(body: string, count: (body: string) => string[], most = 4): string {
+  let text = reword(body);
+  for (const rule of IF_MANY) text = swap(text, [rule], (b) => count(text).slice(most).includes(b));
+  return text;
+}

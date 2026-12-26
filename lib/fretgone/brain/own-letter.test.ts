@@ -55,7 +55,7 @@ assert.deepEqual(ownLetter(quoted), { subject: "Gate fob", body });
 assert.ok(honest(quoted, [], [], false, true).includes("> On May 3 I emailed you"));
 assert.deepEqual(ownLetter(`Copy this:\n\n\`\`\`\nSubject: Gate fob\n\n${body}\n\`\`\`\n\nSend it today.`), { subject: "Gate fob", body });
 const brackets = "Subject: Records\n\n[Owner's name],\nPlease send the records.\n\n[Your name]\n[Your unit address]\n[Phone and email]";
-assert.deepEqual(ownLetter(`${brackets}\n\n---\nSend it today…`), { subject: "Records", body: brackets.replace("Subject: Records\n\n", "").replace("\n[Phone and email]", "") });
+assert.deepEqual(ownLetter(`${brackets}\n\n---\nSend it today…`), { subject: "Records", body: "[Owner's name],\nPlease send the records.\n\n[Your name and unit]" });
 // 两封取后一封。
 assert.equal(ownLetter(`Dear Board,\nOld one.\nThank you,\n\nOr send this instead.\n\nDear Manager,\nNew one.\n\nSincerely,\nJane\n---\nSend it today…`)?.body, "Dear Manager,\nNew one.\n\nSincerely,\nJane");
 assert.equal(ownLetter("Dear Board,\nPlease.\n\nThanks,\n---\nBefore you send:")?.body, "Dear Board,\nPlease.\n\nThanks,");
@@ -63,7 +63,7 @@ assert.equal(ownLetter("Dear Board,\nPlease.\n\nThanks,\n---\nBefore you send:")
 assert.equal(ownLetter("The statute says:\n> The association shall keep records."), undefined);
 // 16zb012：落款是一句带方括号的话，后面跟一行 “---”。
 const dashed = "To [Property Manager] and the [HOA name] Board,\nPlease fix the gate.\n\nReply to [email]. [Name], owner\n---\nSend it by certified mail.";
-assert.equal(ownLetter(`Here it is.\n\n${dashed}`)?.body, "To [Property Manager] and the Board,\nPlease fix the gate.\n\nReply to [email]. [Name], owner");
+assert.equal(ownLetter(`Here it is.\n\n${dashed}`)?.body, "To the Property Manager and the Board,\nPlease fix the gate.\n\nReply to [email]. [Name], owner");
 assert.equal(ownLetter("Dear Board,\nPlease fix it.\n---\nMore."), undefined);
 // 法院答辩状不给发送框；写给协会、提到官司的信照给。
 for (const court of [

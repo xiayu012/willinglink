@@ -1,0 +1,32 @@
+// npx tsx lib/fretgone/brain/letter-shorten.test.ts
+import assert from "node:assert/strict";
+import { blanksIn, tidyBlanks, tidySubject } from "./letter-blanks";
+
+const now = new Date("2026-12-27T03:00:00Z");
+const tidy = (t: string) => tidyBlanks(t, now);
+
+assert.equal(tidy("On [date], I emailed you. See the notice dated [date] and your letter of [date of letter]. It was served on [date you paid]. The gate is broken since [date]."), "I emailed you. See the notice and your letter. It was served. The gate is broken.");
+assert.equal(tidy("We will meet on [date]."), "We will meet on [date].");
+assert.equal(tidy("Please reply by [date] and within [number] days."), "Please reply by January 11, 2027 and within 14 days.");
+assert.equal(tidy("To the Board of Directors and [Management company, if any]:\n[Phone line, if known]\nI own the home, account [account number, if known]."), "To the Board of Directors:\nI own the home.");
+assert.equal(tidy("I own the property at [property address]. I am the owner of [unit number]."), "I own my home. I am the owner of my unit.");
+assert.equal(tidy("Please fix it.\n\nSincerely,\n[Your name]\n[Your address]\ncc: [manager name]"), "Please fix it.\n\nSincerely,\n[Your name and unit]");
+assert.equal(tidy("Please fix it.\n\n[Name, date]"), "Please fix it.\n\n[Your name and unit]");
+assert.equal(tidy("Please reply to me at [email] or [phone]."), "Please reply to me.");
+assert.equal(tidy("Please direct mail to [name, email, phone]."), "Please direct mail to [name, email, phone].");
+// 第五格起：修饰用的钱数拿掉，要对方付的钱数留着。
+const many = "[a] [b] [c] [d] Please reverse the $[amount] late fee. Please pay $[amount].";
+assert.equal(tidy(many), "[a] [b] [c] [d] Please reverse the late fee. Please pay $[amount].");
+assert.equal(tidySubject("Records request, [unit number]", now), "Records request");
+assert.equal(blanksIn("", tidy("Thanks,\n[Your name]\n[Unit number]")).length, 1);
+assert.equal(tidy("Thanks,\n[Your name]\nUnit 12"), "Thanks,\n[Your name]\nUnit 12");
+assert.equal(tidy("[Property address]\n\nDear Board,\nCall me at [phone]."), "[Property address]\n\nDear Board,\nCall me at [phone].");
+console.log("ok: letter-shorten");
+
+// 固定考卷丢分的几题（2026-12-26）。
+assert.equal(tidy("I am under contract / making an offer [choose one].\n1. [Thing, e.g., three dogs]\n2. [e.g., a van]\n3. [e.g., renting]\nPlease reply by [answer-by date]."), "I am under contract / making an offer.\n1. [Thing, e.g., three dogs]\nPlease reply by January 11, 2027.");
+assert.equal(tidy("I will file by [deadline date from the papers]. I am willing to discuss [amount or schedule you can manage]."), "I will file by the deadline on the papers. I am willing to discuss a schedule.");
+assert.equal(tidy("I paid on [payment date], by [payment method], amount $[amount]. The confirmation is [number]. Confirm a zero balance as of [payment date]. Release the lien in [county] County."), "I paid. Confirm a zero balance. Release the lien.");
+assert.equal(tidy("Dear [Owner name],\nStatements for [period, e.g. [date] through [date]], so by [deadline date]."), "Dear Owner,\nStatements for [period].");
+assert.equal(tidySubject("[Case number] – Request for an account", now), "Request for an account");
+console.log("ok: exam cases");
