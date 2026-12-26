@@ -1,5 +1,4 @@
 import postgres from "postgres";
-import { stateNamed } from "./states";
 
 // 每个人一盘（jimmy 2026-12-20：“餐具加一个食物，就是一个个人版的 AI……只要是他自己的聊天记录就给他放在他的盘子里”）。
 // 借用 fretgone.funnel_event（flow = 'plate'）：step 是这个人的键（web:<浏览器号>、email:<地址>、sms:<号码>），ref 是 IP 的散列，detail 是这一来一回。
@@ -72,16 +71,8 @@ export const lines = (rows: { detail: string | null; created_at: Date }[], whole
     }
   }).join("\n").slice(-9000);
 
-/**
- * 只靠“同一个网络”找来的记录：公寓楼、办公室常常共用网络，很可能是别人的（2026-12-21 线上实测：亚利桑那的业主第二句话就被同网络另一段弗吉尼亚的对话带偏）。
- * 只在对话刚开头、并且两边说的州不打架时才给 AI 看；聊起来以后，眼前这段对话自己就够了。
- */
-export function sameNetworkFits(said: string, detail: string | null, fresh: boolean) {
-  if (!fresh) return false;
-  const [here, there] = [stateNamed(said), stateNamed(detail ?? "")];
-  return !here.length || !there.length || here.some((x) => there.includes(x));
-}
-
+// 只靠“同一个网络”找来的记录不再给 AI 看（2026-12-26）：公寓楼、手机网络常常几十上百人共用一个地址。
+// 原来只叮嘱它“没把握别透露”，线上照样把另一段对话里的姓名和经过写进了眼前这个人的信。不给它看，才不会漏。
 /** channel 是这次从哪儿来；fresh 是这次会话里还没有记录（有就不重复给本渠道的）。 */
 export const recall = (key: string, said: string, ip: string, channel: string, fresh: boolean, on = "") =>
   withDb("", async (sql) => {
@@ -89,11 +80,11 @@ export const recall = (key: string, said: string, ip: string, channel: string, f
       and created_at > now() - interval '180 days' order by created_at desc limit 14` : [];
     const mine = lines((fresh ? [...own] : own.filter((r) => !String(r.detail).startsWith(`{"c":"${channel}"`))).reverse(), true);
     const typed = mentioned(said).filter((k) => k !== key);
-    const maybe = typed.length || (ip && !own.length)
+    const maybe = typed.length
       ? await sql<{ step: string; detail: string | null; created_at: Date }[]>`select step, detail, created_at from fretgone.funnel_event where flow = 'plate' and step <> ${key || "-"}
-          and (step in ${sql(typed.length ? typed : ["-"])} or (${!own.length} and ref = ${ip || "-"})) and created_at > now() - interval '180 days' order by created_at desc limit 6`
+          and step in ${sql(typed)} and created_at > now() - interval '180 days' order by created_at desc limit 6`
       : [];
-    const other = lines(maybe.filter((r) => typed.includes(r.step) || sameNetworkFits(said, r.detail, fresh)).reverse());
+    const other = lines([...maybe].reverse());
     const how = key.startsWith("email:") ? "their own email address" : key.startsWith("sms:") ? "their own phone number" : "the same web browser as before";
     const last = own[0];
     let before = "";
@@ -103,6 +94,6 @@ export const recall = (key: string, said: string, ip: string, channel: string, f
     const changed = [ip && last?.ref && last.ref !== ip ? "a different network" : "", on && before && on !== before ? `a different device (${before} before, ${on} now)` : ""].filter(Boolean).join(" and ");
     return [
       mine && `YOUR RECORD with this person, recognised by ${how}${changed ? `; this time from ${changed}` : ""}. Just talk with them and use it naturally, never recite it. A new network or device is usually nothing. Only if something really seems off, check in passing about something from the past, as an acquaintance would:\n${mine}`,
-      other && `ANOTHER RECORD that MAY be this person (they typed an address or number in it, or share a network with it; neighbors can share a network). Typing an address or sharing a network proves nothing, so do not reveal, quote or hint at anything in it until you are satisfied it is them. If it seems to matter, you decide how: ask about something only they would know without giving it away, or ask them to send you a line from that address or number:\n${other}`,
+      other && `ANOTHER RECORD that MAY be this person (they typed an address or number in it). Typing an address proves nothing, so do not reveal, quote or hint at anything in it until you are satisfied it is them. If it seems to matter, you decide how: ask about something only they would know without giving it away, or ask them to send you a line from that address or number:\n${other}`,
     ].filter(Boolean).join("\n\n");
   });
