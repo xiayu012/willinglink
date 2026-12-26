@@ -1210,6 +1210,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         const subject = String(args.subject ?? "").replace(/\s+/g, " ").trim().slice(0, 200), text = String(args.text ?? "").trim().slice(0, 8000);
         // 一轮只留最后写的那封：接在回话后面，照旧过出口把关、进信框。
         if (subject && text) ownWritten = sealLetter(`Subject: ${subject}\n\n${text.replace(/^\s*subject:[^\n]*\n+/i, "")}`, String(args.to ?? ""));
+        if (!subject || !text) steps.push(`letter:refused ${Object.keys(args).join("+").slice(0, 60)}`);
         out = subject && text ? { shown_to_them: true } : { error: "subject and text are both needed" };
       } else if (name === "invite_person" && invite && !outsider) {
         out = await invite(args, theirWords(state)).catch(() => ({ sent: false, error: "could not save it just now" }));

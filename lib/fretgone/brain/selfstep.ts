@@ -101,7 +101,7 @@ export async function selfstep(first: Reply, again: (state: Reply["state"], line
   const court = [...(first.offers ?? []), ...(second.offers ?? [])].some((o) => o.id === "harassment-order");
   const letter = court && !toOffice(wrote) ? "" : wrote;
   if (wrote && !letter) return { ...first, steps: [...first.steps, "selfstep:not-to-him"], usd: first.usd + second.usd };
-  if (!letter && !letterDone(second.steps, second.drafts)) return { ...first, steps: [...first.steps, `selfstep:no-letter ${second.text.replace(/\s+/g, " ").slice(0, 160)}`], usd: first.usd + second.usd };
+  if (!letter && !letterDone(second.steps, second.drafts)) return { ...first, steps: [...first.steps, `selfstep:no-letter ${second.text.replace(/\s+/g, " ").slice(0, 160)}`, ...second.steps.filter((x) => !/^size:/.test(x)).map((x) => `selfstep:did ${x.slice(0, 90)}`)], usd: first.usd + second.usd };
   // 会话里也只留信：它那段没给人看过的话留着，下一轮会当自己说过。
   const last = second.state.messages.at(-1);
   if (letter && last?.role === "assistant") second.state.messages[second.state.messages.length - 1] = { ...last, content: letter };
