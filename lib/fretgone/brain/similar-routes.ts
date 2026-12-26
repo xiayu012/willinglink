@@ -11,6 +11,8 @@ export const MODEL = "openai/text-embedding-3-small";
 export const DIM = 512;
 /** 余弦距离超过这个就算不像。 */
 export const FAR = 0.55;
+/** 原帖是英文，中文的话天生离得远一些：对题的多在 0.45 到 0.59，不相干的在 0.75 以上（2026-12-26 量过）。 */
+export const farFor = (said: string) => (/[\u4e00-\u9fff]/.test(said) ? 0.6 : FAR);
 /** 两条走法彼此这么近，当同一件事（同一个人重发），只留一条。 */
 const SAME = 0.95;
 
@@ -92,7 +94,7 @@ export async function nearRoutes(said: string): Promise<Found[]> {
 
 export async function similarRoutes(said: string): Promise<string[]> {
   try {
-    const picked = pickRoutes(await nearRoutes(said));
+    const picked = pickRoutes(await nearRoutes(said), farFor(said));
     const state = stateCode(stateNamed(said)[0] ?? "");
     const ids = state ? [...new Set(picked.flatMap((f) => (f.cites ?? []).filter((c) => c.state === state || c.state === "US").map((c) => c.id)))] : [];
     const passages = ids.length && db ? ((await db`select id, url, body from fretgone.law_passage where id in ${db(ids)}`) as unknown as Passage[]) : [];
