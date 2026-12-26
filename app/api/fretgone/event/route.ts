@@ -1,7 +1,7 @@
 import { MANIFESTS } from "@/lib/fretgone/features/defs";
 import { flowOf } from "@/lib/fretgone/features/registry";
 import { notePath } from "@/lib/fretgone/brain/path-run";
-import { recordStep } from "@/lib/fretgone/funnel";
+import { recordLetterTap, recordStep } from "@/lib/fretgone/funnel";
 import { readTeam, readVid } from "@/lib/fretgone/visit";
 
 export const runtime = "nodejs";
@@ -69,7 +69,9 @@ export async function POST(request: Request) {
   const letter = flow === "ask_search" && step === "chat_letter" && /^[a-z0-9-]{2,60}$/.test(String(body?.detail || "")) ? String(body.detail) : null;
   const zh = flow === "filing_ref" && body?.detail === "zh" ? "zh" : null;
   const vid = readVid(request.headers);
-  await recordStep(flow, step, ref, detail ?? letter ?? zh, vid);
+  if (flow === "letter_ref") {
+    if (!(await recordLetterTap(ref, vid))) return new Response(null, { status: 204 });
+  } else await recordStep(flow, step, ref, detail ?? letter ?? zh, vid);
   // 团队测试：点了发信或“告诉我们一声”记进这段对话的那一串。
   if (flow === "letter_ref" && vid && readTeam(request.headers)) await notePath({ conversation: `web:${vid}`, ref }, [{ t: "sent_click", case: ref }]);
   return new Response(null, { status: 204 });

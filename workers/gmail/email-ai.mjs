@@ -187,9 +187,26 @@ async function answerOne(row, deps) {
   return 'replied';
 }
 
+// 网站每次上线都会重启收信程序，正在写的那封回答就没了，也没人补（2026-12-26：业主把董事会的私下回信转来问怎么办，AI 写好了，信没寄出）。
+// 开始时记一条 started，要寄或不用寄时改成 finished。12 分钟还停在 started 的是被打断的：重来一次，只重来一次。
+// 同一个人后来又写了信的不重来，那一封的回答读得到前面的。
+const RUN = 'ai_email_run';
+const startRun = (sql, id) => sql`insert into fretgone.funnel_event (flow, step, ref) values (${RUN}, 'started', ${String(id)})`;
+const finishRun = (sql, id) => sql`update fretgone.funnel_event set step = 'finished' where flow = ${RUN} and ref = ${String(id)} and step = 'started'`;
+async function pickUpLost(sql) {
+  const lost = await sql`update fretgone.funnel_event e set step = 'retried' where e.flow = ${RUN} and e.step = 'started' and e.created_at < now() - interval '12 minutes'
+    and not exists (select 1 from fretgone.funnel_event o where o.flow = ${RUN} and o.step = 'retried' and o.ref = e.ref) returning e.ref`;
+  for (const { ref } of lost) {
+    console.log('email ai: picking up an answer lost in a restart', ref);
+    await sql`update fretgone.intake_message i set ai_checked_at = null where i.id::text = ${ref}
+      and not exists (select 1 from fretgone.intake_message n where n.channel = 'email' and n.sender = i.sender and n.created_at > i.created_at)`;
+  }
+}
+
 export async function emailAiClock(deps) {
   const { sql, apiKey } = deps;
   if (!apiKey) return;
+  await pickUpLost(sql).catch(e => console.error('lost answers not picked up:', e.message));
   const rows = await sql`update fretgone.intake_message set ai_checked_at = now()
     where id in (select id from fretgone.intake_message where channel = 'email' and ai_checked_at is null
       and created_at > now() - interval '1 day' and created_at < now() - ${WAIT_SECONDS} * interval '1 second' order by created_at limit 5)
@@ -199,9 +216,13 @@ export async function emailAiClock(deps) {
   for (const r of rows.sort((a, b) => new Date(a.created_at) - new Date(b.created_at))) latest.set(addressOf(r.sender), r);
   for (const r of latest.values()) {
     try {
-      console.log('email ai:', await answerOne(r, deps));
+      await startRun(sql, r.id);
+      // 先记完成再寄：宁可少一封，不寄两遍。
+      const send = async (...mail) => { await finishRun(sql, r.id); return deps.send(...mail); };
+      console.log('email ai:', await answerOne(r, { ...deps, send }));
     } catch (e) {
       console.error('email ai failed:', r.id, e.message);
     }
+    await finishRun(sql, r.id).catch(() => {});
   }
 }

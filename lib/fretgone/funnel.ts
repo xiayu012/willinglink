@@ -1,6 +1,7 @@
 import "server-only";
 
 import postgres from "postgres";
+import { noteLetterTap } from "./letter-tap";
 
 // 流程检查点：只记"哪一步、哪个会议/文件、何时"，不记个人信息。写失败不影响主流程。
 export async function recordStep(flow: string, step: string, ref?: string | null, detail?: string | null, vid?: string | null) {
@@ -29,6 +30,13 @@ async function write(query: (sql: ReturnType<typeof postgres>) => PromiseLike<un
   } finally {
     await sql.end().catch(() => {});
   }
+}
+
+/** 点了发信：只记寄信人自己的那一下（letter-tap.ts）。回有没有记上。 */
+export async function recordLetterTap(ref: string, vid: string | null) {
+  let noted = false;
+  await write(async (sql) => { noted = await noteLetterTap(sql, ref, vid); });
+  return noted;
 }
 
 export const recordFork = (step: "cart" | "start", ref: string, fork: string, vid: string | null) =>
