@@ -384,7 +384,7 @@ async function escalationClockTick() {
   await escalationClock({ db: sql, send: sendPlain, today: fineToday(), step: askDueStep });
   await groupClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Group clock failed:', e.message));
   await violationClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Violation clock failed:', e.message));
-  await assessmentClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Special assessment clock failed:', e.message));
+  await assessmentClock({ db: sql, send: sendPlain, today: fineToday(), step: askDueStep }).catch(e => console.error('Special assessment clock failed:', e.message));
   await consentClock({ db: sql, send: sendPlain }).catch(e => console.error('Board consent clock failed:', e.message));
   await surveyClock({ db: sql, send: sendPlain, step: askDueStep }).catch(e => console.error('Owner survey clock failed:', e.message));
   await whoClock({ db: sql, send: sendPlain }).catch(e => console.error('Who handles clock failed:', e.message));
@@ -632,7 +632,7 @@ async function saveMessage(db, id, enableReply = false) {
   if (assessmentReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
     await answerIfSilent({ db, send: sendPlain, headers: h, body, sender: parseMailboxAddress(h.get('from')), mailbox,
-      handle: (send) => handleAssessmentMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }) }).catch(e => console.error('Special assessment mail failed:', e.message));
+      handle: (send, heard) => handleAssessmentMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: automated(h), step: (due) => pendingSteps.push(due), heard }) }).catch(e => console.error('Special assessment mail failed:', e.message));
     return null;
   }
   // 董事书面同意 [FG-BC]：董事回邮件 → 转给其他董事，告诉他回信不是签名。
