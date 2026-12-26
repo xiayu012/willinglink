@@ -52,6 +52,12 @@ for (const over of [{ signed: false }, { sender: OTHER }, { body: 'Out of office
   assert.equal(await replyBack(w.db, mail(over)), false, JSON.stringify(over));
   assert.equal(w.due().length, 0);
 }
+// 同一公司域名的同事接手回的也接；公共邮箱的不接。
+w = world();
+assert.equal(await replyBack(w.db, mail({ sender: 'clerk@example.org' })), true);
+assert.match(JSON.parse(w.due()[0].detail).letter, /Please correct my account/);
+w = world();
+assert.equal(await replyBack(w.db, mail({ sender: 'clerk@gmail.com' })), false);
 // 找不到对话：不接。
 w = world({ tapped: false });
 assert.equal(await replyBack(w.db, mail()), false);

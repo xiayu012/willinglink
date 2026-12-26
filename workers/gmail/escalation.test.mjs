@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cleanSubject, escalationClock, escalationReference, fromOtherSide, handleEscalationMail, mailtoHref, parseSentLetter, reminderEmail, secondLetter } from './escalation.mjs';
+import { autoReplyHeader, cleanSubject, escalationClock, escalationReference, fromOtherSide, handleEscalationMail, mailtoHref, parseSentLetter, reminderEmail, secondLetter } from './escalation.mjs';
 
 // 标签和主题
 assert.equal(escalationReference('Request for the reason [FG-ES-abc12345]'), 'abc12345');
@@ -130,6 +130,11 @@ async function colleagues() {
   assert.equal(stepped.length, 1);
   assert.equal(JSON.parse(x.events.find((e) => e[0] === 'web:vid-1')[1]).reply, 'Kim Lee (kim@oak.org) wrote:\nWe will meet on Friday.');
   assert.equal(sent.length, 0);
+}
+
+// 信头：邮件组转来的是真回信，写明自动回复的不是。
+for (const [h, want] of [[{ 'list-id': '<board.oak.org>' }, false], [{ precedence: 'list' }, false], [{ 'auto-submitted': 'no' }, false], [{ 'auto-submitted': 'auto-replied' }, true], [{ 'x-autoreply': 'yes' }, true], [{ precedence: 'bulk' }, true], [{ precedence: 'junk' }, true], [{ precedence: 'auto_reply' }, true]]) {
+  assert.equal(autoReplyHeader(new Map(Object.entries(h))), want, JSON.stringify(h));
 }
 
 async function main() {
