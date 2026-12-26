@@ -9,14 +9,18 @@ export const COMFY_FACTORY = "comfy-lonecat-v26";
 /**
  * 同一条工作流存两份（stream.comfy_workflow），也是盖在每张图上的章：写实或动漫（jimmy 2026-12-26）。
  * 第一次画时由听话的模型按他的话挑，以后改图只看章，不再猜；嘴上明说要换画法才换。
- * 画什么（谁在做什么、怎么摆）先由听得懂整句话的模型打底稿：photo 用 FireRed，anime 用 FLUX.3 Klein；
- * 长什么样由老板的工作流照底稿重画、精修。改图也用同一个打底稿的模型。
- * v26.1 是没有底稿的那一版，留着：以前画的作品照它重做，批量导入也还用它。
+ * photo：Z-Image Turbo 先照整句话打底稿（谁在做什么、怎么摆），老板的工作流再照底稿重画、精修。
+ * anime：不打底稿，他工作流的画图模型自己画，读字的换成 T5Gemma 加转接器，听得懂整句话（jimmy 2026-12-26 22:03）。
+ * 旧作品照自己盖的章重做：v26.2 是 FireRed、Klein 打底稿的那一版，v26.1 是没有底稿的那一版，批量导入也还用它。
  */
 export const COMFY_FLOWS: Record<Style, string> = {
-  photo: "lonecat-illu-v26.2-photo",
-  anime: "lonecat-illu-v26.2",
+  photo: "lonecat-illu-v26.3-photo",
+  anime: "lonecat-illu-v26.3",
 };
+
+/** 哪一版的章都看得出是写实还是动漫 */
+export const styleOf = (flow: string): Style =>
+  flow.endsWith("-photo") ? "photo" : "anime";
 
 export type ComfyGenome = {
   flow: string;

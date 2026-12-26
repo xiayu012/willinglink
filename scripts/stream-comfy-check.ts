@@ -530,90 +530,78 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
   assert.deepEqual(night[0].box, [0, 0, 1, 1]);
 }
 
-// 改图模型：说一整句话改眼前这张。每一步按先后重放，换了样子的旧步骤照放但不再给 Luna 看，模型只装一次
+// 接着改一张：从上一张的底稿接着画；底稿没了照旧从头画
+const drafted: Recipe = {
+  ...able,
+  draft: {
+    save: { class_type: "Save", inputs: { images: "@image", filename: "@file" } },
+    load: { class_type: "LoadImage", inputs: { image: "@file" } },
+  },
+};
 {
-  const asks = (n: number, more: object = {}) => ({
-    spot: { ...spot, find: `thing${n}`, ask: `Change thing ${n}.`, ...more },
+  const fix = (n: number) => ({
+    spot: { ...spot, find: `thing${n}`, how: "fix" as const },
   });
-  let now = { ...work, genome: say(work, asks(1)) };
-  now = { ...work, genome: say(now, asks(2)) };
-  now = { ...work, genome: say(now, { ...asks(3), of: 1 }) };
-  const light = { words: "night", parts: ["sky"], ask: "Make it night." };
-  now = { ...work, genome: say(now, { light }) };
-  const spots = now.genome.spots as Spot[];
-  assert.ok(isComfyGenome(now.genome));
-  assert.deepEqual(
-    spots.map((s) => s.ask),
-    ["Change thing 1.", "Change thing 2.", "Change thing 3.", "Make it night."]
-  );
-  assert.deepEqual(
-    editsOfWork(now)?.spots.map((s) => s.find),
-    ["thing2", "thing3"]
-  );
-  assert.ok(allWordsOfWork(now).includes("Change thing 1."), "过去的话也复查");
-  assert.ok(allWordsOfWork(now).includes("Make it night."));
-  const plan = able.spot as NonNullable<Recipe["spot"]>;
-  const out = (inputs: Record<string, unknown>) => ({
-    "@out": { class_type: "Edit", inputs: { model: ["edit-model", 0], ...inputs } },
-  });
-  const flow = fillWorkflow(
-    full,
-    {
-      ...able,
-      spot: {
-        ...plan,
-        edit: {
-          nodes: { "edit-model": { class_type: "Load", inputs: {} } },
-          part: out({ image: "@image", say: "@ask Keep." }),
-          all: out({ image: "@image", say: "@ask" }),
-        },
-      },
-    },
-    now.genome,
-    "x.png"
-  );
-  assert.equal(flow["edit-model"].class_type, "Load");
-  assert.equal(flow["spot0-out"].inputs.say, "Change thing 1. Keep.");
-  assert.deepEqual(flow["spot3-out"].inputs.image, ["spot2-out", 0]);
-  assert.deepEqual(flow["12"].inputs.images, ["spot3-out", 0]);
-
-  // 从上一张的底稿接着画：前三步已经在底稿里，只做第四步；底稿没了照旧从头画
-  assert.deepEqual(now.genome.base, { work: work.id, done: 3 });
+  let now = { ...work, genome: say(work, fix(1)) };
+  now = { ...work, genome: say(now, fix(2)) };
+  assert.deepEqual(now.genome.base, { work: work.id, done: 1 });
   const nowRecord = describeWork({ ...now, parents: [work.id] });
   assert.ok(nowRecord);
   assert.deepEqual(genomeFrom(nowRecord), now.genome);
-  const drafted: Recipe = {
-    ...able,
-    draft: {
-      save: { class_type: "Save", inputs: { images: "@image", filename: "@file" } },
-      load: { class_type: "LoadImage", inputs: { image: "@file" } },
-    },
-    spot: {
-      ...plan,
-      edit: {
-        nodes: { "edit-model": { class_type: "Load", inputs: {} } },
-        part: out({ image: "@image", say: "@ask Keep." }),
-        all: out({ image: "@image", say: "@ask" }),
-      },
-    },
-  };
   const quick = fillWorkflow(full, drafted, now.genome, "x.png", "d.webp");
   assert.equal(quick["draft-in"].inputs.image, "d.webp");
-  assert.equal(quick["spot2-out"], undefined);
-  assert.deepEqual(quick["spot3-out"].inputs.image, ["draft-in", 0]);
-  assert.deepEqual(quick["draft-out"].inputs.images, ["spot3-out", 0]);
+  assert.equal(quick["spot0-out"], undefined);
+  assert.deepEqual(quick["spot1-crop"].inputs.image, ["draft-in", 0]);
+  assert.deepEqual(quick["draft-out"].inputs.images, ["spot1-paste", 0]);
   assert.equal(quick["draft-out"].inputs.filename, DRAFT_FILE);
   const slow = fillWorkflow(full, drafted, now.genome, "x.png");
   assert.equal(slow["draft-in"], undefined);
   assert.ok(slow["spot0-out"]);
-  // 只拧旋钮：底稿原样往下走，不装改图模型
+  // 只拧旋钮：底稿原样往下走
   const turned = { ...now, genome: say(now, { dials: { warmth: 1 } }) };
-  assert.equal(turned.genome.base?.done, 4);
+  assert.equal(turned.genome.base?.done, 2);
   const same = fillWorkflow(full, drafted, turned.genome, "x.png", "d.webp");
-  assert.equal(same["edit-model"], undefined);
   assert.deepEqual(same["12"].inputs.images, ["draft-in", 0]);
   // 换一张、换了描述：底子变了，不能接着画
   assert.equal(say(now, { again: true }).base, undefined);
   assert.equal(say(now, { words: "something else" }).base, undefined);
+}
+
+// 改图模型改过的旧作品（带 ask）：新的一步接在最后，从底稿接着画；要重画一张就用现在的流程
+{
+  const early = (n: number, more: object = {}): Spot => ({
+    ...spot,
+    find: `thing${n}`,
+    ask: `Change thing ${n}.`,
+    ...more,
+  });
+  const past = {
+    ...work,
+    genome: {
+      ...work.genome,
+      flow: "lonecat-illu-v26.2-photo",
+      spots: [early(1), early(2, { light: true })],
+    },
+  };
+  assert.ok(isComfyGenome(past.genome));
+  assert.ok(allWordsOfWork(past).includes("Change thing 2."), "旧的话也复查");
+  const redone = { ...work, genome: say(past, { spot, of: 1 }) };
+  assert.deepEqual(redone.genome.spots, [
+    early(1, { past: true }),
+    early(2, { light: true }),
+    spot,
+  ]);
+  assert.deepEqual(redone.genome.base, { work: work.id, done: 2 });
+  assert.deepEqual(
+    editsOfWork(redone)?.spots.map((s) => s.find),
+    ["tree"]
+  );
+  const dark = say(redone, { light: { words: "night", parts: ["sky", "road"] } });
+  assert.deepEqual(dark.base, { work: work.id, done: 3 });
+  assert.deepEqual(dark.spots?.slice(3).map((s) => s.find), ["sky", "road"]);
+  const flow = fillWorkflow(full, drafted, redone.genome, "x.png", "d.webp");
+  assert.deepEqual(flow["spot2-crop"].inputs.image, ["draft-in", 0]);
+  assert.equal(redone.genome.flow, "lonecat-illu-v26.2-photo");
+  assert.equal(say(past, { again: true }).flow, COMFY_FLOWS.photo);
 }
 console.log("ok: comfy factory record, edit and fill");

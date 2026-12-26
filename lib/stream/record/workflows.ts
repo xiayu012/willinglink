@@ -10,6 +10,7 @@ import {
   isComfyGenome,
   isSpot,
   MAX_SPOTS,
+  styleOf,
   turnDials,
 } from "../comfy/genome";
 import {
@@ -227,23 +228,25 @@ const comfy: Workflow = {
     const genome = comfy.restore(stages) as ComfyGenome;
     // 换了种子，画面全变了，原来圈的那几小块就不作数；旋钮是他要的味道，留着。
     const before = intent.again ? [] : (genome.spots ?? []);
-    // 整张换时间的那几块单独放在最前面，不算进改过的东西的编号
-    // 交给改图模型的（带 ask）都按先后排，整张换光也一样，不挪到前面
-    const old = (s: Spot) => s.light && !s.ask;
+    // 整张换时间的那几块单独放在最前面，不算进改过的东西的编号。
+    // 改图模型改过的旧作品（带 ask）只能从底稿接着画，新的一律接在最后
+    const late = before.some((s) => s.ask);
+    const ahead = (s: Spot) => Boolean(s.light) && !late;
     const light = intent.light && !intent.again ? relit(intent.light) : [];
-    const things = before.filter((s) => !old(s));
+    const things = before.filter((s) => !ahead(s));
     const lights =
-      light.length > 0 && !intent.light?.ask ? light : before.filter(old);
+      light.length > 0 && !late ? light : before.filter(ahead);
     const all = [
       ...lights,
       ...(isSpot(intent.spot)
         ? listed(things, intent.spot, intent.again ? null : intent.of)
         : things),
-      ...(intent.light?.ask ? light : []),
+      ...(late ? light : []),
     ];
     const spots = [...lights, ...all.slice(lights.length).slice(-MAX_SPOTS)];
-    // 沿用这张图自己那份；他嘴上明说要换画法才换
-    const flow = intent.style ? COMFY_FLOWS[intent.style] : genome.flow;
+    // 沿用这张图自己那份；他嘴上明说要换画法、或要重画一张，才用现在的
+    const style = intent.style ?? (intent.again ? styleOf(genome.flow) : null);
+    const flow = style ? COMFY_FLOWS[style] : genome.flow;
     const prompt = stress(genome.prompt, intent.words).slice(0, 2000);
     // 底子没换、以前几步也没动，就从这一张的底稿接着画；不然只能从头画
     const fresh = steps(all.slice(before.length)).length;
