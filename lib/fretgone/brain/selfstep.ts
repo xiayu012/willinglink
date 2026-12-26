@@ -6,7 +6,7 @@ import { footer, sentences } from "./cited";
 import { letterAt, LETTER_STARTS } from "./own-letter";
 import { toOpen } from "./open-book";
 import { toOffice } from "./own-place";
-import { SELF_LINE } from "./own-words";
+import { personTurns, SELF_LINE, selfLineFor } from "./own-words";
 
 export { SELF_LINE };
 
@@ -83,14 +83,14 @@ export async function selfstep(first: Reply, again: (state: Reply["state"], line
   if (!needsStep(first)) return first;
   // 会话存一份原样的：没写出信时从同一个地方再来一次（2026-12-26：明说要信，6 次里有 1 次第二轮没写出信）。只多试一次。
   const from = structuredClone(first.state);
-  const opened = toOpen(first.offers);
-  let second = await again(first.state, SELF_LINE, opened);
+  const opened = toOpen(first.offers), line = selfLineFor(String(personTurns(first.state.messages).at(-1)?.content ?? ""));
+  let second = await again(first.state, line, opened);
   const missed = (r: Reply | null) => Boolean(r) && !onlyLetter(r!.text) && !letterDone(r!.steps, r!.drafts);
   // 常常到写信这一轮才挑出第二个功能，那时已经来不及翻开（2026-12-26 斧头案线上六次只翻开一次）：挑齐了再写一次，这次翻开。
   const late = opened.length || !second ? [] : toOpen([...new Map([...(first.offers ?? []), ...(second.offers ?? [])].map((o) => [o.id, o])).values()]);
   if (missed(second) || late.length) {
     const had = second?.offers ?? [];
-    const more = await again(from, SELF_LINE, late.length ? late : opened);
+    const more = await again(from, line, late.length ? late : opened);
     // 重写那次没再递的功能，前一次递过的留着。
     if (more && !missed(more)) second = { ...more, offers: [...(more.offers ?? []), ...had.filter((o) => !(more.offers ?? []).some((x) => x.id === o.id))], usd: more.usd + second!.usd, steps: ["selfstep:again", ...more.steps] };
     else if (more) second = { ...second!, usd: second!.usd + more.usd };

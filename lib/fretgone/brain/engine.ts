@@ -5,7 +5,7 @@ import { z } from "zod/v4";
 import { BASICS } from "./basics";
 import type { GatewayMessage } from "./gateway";
 import { letterAt } from "./own-letter";
-import { SELF_LINE } from "./own-words";
+import { isSelfLine } from "./own-words";
 
 // 个人版 AI 的引擎（jimmy 2026-12-20：“至少跟你自己一模一样”）：Claude Agent SDK，跑在网页接口里（Vercel 大函数）。
 // 每个人的“一盘菜”＝系统提示＋常识稿＋他自己的记录；工具就是老循环那几个（brain.ts 的 useTool），这里不重写。
@@ -34,7 +34,7 @@ export const gist = (said: string) => { const t = plain(said).replace(/\s+/g, " 
 /** 以前聊过的话拼成一段记录。工具查来的长内容不带。 */
 /** whole：说完再想那一步，这一轮自己说过的整段都给，不然它不知道自己说过什么，会再说一遍。 */
 export function record(history: GatewayMessage[], whole = false) {
-  const turn = whole ? history.findLastIndex((m) => m.role === "user" && m.content !== SELF_LINE) : history.length;
+  const turn = whole ? history.findLastIndex((m) => m.role === "user" && !isSelfLine(m.content)) : history.length;
   const lines = history.flatMap((m, i) => (m.content && (m.role === "user" || m.role === "assistant") ? [m.role === "user" ? `Them: ${m.content}` : i > turn ? `You: ${plain(String(m.content))}` : `You (shortened): ${gist(String(m.content))}`] : []));
   return lines.join("\n\n").slice(-40_000);
 }
