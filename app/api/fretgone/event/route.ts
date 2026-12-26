@@ -26,7 +26,7 @@ const FLOWS: Record<string, { steps: Set<string>; ref: RegExp }> = {
   // 2026-12-16：申请批准修改自己的单元（没有后台流程，detail 只记州）。
   // 2026-12-16：董事或管理公司与承包商有利益关系（没有后台流程，detail 只记州）。
   // 2026-12-16：首页搜索框（Ask 机器人搬过来；detail 不记用户输入，只记是点了例子还是自己提交）。
-  ask_search: { steps: new Set(["submit", "chip", "answer", "chat_letter"]), ref: /^home$/ },
+  ask_search: { steps: new Set(["submit", "chip", "answer", "chat_letter", "cart_start"]), ref: /^home$/ },
   // 2026-12-16：想出租房子，HOA 有租赁上限（没有后台流程，detail 只记州）。
   // 2026-12-16：会费涨幅/特别摊派（没有后台流程，detail 只记州）。
   // 2026-12-16：HOA 拖了我的车（没有后台流程，detail 只记州）。
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   if (!rule || !rule.steps.has(step) || !rule.ref.test(ref)) return new Response(null, { status: 400 });
   const detail = ["fine_dispute", "board_seats", "special_meeting", "account_dispute", "financial_obligations", "injunctive_relief", "reverse_rule", "hold_meeting", "hold_election", "reject_budget", "hoa_audit", "binding_order"].includes(flow) ? String(body?.detail || "").replace(/[^A-Za-z .,]/g, "").slice(0, 60) || null : null;
   // 聊天里点开写好的信：记是哪个功能的信（只收功能编号的样子）。
-  const letter = flow === "ask_search" && step === "chat_letter" && /^[a-z0-9-]{2,60}$/.test(String(body?.detail || "")) ? String(body.detail) : null;
+  const letter = flow === "ask_search" && (step === "chat_letter" || step === "cart_start") && /^[a-z0-9-]{2,60}$/.test(String(body?.detail || "")) ? String(body.detail) : null;
   const zh = flow === "filing_ref" && body?.detail === "zh" ? "zh" : null;
   const vid = readVid(request.headers);
   if (flow === "letter_ref") {
