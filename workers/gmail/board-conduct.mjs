@@ -87,7 +87,7 @@ export function boardConductLetter({ kind = '', who = '', what = '', when = '', 
     // 斧头案（jimmy 2026-12-26：“索取那个章程文件之类的，以及索取这个董事会是否被授权之类的”）：一位董事说不许孩子在公共区域玩。
     // 光问授权不够，还要他拿出是哪一条、怎么定的；拿不出就请董事会书面说可以照常。不断言一定没有这条规矩。
     ...(ban ? [
-      `${n}. ${person === 'a member of the board' ? 'A member of the board' : person.replace(/^the\b/, 'The')} told us this is not allowed: ${ban}. Send me a copy of the written rule that says so, with its section and date, and the minutes of the meeting where the board adopted it.`,
+      `${n}. ${person[0].toUpperCase()}${person.slice(1)} told us this is not allowed: ${ban}. Send me a copy of the written rule that says so, with its section and date, and the minutes of the meeting where the board adopted it.`,
       `${n + 1}. If there is no such rule, confirm in writing that this is allowed and that ${person} has been told so.`,
     ] : []),
     ...(law ? ['', law] : []),
