@@ -1,4 +1,4 @@
-import { answersWords, lastLetter } from "./due-step";
+import { ahead, answersWords, lastLetter } from "./due-step";
 import assert from "node:assert/strict";
 import { answering, DUE_NOTICE, REPLY_LABEL, REPLY_NOTICE, replyWords, dueLive, dueWords, keepsLive, stateFlows, pickState, testLetter, withSaid, type SentRow } from "./due-step";
 import { talk } from "./brain";
@@ -94,4 +94,17 @@ delete process.env.FRETGONE_DUE_LIVE;
 assert.equal(lastLetter([{ role: "user", content: "x" }]), "");
 assert.match(lastLetter([{ role: "assistant", content: "Subject: Poll\n\nDear neighbors,\n\nPlease answer.\n\nThank you,\n[Name]" }]), /Please answer/);
 assert.ok(answersWords("L", "A: 2 homes").endsWith("The answers, counted:\n\nA: 2 homes"));
+// 一件事一段对话：他不在的时候 AI 在服务器那份里接着走了，回来时用那一份；别的对话、没多走的、对不上的，都用他手里的。
+{
+  const m = (role: string, content: string) => ({ role, content });
+  const mine = { cid: "c1", messages: [m("user", "Dues went up."), m("assistant", "Send this letter.")] };
+  const more = { cid: "c1", messages: [...mine.messages, m("user", "Notice: the board replied."), m("assistant", "Send this next.")] };
+  assert.equal(ahead(more, mine), more);
+  assert.equal(ahead(mine, mine), undefined);
+  assert.equal(ahead(mine, more), undefined);
+  assert.equal(ahead({ ...more, cid: "c2" }, mine), undefined);
+  assert.equal(ahead(more, { ...mine, cid: undefined }), undefined);
+  assert.equal(ahead(more, { cid: "c1", messages: [m("user", "Something else.")] }), undefined);
+  assert.equal(ahead(undefined, mine), undefined);
+}
 console.log("answers step ok");

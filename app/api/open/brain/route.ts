@@ -17,7 +17,7 @@ import { askHomes } from "@/lib/fretgone/brain/ask-homes";
 import { activeNow, urgentHandoff } from "@/lib/fretgone/brain/urgent";
 import { linesInLetter } from "@/lib/fretgone/brain/check-list";
 import { talkMatchesLetter } from "@/lib/fretgone/brain/talk-letter";
-import { answersWords, lastLetter, claimDue, dueWords, finishDue, keepsLive, photoWords, queueFiling, remindOn, replyLive, replyWords, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
+import { answersWords, lastLetter, claimDue, dueWords, finishDue, keepsLive, newerState, photoWords, queueFiling, remindOn, replyLive, replyWords, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
 import { cleanBrainState, letterDone, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
 import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/plate";
 import { hashIp, signWho } from "@/workers/gmail/who.mjs";
@@ -157,7 +157,10 @@ export async function POST(request: Request) {
       const mailFrom = channel === "email" && typeof body.who === "string" && body.outsider !== true && body.whoSig === signWho(body.who.toLowerCase().slice(0, 200)) ? body.who.toLowerCase().slice(0, 200) : "";
       const found = mailFrom ? await resumeFor(`email:${mailFrom}`) : undefined;
       const resumed = found && cleanBrainState(found.state) ? found : undefined;
-      const before = cleanBrainState(letter ? await trialState(dueKey, letter) : resumed ? resumed.state : body.state);
+      const given = cleanBrainState(letter ? await trialState(dueKey, letter) : resumed ? resumed.state : body.state);
+      // 他不在的时候对方回过信、信到过期：AI 已经在服务器那份里接着走了，用那一份（due-step.ts ahead）。
+      const later = !letter && !resumed && given?.cid && vid && channel === "web" ? cleanBrainState(await newerState(`web:${vid}`, given)) : undefined;
+      const before = later ?? given;
       if (due && !(letter && before)) {
         if (letter) await finishDue(dueKey, due, "");
         send({ t: "failed" });

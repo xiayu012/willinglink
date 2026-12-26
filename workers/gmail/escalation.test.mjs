@@ -36,7 +36,7 @@ function fakeDb() {
   const cases = []; const events = []; const replies = []; const noted = []; const taps = []; const asked = [];
   const db = async (strings, ...values) => {
     const q = strings.join('?').replace(/\s+/g, ' ');
-    if (/step='reply_ai'/.test(q) && /^select/.test(q)) return asked.some((r) => r.ref === values[0] && r.detail === values[1]) ? [{ seen: 1 }] : [];
+    if (/step='reply_ai'/.test(q) && /^select/.test(q)) return asked.filter((r) => r.ref === values[0]).map((r) => ({ detail: r.detail }));
     if (/'reply_ai'/.test(q)) { asked.push({ ref: values[0], detail: values[1] }); return []; }
     if (/^select 1 as seen/.test(q)) return replies.some((r) => r.ref === values[0] && r.detail === values[1]) ? [{ seen: 1 }] : [];
     if (/^select reference, owner_email, stage/.test(q)) return cases.filter((c) => c.reference === values[0]).map((c) => ({ reference: c.reference, owner_email: c.owner_email, stage: c.stage, recipients: c.recipients, subject: c.subject, letter: c.letter }));
@@ -67,7 +67,8 @@ function fakeDb() {
 /* 对方回信到了：和到期走同一条路。只认收信人本人、非自动回复、发信域名核验过的；同一回信人一次，自动回复不占这一次。 */
 async function replies() {
   const x = fakeDb();
-  const send = async () => {};
+  const mails = [];
+  const send = async (to, m) => { mails.push(m.subject); };
   const base = { db: x.db, send, subject: 'Fence request [FG-ES-rep12345]', today: '2026-12-01' };
   await handleEscalationMail({ ...base, body, sender: 'ana@example.com', recipients: ['board@oak.org', 'contact@fretgone.com'] });
   x.taps.push({ ref: 'rep12345', vid: 'vid-1' });
@@ -84,8 +85,23 @@ async function replies() {
   assert.equal(detail.case, 'rep12345');
   assert.equal(detail.reply, 'The board denies your request.');
   assert.match(detail.letter, /fence denial/);
-  await answer('board@oak.org', 'One more thing.');
-  assert.equal(stepped.length, 1);
+  // 第二封不一样的回信照样接（2026-12-26：董事会第二次说哪天开会，我们一声没吭）；同一封重投不接两遍；一人最多 8 封。
+  await answer('board@oak.org', 'The meeting is January 14 at 7 pm.');
+  assert.equal(stepped.length, 2);
+  assert.equal(JSON.parse(rows()[1][1]).reply, 'The meeting is January 14 at 7 pm.');
+  await answer('board@oak.org', 'The meeting is  January 14 at 7 pm.');
+  assert.equal(stepped.length, 2);
+  for (let i = 0; i < 12; i++) await answer('board@oak.org', `Point number ${i} of ours.`);
+  assert.equal(stepped.length, 8);
+  stepped.length = 1;
+  // AI 接手了的，不再另发那封固定的；没接手的（发信域名核验不过）照发。
+  const y = fakeDb(), sent = [];
+  y.cases.push({ reference: 'rep12345', owner_email: 'ana@example.com', recipients: ['board@oak.org'], subject: 's', letter: 'l', stage: 'waiting' });
+  y.taps.push({ ref: 'rep12345', vid: 'vid-1' });
+  const once = (signed) => handleEscalationMail({ ...base, db: y.db, send: async (to, m) => { sent.push(m.subject); }, body: 'The board denies it.', sender: 'board@oak.org', recipients: [], signed, step: () => {} });
+  await once(true);
+  assert.deepEqual(sent, []);
+  assert.ok(mails.some((m) => /replied to your letter/.test(m)));
   const off = fakeDb();
   off.cases.push({ reference: 'rep12345', owner_email: 'ana@example.com', recipients: ['board@oak.org'], subject: 's', letter: 'l', stage: 'waiting' });
   off.taps.push({ ref: 'rep12345', vid: 'vid-1' });
