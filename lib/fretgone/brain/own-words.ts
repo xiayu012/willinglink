@@ -3,8 +3,8 @@
 // 只有一处例外：核对回话里条号和期限的那份“读过的材料”（brain.ts material）要连通知一起看，不在这里取。
 
 /** 代码替他追加的那一句：电脑串线上试过的原样，不改写不加别的。
- *  2026-12-24 起跟在他这一条话后面一起发（withSelfLine），不再等第一段答完另走一轮：同 10 帖平均 42 秒变 24 秒、花费减半，
- *  两段拼起来的重复话、“我更正上一条”也没有了。老办法（selfstep.ts 另走一轮）用 FRETGONE_SELF_TWICE=1 回退。 */
+ *  网页：第一轮答完没出信，再单独说这一句，只取信（selfstep.ts）。2026-12-24 曾跟他的话一起发、一轮答完，快一半，
+ *  但提问被当成要信，开口就是“把这封信发出去”，12-25 改回。邮件仍跟着他的话一起发（withSelfLine）。 */
 export const SELF_LINE = "Write out the message I should send.";
 const TAIL = `\n\n${SELF_LINE}`;
 export const withSelfLine = (wrote: string) => `${wrote}${TAIL}`;
