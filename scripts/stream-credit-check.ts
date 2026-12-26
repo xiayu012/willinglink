@@ -113,6 +113,19 @@ const checks: [string, () => Promise<void>][] = [
     await picture(me);
     assert.equal(await left(me), 84);
   }],
+  ["画完当场被看图检查撤下的不扣；被人举报撤下的照扣；人放回来的又算", async () => {
+    const me = who();
+    const { id } = await draw(me, "done");
+    const other = await draw(me, "done");
+    assert.equal(await left(me), 84);
+    for (const [work, by] of [[id, "check"], [other.id, who()]]) {
+      await sql`insert into stream.report (artifact_id, visitor, reason, hid) values (${work}, ${by}, 'minor', true)`;
+      await sql`insert into stream.moderation (artifact_id, reason, hidden_at) values (${work}, 'minor', now())`;
+    }
+    assert.equal(await left(me), 92);
+    await sql`update stream.moderation set decision = 'restored', hidden_at = null where artifact_id = ${id}`;
+    assert.equal(await left(me), 84);
+  }],
   ["同时要画很多张，最多画 12 张", async () => {
     const me = who();
     const all = await Promise.all(Array.from({ length: 15 }, () => draw(me, "queued")));

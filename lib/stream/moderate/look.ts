@@ -69,14 +69,24 @@ export async function lookAt(
   return true;
 }
 
-/** 刚存好一张新图。回完话以后再看，不耽误他，也不耽误下一张。 */
-export function lookLater(id: string, bytes: Uint8Array) {
-  if (process.env.STREAM_LOOK === "0") {
-    return;
-  }
-  after(() =>
-    lookAt(id, bytes).catch((error) =>
-      console.error("[stream/look]", id, error)
-    )
-  );
+/**
+ * 刚存好一张新图。回完话以后再看，不耽误他，也不耽误下一张。
+ * kept：没撤的（没看成也算）接着做的事。收钱放在这里：当场撤下的不收（老板 2026-12-26）。
+ */
+export function lookLater(
+  id: string,
+  bytes: Uint8Array,
+  kept?: () => Promise<void>
+) {
+  after(async () => {
+    const locked =
+      process.env.STREAM_LOOK !== "0" &&
+      (await lookAt(id, bytes).catch((error) => {
+        console.error("[stream/look]", id, error);
+        return false;
+      }));
+    if (!locked) {
+      await kept?.();
+    }
+  });
 }
