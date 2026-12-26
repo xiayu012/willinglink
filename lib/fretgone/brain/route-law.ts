@@ -25,7 +25,7 @@ const stateOf = (text: string) => STATE_WORDS.filter(([, re]) => re.test(text)).
 /** 没写州时，只有这几种号一看就知道是哪州。 */
 const byNumber = (sec: string) => (/^(71[5-9]|720|617)\.\d/.test(sec) ? "FL" : /^(209|82|202|207)\.\d/.test(sec) ? "TX" : "");
 
-const SECTION = /(?<![\w.\-\/])(\d{1,3}(?:\.\d+)?[A-Z]?(?:-\d+(?:\.\d+)?[A-Za-z]?)+|\d{1,3}[A-Z]?\.\d{1,6}[A-Z]?|\d{3,6}[a-z]?)(?![\w%]|\.\d|\s?[天日年元个户月%])/g;
+const SECTION = /(?<![\w.\-\/:])(\d{1,2}[A-Z]?:\d+[A-Z]?-\d+(?:\.\d+)?|\d{1,3}(?:\.\d+)?[A-Z]?(?:-\d+(?:\.\d+)?[A-Za-z]?)+|\d{1,3}[A-Z]?\.\d{1,6}[A-Z]?|\d{3,6}[a-z]?)(?![\w%]|\.\d|\s?[天日年元个户月%])/g;
 
 export function parseCites(raw: string, known = ""): Cite[] {
   let text = String(raw ?? "").replace(/[（(][^（()）]*(?:读|原文|核)[^（()）]*[）)]/g, " ");
@@ -49,15 +49,20 @@ export function parseCites(raw: string, known = ""): Cite[] {
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** 段落里这一条开头的位置；正文里顺带提到的、目录里的一行不算。返回下标，没有是 -1。 */
+/** 段落里这一条开头的位置（佛州官网的空格是 “&#x2003;”，2026-12-26 因此把 720.305 这些全当成库里没有）；正文里顺带提到的、目录里的一行不算。返回下标，没有是 -1。 */
 export function headingAt(body: string, sec: string): number {
-  const head = new RegExp(`(?:^|\\n)[ \\t|\\[]*(?:(?:§+|Sec(?:tion|\\.)|RCW|NRS|ORS|HRS|K\\.S\\.A\\.|C\\.R\\.S\\.)[\\s\\u00a0]*)?${escape(sec)}(?![\\d\\-]|\\.\\d)\\.?(?=[\\s\\u00a0\\u2003]*(?:$|\\n|[—–]|[-:]\\s|[A-Z“"]|\\((?:1|a|A)\\)))`, "g");
+  const head = new RegExp(`(?:^|\\n)[ \\t|\\[]*(?:(?:§+|Sec(?:tion|\\.)|RCW|NRS|ORS|HRS|K\\.S\\.A\\.|C\\.R\\.S\\.)[\\s\\u00a0]*)?${escape(sec)}(?![\\d\\-]|\\.\\d)[ \\u00a0]?\\.?(?=(?:[\\s\\u00a0\\u2003]|&#x?[0-9a-fA-F]+;|&nbsp;)*(?:$|\\n|[—–]|[-:]\\s|[A-Z“"]|\\((?:1|a|A)\\)))`, "g");
   for (const m of body.matchAll(head)) {
     const at = m.index + (m[0].startsWith("\n") ? 1 : 0);
     // 目录：紧接着就是下一个条号的标题。要有像样的正文。
     const after = body.slice(at + m[0].length);
     const next = after.search(/\n[ \t|]*(?:(?:§+|Sec(?:tion|\.))\s*)?\d+[.\-]\d+[\w.\-]*\.?[\s\u00a0]*(?:[A-Z—–|]|\n)|\n[ \t]*(?:§+|Sec\.|Section)\s*\d/);
     if ((next < 0 ? after.length : next) >= 200) return at;
+  }
+  // 佛州整章页不分行：“… ch. 2024-221. 720.305&#x2003; Obligations of members; …”。目录里也这样写，所以同样要有像样的正文。
+  for (const m of body.matchAll(new RegExp(`(?<=^|[.;]\\s)${escape(sec)}&#x2003;\\s*(?=[A-Z])`, "g"))) {
+    const after = body.slice(m.index + m[0].length), next = after.search(/[.;]\s\d+\.\d+&#x2003;\s*[A-Z]/);
+    if ((next < 0 ? after.length : next) >= 200) return m.index;
   }
   return -1;
 }
@@ -79,7 +84,7 @@ export function pickPassage(c: Cite, passages: Passage[]): Passage | undefined {
 /** 原文节选：从这一条的标题起；太长就留标题句和跟他的话、这一步沾得上的几句。 */
 export function excerpt(body: string, sec: string, about: string, most = 600): string {
   const at = headingAt(body, sec);
-  const from = body.slice(Math.max(at, 0)).replace(/\s+/g, " ").trim();
+  const from = body.slice(Math.max(at, 0)).replace(/&#x(?:2003|2002|2009|a0);|&nbsp;/gi, " ").replace(/&#x201[34];/gi, "—").replace(/&#(?:39|x27|x2019);/gi, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
   if (from.length <= most) return from;
   const words = new Set((about.toLowerCase().match(/[a-z]{4,}/g) ?? []));
   const parts = from.match(/.+?(?:[.;](?=\s)|$)/g) ?? [from];
