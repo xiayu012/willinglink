@@ -31,7 +31,7 @@ export const unsealed = (text: string) => text.replace(/^\u2063{2,3}\n?/gm, "");
 
 /** 给信标死头尾。称呼只写了“Hello,”的，补上写给谁（手机走查伊州那封：看不出是写给物业还是董事会）。 */
 export function sealLetter(letter: string, to = ""): string {
-  const who = to.replace(/<[^>]*>|\S+@\S+/g, "").replace(/\s+/g, " ").replace(/[\s,;:.]+$/, "").trim().replace(/^the /i, "");
+  const who = to.replace(/<[^>]*>|\S+@\S+/g, "").replace(/[\s,;(]+(?:cc|copied|copy|with a copy)\b.*$/i, "").replace(/\s+/g, " ").replace(/[\s,;:.]+$/, "").trim().replace(/^the /i, "");
   const inner = unsealed(letter).trim();
   const named = who && who.length <= 60 && !/[\u4e00-\u9fff[\]]/.test(who) ? inner.replace(/^[ \t]*(?:hello|hi|dear)[ \t]*,?[ \t]*$/im, `Dear ${who.charAt(0).toUpperCase()}${who.slice(1)},`) : inner;
   return `${OPEN}\n${named}\n${CLOSE}`;
@@ -236,7 +236,8 @@ function insideByName(name: string, said: string): boolean {
 export function letterWatch(body: string, other?: string, said?: string): true | "remind" {
   const greeting = body.split("\n").find((l) => /^[ \t>*]*(?:dear\b|to\b|hello\b|hi\b|attn|attention)/i.test(l)) ?? "";
   // 物业公司里的“Accounting Department”不是政府部门。
-  if (/neighbou?r|county|city of|department|insur|contractor|vendor|attorney|counsel|law (?:firm|office)|collection/i.test(greeting.replace(INSIDE_DEPARTMENT, ""))) return "remind";
+  // 董事写给业主的和写给邻居的一样：照旧不抄送。“homeowners association”不是业主。
+  if (/neighbou?r|\b(?:home)?owners?\b(?!['’]?\s+association)|\bresidents?\b|county|city of|department|insur|contractor|vendor|attorney|counsel|law (?:firm|office)|collection/i.test(greeting.replace(INSIDE_DEPARTMENT, ""))) return "remind";
   if (/\b(board|manager|management|directors|president|secretary|treasurer)\b/i.test(greeting)) return true;
   // 称呼是人名（Hi Bo,）时只认他自己话里写在这个名字旁边的身份（2026-12-26：“The board president Bo …”写成 “Hi Bo,”，整件事就丢了）。
   const names = said === undefined ? [] : greetingNames(greeting);

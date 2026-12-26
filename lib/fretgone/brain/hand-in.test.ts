@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { endsAt, handIn, LETTER_TOOL } from "./hand-in";
 import { gateLetters, letterSentences } from "./letter-gate";
 import { noBlanks } from "./no-blanks";
-import { letterAt, letterSpan, ownLetter, sealed, sealLetter, unsealed } from "./own-letter";
+import { letterAt, letterSpan, letterWatch, ownLetter, sealed, sealLetter, unsealed } from "./own-letter";
 import { joinReplies } from "./selfstep";
 import { talkMatchesLetter } from "./talk-letter";
 import { mailLetter } from "./web-path";
@@ -62,6 +62,9 @@ const reply = (text: string) => ({ text, state: state(text), steps: [] as string
   assert.ok(sealed(talkMatchesLetter(reply(whole), 1).text));
   const filled = await noBlanks(reply(`It is ready.\n\n${sealLetter("Subject: Gate\n\nDear Board,\n\nPlease fix the gate that [describe the problem] near [location].\n\nThank you,\nBo")}\n\nSend it today.`), 1, "The gate is broken.", async () => ({ text: "Subject: Gate\n\nDear Board,\n\nPlease fix the gate.\n\nThank you,\nBo", usd: 0 }) as never);
   assert.ok(sealed(filled.text) && filled.text.endsWith("Send it today."), filled.steps.join());
+  assert.ok(sealLetter("Hello,\n\nHi.", "Management company, copied to the other board members").includes("Dear Management company,\n"));
+  assert.ok(sealLetter("Hello,\n\nHi.", "Property manager and board members").includes("Dear Property manager and board members,\n"));
+  assert.deepEqual(["Dear homeowner,", "Dear neighbor,", "Dear Homeowners Association Board,", "Dear Board of the Oak Owners’ Association,"].map((g) => letterWatch(`${g}\n\nHi.`, "board")), ["remind", "remind", true, true]);
   assert.equal(sealLetter(sealLetter("Dear Board,\nHi")), sealLetter("Dear Board,\nHi"));
   console.log("ok: hand-in");
 })();
