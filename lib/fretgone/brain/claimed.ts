@@ -7,7 +7,7 @@ import { ownLetter } from "./own-letter";
 export type Card = { id: string; title: string; zh?: { title: string } };
 export type Written = { id: string; body?: string; missing: string[] };
 
-const DONE = /\bI(?:'ve|’ve| have)?\s+(?:also\s+|now\s+|already\s+|just\s+)?(?:put|added|placed|written|wrote|drafted|prepared|filed|submitted|requested|started)\b[^.!?\n]*\b(?:letters?|requests?|demand|notice|dispute|reply|complaint|memo|inquiry|cart)\b/i;
+const DONE = /\bI(?:'ve|’ve| have)?\s+(?:also\s+|now\s+|already\s+|just\s+)?(?:put|added|placed|written|wrote|drafted|prepared|filed|submitted|requested|started|kept|saved)\b[^.!?\n]*\b(?:letters?|requests?|demand|notice|dispute|reply|complaint|memo|inquiry|cart)\b/i;
 // “The note to every home is ready on your screen”（2026-12-24 线上抽问）：中间隔着几个词、说的是 note 也算。
 const READY = /\b(?:your|the)\s+(?:[\w-]+\s+){0,2}?(?:letter|request|draft|reply|notice|note)(?:\s+to\s+(?:every|all|each|the)\s+[\w-]+)?\s+(?:is|has been)\s+(?:now\s+)?(?:ready|written|drafted|on your screen)\b/i;
 // “the street-parking letter is in your cart”（线上 g70lg0）：没用“我”，一样是在说信有了。

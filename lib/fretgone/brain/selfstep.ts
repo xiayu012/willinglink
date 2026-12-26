@@ -26,7 +26,23 @@ export const needsStep = (r: Reply) => !letterDone(r.steps, r.drafts) && !holdsL
 // 拼两段回话（2026-12-24 线上 5 帖：固定句出现两遍、开头一句重复、第一段说“信还没写”而第二段就是信）。
 // 只删逐字相同的和过时的固定句，一个字不改写。
 const NOTES = [true, false].flatMap((zh) => [leftOut(zh), footer(zh, true, false), footer(zh, false, true), footer(zh, true, true)]);
-const NOT_WRITTEN = /[ \t]*(?:"[^"\n]*" is in your cart below; that letter is not written yet\.|「[^」\n]*」在下面的购物车里，这封信还没写。)/g;
+// 信写出来了，“这封信还没写”就过时了；只拿掉这半句，前半句留着（2026-12-26 读帖六号：整句删掉，下面那张清单没了头）。
+const NOT_WRITTEN = /(?<="[^"\n]{0,160}" is in your cart below); that letter is not written yet|(?<=「[^」\n]{0,80}」在下面的购物车里)，这封信还没写/g;
+
+// 第一轮说“写之前先问”“告诉我后我再写”，第二轮把信接在下面，这些话就成了假的（读帖六号 51–99 条里 16 条）。
+// 问题本身留着（答了能把信改准），只拿掉“还没写”的那层意思。
+const NOT_YET: [RegExp, string][] = [
+  [/\bShould I (?:write|draft) (?:it|the letter|that)[^.?!\n]*\?[ \t]*/gi, ""],
+  [/(?:^|(?<=[.!?] ))(?:Start it there|Tell me [^.\n]*?),? and (?:it|I) will (?:write|draft) [^.\n]*\.[ \t]*/gim, ""],
+  [/\b(?:One question )?before I (?:draft|write|finish) (?:it|the letter)\s*[:,]\s*/gi, ""],
+  [/(?:在(?:我)?(?:起草|草拟|生成|写)信?之前|在开始之前|开始前)，?(?:我)?(?:需要|要|想)?(?:先)?(?:确认|知道)一件事[:：]/g, "还有一件事要确认："],
+  [/我还需要一个信息才能写信[:：]/g, "还有一件事要确认："],
+  [/(?<=^|[。！？\n])[^。！？\n]{0,30}(?:告诉我|回答)[^。！？\n]{0,12}(?:后，?我(?:再|就)|，我(?:就|再))[^。！？\n]{0,8}写[^。！？\n]{0,6}。/g, ""],
+];
+const already = (talk: string) => NOT_YET.reduce((t, [re, to]) => t.replace(re, to), talk).replace(/(^|\n)([ \t]*)([a-z])/g, (_, a: string, b: string, c: string) => a + b + c.toUpperCase());
+
+/** 他问的是中文、信是英文的：说一声（读帖六号 12 条一个字没交代）。 */
+export const IN_ENGLISH = "下面这封信是英文的，寄出去就用英文。";
 const LIST_ITEM = /^\s*(?:[-•]|\d+[.)])\s+/;
 /** 一行里的整句；列表项整条算一个。 */
 const units = (line: string) => (LIST_ITEM.test(line) ? [line] : sentences(line));
@@ -35,7 +51,7 @@ const tidy = (t: string) => t.replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n"
 export function joinReplies(first: string, second: string): string {
   const notes = NOTES.filter((n) => first.includes(n) || second.includes(n));
   const bare = (t: string) => tidy(notes.reduce((x, n) => x.replaceAll(n, ""), t));
-  const a = bare(holdsLetter(second) ? first.replace(NOT_WRITTEN, "") : first);
+  const a = bare(holdsLetter(second) ? already(first.replace(NOT_WRITTEN, "")) : first);
   const b = bare(second);
   const said = new Set(a.split("\n").flatMap(units).map((u) => u.trim()).filter(Boolean));
   // 信的正文一个字不动：里面少一句，寄出去就缺一句。只在信前面的话里去重。
@@ -45,7 +61,9 @@ export function joinReplies(first: string, second: string): string {
     const kept = units(line).filter((u) => !said.has(u.trim()));
     return kept.length ? kept.join("").trimStart() : null;
   }).filter((l) => l !== null).join("\n");
-  return tidy([a, [tidy(lead), b.slice(at).trim()].filter(Boolean).join("\n\n"), ...notes].filter(Boolean).join("\n\n"));
+  const zh = /[\u4e00-\u9fff]/;
+  const note = holdsLetter(second) && zh.test(a) && !zh.test(b) && !/英文/.test(a) ? IN_ENGLISH : "";
+  return tidy([a, note, [tidy(lead), b.slice(at).trim()].filter(Boolean).join("\n\n"), ...notes].filter(Boolean).join("\n\n"));
 }
 
 /** 第二轮只取那封信（带抬头和主题行）；认不出信就是空的。 */
