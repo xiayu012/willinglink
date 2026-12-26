@@ -12,7 +12,7 @@ assert.equal(fillDates("[14 days from today]", now), "January 11, 2027");
 for (const kept of ["[date]", "[14] days", "[14/30] days", "[date, 14 days after the meeting]", "[date of the notice]", "[number of days]"]) assert.equal(fillDates(kept, now), kept);
 
 assert.equal(tidyBlanks("To the Board of Directors, [HOA name]\nTo: [HOA name] Board of Directors\nDear [Manager name],\nDear [Board President's name],\nDear [name],", now), "To the Board of Directors\nTo: Board of Directors\nDear Manager,\nDear Board President,\nDear [name],");
-assert.equal(tidyBlanks("Dear Board,\nMy phone is off.\n\nThank you,\n[Your name]\n[Phone / email]\n[Unit #]\n[Date]\nEmail: [your email]\n[Phone] | [Email]", now), "Dear Board,\nMy phone is off.\n\nThank you,\n[Your name]\n[Unit #]");
+assert.equal(tidyBlanks("Dear Board,\nMy phone is off.\n\nThank you,\n[Your name]\n[Phone / email]\n[Unit #]\n[Date]\nEmail: [your email]\n[Phone] | [Email]", now), "Dear Board,\nMy phone is off.\n\nThank you,\n[Your name and unit]");
 // 信头的电话邮箱和签名空去掉，单独一行的 [Date] 填今天；句子里的空不动。
 assert.equal(tidyBlanks("[Your name]\n[Phone / email]\n\n[Date]\n\nDear Board,\nCall me at [phone] by [date].\n\nSincerely,\n\n[Your signature]\n[Your name]", now), "[Your name]\n\nDecember 26, 2026\n\nDear Board,\nCall me at [phone] by [date].\n\nSincerely,\n\n[Your name]");
 

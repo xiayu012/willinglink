@@ -1,5 +1,7 @@
 // 信里少填空（jimmy 2026-12-26：一封信要他填十一处）。代码能定的直接定，定不了的留给信框上面的小输入框。
 
+import { fewer, shorten, shortenSubject } from "./letter-shorten";
+
 const PACIFIC = "America/Los_Angeles";
 const MONTHS = "January February March April May June July August September October November December".split(" ");
 
@@ -65,7 +67,13 @@ function header(text: string, now: Date): string {
 }
 
 /** 进信框前代码能定的：日期、抬头称呼里的名字、信头和落款里用不上的行。 */
-export const tidyBlanks = (letter: string, now = new Date()) => header(signOff(fillDates(letter, now)), now).split("\n").filter((l) => !SIGNATURE.test(l)).map(heading).join("\n").replace(/^\s*\n/, "");
+export const tidyBlanks = (letter: string, now = new Date()) => {
+  const clean = header(signOff(fillDates(letter, now)), now).split("\n").filter((l) => !SIGNATURE.test(l)).map(heading).join("\n");
+  return fewer(shorten(clean, (days, business) => dateAfter(now, days, business)), (body) => blanksIn("", body).map((x) => x.blank));
+};
+
+/** 标题：日期照填，单元地址不写；“答复期限”和正文一样按 14 天。 */
+export const tidySubject = (subject: string, now = new Date()) => shortenSubject(fillDates(subject, now)).replace(/\bby \[(?:date|deadline)\]/gi, `by ${dateAfter(now, 14)}`);
 
 // 只认写明是“他的”的空：光一个 [name]、[address] 常是别人的（出口把关换掉的也是这种），不拿他的填。
 export const NAME_BLANK = /\[(?:your (?:full |printed )?|owner(?:['’]s)? (?:full |printed )?)name\]/gi;
@@ -73,7 +81,7 @@ export const NAME_BLANK = /\[(?:your (?:full |printed )?|owner(?:['’]s)? (?:fu
 export const UNIT_BLANK = /(?:\b(?:unit|lot)[ \t]*#?[ \t]*)?\[(?:your )?(?:unit|lot)(?![a-z])[^\]\n]*\]|\[(?:your (?:(?:property|street|home) )?address|(?:property|home) address|address ?(?:\/|or|and) ?unit)[^\]\n]*\]/gi;
 
 /** 没说是哪个的空：每一处可能是不同的事（付款日和回复期限都写 [date]），一处一格。写明是谁、是什么的一格管到底。 */
-const EACH = /^\[(?:date|amount|number|time|month|day|year|name|address|title|email|phone)\]$/i;
+const EACH = /^\[(?:date|amount|number|time|month|day|year|name|address|title|email|phone|_+)\]$/i;
 const BLANK = /\[[^\]\n]*\]/g;
 export type Blank = { key: string; blank: string; /** 格子上的提示：一处一格的带前后几个词。 */ label: string };
 
