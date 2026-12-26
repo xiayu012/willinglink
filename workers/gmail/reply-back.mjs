@@ -1,7 +1,7 @@
 // 对方回信接回发起人原来那段网页对话，让 AI 接着走（2026-12-26）。罚款异议、账户纠正、公开记录、记录回信共用。
-// 只接“发起人那封信上的收信人本人、发信域名核验过、不是自动回复”的回信。收信人不另外存：
+// 只接“发起人那封信上的收信人（或同一公司域名的同事）、发信域名核验过、不是自动回复”的回信。收信人不另外存：
 // 发起人寄信时抄送了我们，收件表里就有那封信。找不到对话、认不出收信人的，原来怎么办还怎么办。
-import { replyStep } from './escalation.mjs';
+import { fromOtherSide, replyStep } from './escalation.mjs';
 import { isAutoReply, ownWords } from './reply-steps.mjs';
 import { parseSentLetter } from './sent-letter.mjs';
 
@@ -28,7 +28,8 @@ export async function replyBack(db, { reference, code, owner, sender, body, sign
   const from = String(sender || '').toLowerCase(), mine = String(owner || '').toLowerCase();
   if (!signed || !from || from === mine || from === mailbox || isAutoReply(body)) return false;
   const { letters } = await taggedMail(db, code, reference, mine, mailbox);
-  const letter = letters.findLast((l) => l.to.includes(from))?.letter;
+  // 先认收信人本人；不是本人，再认同一公司域名的同事（和升级接力共用 fromOtherSide）。
+  const letter = (letters.findLast((l) => l.to.includes(from)) ?? letters.findLast((l) => fromOtherSide(from, l.to, mine)))?.letter;
   if (!letter) return false;
   return replyStep(db, { reference, letter }, from, ownWords(body).slice(0, 2000), step);
 }
@@ -43,14 +44,14 @@ export async function fineReplyBack(db, mail) {
   return true;
 }
 
-/** 到期要说“没收到答复”之前先看一眼：对方本人回过没有。回过的给出哪天、AI 接手了没有。
+/** 到期要说“没收到答复”之前先看一眼：对方（本人或同事）回过没有。回过的给出哪天、AI 接手了没有。
  *  这里不要求域名核验：只用来不说假话，不把那封信里的任何字交给谁。
  *  @param {any} db @param {{ reference: string, code: string, owner: string, mailbox?: string }} about
  *  @returns {Promise<{ on: string, ai: boolean } | null>} */
 export async function heardFrom(db, { reference, code, owner, mailbox = 'contact@fretgone.com' }) {
   const { rows, letters } = await taggedMail(db, code, reference, String(owner || '').toLowerCase(), mailbox);
-  const to = new Set(letters.flatMap((l) => l.to));
-  const got = rows.find((r) => r.received_at && to.has(address(r.sender)) && !isAutoReply(r.body));
+  const mine = String(owner || '').toLowerCase(), to = letters.flatMap((l) => l.to);
+  const got = rows.find((r) => r.received_at && address(r.sender) !== mine && fromOtherSide(address(r.sender), to, mine) && !isAutoReply(r.body));
   if (!got) return null;
   const [taken] = await db`select 1 as seen from fretgone.funnel_event where flow='escalation' and step='reply_ai' and ref=${reference} limit 1`;
   return { on: new Date(got.received_at).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }), ai: Boolean(taken) };
@@ -62,7 +63,7 @@ export function heardEmail(code, ref, sentOn, on) {
   return {
     subject: `They wrote back on ${on}: is it settled? [FG-${code}-${ref}]`,
     body: [
-      `You sent your letter on ${sentOn}. An email from someone you sent it to reached us on ${on}. As far as we know, the matter is still open.`,
+      `You sent your letter on ${sentOn}. An email from the side you sent it to reached us on ${on}. As far as we know, the matter is still open.`,
       '',
       'If you do not have that email, ask them to send it to you.',
       '',
