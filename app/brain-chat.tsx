@@ -9,6 +9,7 @@ import { GuideLetters, OwnLetter } from "./guide-letters";
 import styles from "./home.module.css";
 import { withLang } from "./owner-survey/zh";
 import { stateNamed } from "@/lib/fretgone/brain/states";
+import { featureById } from "@/lib/fretgone/features/registry";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { readAloud, useMic } from "./use-mic";
 
@@ -22,7 +23,7 @@ const trial = () => {
   return q.get("old") === "1" ? { old: true } : q.get("bare") === "1" ? { test: true, bare: true } : {};
 };
 
-type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; href?: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写在回话里的信。 */ own?: { subject: string; body: string; blanks?: number; check?: string[]; unchecked?: boolean; watch?: true | "remind" }; hotline?: string };
+type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; href?: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写在回话里的信。 */ own?: { subject: string; body: string; blanks?: number; check?: string[]; unchecked?: boolean; watch?: true | "remind" }; hotline?: string; /** 这一轮给了信或递了功能、他话里又认不出州：回话下面摆选州框。 */ askState?: boolean };
 const KEY = "fg-brain";
 // 等的时候告诉人它在干什么（2026-12-21 实测：难题要查二三十秒，屏幕上只有三个点）。只写它真的正在做的事。
 const DOING: Record<string, [string, string]> = {
@@ -59,6 +60,48 @@ async function shrink(file: File): Promise<Picked> {
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.82));
   if (!blob) throw new Error("image");
   return { name: file.name.replace(/\.[^.]+$/, ".jpg"), type: "image/jpeg", data: await toBase64(blob) };
+}
+
+const saidBy = (lines: Line[]) => lines.filter((l) => l.who === "you").map((l) => l.text).join("\n");
+
+// 回话里的 “> ” 引用和 [文字](https://…) 链接照样子显示（2026-12-26 手机走查：屏幕上原样露着尖括号和网址）。只认 https。
+const linked = (text: string) => text.split(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g).reduce<React.ReactNode[]>((out, part, i, all) => {
+  if (i % 3 === 0) out.push(part);
+  else if (i % 3 === 1) out.push(<a key={i} href={all[i + 1]} target="_blank" rel="noopener noreferrer" style={{ color: "var(--teal)", textDecoration: "underline", overflowWrap: "anywhere" }}>{part}</a>);
+  return out;
+}, []);
+const rich = (text: string) => text.split(/((?:^[ \t]*>.*(?:\n|$))+)/m).map((part, i) =>
+  i % 2 ? <span key={i} style={{ display: "block", margin: "4px 0", paddingLeft: 10, borderLeft: "3px solid #b6c5b7" }}>{linked(part.replace(/^[ \t]*>[ \t]?/gm, "").trimEnd())}</span> : <span key={i}>{linked(part)}</span>);
+
+// 购物车的 Start 直接打开那件功能的页面（2026-12-26：原来是替他发一句话，AI 再答一遍、放回同一张卡，绕圈）。
+// 页面自己认的预填办法（use-prefill.ts）：存一份，页面已经挂着的再喊一声。
+function openFeature(href: string, drafts: Draft[], home?: string) {
+  const slug = /^\/(?:#)?([\w-]+?)(?:-preview)?$/.exec(href)?.[1];
+  if (!slug) return;
+  const known: Record<string, string> = {};
+  for (const d of drafts) for (const k of ["state", "hoaName", "name", "home"]) { const v = d.values?.[k]; if (typeof v === "string" && v) known[k] = v; }
+  try {
+    for (const [k, at] of [["name", "fg.name"], ["home", "fg.unit"]]) { const v = localStorage.getItem(at); if (v && !known[k]) known[k] = v; }
+  } catch {}
+  if (home && !known.state) known.state = home;
+  if (!Object.keys(known).length) return;
+  try {
+    const old = JSON.parse(sessionStorage.getItem(`fg-prefill:${slug}`) ?? "{}");
+    const values = { ...old, ...known };
+    sessionStorage.setItem(`fg-prefill:${slug}`, JSON.stringify(values));
+    window.dispatchEvent(new CustomEvent("fg-prefill", { detail: { feature: slug, values } }));
+  } catch {}
+}
+
+/** 弹层的关闭键跳到页面别处（#resolution）：关上后回到刚才点的那张卡。 */
+function openHere(hash: string, from: HTMLElement) {
+  const back = () => {
+    if (window.location.hash === `#${hash}`) return;
+    window.removeEventListener("hashchange", back);
+    setTimeout(() => from.scrollIntoView({ block: "center" }), 50);
+  };
+  window.addEventListener("hashchange", back);
+  window.location.hash = hash;
 }
 
 const beacon = (step: string, detail?: string) => {
@@ -104,6 +147,10 @@ export function BrainChat() {
     setFiles(next);
   };
   const input = useRef<HTMLTextAreaElement>(null);
+  // 屏幕跟着回答走：发出去后让“正在想”那一行看得见，答完停在这次回话的第一行。他自己在滑就不抢。
+  const thinking = useRef<HTMLSpanElement>(null);
+  const answer = useRef<HTMLDivElement>(null);
+  const follow = useRef(false);
   useEffect(() => {
     try {
       // 本机也存一份：他发完信过几天带着回音回来，接着出下一招（开发中的东西也靠它接上）。
@@ -132,6 +179,7 @@ export function BrainChat() {
     if (!before.lines.length) clearPrefills();
     if (!ready) beacon(before.lines.length ? "answer" : "submit");
     const lines: Line[] = ready ? before.lines : [...before.lines, { who: "you", text: [q, ...sending.map((f) => `Attached: ${f.name}`)].filter(Boolean).join("\n") }];
+    follow.current = true;
     setBusy(true);
     setFailed(false);
     if (!ready) {
@@ -167,7 +215,8 @@ export function BrainChat() {
           } else if (d.t === "done") {
             finished = true;
             if (spokenAloud) readAloud(d.text || spoken);
-            keep({ lines: [...lines, { who: "ai", text: d.text || spoken, ...(d.own?.at ? { fold: d.own.at } : {}) }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, own: d.own ?? before.own, hotline: d.hotline ?? before.hotline });
+            const gave = Boolean(d.own || d.offers?.length || JSON.stringify(d.drafts ?? []) !== JSON.stringify(before.drafts));
+            keep({ askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(d.own?.at ? { fold: d.own.at } : {}) }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, own: d.own ?? before.own, hotline: d.hotline ?? before.hotline });
           }
         }
         if (done) break;
@@ -175,6 +224,7 @@ export function BrainChat() {
       if (!finished) throw new Error("unfinished");
     } catch {
       // 没答成：原来的对话不动，他的话放回输入框，再按一次就行。
+      follow.current = false;
       setChat(before);
       if (!ready) {
         setText(q);
@@ -257,16 +307,30 @@ export function BrainChat() {
   // 界面语言按用户第一句话定，整场不变（2026-12-24 手机界面检查：中文对话到后几轮按钮突然变英文）。只传了文件没打字的不算一句。
   const first = chat.lines.find((l) => l.who === "you" && l.text.replace(/^Attached: .*$/gm, "").trim());
   const zh = /[\u4e00-\u9fff]/.test(first?.text ?? "");
-  // 信出来后自动滚到信的开头：手机上信在输入框下面，不滚就看不到“打开邮件发送”（2026-12-22 手机挑刺：信和发送按钮要手动往下找）。
-  const lettersBox = useRef<HTMLDivElement>(null);
-  const seenLetters = useRef(chat.drafts.length);
-  const seenOwn = useRef(chat.own?.body);
   useEffect(() => {
-    if ((chat.drafts.length > seenLetters.current || (chat.own && chat.own.body !== seenOwn.current)) && !busy) lettersBox.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-    seenLetters.current = chat.drafts.length;
-    if (!busy) seenOwn.current = chat.own?.body;
-  }, [chat.drafts.length, chat.own?.body, busy]);
-  const named = stateNamed(chat.lines.filter((l) => l.who === "you").map((l) => l.text).join("\n"));
+    if (!follow.current) return;
+    const mine = () => { follow.current = false; };
+    window.addEventListener("touchmove", mine, { passive: true });
+    window.addEventListener("wheel", mine, { passive: true });
+    // 等信和购物车收放完、页面高度定了再滚（原来第二次回答停在页脚：页面变短，滚动位置没动）。
+    const timer = setTimeout(() => {
+      if (!follow.current) return;
+      if (busy) thinking.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      else {
+        answer.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+        follow.current = false;
+      }
+    }, 120);
+    return () => {
+      clearTimeout(timer);
+      // 发出去到答完之间的监听要一直在。
+      if (!follow.current) {
+        window.removeEventListener("touchmove", mine);
+        window.removeEventListener("wheel", mine);
+      }
+    };
+  }, [busy]);
+  const named = stateNamed(saidBy(chat.lines));
   const home = named.length === 1 ? (MEETING_STATES as readonly string[]).find((n) => n.toLowerCase() === named[0]) : undefined;
   const letters = chat.drafts.map((d) => ({ id: d.id, title: d.title, href: d.href, values: d.values, lawNote: d.lawNote, alsoAsk: d.alsoAsk }));
   // 这一轮信没变（只是在追问）就把信收成一行，新问题才看得见；信新写好或改了就展开。
@@ -283,9 +347,9 @@ export function BrainChat() {
       <div role="log" aria-label="Conversation">
         {chat.lines.map((l, i) =>
           l.who === "ai" ? (
-            <div key={i} className={styles.askGuide}>
+            <div key={i} ref={i === chat.lines.length - 1 ? answer : undefined} className={styles.askGuide} style={{ scrollMarginTop: 12 }}>
               <span className={styles.askGuideMark} aria-hidden="true">AI</span>
-              <p style={{ whiteSpace: "pre-line" }}>{l.fold ? `${l.text.slice(0, l.fold[0]).replace(/(?:\s*^[ \t>]*-{3,}[ \t]*$)+\s*(?![\s\S])/m, "").trimEnd()}\n\n${zh ? "（信在下面的框里。）" : "(The letter is in the box below.)"}\n\n${l.text.slice(l.fold[1]).replace(/^\s*(?:[ \t>]*-{3,}[ \t]*(?:\n|$)\s*)+/, "").trimStart()}`.trim() : l.text}</p>
+              <p style={{ whiteSpace: "pre-line" }}>{rich(l.fold ? `${l.text.slice(0, l.fold[0]).replace(/(?:\s*^[ \t>]*-{3,}[ \t]*$)+\s*(?![\s\S])/m, "").trimEnd()}\n\n${zh ? "（信在下面的框里。）" : "(The letter is in the box below.)"}\n\n${l.text.slice(l.fold[1]).replace(/^\s*(?:[ \t>]*-{3,}[ \t]*(?:\n|$)\s*)+/, "").trimStart()}`.trim() : l.text)}</p>
             </div>
           ) : (
             <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#445f50", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>
@@ -295,14 +359,24 @@ export function BrainChat() {
           <div className={styles.askGuide}>
             <span className={styles.askGuideMark} data-busy="" aria-hidden="true">AI</span>
             <p style={{ whiteSpace: "pre-line" }}>
-              {live}
-              {(doing || !live) && <span role="status" style={{ display: "block", marginTop: live ? 10 : 0, opacity: 0.7 }}>{(DOING[doing] ?? DOING.think)[zh ? 1 : 0]}</span>}
+              {rich(live)}
+              {(doing || !live) && <span ref={thinking} role="status" style={{ display: "block", marginTop: live ? 10 : 0, opacity: 0.7 }}>{(DOING[doing] ?? DOING.think)[zh ? 1 : 0]}</span>}
             </p>
           </div>
         )}
       </div>
+      {/* 不知道是哪个州：代码在回话下面问，选了当他说了一句。 */}
+      {chat.askState && !busy && !named.length && (
+        <label style={{ display: "block", margin: "0 0 16px", fontSize: 15, lineHeight: 1.45 }}>
+          {zh ? "您的小区在哪个州？" : "Which state is the community in?"}
+          <select className={styles.idrTo} style={{ display: "block", width: "100%", boxSizing: "border-box", minHeight: 44, marginTop: 6, fontSize: 16 }} value="" onChange={(e) => { const v = e.target.value; if (v) say(zh ? `我在 ${v} 州。` : `I am in ${v}.`); }}>
+            <option value="">{zh ? "选一个州" : "Choose a state"}</option>
+            {(MEETING_STATES as readonly string[]).map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+      )}
       {/* 信紧跟在回话下面，购物车排在信后面（2026-12-26 手机挑刺：说“信在下面的框里”，中间却隔着购物车）。 */}
-      <div ref={lettersBox} style={letters.length || chat.own ? { marginBottom: 20 } : undefined}><GuideLetters home={home} zh={zh} fresh={fresh} items={letters} onOpen={(id) => beacon("chat_letter", id)} />{chat.own && <OwnLetter key={chat.own.body} zh={zh} fresh={Boolean(chat.lines.findLast((l) => l.who === "ai")?.fold)} {...chat.own} onOpen={() => beacon("chat_letter", "own")} />}</div>
+      <div style={letters.length || chat.own ? { marginBottom: 20 } : undefined}><GuideLetters home={home} zh={zh} fresh={fresh} items={letters} onOpen={(id) => beacon("chat_letter", id)} />{chat.own && <OwnLetter key={chat.own.body} zh={zh} fresh={Boolean(chat.lines.findLast((l) => l.who === "ai")?.fold)} {...chat.own} onOpen={() => beacon("chat_letter", "own")} />}</div>
       {/* 购物车（2026-12-21 jimmy：“我没有看到购物车呀”）：要一眼认得出是购物车——有名字、有件数，一样一行。 */}
       {(() => {
         const items = busy ? [] : (chat.cart ?? []).filter((x) => !chat.drafts?.some((d) => d.id === x.id));
@@ -317,7 +391,19 @@ export function BrainChat() {
                   <span onClick={() => setWide(wide === x.id ? "" : x.id)} style={wide === x.id || items.length === 1 ? { display: "block", fontSize: 14, lineHeight: 1.45, opacity: 0.85 } : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 14, lineHeight: 1.45, opacity: 0.85 }}>{(zh && x.zh?.what) || x.what}</span>
                   {items.length > 1 && ((zh && x.zh?.what) || x.what).length > (zh && x.zh?.what ? 48 : 90) && <button type="button" aria-expanded={wide === x.id} onClick={() => setWide(wide === x.id ? "" : x.id)} style={{ minHeight: 44, minWidth: 60, padding: 0, textAlign: "left", border: 0, background: "none", color: "var(--teal)", fontSize: 14, textDecoration: "underline" }}>{wide === x.id ? (zh ? "收起" : "Less") : (zh ? "看全部" : "More")}</button>}
                 </div>
-                {x.href ? <a href={withLang(x.href, zh)} target="_blank" rel="noopener" style={{ flex: "none", minHeight: 44, padding: "8px 16px", display: "inline-flex", alignItems: "center", textDecoration: "none", borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</a> : <button type="button" onClick={() => say(zh ? `好，加上：${x.zh?.title ?? x.title}` : `Yes, please: ${x.title}`)} style={{ flex: "none", minHeight: 44, padding: "8px 16px", border: 0, borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</button>}
+                {(() => {
+                  // 服务器带了预填好网址的（问每一户）开新页；其余开这件功能自己的页面，同一个标签页，预填的答案才带得过去。
+                  const href = x.href ?? featureById(x.id)?.href;
+                  const look = { flex: "none", minHeight: 44, padding: "8px 16px", display: "inline-flex", alignItems: "center", textDecoration: "none", border: 0, borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 };
+                  if (!href) return <button type="button" onClick={() => say(zh ? `好，加上：${x.zh?.title ?? x.title}` : `Yes, please: ${x.title}`)} style={look}>{zh ? "开始" : "Start"}</button>;
+                  return <a href={withLang(href, zh)} {...(x.href ? { target: "_blank", rel: "noopener" } : {})} style={look} onClick={(e) => {
+                    beacon("cart_start", x.id);
+                    if (x.href) return;
+                    openFeature(href, chat.drafts, home);
+                    // 首页上的弹层只换 # 后面：整页不重新装，对话原样在。
+                    if (href.startsWith("/#") && window.location.pathname === "/") { e.preventDefault(); openHere(href.slice(2), e.currentTarget); }
+                  }}>{zh ? "开始" : "Start"}</a>;
+                })()}
               </div>
             ))}
           </section>
