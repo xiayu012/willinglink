@@ -209,12 +209,16 @@ export async function POST(request: Request) {
       const twice = !mail && process.env.FRETGONE_SELF_ONCE !== "1";
       let reply = await talk(start, said, { ...options, selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
       if (reply && bare && mayStep && twice && !ownPlace(reply.offers) && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => talk(state, say, { ...options, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null));
-      // 信里要他填的空先去掉（no-blanks.ts），再过出口把关：它改出来的话也要核。
-      if (reply && (bare || mail)) reply = await noBlanks(reply, start?.messages.length ?? 0, hisWords(reply.state));
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
       let blanks = 0, unchecked = false, check: string[] = [];
       // 只有回话里真有信才会问判断模型。
       if (reply && (bare || mail)) ({ reply, blanks, unchecked, check } = await gateReply(reply, start?.messages.length ?? 0));
+      // 把关会把核不上的日期、钱数挖成空，所以去填空（no-blanks.ts）放在它后面；改过的信再过一次把关，它改出来的话也要核。
+      if (reply && (bare || mail) && !unchecked) {
+        const before = reply.text, next = await noBlanks(reply, start?.messages.length ?? 0, hisWords(reply.state));
+        if (next.text === before) reply = next;
+        else ({ reply, blanks, unchecked, check } = await gateReply(next, start?.messages.length ?? 0));
+      }
       const mailed = reply && mail ? mailLetter(reply.text) : undefined;
       const ownFound = mailed ? mailed.own : reply && bare ? ownLetter(reply.text) : undefined;
       // 只给团队测试：回话定稿后代码把第一样的信起好（lib/fretgone/brain/autodraft.ts）。出错不影响回话。
