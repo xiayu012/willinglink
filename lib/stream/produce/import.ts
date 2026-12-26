@@ -21,6 +21,7 @@ export async function screenPrompt(
   positive: string,
   negative: string
 ): Promise<Verdict> {
+  return "draw";
   try {
     const { text } = await generateText({
       model: MODEL,
