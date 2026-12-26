@@ -266,7 +266,7 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
 }
 
 /** 这封信是在哪段网页对话里点出去的。取最早那一次：案号印在标题上，收信人之后也看得到，后来的点击不能把对话认到别人头上。 */
-async function tappedFrom(db, ref) {
+export async function tappedFrom(db, ref) {
   const [tap] = await db`select vid from fretgone.funnel_event where flow='letter_ref' and ref=${ref} and vid is not null order by id limit 1`.catch(() => []);
   return tap;
 }
@@ -276,7 +276,7 @@ async function tappedFrom(db, ref) {
  * 认得出网页对话才记待办。同一案同一回信人只记一次，单独判重：自动回复不占这一次。FRETGONE_REPLY_LIVE=0 关。
  * 收信在一个事务里，网站读不到还没提交的待办，所以 step 只把它交给收信程序，提交以后再叫网站。
  */
-async function replyStep(db, c, sender, reply, step) {
+export async function replyStep(db, c, sender, reply, step) {
   if (process.env.FRETGONE_REPLY_LIVE === '0' || !reply) return;
   const tap = await tappedFrom(db, c.reference);
   if (!tap) return;

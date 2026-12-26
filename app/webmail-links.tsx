@@ -22,9 +22,11 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   const remind = watch === "remind";
   // 升级接力的信：点链接那一下把案号连同浏览器号记下（cookie 带着），到期时 escalation.mjs 才找得回是哪段对话。只记，不改别的。
   const tracked = watch === true || remind;
+  // 催办信（标题自带 [FG-FU-案号]）也记：电话打完、物业回信时，follow-up.mjs 靠它找回是哪段对话。
+  const called = subjectIn.match(/\[FG-FU-([a-z0-9]{6,12})\]/i)?.[1]?.toLowerCase();
   const noteTap = () => {
-    if (!tracked) return;
-    const data = JSON.stringify({ flow: "letter_ref", step: "tap", ref });
+    if (!tracked && !called) return;
+    const data = JSON.stringify({ flow: "letter_ref", step: "tap", ref: called ?? ref });
     if (!navigator.sendBeacon?.("/api/fretgone/event", new Blob([data], { type: "application/json" }))) {
       void fetch("/api/fretgone/event", { method: "POST", headers: { "content-type": "application/json" }, body: data, keepalive: true }).catch(() => {});
     }

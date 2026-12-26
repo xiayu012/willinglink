@@ -12,7 +12,9 @@
 import { human } from './dates.mjs';
 import { everyHomeUrl } from './every-home-link.mjs';
 import { countNode } from './path-node.mjs';
-import { replyKind, stepsAfterReply } from './reply-steps.mjs';
+import { isAutoReply, replyKind, stepsAfterReply } from './reply-steps.mjs';
+import { replyStep, tappedFrom } from './escalation.mjs';
+import { ownerRequestLetter } from './owner-request-letter.mjs';
 import { typesInAsk } from './received-records.mjs';
 import { addDays, stripForward } from './fine-dispute.mjs';
 // postgres 的 date 列回来是 Date 对象，String(d).slice(0,10) 会变成 "Fri Dec 11"（2026-12-11 全流程实测发现）。
@@ -254,7 +256,7 @@ export function parseOwnerReply(text) {
 
 // ---------------- 收信程序接线 ----------------
 
-export async function handleFollowUpMail({ ref, subject, body, sender, recipients = [] }, { db, sendPlain, replyText, mailbox, today, checkLine = isCallableLine }) {
+export async function handleFollowUpMail({ ref, subject, body, sender, recipients = [], signed = false }, { db, sendPlain, replyText, mailbox, today, checkLine = isCallableLine, step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
   if (!sender || sender === mailbox) return;
   const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('follow_up', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
   if (isDirectOpening(subject)) {
@@ -309,8 +311,16 @@ export async function handleFollowUpMail({ ref, subject, body, sender, recipient
     await db`update fretgone.follow_up_case set stage='answered', replied_at=now() where reference=${ref}`;
     if (!c.direct) await sendPlain(c.owner_email, relayToOwner(ref, text, c)).catch(() => {});
     await event('manager_replied');
+    // 接回点出那封信的网页对话。和升级接力一样：只认收信的物业本人、发信域名核验过、不是自动回复。
+    if (signed && sender === c.manager_email && !isAutoReply(body)) await replyStep(db, webCase(c), sender, String(text).slice(0, 2000), step);
   }
 }
+
+/** 网页对话接着走要用的两样：案号、那封信（首页催办信按案子里记的几栏重拼）。 */
+const webCase = (c) => ({ reference: c.reference, letter: ownerRequestLetter({ request: c.need || '', phone: c.manager_phone || '', home: c.home || '', hoaName: c.hoa_name || '', name: c.owner_name || '' }) });
+
+/** 两次都没人接时对话里给用户看的固定话（不叫模型）。 */
+export const noAnswerNote = (c) => `Our AI called your manager's office${c.manager_phone ? ` at ${c.manager_phone}` : ''} twice and nobody answered. If they have answered you since, tell me what they said.`;
 
 /** 到期没回：能打就在对方工作时间打（最多两次）；不能打就给业主一封跟进信。 */
 export async function followUpClock({ sql, sendPlain, today, call }) {
@@ -349,7 +359,7 @@ export async function placeFollowUpCall(sql, c) {
 }
 
 /** 电话结束（网站只改库）：把对方说的话发给业主；没人接且只打过一次，就下一个工作日再打。 */
-export async function followUpCallResultClock({ sql, sendPlain, today }) {
+export async function followUpCallResultClock({ sql, sendPlain, today, step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
   const done = await sql`update fretgone.follow_up_call set owner_told_at=now()
     where result is not null and owner_told_at is null returning token, reference, result, turns`;
   for (const r of done) {
@@ -361,5 +371,17 @@ export async function followUpCallResultClock({ sql, sendPlain, today }) {
     else await sql`update fretgone.follow_up_case set stage='called' where reference=${r.reference} and stage='calling'`;
     if (noAnswer && c.calls_made >= 2) await countNode(sql, 'office/call', 'ignored', r.reference);
     await sendPlain(c.owner_email, callResultEmail(r.reference, { ...c, emailed_on: ymd(c.emailed_on) }, turns, noAnswer ? 'no answer' : r.result)).catch(() => {});
+    // 结果也接回原对话：对方说了话，和“对方回信到了”走同一条路；两次没人接，写一句固定话进发件表。
+    try {
+      if (!noAnswer) {
+        const said = turns.filter(t => t.who === 'them').map(t => `- ${t.text}`).join('\n');
+        await replyStep(sql, webCase(c), `call:${r.token}`, said, step);
+      } else if (c.calls_made >= 2) {
+        const tap = await tappedFrom(sql, r.reference);
+        if (tap) await sql`insert into fretgone.outbox (person_key, body, event) values (${`web:${tap.vid}`}, ${noAnswerNote(c)}, ${`call_no_answer:${r.reference}`}) on conflict do nothing`;
+      }
+    } catch (e) {
+      console.error('Call result to chat failed:', r.reference, e.message);
+    }
   }
 }
