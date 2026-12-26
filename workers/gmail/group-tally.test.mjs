@@ -18,8 +18,8 @@ assert.equal(classifyReply('I have a question about the cost'), 'info');
 assert.equal(classifyReply('Thanks for letting us know'), 'other');
 assert.equal(classifyReply(''), 'other');
 
-function fakeDb() {
-  const cases = []; const replies = []; const events = [];
+function fakeDb({ tap = false } = {}) {
+  const cases = []; const replies = []; const events = []; const notes = [];
   const db = async (strings, ...values) => {
     const q = strings.join('?').replace(/\s+/g, ' ');
     if (/^select reference, organizer_email, stage/.test(q)) return cases.filter((c) => c.reference === values[0]).map((c) => ({ ...c }));
@@ -43,11 +43,20 @@ function fakeDb() {
       return [];
     }
     if (/^select from_email, answer, note/.test(q)) return replies.filter((r) => r.reference === values[0]).map((r) => ({ ...r }));
-    if (/^insert into fretgone.funnel_event/.test(q)) { events.push(values); return []; }
+    if (/^select vid from fretgone.funnel_event where flow='letter_ref'/.test(q)) return tap ? [{ vid: 'v1' }] : [];
+    if (/^select detail from fretgone.funnel_event where flow='group_tally' and step='letter'/.test(q)) return notes.filter((n) => n.step === 'letter' && n.ref === values[0]).slice(0, 1);
+    if (/^select detail from fretgone.funnel_event where flow='escalation' and step='reply_ai'/.test(q)) return notes.filter((n) => n.step === 'reply_ai' && n.ref === values[0]);
+    if (/^insert into fretgone.funnel_event/.test(q)) {
+      events.push(values);
+      if (/'group_tally', 'letter'/.test(q)) notes.push({ step: 'letter', ref: values[0], detail: values[1] });
+      if (/'reply_ai'/.test(q)) notes.push({ step: 'reply_ai', ref: values[0], detail: values[1] });
+      if (/'due_step'/.test(q)) { notes.push({ step: 'due', key: values[0], detail: values[1] }); return [{ id: notes.length }]; }
+      return [];
+    }
     throw new Error('unexpected query: ' + q);
   };
   db.array = (x) => x;
-  return { db, cases, replies, events };
+  return { db, cases, replies, events, notes };
 }
 
 async function main() {
@@ -123,3 +132,52 @@ async function main() {
   console.log('group-tally tests passed');
 }
 main().catch((e) => { console.error(e); process.exit(1); });
+
+// 接回发起人的网页对话。
+async function chat() {
+  const invite = 'Dear neighbors,\n\nI would like to find out whether enough of us want to repaint the clubhouse. Please Reply all.';
+  const subject = 'Neighbors: let us look into this [FG-GA-abc12345]';
+  const ana = 'ana@example.com'; const ben = 'ben@example.com';
+  const open = async (tap) => {
+    const f = fakeDb({ tap });
+    const sent = []; const steps = [];
+    const base = { db: f.db, send: async (to, mail) => { sent.push({ to, mail }); }, subject, step: (due) => steps.push(due) };
+    await handleGroupMail({ ...base, body: invite, sender: ana, recipients: [ben, 'contact@fretgone.com'], today: '2026-12-01' });
+    return { ...f, sent, steps, base };
+  };
+  const all = [ana, 'contact@fretgone.com'];
+  const reply = (f, over = {}) => handleGroupMail({ ...f.base, body: 'Yes, count me in.\n\nOn Mon, Ana wrote:\n> Dear neighbors', sender: ben, recipients: all, signed: true, today: '2026-12-02', ...over });
+  const dues = (f) => f.notes.filter((n) => n.step === 'due').map((n) => ({ key: n.key, ...JSON.parse(n.detail) }));
+
+  const on = await open(true);
+  await reply(on);
+  await reply(on);
+  assert.equal(on.steps.length, 1, '同一封不接两遍');
+  assert.equal(dues(on)[0].key, 'web:v1');
+  assert.equal(dues(on)[0].reply, 'Yes, count me in.');
+  assert.ok(dues(on)[0].letter.startsWith('Dear neighbors'));
+
+  for (const [why, over] of [['没核验', { signed: false }], ['没邀请过的人', { sender: 'eve@example.com' }], ['没回给发起人', { recipients: ['contact@fretgone.com'] }], ['自动回复', { body: 'Automatic reply: I am out of office.' }]]) {
+    const f = await open(true);
+    await reply(f, over);
+    assert.equal(f.steps.length, 0, why);
+    assert.equal(f.replies.length, 1, `${why}：照旧记数`);
+  }
+
+  // 到期：对话里接着走，只给计票；邮件照发，不再带建议。
+  await groupClock({ db: on.db, send: on.base.send, today: '2026-12-09', step: on.base.step });
+  const last = dues(on).at(-1);
+  assert.equal(last.answers, 'Yes: 1\nNo: 0\nWants more information: 0\nReplied without a clear answer: 0');
+  assert.ok(!last.answers.includes('@'));
+  assert.equal(on.steps.length, 2);
+  const mail = on.sent.at(-1).mail.body;
+  assert.ok(mail.includes(ben) && !/send the invitation again|next step together/.test(mail), mail);
+
+  const off = await open(false);
+  await reply(off);
+  await groupClock({ db: off.db, send: off.base.send, today: '2026-12-09', step: off.base.step });
+  assert.equal(off.steps.length, 0, '找不到对话');
+  assert.match(off.sent.at(-1).mail.body, /send the invitation again/);
+  console.log('ok: group tally to chat');
+}
+await chat();
