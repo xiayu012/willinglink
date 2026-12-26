@@ -4,6 +4,7 @@ import { leftOut } from "./applies";
 import { letterDone, type talk } from "./brain";
 import { footer, sentences } from "./cited";
 import { letterAt, LETTER_STARTS } from "./own-letter";
+import { toOpen } from "./open-book";
 import { toOffice } from "./own-place";
 import { SELF_LINE } from "./own-words";
 
@@ -78,15 +79,20 @@ export function onlyLetter(text: string): string {
 /** 先答、再写信（2026-12-25 jimmy 截图：他问“怎么确认钱用对了”，开口是“你要的是一封信”）。
  *  那一句跟他的话一起发时，提问被当成要信；所以第一轮只看他自己的话，第二轮才说那一句，而且只取信，它别的话不要。
  *  第二轮没写出信：第一轮的回答照旧，不接半截话。 */
-export async function selfstep(first: Reply, again: (state: Reply["state"], line: string) => Promise<Reply | null>): Promise<Reply> {
+export async function selfstep(first: Reply, again: (state: Reply["state"], line: string, open: string[]) => Promise<Reply | null>): Promise<Reply> {
   if (!needsStep(first)) return first;
   // 会话存一份原样的：没写出信时从同一个地方再来一次（2026-12-26：明说要信，6 次里有 1 次第二轮没写出信）。只多试一次。
   const from = structuredClone(first.state);
-  let second = await again(first.state, SELF_LINE);
+  const opened = toOpen(first.offers);
+  let second = await again(first.state, SELF_LINE, opened);
   const missed = (r: Reply | null) => Boolean(r) && !onlyLetter(r!.text) && !letterDone(r!.steps, r!.drafts);
-  if (missed(second)) {
-    const more = await again(from, SELF_LINE);
-    if (more && !missed(more)) second = { ...more, usd: more.usd + second!.usd, steps: ["selfstep:again", ...more.steps] };
+  // 常常到写信这一轮才挑出第二个功能，那时已经来不及翻开（2026-12-26 斧头案线上六次只翻开一次）：挑齐了再写一次，这次翻开。
+  const late = opened.length || !second ? [] : toOpen([...new Map([...(first.offers ?? []), ...(second.offers ?? [])].map((o) => [o.id, o])).values()]);
+  if (missed(second) || late.length) {
+    const had = second?.offers ?? [];
+    const more = await again(from, SELF_LINE, late.length ? late : opened);
+    // 重写那次没再递的功能，前一次递过的留着。
+    if (more && !missed(more)) second = { ...more, offers: [...(more.offers ?? []), ...had.filter((o) => !(more.offers ?? []).some((x) => x.id === o.id))], usd: more.usd + second!.usd, steps: ["selfstep:again", ...more.steps] };
     else if (more) second = { ...second!, usd: second!.usd + more.usd };
   }
   // 第二轮没答上：第一轮照样给人。
