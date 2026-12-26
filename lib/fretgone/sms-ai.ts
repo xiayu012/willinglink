@@ -79,7 +79,7 @@ export async function smsAi(from: string, body: string, codeReply: string | null
     let words = "";
     const attached = await mediaText(media).catch(() => "");
     // 同一个人在别的渠道说过的话（短信号码就是凭证；同号的短信往来上面已经给了）。
-    const known = await recall(`sms:${phone}`, body, "", "sms", false);
+    const known = await recall(`sms:${phone}`, "", "sms", false);
     const said = !attached && onlyCommand(body) ? null : await talk(undefined, body, {
       attached, status: known,
       channel: "sms", outsider, urgent: job, ...(job ? { passOn: (w: string) => { words = w; } } : {}),

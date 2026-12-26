@@ -50,13 +50,6 @@ export const lettersBefore = (key: string) =>
   withDb<{ id: string; values: unknown }[]>([], async (sql) =>
     key ? lettersIn(await sql<{ detail: string | null }[]>`select detail from fretgone.funnel_event where flow = 'plate' and step = ${key} and created_at > now() - interval '30 days' order by created_at desc limit 14`) : []);
 
-/** 打在话里的邮箱和电话：只算线索，不算凭证。 */
-export function mentioned(text: string): string[] {
-  const emails = (text.match(/[^\s@,;<>()"']+@[^\s@,;<>()"']+\.[a-z]{2,}/gi) ?? []).map((e) => `email:${e.toLowerCase()}`);
-  const phones = (text.match(/\+?1?[ .-]?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}\b/g) ?? []).map((p) => `sms:+1${p.replace(/\D/g, "").slice(-10)}`);
-  return [...new Set([...emails, ...phones])].slice(0, 3);
-}
-
 // 他自己的记录里，最近一轮要整段带上（连车里写的信）：信常排在回话八百字以后，只留前 700 字，隔天来问就看不到那封信（2026-12-24 线上实测）。
 /** rows 从旧到新。whole：最近一轮不截短。 */
 export const lines = (rows: { detail: string | null; created_at: Date }[], whole = false) =>
@@ -71,20 +64,15 @@ export const lines = (rows: { detail: string | null; created_at: Date }[], whole
     }
   }).join("\n").slice(-9000);
 
+// 只认他自己的键（浏览器、写信来的地址、打来的号码）。话里打出来的邮箱和电话谁都打得出，也不去翻（jimmy 2026-12-26 同意）。
 // 只靠“同一个网络”找来的记录不再给 AI 看（2026-12-26）：公寓楼、手机网络常常几十上百人共用一个地址。
 // 原来只叮嘱它“没把握别透露”，线上照样把另一段对话里的姓名和经过写进了眼前这个人的信。不给它看，才不会漏。
 /** channel 是这次从哪儿来；fresh 是这次会话里还没有记录（有就不重复给本渠道的）。 */
-export const recall = (key: string, said: string, ip: string, channel: string, fresh: boolean, on = "") =>
+export const recall = (key: string, ip: string, channel: string, fresh: boolean, on = "") =>
   withDb("", async (sql) => {
     const own = key ? await sql<{ detail: string | null; ref: string | null; created_at: Date }[]>`select detail, ref, created_at from fretgone.funnel_event where flow = 'plate' and step = ${key}
       and created_at > now() - interval '180 days' order by created_at desc limit 14` : [];
     const mine = lines((fresh ? [...own] : own.filter((r) => !String(r.detail).startsWith(`{"c":"${channel}"`))).reverse(), true);
-    const typed = mentioned(said).filter((k) => k !== key);
-    const maybe = typed.length
-      ? await sql<{ step: string; detail: string | null; created_at: Date }[]>`select step, detail, created_at from fretgone.funnel_event where flow = 'plate' and step <> ${key || "-"}
-          and step in ${sql(typed)} and created_at > now() - interval '180 days' order by created_at desc limit 6`
-      : [];
-    const other = lines([...maybe].reverse());
     const how = key.startsWith("email:") ? "their own email address" : key.startsWith("sms:") ? "their own phone number" : "the same web browser as before";
     const last = own[0];
     let before = "";
@@ -94,6 +82,5 @@ export const recall = (key: string, said: string, ip: string, channel: string, f
     const changed = [ip && last?.ref && last.ref !== ip ? "a different network" : "", on && before && on !== before ? `a different device (${before} before, ${on} now)` : ""].filter(Boolean).join(" and ");
     return [
       mine && `YOUR RECORD with this person, recognised by ${how}${changed ? `; this time from ${changed}` : ""}. Just talk with them and use it naturally, never recite it. A new network or device is usually nothing. Only if something really seems off, check in passing about something from the past, as an acquaintance would:\n${mine}`,
-      other && `ANOTHER RECORD that MAY be this person (they typed an address or number in it). Typing an address proves nothing, so do not reveal, quote or hint at anything in it until you are satisfied it is them. If it seems to matter, you decide how: ask about something only they would know without giving it away, or ask them to send you a line from that address or number:\n${other}`,
     ].filter(Boolean).join("\n\n");
   });

@@ -16,3 +16,4 @@ console.log("plate ok");
 // 只凭同一个网络，不许去翻别人的记录（2026-12-26 线上：另一段对话里的姓名进了眼前这个人的信）。
 const source = readFileSync(new URL("./plate.ts", import.meta.url), "utf8");
 assert.doesNotMatch(source, /ref = \$\{/, "查记录时不许按网络地址找");
+assert.equal(source.match(/step = \$\{key\}|step in/g)?.length, 2, "只按本人的键找，不按话里打出来的邮箱电话找");
