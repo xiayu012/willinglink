@@ -60,6 +60,11 @@ import { talk } from "./brain";
   assert.deepEqual(nat[0].tools.sort(), ["ask_every_home", "open_page", "read_law", "read_sample_documents", "search_web", "set_reminder", "state_office", "write_letter"]);
   assert.match(free!.text, /^Ask for the tow records first\.\n{2,}Subject: Tow records\n\nDear Board,/);
   assert.ok(!seen[0].tools.includes("write_letter"));
+  // 写信那一轮翻开挑中的功能：原来只有一行名字，现在连那封信一起摆上；没翻开的照旧一行。
+  let laid = "";
+  await talk(undefined, post, { channel: "web", bare: true, open: ["board-conduct"], pick: never, fill: never, nearTools: async () => ["records", "board-conduct"], engine: (async (a: { note: string }) => { laid = a.note; return { text: "ok", usd: 0, timing: { tools: [] } }; }) as never });
+  assert.match(laid, /<features>\nboard-conduct: [\s\S]*Its letter:\nTo the Board of Directors[\s\S]*\nrecords: [^\n]*\n<\/features>/);
+  assert.equal(laid.match(/board-conduct: /g)?.length, 1);
   // 我们的功能当轮子：整份目录原样摆上，能读、能放进购物车，别的一句不加。
   await talk(undefined, post, { channel: "web", bare: true, natural: "features", pick: never, fill: never, routes: async () => [], nearTools: async () => [], engine: (async (a: { system: string; note: string; natural?: boolean; tools: { function: { name: string } }[]; use: (n: string, x: object) => Promise<unknown> }) => {
     nat.push({ system: a.system, note: a.note, natural: a.natural, tools: a.tools.map((t) => t.function.name) });
