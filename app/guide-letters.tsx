@@ -147,6 +147,9 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
 }
 
 /** AI 自己写的信：没有功能说明书，正文和收件人由他改。写给董事会、经理的直接抄送带案号；写给小区以外的人，信里没有我们（own-letter.ts letterWatch）。 */
+/** 中文页面里最常留下的几格写中文，信里照旧是英文。 */
+const ZH_LABEL: Record<string, string> = { "your name": "您的姓名（英文）", "your name and unit": "您的姓名（英文）和门牌或单元号", "name": "姓名（英文）", "your name and title": "您的姓名（英文）和职务", "title": "职务", "role": "职务", "your unit": "您的单元号", "your address": "您的地址", "signature": "签名（英文姓名）" };
+
 export function OwnLetter({ subject, body, check = [], notes = [], unchecked = false, watch = "remind", zh = false, onOpen }: { subject: string; body: string; blanks?: number; /** 从信里拿出来、要他或律师确认的话。 */ notes?: string[]; /** 信里他没跟我们说过的句子：留在信里，请他核对。 */ check?: string[]; /** 这封信的事实没能核对。 */ unchecked?: boolean; watch?: true | "remind"; zh?: boolean; onOpen: () => void }) {
   const [text, setText] = useState(body);
   const [to, setTo] = useState("");
@@ -176,7 +179,7 @@ export function OwnLetter({ subject, body, check = [], notes = [], unchecked = f
           {slots.map(({ key, blank, label }) => (
             // 名字写在格子上面，填了字也看得出是哪一处（2026-12-26 手机走查：填完就认不出了）。
             <label key={key} style={{ display: "block", marginTop: 10, fontSize: 15, lineHeight: 1.35 }}>
-              {label}
+              {(zh && ZH_LABEL[label.toLowerCase()]) || label}
               <input className={styles.idrTo} style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 2 }} value={filled[key] ?? ""} onChange={(e) => { const v = e.target.value; setFilled((x) => ({ ...x, [key]: v })); try { if (kept(blank)) localStorage.setItem(kept(blank), v); } catch {} }} />
             </label>
           ))}
