@@ -215,9 +215,9 @@ function lightIn(value: unknown): Light | null {
   return words && parts.length > 0 ? { words, parts } : null;
 }
 
-/** 他的原话就是对整张图的要求 */
-const wholeAs = (words: string): Light => ({
-  words: "changed",
+/** 他的原话就是对整张图的要求；改完什么样（picture）留给画图模型描的时候用 */
+const wholeAs = (words: string, picture: string): Light => ({
+  words: picture.trim().slice(0, 350) || "changed",
   parts: ["whole picture"],
   ask: words.trim().slice(0, 300),
 });
@@ -267,7 +267,7 @@ function understood(
   const pointed = Boolean(ask && (drawn || lit));
   const over =
     kept && !pointed && written !== front?.description.trim() && words.trim()
-      ? wholeAs(words)
+      ? wholeAs(words, String(raw?.picture ?? ""))
       : null;
   const prompt = over || (kept && pointed) ? "" : written;
   const light = over ?? (lit && { ...lit, ...told });

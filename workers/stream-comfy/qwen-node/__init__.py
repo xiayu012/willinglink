@@ -15,7 +15,7 @@ import folder_paths
 import nodes
 import torch
 
-from .changed import keep_changed
+from .changed import closer, keep_changed, put_back
 
 BRANCH = "qwen"
 UNET = "qwen_image_edit_2511_fp8mixed.safetensors"
@@ -52,6 +52,10 @@ def fetch():
         print(f"stream-qwen: fetched {name}", flush=True)
 
 
+def tensor(x):
+    return torch.from_numpy(x).float().unsqueeze(0)
+
+
 class StreamQwen:
     @classmethod
     def INPUT_TYPES(cls):
@@ -77,17 +81,66 @@ class StreamKeepChanged:
     def INPUT_TYPES(cls):
         return {"required": {"old": ("IMAGE",), "new": ("IMAGE",)}}
 
-    RETURN_TYPES = ("IMAGE",)
+    RETURN_TYPES = ("IMAGE", "MASK")
     FUNCTION = "keep"
     CATEGORY = "stream"
 
     def keep(self, old, new):
-        out = keep_changed(old[0].cpu().numpy(), new[0].cpu().numpy())
-        return (torch.from_numpy(out).float().unsqueeze(0),)
+        out, mask = keep_changed(old[0].cpu().numpy(), new[0].cpu().numpy())
+        return tensor(out), tensor(mask)
+
+
+class StreamCloser:
+    """把改了的那一块裁出来放大，好让他自己的画图模型在上面再描一遍。"""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"image": ("IMAGE",), "mask": ("MASK",)}}
+
+    RETURN_TYPES = ("IMAGE", "STREAM_BOX")
+    FUNCTION = "crop"
+    CATEGORY = "stream"
+
+    def crop(self, image, mask):
+        out, box = closer(image[0].cpu().numpy(), mask[0].cpu().numpy())
+        return tensor(out), box
+
+
+class StreamPutBack:
+    """描好的那一块缩回去，只盖在改了的地方。"""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "image": ("IMAGE",),
+                "mask": ("MASK",),
+                "patch": ("IMAGE",),
+                "box": ("STREAM_BOX",),
+            }
+        }
+
+    RETURN_TYPES = ("IMAGE",)
+    FUNCTION = "put"
+    CATEGORY = "stream"
+
+    def put(self, image, mask, patch, box):
+        return (
+            tensor(
+                put_back(
+                    image[0].cpu().numpy(),
+                    mask[0].cpu().numpy(),
+                    patch[0].cpu().numpy(),
+                    box,
+                )
+            ),
+        )
 
 
 NODE_CLASS_MAPPINGS = {
     "StreamQwen": StreamQwen,
     "StreamKeepChanged": StreamKeepChanged,
+    "StreamCloser": StreamCloser,
+    "StreamPutBack": StreamPutBack,
 }
 print("stream-qwen: ready", flush=True)

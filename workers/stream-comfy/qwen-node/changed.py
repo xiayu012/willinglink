@@ -8,6 +8,7 @@
 """
 
 import numpy as np
+from PIL import Image
 from scipy import ndimage
 
 FAINT = 0.05
@@ -76,10 +77,54 @@ def keep_changed(old, new):
     even = recolored(old, new)
     mask = changed(old, even)
     if mask is None:
-        return even
+        return even, np.zeros(even.shape[:2], np.float32)
     # 新东西用千问画的颜色；它周围没变的地方用还原过的，免得贴回去有一圈艳的
     gap = np.abs(soft(even) - soft(old)).max(axis=2)
     fresh = np.clip((gap - FAINT) / (CLEAR - FAINT), 0, 1)
     fresh = ndimage.gaussian_filter(fresh, 2)[..., None]
-    mask = mask[..., None]
-    return old * (1 - mask) + (even * (1 - fresh) + new * fresh) * mask
+    full = mask[..., None]
+    return old * (1 - full) + (even * (1 - fresh) + new * fresh) * full, mask
+
+
+def resized(x, width, height):
+    """一个颜色一个颜色地缩放，不先压成 256 级。"""
+    return np.stack(
+        [
+            np.asarray(
+                Image.fromarray(x[..., i].astype(np.float32)).resize(
+                    (width, height), Image.LANCZOS
+                )
+            )
+            for i in range(x.shape[2])
+        ],
+        axis=-1,
+    ).clip(0, 1)
+
+
+def closer(image, mask):
+    """改了的那一块，四周多带一点（画的时候看得见旁边），放大到画图模型习惯的一百万像素左右。"""
+    high, wide = mask.shape
+    ys, xs = np.nonzero(mask > 0.5)
+    if len(ys) == 0:
+        ys, xs = np.array([0, high - 1]), np.array([0, wide - 1])
+
+    def span(lo, hi, limit):
+        size = min(limit, max(384, int((hi - lo) * 1.5)))
+        start = min(max(0, (lo + hi - size) // 2), limit - size)
+        return int(start), int(size)
+
+    left, w = span(xs.min(), xs.max() + 1, wide)
+    top, h = span(ys.min(), ys.max() + 1, high)
+    grow = (1024 * 1024 / (w * h)) ** 0.5
+    fit = lambda n: max(512, round(n * grow / 64) * 64)
+    part = image[top : top + h, left : left + w]
+    return resized(part, fit(w), fit(h)), (left, top, w, h)
+
+
+def put_back(image, mask, patch, box):
+    left, top, w, h = box
+    out = image.copy()
+    where = (slice(top, top + h), slice(left, left + w))
+    soft_mask = mask[where][..., None]
+    out[where] = image[where] * (1 - soft_mask) + resized(patch, w, h) * soft_mask
+    return out
