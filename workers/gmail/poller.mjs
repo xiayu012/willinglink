@@ -409,7 +409,7 @@ async function redditFeatureClocks() {
   }).catch(e => console.error('Emergency inbox failed:', e.message));
   // 短信发出两分钟没回：打电话。
   await alertClock({ sql }).catch(e => console.error('Alert clock failed:', e.message));
-  await followUpCallResultClock({ sql, sendPlain, today: fineToday() }).catch(e => console.error('Follow-up result clock failed:', e.message));
+  await followUpCallResultClock({ sql, sendPlain, today: fineToday(), step: (due) => void askDueStep(due).catch(e => console.error('Call result step not run:', due.id, e.message)) }).catch(e => console.error('Follow-up result clock failed:', e.message));
   // 总收件口：邮件抄进来 → 紧急的立刻告诉我们 → 每天大模型通读一遍。
   const intakeKey = process.env.AI_GATEWAY_API_KEY?.trim();
   await collectEmail(sql)
@@ -671,7 +671,7 @@ async function saveMessage(db, id, enableReply = false) {
   const fuRef = followUpReference(h.get('subject'));
   if (fuRef) {
     if (!enableReply || !inserted.length) return null;
-    await handleFollowUpMail({ ref: fuRef, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [] }, { db, sendPlain, replyText, mailbox, today: fineToday() }).catch(e => console.error('Follow-up mail failed:', e.message));
+    await handleFollowUpMail({ ref: fuRef, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [], signed: signedBySender(m, parseMailboxAddress(h.get('from'))) }, { db, sendPlain, replyText, mailbox, today: fineToday(), step: (due) => pendingSteps.push(due) }).catch(e => console.error('Follow-up mail failed:', e.message));
     return null;
   }
   // Injunctive relief [FG-IR]（首页 ADR 旁边）：回一份案卷，事项从业主自己的联名信 [FG-SM] 继承。只处理第一次入库。
