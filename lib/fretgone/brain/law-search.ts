@@ -93,12 +93,15 @@ export function unmentioned(passages: { text: string; head?: boolean }[], readin
   }).slice(0, 4).map((p) => p.text.slice(0, 1000));
 }
 
+/** 他没说在哪个州（或认不出）：联邦法哪个州都管，照样能查（2026-12-26 斧头案：不许孩子在公共区域玩，公平住房法就在库里，没说州就一段也拿不到）。 */
+export const lawCode = (state: string) => stateCode(state) || "US";
+
 export async function searchLaw(state: string, questions: string[]): Promise<{ url: string; text: string; head?: boolean }[]> {
-  const code = stateCode(state);
+  const code = lawCode(state);
   const asked = questions.map((q) => q.trim().slice(0, 800)).filter(Boolean).slice(0, 3);
   const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
   const url = process.env.POSTGRES_URL?.trim();
-  if (!code || !asked.length || !key || !url) return [];
+  if (!asked.length || !key || !url) return [];
   // 网关的向量接口时常超过 8 秒没回（2026-12-24 线上日志半天里十几次），一超时这次查法条就整个落空，回话里说“库里没找到”。再试一次，等久一点。
   const embed = (ms: number) => fetch("https://ai-gateway.vercel.sh/v1/embeddings", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: asked }), signal: AbortSignal.timeout(ms) });
   const res = await embed(8000).catch(() => embed(15_000));
