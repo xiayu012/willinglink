@@ -102,8 +102,14 @@ export async function startAssessment(body: Body, ip: string, team: boolean) {
   const state = f("state");
   if (!(MEETING_STATES as readonly string[]).includes(state)) throw new Refused("Choose your state first.");
   const project = must(f("project", 300), "Say what the money is for.");
-  const total = amount(a.total, "Write the total cost as a number.");
-  const reserves = amount(a.reserves, "Write the reserve amount as a number.");
+  // 每月会费也能直接从这里走到表决，不必先问一遍各户愿意出多少（2026-12-26：董事刚问过三户，又叫他重问一遍）。
+  const asked = body.dues && typeof body.dues === "object" ? (body.dues as Body) : null;
+  const monthly = asked ? amount(asked.monthly, "Write the new monthly dues as a number.") : 0;
+  const lines = asked ? text(asked.lines, 6000) : "";
+  if (asked && !monthly) throw new Refused("Enter the new monthly dues.");
+  if (asked && !lines) throw new Refused("Add the yearly budget in short, so owners see what the amount rests on.");
+  const total = asked ? monthly : amount(a.total, "Write the total cost as a number.");
+  const reserves = asked ? 0 : amount(a.reserves, "Write the reserve amount as a number.");
   if (!total) throw new Refused("Enter the total cost.");
   if (reserves >= total) throw new Refused("The reserves already cover the cost, so no assessment is needed.");
   const directors = [...new Set(text(body.directors, 3000).split(/[\s,;]+/).map((x) => x.toLowerCase()).filter(Boolean))];
@@ -127,6 +133,11 @@ export async function startAssessment(body: Body, ip: string, team: boolean) {
     data.loanBase = f("loanBase") === "voting" ? "voting" : "all";
   }
   const homes = homesOf(owners);
+  if (asked) {
+    if (data.loan || a.emergency === true) throw new Refused("Monthly dues go through the owners’ meeting, without a loan or an emergency.");
+    data.dues = { now: amount(asked.now, "Write today’s monthly dues as a number."), monthly, lines, survey: "" };
+    Object.assign(data, { project: `monthly dues of ${usd(monthly)}`, reason: [`It pays for ${project.replace(/[.\s]+$/, "")}.`, data.reason].filter(Boolean).join(" "), total: Math.round(monthly * homes.length * 100) / 100, installments: 1 });
+  }
   const plan = planOf({ data, state, kind }, homes.length);
   if (plan.secret || plan.paper) data.online = false;
   if (data.loan && a.emergency === true) throw new Refused("A loan has to go through the owners’ meeting first. For an emergency, choose that each home pays its share, or untick the emergency.");
@@ -144,6 +155,8 @@ export async function startAssessment(body: Body, ip: string, team: boolean) {
     data.meeting = await room(body.at, body.tz);
     checkMeeting(plan, data.meeting);
     if (data.dueOn <= data.meeting.at.slice(0, 10)) throw new Refused("The first payment has to come after the meeting.");
+    const first = addDays(data.meeting.at.slice(0, 10), Math.max(plan.dueMin, 10));
+    if (data.dues && data.dueOn < first) throw new Refused(`Owners need time between the meeting and the new amount. Pick ${human(first)} or later.`);
   }
   const ref = newCaseRef();
   const mine = await withDb(async (sql) => {
