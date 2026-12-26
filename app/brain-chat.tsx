@@ -302,7 +302,7 @@ export function BrainChat() {
         )}
       </div>
       {/* 信紧跟在回话下面，购物车排在信后面（2026-12-26 手机挑刺：说“信在下面的框里”，中间却隔着购物车）。 */}
-      <div ref={lettersBox} style={letters.length || chat.own ? { marginBottom: 20 } : undefined}><GuideLetters home={home} zh={zh} fresh={fresh} items={letters} onOpen={(id) => beacon("chat_letter", id)} />{chat.own && <OwnLetter key={chat.own.body} zh={zh} {...chat.own} onOpen={() => beacon("chat_letter", "own")} />}</div>
+      <div ref={lettersBox} style={letters.length || chat.own ? { marginBottom: 20 } : undefined}><GuideLetters home={home} zh={zh} fresh={fresh} items={letters} onOpen={(id) => beacon("chat_letter", id)} />{chat.own && <OwnLetter key={chat.own.body} zh={zh} fresh={Boolean(chat.lines.findLast((l) => l.who === "ai")?.fold)} {...chat.own} onOpen={() => beacon("chat_letter", "own")} />}</div>
       {/* 购物车（2026-12-21 jimmy：“我没有看到购物车呀”）：要一眼认得出是购物车——有名字、有件数，一样一行。 */}
       {(() => {
         const items = busy ? [] : (chat.cart ?? []).filter((x) => !chat.drafts?.some((d) => d.id === x.id));
@@ -315,7 +315,7 @@ export function BrainChat() {
                   <strong style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}>{(zh && x.zh?.title) || x.title}</strong>
                   {/* 手机上说明最多三行、14 号字、颜色加深（2026-12-23/24 手机界面检查：九行占半屏；两行又小又淡读不全）。 */}
                   <span onClick={() => setWide(wide === x.id ? "" : x.id)} style={wide === x.id || items.length === 1 ? { display: "block", fontSize: 14, lineHeight: 1.45, opacity: 0.85 } : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 14, lineHeight: 1.45, opacity: 0.85 }}>{(zh && x.zh?.what) || x.what}</span>
-                  {items.length > 1 && ((zh && x.zh?.what) || x.what).length > (zh && x.zh?.what ? 48 : 90) && <button type="button" aria-expanded={wide === x.id} onClick={() => setWide(wide === x.id ? "" : x.id)} style={{ minHeight: 32, padding: 0, border: 0, background: "none", color: "var(--teal)", fontSize: 14, textDecoration: "underline" }}>{wide === x.id ? (zh ? "收起" : "Less") : (zh ? "看全部" : "More")}</button>}
+                  {items.length > 1 && ((zh && x.zh?.what) || x.what).length > (zh && x.zh?.what ? 48 : 90) && <button type="button" aria-expanded={wide === x.id} onClick={() => setWide(wide === x.id ? "" : x.id)} style={{ minHeight: 44, minWidth: 60, padding: 0, textAlign: "left", border: 0, background: "none", color: "var(--teal)", fontSize: 14, textDecoration: "underline" }}>{wide === x.id ? (zh ? "收起" : "Less") : (zh ? "看全部" : "More")}</button>}
                 </div>
                 {x.href ? <a href={withLang(x.href, zh)} target="_blank" rel="noopener" style={{ flex: "none", minHeight: 44, padding: "8px 16px", display: "inline-flex", alignItems: "center", textDecoration: "none", borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</a> : <button type="button" onClick={() => say(zh ? `好，加上：${x.zh?.title ?? x.title}` : `Yes, please: ${x.title}`)} style={{ flex: "none", minHeight: 44, padding: "8px 16px", border: 0, borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 }}>{zh ? "开始" : "Start"}</button>}
               </div>
