@@ -1,4 +1,4 @@
-// 自管董事会的紧急维修：报修单（emergency_report）和我们的 AI 打出的电话（emergency_call）。案号是值班方案的编号，一张单一个 number。
+// 自管董事会的紧急维修：报修单（emergency_report）、先发的短信（emergency_alert）和我们的 AI 打出的电话（emergency_call）。案号是值班方案的编号，一张单一个 number。
 // 接不上的（没有当时时间或认不出是谁）：董事之间转的话、供应商回的话、结案是哪一方回的。
 const iso = (d) => new Date(d).toISOString();
 /** 派工和改问别家没有单独的时间栏，在 funnel_event 里，detail 是单号。 */
@@ -25,6 +25,9 @@ export const source = {
       if (!ASKED[e.step] || !/^\d+$/.test(e.detail ?? '')) continue;
       out.push({ at: iso(e.created_at), who: e.step === 'vendor_declined' ? 'other' : 'us', did: ASKED[e.step], to: e.step === 'vendor_declined' ? 'us' : 'other', facts: { report: Number(e.detail) }, sure: e.step === 'vendor_declined' ? 'mid' : 'hard' });
     }
+    // 打电话前先发的短信。打没打、回了什么看下面的电话和报修单。
+    const texts = await db`select report_number, role, texted_at from fretgone.emergency_alert where plan_ref = ${ref} order by texted_at`;
+    for (const t of texts) out.push({ at: iso(t.texted_at), who: 'us', did: 'text_sent', to: t.role === 'vendor' ? 'other' : 'board', facts: { report: t.report_number, role: String(t.role) }, sure: 'hard' });
     const calls = await db`select report_number, role, status, result, created_at, finished_at from fretgone.emergency_call where plan_ref = ${ref} order by created_at`;
     for (const c of calls) {
       const to = c.role === 'vendor' ? 'other' : 'board';
