@@ -245,16 +245,28 @@ export async function caseImage(id: string) {
   }
 }
 
-/** 放回：搬回公开的地方再露面。删除：再也不出现；锁着的那份留着当证据。跟着撤的后代一起处理。 */
+/** 放回：搬回公开的地方再露面。删除：再也不出现；锁着的那份留着当证据。跟着撤的后代一起处理。
+ * 看图检查撤下的放不回来，谁都不行（老板 2026-12-26：Luna 是最低的底线）。
+ */
 export async function decide(id: string, decision: "restored" | "removed") {
   const sql = db();
   try {
-    const rows = await sql<
-      { id: string; bytes: Uint8Array | null; mime: string | null }[]
+    const found = await sql<
+      {
+        id: string;
+        bytes: Uint8Array | null;
+        mime: string | null;
+        machine: boolean;
+      }[]
     >`
-      select artifact_id::text as id, bytes, mime from stream.moderation
+      select artifact_id::text as id, bytes, mime,
+        exists (select 1 from stream.report r
+          where r.artifact_id = stream.moderation.artifact_id and r.visitor = ${MACHINE}) as machine
+      from stream.moderation
       where artifact_id = ${id} or (because = ${id} and decision is not distinct from (
         select p.decision from stream.moderation p where p.artifact_id = ${id}))`;
+    const rows =
+      decision === "restored" ? found.filter((r) => !r.machine) : found;
     if (!rows.some((r) => r.id === id)) {
       return false;
     }

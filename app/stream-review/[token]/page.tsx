@@ -80,6 +80,7 @@ function Item({
         />
       </details>
       <Decide
+        final={c.machine}
         hidden={c.hidden}
         id={c.id}
         settled={open ? null : c.decision}

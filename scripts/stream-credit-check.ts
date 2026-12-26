@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { chargeScene, download, look, type Reply, sceneCost } from "../lib/stream/credit";
+import { decide } from "../lib/stream/moderate";
 import { db, keptBy, merge } from "../lib/stream/person";
 
 const host = new URL(process.env.POSTGRES_URL ?? "postgres://none").hostname;
@@ -113,7 +114,7 @@ const checks: [string, () => Promise<void>][] = [
     await picture(me);
     assert.equal(await left(me), 84);
   }],
-  ["画完当场被看图检查撤下的不扣；被人举报撤下的照扣；人放回来的又算", async () => {
+  ["画完当场被看图检查撤下的不扣；被人举报撤下的照扣；看图撤下的放不回来", async () => {
     const me = who();
     const { id } = await draw(me, "done");
     const other = await draw(me, "done");
@@ -123,8 +124,8 @@ const checks: [string, () => Promise<void>][] = [
       await sql`insert into stream.moderation (artifact_id, reason, hidden_at) values (${work}, 'minor', now())`;
     }
     assert.equal(await left(me), 92);
-    await sql`update stream.moderation set decision = 'restored', hidden_at = null where artifact_id = ${id}`;
-    assert.equal(await left(me), 84);
+    assert.equal(await decide(id, "restored"), false);
+    assert.equal(await left(me), 92);
   }],
   ["同时要画很多张，最多画 12 张", async () => {
     const me = who();
