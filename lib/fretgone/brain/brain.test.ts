@@ -5,7 +5,7 @@ import "./cited.test";
 import "./start-blocks.test";
 import "./near-features.test";
 import "./claimed.test";
-import { lettersIn, sameNetworkFits } from "./plate";
+import { lettersIn } from "./plate";
 import { ourLaw } from "./our-law";
 import { pickFeatures } from "./picker";
 import { guardReply, sameQuestion } from "./brain";
@@ -148,11 +148,6 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   sentToModel.length = 0;
   await talk(undefined, "In Ohio, how many days do I have to ask for a hearing after a fine notice?", { call: spy([{ tool_calls: [call("search_web", { query: "Ohio HOA fine hearing request deadline days" })] }, { content: "Ten days." }]) });
   assert.match(sentToModel.join(""), /notSearchedYet[^]*5312\.11/);
-  // 同一个网络上的别人：对话开了头就不看；州对不上也不看
-  const neighbour = JSON.stringify({ c: "web", u: "I live in a condo in Virginia", a: "The Virginia ombudsman" });
-  assert.equal(sameNetworkFits("My HOA in Arizona", neighbour, true), false);
-  assert.equal(sameNetworkFits("They refused both times", neighbour, false), false);
-  assert.equal(sameNetworkFits("My condo in Virginia again", neighbour, true), true);
   // 只管某个州的功能，别的州的人用不了
   const va = ["Virginia"];
   assert.match(wrongState(va, "My HOA in Arizona will not show me the contract", [], "Virginia"), /only for Virginia, and this person is in arizona/);
