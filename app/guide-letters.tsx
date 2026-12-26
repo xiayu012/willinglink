@@ -156,7 +156,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true, home }: 
 /** 中文页面里最常留下的几格写中文，信里照旧是英文。 */
 const ZH_LABEL: Record<string, string> = { "your name": "您的姓名（英文）", "your name and unit": "您的姓名（英文）和门牌或单元号", "name": "姓名（英文）", "your name and title": "您的姓名（英文）和职务", "title": "职务", "role": "职务", "your unit": "您的单元号", "your address": "您的地址", "signature": "签名（英文姓名）" };
 
-export function OwnLetter({ subject, body, check = [], notes = [], unchecked = false, watch = "remind", zh = false, onOpen }: { subject: string; body: string; blanks?: number; /** 从信里拿出来、要他或律师确认的话。 */ notes?: string[]; /** 信里他没跟我们说过的句子：留在信里，请他核对。 */ check?: string[]; /** 这封信的事实没能核对。 */ unchecked?: boolean; watch?: true | "remind"; zh?: boolean; onOpen: () => void }) {
+export function OwnLetter({ subject, body, check = [], notes = [], unchecked = false, watch = "remind", zh = false, fresh = true, onOpen }: { /** 这一轮刚写好的才展开；接着聊别的时收成一行，别让旧信占满屏幕（2026-12-26 手机走查）。 */ fresh?: boolean; subject: string; body: string; blanks?: number; /** 从信里拿出来、要他或律师确认的话。 */ notes?: string[]; /** 信里他没跟我们说过的句子：留在信里，请他核对。 */ check?: string[]; /** 这封信的事实没能核对。 */ unchecked?: boolean; watch?: true | "remind"; zh?: boolean; onOpen: () => void }) {
   const [text, setText] = useState(body);
   const [to, setTo] = useState("");
   // 标题里常带 [unit number] 这类空，给他改（2026-12-24 走查）。
@@ -176,9 +176,11 @@ export function OwnLetter({ subject, body, check = [], notes = [], unchecked = f
   // 他直接改信：格子里填过的已经写进字里，格子清掉重数，不然后面的 [date] 会串位。
   const edit = (t: string, b: string) => { setTitle(t); setText(b); setFilled({}); };
   return (
-    <details className={`${styles.idrDraftWrap} ${styles.letterCard}`} open>
+    <details className={`${styles.idrDraftWrap} ${styles.letterCard}`} open={fresh}>
       <summary style={{ minHeight: 48, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 700, fontSize: 16, lineHeight: 1.35 }}>{zh ? "写好了：您的信" : "Ready: your letter"}</summary>
-      <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : "Who it goes to (email)"} aria-label={zh ? "收信人邮箱" : "Who it goes to (email)"} value={to} onChange={(e) => setTo(e.target.value)} />
+      {/* 三格都在上面写名字，长得一样（2026-12-26 手机走查：只有这一格把名字写在框里）。 */}
+      <p aria-hidden="true" style={{ margin: "0 0 2px", fontSize: 15, lineHeight: 1.35 }}>{zh ? "收信人邮箱" : "Who it goes to (email)"}</p>
+      <input type="email" multiple className={styles.idrTo} placeholder="name@example.com" aria-label={zh ? "收信人邮箱" : "Who it goes to (email)"} value={to} onChange={(e) => setTo(e.target.value)} />
       {/* 框上面写明这是什么：信是英文，中文用户看不出这一框是主题（2026-12-26 手机走查）。 */}
       <p aria-hidden="true" style={{ margin: "6px 0 2px", fontSize: 15, lineHeight: 1.35 }}>{zh ? "邮件标题" : "Email subject"}</p>
       <AutoGrow className={styles.idrTo} label={zh ? "邮件标题" : "Email subject"} value={shownTitle} onChange={(v) => edit(v.replace(/\n/g, " "), shown)} />

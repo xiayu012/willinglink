@@ -21,7 +21,7 @@ export function MailedIt({ subject, body, outside, zh = false, onOpen }: { subje
   const by = ready ? replyBy(body, new Date().toLocaleDateString("en-CA")) : "";
   const byDay = by ? new Date(`${by}T12:00:00`).toLocaleDateString(zh ? "zh-CN" : "en-US", { month: "long", day: "numeric" }) : "";
   return (
-    <p style={{ margin: "6px 0 0", fontSize: 15 }}>
+    <p style={{ margin: "10px 0 12px", fontSize: 15, lineHeight: 1.4 }}>
       <a style={{ textDecoration: "underline", display: "inline-flex", alignItems: "center", minHeight: 44 }}
         onClick={() => { noteLetterTap(ref); onOpen?.(); }} href={ready ? `mailto:contact@fretgone.com?subject=${encodeURIComponent(`${subject} ${escalationTag(ref)}`)}&body=${encodeURIComponent(body)}` : undefined}>
         {zh ? `我寄出了：发邮件告诉我们，${byDay || "14 天后"}提醒您` : `I mailed it: tell us by email, and we remind you ${byDay ? `on ${byDay}` : "in 14 days"}`}
@@ -71,10 +71,10 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
     </details>
   ) : remind ? (
     <p style={{ margin: "6px 0 0", fontSize: 15 }}>
-      {zh ? "信里没有我们。寄出以后，" : "We are not on this letter. After you send it, "}
-      <a style={{ textDecoration: "underline", display: "inline-flex", alignItems: "center", minHeight: 44 }}
+      {zh ? "信里没有我们。寄出以后：" : "We are not on this letter. After you send it:"}
+      <a style={{ textDecoration: "underline", display: "flex", alignItems: "center", minHeight: 44, lineHeight: 1.4 }}
         onClick={() => !disabled && noteTap()} href={disabled ? undefined : `mailto:contact@fretgone.com?subject=${e(`${subjectIn} ${escalationTag(ref)}`)}&body=${e(`${to ? `To: ${to}\n\n` : ""}${body}`)}`}>
-        {zh ? `告诉我们一声，${byDay || "14 天后"}提醒您` : `tell us, and we remind you ${byDay ? `on ${byDay}` : "in 14 days"}`}
+        {zh ? `告诉我们一声，${byDay || "14 天后"}提醒您` : `Tell us, and we remind you ${byDay ? `on ${byDay}` : "in 14 days"}`}
       </a>
     </p>
   ) : null;
