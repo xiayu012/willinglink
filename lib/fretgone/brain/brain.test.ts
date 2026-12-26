@@ -11,7 +11,7 @@ import { pickFeatures } from "./picker";
 import { guardReply, sameQuestion } from "./brain";
 import { countyFooter, isBill, legalBasis, withScope } from "./law-search";
 import { offeredToWrite, askedForYes, wroteItHere, cleanBrainState, stateFromLetters, ownStory, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
-import { isEngineError, replacesReply, streamer, alreadySaid, unsaid, plain, record } from "./engine";
+import { isEngineError, replacesReply, streamer, alreadySaid, notAgain, unsaid, plain, record } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { ownerWords } from "./owner-words";
@@ -198,6 +198,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(ourLaw("Texas", "the main water pipe broke, who pays for the repair?"), /before January 1, 1994[^|]*81\.204/);
   assert.equal(unsaid("I can write to the board.\n\nWhen did it start?", "I can write to the board."), "When did it start?");
   assert.equal(unsaid("A new point.", "I can write to the board."), "A new point.");
+  // 线上真的说了两遍的一段（围栏，第 4 步）
+  const once = "Good, the $75 is off the account. Ask the manager for a written account statement showing the August charge reversed and a $0 balance on it, so the removal is on paper and doesn't reappear at the next billing. I've put a one-word confirmation email in your cart that does this.\n\nThe fence is still waiting on the board's decision. When they answer, send me their reply and I'll tell you what to do next.";
+  const twice = once.replace("that does this.", "that asks for exactly that.").replace("what to do next.", "the next step.");
+  assert.equal(notAgain(twice, once), "");
+  assert.equal(notAgain("Send the board the photos and the plumber's invoice, and ask them to vote on the repair at the January meeting.", once), "Send the board the photos and the plumber's invoice, and ask them to vote on the repair at the January meeting.");
+  const posted = `Dear Board of Directors,\n\n${once}\n\nThank you,\nLuis Ortega`;
+  assert.equal(notAgain(posted, once), posted, "信里的话一个字不动");
   assert.match(ourLaw("North Carolina", "they added a late fee, is that allowed?"), /twenty dollars/);
   for (const s of ["I can draft a written request to the board.", "The letter would ask the board for the budget.", "I can send this as a written records request.", "我可以帮你起草一封信。", "I've put a rental request in your cart.", "Your cart already holds the reply."]) assert.ok(offeredToWrite(s), s);
   assert.ok(!offeredToWrite("Which records did you ask for?"));

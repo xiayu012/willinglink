@@ -281,7 +281,7 @@ export function BrainChat() {
           l.who === "ai" ? (
             <div key={i} className={styles.askGuide}>
               <span className={styles.askGuideMark} aria-hidden="true">AI</span>
-              <p style={{ whiteSpace: "pre-line" }}>{l.fold ? `${l.text.slice(0, l.fold[0]).trimEnd()}\n\n${zh ? "（信在下面的框里。）" : "(The letter is in the box below.)"}\n\n${l.text.slice(l.fold[1]).trimStart()}`.trim() : l.text}</p>
+              <p style={{ whiteSpace: "pre-line" }}>{l.fold ? `${l.text.slice(0, l.fold[0]).replace(/(?:\s*^[ \t>]*-{3,}[ \t]*$)+\s*(?![\s\S])/m, "").trimEnd()}\n\n${zh ? "（信在下面的框里。）" : "(The letter is in the box below.)"}\n\n${l.text.slice(l.fold[1]).replace(/^\s*(?:[ \t>]*-{3,}[ \t]*(?:\n|$)\s*)+/, "").trimStart()}`.trim() : l.text}</p>
             </div>
           ) : (
             <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#445f50", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>

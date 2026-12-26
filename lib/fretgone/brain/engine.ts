@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { z } from "zod/v4";
 import { BASICS } from "./basics";
 import type { GatewayMessage } from "./gateway";
+import { letterAt } from "./own-letter";
 
 // 个人版 AI 的引擎（jimmy 2026-12-20：“至少跟你自己一模一样”）：Claude Agent SDK，跑在网页接口里（Vercel 大函数）。
 // 每个人的“一盘菜”＝系统提示＋常识稿＋他自己的记录；工具就是老循环那几个（brain.ts 的 useTool），这里不重写。
@@ -94,6 +95,18 @@ export type Timing = { firstTextMs?: number; totalMs?: number; tools: string[]; 
 /** 去掉已经说过的整段（2026-12-21 线上：亮完按钮回来把上一段原样再写一遍，后面才接一个问题）。 */
 export const unsaid = (block: string, said: string) => block.trim().split(/\n{2,}/).filter((p) => !said.includes(p.trim())).join("\n\n");
 
+const wordsIn = (p: string) => new Set(p.toLowerCase().match(/[a-z0-9$§.'’]+|[\u4e00-\u9fff]/g) ?? []);
+/** 换几个词又说一遍的整段也去掉（2026-12-26 走长线时：递完按钮回来，把上面三段几乎原样又说了一遍）。
+ *  只看够长的段（十二个词以上），八成五的词一样才算；这一段里带着信就一个字不动。 */
+export const notAgain = (block: string, said: string) => {
+  if (letterAt(block)) return block.trim();
+  const before = said.split(/\n{2,}/).map(wordsIn).filter((w) => w.size >= 12);
+  return block.trim().split(/\n{2,}/).filter((p) => {
+    const mine = wordsIn(p);
+    return mine.size < 12 || !before.some((w) => [...mine].filter((x) => w.has(x)).length / Math.max(mine.size, w.size) >= 0.85);
+  }).join("\n\n");
+};
+
 /** 收尾检查叫它“重写”：前面那版作废，换成新的。叫它“接着做”的（补信、补按钮）不算，前面的话照留。 */
 export const replacesReply = (reason: string) => reason.startsWith("Reviewer:") || isRedoNote(reason) || /\bRewrite the reply\b/.test(reason);
 
@@ -166,11 +179,12 @@ export async function runEngine({ system, note, history, message, tools, use, on
           if (b.type !== "text" || !b.text.trim() || text.includes(b.text.trim())) continue;
           if (isEngineError(b.text)) throw new Error(b.text.trim().slice(0, 200));
           // 边写边送过的整段照旧；没送过的，只留新的段落。
-          const fresh = live.sent() ? b.text.trim() : unsaid(b.text, text);
-          if (quiet || !fresh) continue;
+          const fresh = notAgain(live.sent() ? b.text.trim() : unsaid(b.text, text), text);
+          // 边写边送的已经在屏幕上了，答完时页面会换成这里留下的。
+          if (quiet || !fresh) { live.start(); continue; }
           const piece = `${text ? "\n\n" : ""}${fresh}`;
           // 太短、没边写边送的整段在这里送；送过一半的只补剩下的。
-          const rest = live.sent() ? b.text.trim().slice(live.sent()) : piece;
+          const rest = live.sent() ? (fresh === b.text.trim() ? b.text.trim().slice(live.sent()) : "") : piece;
           text += piece;
           if (rest) {
             timing.firstTextMs ??= Date.now() - began;
