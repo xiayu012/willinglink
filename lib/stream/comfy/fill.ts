@@ -63,15 +63,6 @@ export type Recipe = {
       area?: PartFlow;
       add?: PartFlow;
     };
-    /** 听一整句话改图的模型（FireRed）。有它、那一条又写了 ask，就不用上面几种 */
-    edit?: {
-      /** 每一条各接一遍的节点。"@ask" 是那句话，框和羽化的数字同下 */
-      part: PartFlow;
-      /** 整张都换（变晚上）时用的，不按框贴回 */
-      all: PartFlow;
-      /** 模型只装一次，几条共用。编号和大工作流里的不能重 */
-      nodes: Record<string, Node>;
-    };
   };
 };
 
@@ -266,15 +257,6 @@ function redraw(
   const [width, height] = plan.size;
   const done = base?.done ?? 0;
   let image = base?.image ?? plan.from;
-  const { edit } = plan;
-  if (edit && spots.slice(done).some((s) => s.ask)) {
-    for (const [name, node] of Object.entries(edit.nodes)) {
-      if (flow[name]) {
-        throw new Error(`workflow already has a node ${name}`);
-      }
-      flow[name] = structuredClone(node);
-    }
-  }
   spots.forEach((spot, i) => {
     if (i < done) {
       return;
@@ -286,11 +268,9 @@ function redraw(
     const y = at(spot.box[1] - margin, height);
     const id = (what: string) => `spot${i}-${what}`;
     // 整个框重画：交整张图，画的时候看得见四周，光线和大小才接得上。别的改法只交裁下来的那块。
-    const asked = edit && spot.ask ? edit : null;
-    const whole = asked !== null || spot.how === "area" || spot.how === "add";
+    const whole = spot.how === "area" || spot.how === "add";
     const earlier = spots.slice(0, i).filter((s) => !s.light);
     const taken = earlier.map((s) => s.box);
-    // 交给它的用不着框：它自己认得改哪里，改完只贴回真变了的地方（edit-node/changed.py）
     const area = roomy(
       spot.how === "add" ? aside(spot.box, taken) : spot.box,
       taken
@@ -307,9 +287,7 @@ function redraw(
         (spot.box[3] - spot.box[1]) * height
       ),
     };
-    const part = asked
-      ? asked[spot.light ? "all" : "part"]
-      : plan.parts[spot.how];
+    const part = plan.parts[spot.how];
     if (!part) {
       throw new Error(`workflow cannot redraw by ${spot.how}`);
     }
@@ -356,7 +334,6 @@ function redraw(
             .replace("@find", () => find)
             .replace("@others", () => (whole ? others(spot.draw) : ""))
             .replace("@draw", () => said)
-            .replace("@ask", () => spot.ask ?? "")
         : value;
     };
     for (const [name, node] of Object.entries(part)) {

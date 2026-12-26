@@ -62,9 +62,8 @@ const union = (a: Spot["box"], b: Spot["box"]): Spot["box"] => [
  * 整张换时间：不改提示词重画（树和构图全变了，2026-12-24 试画），照原图轮廓一大块一大块刷。
  * 这几块排在清单最前面，之后加的东西画在它们上面。
  */
-export const relit = ({ words, parts, ask }: Light): Spot[] =>
-  (ask ? [parts.join(" and ")] : parts).map((part) => ({
-    ...(ask ? { ask } : {}),
+export const relit = ({ words, parts }: Light): Spot[] =>
+  parts.map((part) => ({
     find: part,
     draw: `${part}, ${words}`,
     box: [0, 0, 1, 1],
@@ -99,8 +98,8 @@ export function listed(
 ): Spot[] {
   // 编号数的是现在还有的东西，过去的样子不算
   const old = list.filter(current)[of === null ? -1 : of - 1];
-  // 改图模型听的是“把眼前这张怎么改”，所以改过的每一步按先后原样重放，新的接在最后
-  if (spot.ask) {
+  // 改图模型改过的作品（2026-12-26 撤掉）：照不回原图上重画，新的一步只能接在最后
+  if (list.some((s) => s.ask)) {
     return [
       ...list.map((s) =>
         s === old && spot.how !== "fix" ? { ...s, past: true as const } : s
