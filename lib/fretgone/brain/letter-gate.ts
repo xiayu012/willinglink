@@ -74,6 +74,9 @@ const asked = (s: string) => /[A-Za-z\u4e00-\u9fff]/.test(s.replace(/\[[^\]\n]*\
 /** “dec 24”和“december 24”是同一天（照片记录的时间用缩写）。 */
 const longMonths = (s: string) => s.replace(/\b(jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\.? (?=\d)/g, (_, m: string) => `${EN_MONTHS.find((x) => x.toLowerCase().startsWith(m.slice(0, 3)))!.toLowerCase()} `);
 
+/** 带空、又只是请对方办事或讲打算的句子：他填空时自然会看到，不用列。说事实的带空也列。 */
+const REQUEST = /^\W*(?:if\b|please\b|tell me\b|send\b|provide\b|let me\b|reply\b|i(?:['’]d| would)? (?:appreciate|request|like)\b|i(?: a|['’])m (?:writing to ask|asking)\b|we (?:request|ask)\b|请)/i;
+
 /** 一段信：逐行逐句看。judge 说他没说过的句子记进 check，一个字不动；代码核不上的日期、钱、称呼只换那个词。 */
 function gateText(text: string, said: string, law: string, flagged: Set<string>): { text: string; blanks: number; check: string[] } {
   const low = longMonths(said.toLowerCase());
@@ -113,7 +116,7 @@ function gateText(text: string, said: string, law: string, flagged: Set<string>)
     // 清单里放挖过空之后的那句，和信里对得上。
     const made = kept.map((x) => {
       const out = facts(x), line = out.trim();
-      if ((unsaidPromise(x, said) || (flagged.has(x.trim()) && !/\[[^\]\n]*\]/.test(x))) && !check.includes(line)) check.push(line);
+      if ((unsaidPromise(x, said) || (flagged.has(x.trim()) && !(/\[[^\]\n]*\]/.test(x) && REQUEST.test(x)))) && !check.includes(line)) check.push(line);
       return out;
     });
     return made.join("").trim() ? [lead + made.join("").trimEnd()] : [];

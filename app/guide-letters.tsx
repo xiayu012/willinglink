@@ -32,6 +32,7 @@ import { MailOptions } from "./mail-options";
 import { withLang } from "./owner-survey/zh";
 import { DraftLinks, MailedIt } from "./webmail-links";
 import { blanksIn, fillBlankSlots, NAME_BLANK, UNIT_BLANK } from "@/lib/fretgone/brain/letter-blanks";
+import { stillIn } from "@/lib/fretgone/brain/check-list";
 
 // 手写页面的功能：原样搬进对话里，答案经 use-prefill 自己填上。页面本身没有 id，放两份不打架。
 const PAGES: Record<string, () => React.ReactNode> = {
@@ -191,10 +192,10 @@ export function OwnLetter({ subject, body, check = [], notes = [], unchecked = f
       )}
       <AutoGrow className={styles.idrDraft} label="Editable letter" value={shown} onChange={(v) => edit(shownTitle, v)} />
       {unchecked && <p style={{ margin: "6px 0 0", fontSize: 15, fontWeight: 700 }}>{zh ? "这封信里的事实这次没能核对，寄出前请您自己看一遍。" : "We could not check the facts in this letter this time. Please read them over before you send it."}</p>}
-      {check.filter((x) => shown.includes(x)).length > 0 && (
+      {check.filter((x) => stillIn(x, shown)).length > 0 && (
         <div style={{ margin: "10px 0 14px", padding: "12px 14px", borderRadius: 10, background: "#fbf3dc", fontSize: 15 }}>
           <p style={{ margin: 0, fontWeight: 700 }}>{zh ? "寄出前请核对信里这几句。这些您没有跟我们说过，不对的请改掉或删掉：" : "Before you send it, please check these lines in the letter. You did not tell us them, so change or delete any that are not true:"}</p>
-          <ul style={{ margin: "4px 0 0", paddingLeft: 22, listStyle: "disc" }}>{check.filter((x) => shown.includes(x)).map((x) => <li key={x}>{x}</li>)}</ul>
+          <ul style={{ margin: "4px 0 0", paddingLeft: 22, listStyle: "disc" }}>{check.filter((x) => stillIn(x, shown)).map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
       )}
       {notes.length > 0 && (
