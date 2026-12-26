@@ -5,7 +5,8 @@ import { formatWhen, votingState } from "@/lib/fretgone/board-meeting/rules";
 import { recordStep } from "@/lib/fretgone/funnel";
 import { emails, must, okEmail, Refused, text } from "@/lib/fretgone/violation/actions";
 import { mail, newId, overLimit, type Sql, withDb } from "@/lib/fretgone/violation/store";
-import { askMail, settle, startMail } from "@/workers/gmail/board-consent.mjs";
+import { askMail, settle, startMail, tellDirectorAnswer } from "@/workers/gmail/board-consent.mjs";
+import { bindStarter } from "@/workers/gmail/starter-talk.mjs";
 import { CONSENT, consentRule, KINDS, mustMeet, noticeDays } from "@/workers/gmail/board-consent-states.mjs";
 import { newCaseRef, newPersonId, personFromKey } from "@/workers/gmail/violation-link.mjs";
 
@@ -90,7 +91,9 @@ function signBy(meetAt: Date, notice: number, tz: string) {
 
 const ip4 = (s: string) => s.slice(0, 60);
 
-export async function act(key: string, b: Body, ip: string) {
+export type Due = { vid: string; id: number };
+
+export async function act(key: string, b: Body, ip: string, talk: { vid?: string | null; step?: (due: Due) => void } = {}) {
   return withDb(async (sql) => {
     const x = await load(sql, key);
     if (!x) throw new Refused("This link does not open anything. Check that you copied all of it.");
@@ -111,6 +114,13 @@ export async function act(key: string, b: Body, ip: string) {
       await sql`update fretgone.board_consent_person set name=${name} where id=${me.id}`;
     };
     const signable = items.filter((i) => i.status === "open" && !mustMeet(rule, i.kind));
+    const { step } = talk;
+    // 还没到齐的，这一位的回答接回发起人的对话；到齐了由 settle 接结果。
+    const answered = async () => {
+      await settle({ db: sql, send, ref: c.ref, step });
+      const [still] = await sql<Row[]>`select * from fretgone.board_consent where ref=${c.ref}`;
+      if (still?.stage === c.stage) await tellDirectorAnswer({ db: sql, ref: c.ref, personId: me.id, step }).catch((e: Error) => console.warn("consent talk step failed", e.message));
+    };
 
     switch (String(b.action)) {
       case "send": {
@@ -124,6 +134,7 @@ export async function act(key: string, b: Body, ip: string) {
         const room = await newMeetingLink();
         const [claimed] = await sql<Row[]>`update fretgone.board_consent set stage='signing', sent_at=now(), sign_by=${by}, sign_by_text=${formatWhen(by, c.tz)}, meet_url=${room.url}, phone=${room.phone ?? null} where ref=${c.ref} and stage='draft' returning *`;
         if (!claimed) throw new Refused("This has already been sent.");
+        await bindStarter(sql, c.ref, talk.vid, me.email);
         for (const i of items) { const why = mustMeet(rule, i.kind); if (why) await sql`update fretgone.board_consent_item set status='meeting', why=${why}, decided_at=now() where id=${i.id}`; }
         if (signable.length) {
           try { await keep(signable, "sign", ["yes"], name); } catch (e) { await sql`update fretgone.board_consent set stage='draft', sent_at=null where ref=${c.ref}`; throw e; }
@@ -132,19 +143,19 @@ export async function act(key: string, b: Body, ip: string) {
           await recordStep("board_consent", "sent", c.ref, c.state);
           if (failed.length) return { said: `Sent, but we could not reach ${failed.join(", ")}. Replace that address below.` };
         }
-        await settle({ db: sql, send, ref: c.ref });
+        await settle({ db: sql, send, ref: c.ref, step });
         return { said: signable.length ? "Signed and sent to the other directors." : "The meeting notice is on its way to every director." };
       }
       case "sign":
         if (c.stage !== "signing" || new Date(c.sign_by) <= new Date()) throw new Refused("The time to answer has ended.");
         await keep(signable, "sign", rule.mode === "notice" || rule.mode === "respond" ? ["yes", "no", "meet"] : ["yes", "no"], signed());
         await recordStep("board_consent", "answered", c.ref, c.state);
-        await settle({ db: sql, send, ref: c.ref });
+        await answered();
         return { said: "Your answer is signed." };
       case "vote":
         if (c.stage !== "meeting" || votingState(new Date(c.meet_at)) !== "open") throw new Refused("Voting opens ten minutes before the meeting and closes three hours after it starts.");
         await keep(items.filter((i) => i.status === "meeting"), "vote", ["yes", "no", "abstain"], signed());
-        await settle({ db: sql, send, ref: c.ref });
+        await answered();
         return { said: "Your vote is in." };
       case "replace": {
         // 发错人或退信：换地址等于换人，旧链接作废。只在还没签完、那位也没签过时能换。

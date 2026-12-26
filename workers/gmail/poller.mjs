@@ -385,7 +385,7 @@ async function escalationClockTick() {
   await groupClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Group clock failed:', e.message));
   await violationClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Violation clock failed:', e.message));
   await assessmentClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Special assessment clock failed:', e.message));
-  await consentClock({ db: sql, send: sendPlain }).catch(e => console.error('Board consent clock failed:', e.message));
+  await consentClock({ db: sql, send: sendPlain, step: (due) => void askDueStep(due).catch(e => console.error('Consent step not run:', due.id, e.message)) }).catch(e => console.error('Board consent clock failed:', e.message));
   await surveyClock({ db: sql, send: sendPlain, step: askDueStep }).catch(e => console.error('Owner survey clock failed:', e.message));
   await whoClock({ db: sql, send: sendPlain }).catch(e => console.error('Who handles clock failed:', e.message));
 }
@@ -639,7 +639,7 @@ async function saveMessage(db, id, enableReply = false) {
   if (boardConsentReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
     await answerIfSilent({ db, send: sendPlain, headers: h, body, sender: parseMailboxAddress(h.get('from')), mailbox,
-      handle: (send) => handleConsentMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }) }).catch(e => console.error('Board consent mail failed:', e.message));
+      handle: (send) => handleConsentMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: automated(h), step: (due) => pendingSteps.push(due) }) }).catch(e => console.error('Board consent mail failed:', e.message));
     return null;
   }
   // 请进来的人 [FG-IN]：回信只转给业主和 AI，在业主那段对话里接着走（invite.mjs）。
