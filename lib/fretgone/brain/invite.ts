@@ -6,6 +6,10 @@ import { approveInvites, askInvite, inviteMail, saysYes, sentLine, undoInvite } 
 import type { BrainState } from "./brain";
 
 // 把人请进来的网站这一头（规矩在 workers/gmail/invite.mjs）。
+/** 单独一行叫他回 YES 的短话去掉：发给谁、说什么那段后面代码已经写了。 */
+export const withoutYesLine = (text: string) =>
+  text.split("\n").filter((l) => !(l.length < 120 && (/^\W*(?:please |just )?reply\b[^.]*\byes\b[^.]*\.?\W*$/i.test(l) || /^\W*(?:请)?(?:单独)?回(?:复)?(?:一个)?[“"「]?(?:好|YES|同意)[^。]*。?$/i.test(l)))).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+
 /** 给 AI 的那个轮子：只记成等他点头，要给他看的话放进 lines，由 route 写在回话最后。 */
 export const inviteOn = (key: string, lines: string[]) => (ask: Record<string, unknown>, said: string) =>
   withDb(async (sql) => {

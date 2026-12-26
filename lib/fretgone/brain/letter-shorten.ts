@@ -115,8 +115,45 @@ export function fromSaid(letter: string, said: string): string {
   return text;
 }
 
+const MONTH_DAY = /\b(January|February|March|April|May|June|July|August|September|October|November|December)(?:\s+(\d{1,2})(?:st|nd|rd|th)?)?\b/g;
+const MONTH = "January February March April May June July August September October November December".split(" ");
+/** 要对方几天内答：平常 14 天。同一句里说的那件事来得更早，就提前两天要到，不然答复没用
+ * （2026-12-26 走一遍时看到：“请在 1 月 11 日前告诉我 1 月 1 日交多少”）。只写月份的按那个月 1 号。 */
+export function daysToAsk(sentence: string, now: Date): number {
+  const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(now).split("-").map(Number);
+  const today = Date.UTC(y, m - 1, d);
+  let days = 14;
+  for (const [, month, day] of sentence.matchAll(MONTH_DAY)) {
+    // “may”当动词用的不会大写；句首的 May 后面没有日子，也不认。
+    if (month === "May" && !day) continue;
+    const at = (year: number) => Date.UTC(year, MONTH.indexOf(month), Number(day ?? 1));
+    const left = Math.round(((at(y) >= today ? at(y) : at(y + 1)) - today) / 864e5);
+    if (left < 1 || left > 15) continue;
+    let ask = Math.max(1, left - 2);
+    // fill 遇周末往后顺延，会越过那一天：先往前挪到工作日。
+    while (ask > 1 && [0, 6].includes(new Date(today + ask * 864e5).getUTCDay())) ask--;
+    days = Math.min(days, ask);
+  }
+  return days;
+}
+
+/** 要对方在哪天前答的空，换成真日期。 */
+export function askDates(text: string, fill: (days: number, business?: boolean) => string, now = new Date()): string {
+  // 看整句（“by [date], whether the board approves”），列表里的一条连同上面引它的那句；说的是过去的事不填。
+  return text.replace(BY_DATE, (m, at: number, all: string) => {
+    const before = all.slice(0, at).split(/\n|[.!?]\s/).pop()!;
+    if (/\b(?:paid|sent|was|were|had|did)\b/i.test(before)) return m;
+    // “I am filing my answer by [deadline]”：日子在法院文书上。
+    if (/\b(?:answer|court|summons|complaint|lawsuit)\b/i.test(before) || /deadline/i.test(m) && MINE_OR_COURT.test(before)) return "by the deadline on the papers";
+    if (MINE_OR_COURT.test(before)) return m;
+    const lead = /^[ \t]*(?:\d+[.)]|[-•])/.test(before) ? all.slice(0, at).split("\n").findLast((l) => /:[ \t]*$/.test(l)) ?? "" : "";
+    const after = all.slice(at + m.length).split(/\n|[.!?](?:\s|$)/)[0];
+    return ASKS.test(`${lead} ${before} ${after}`) ? `by ${fill(daysToAsk(`${before} ${after}`, now))}` : m;
+  });
+}
+
 /** 正文：先拿掉可有可无的和说事实的日期，再填期限和门牌，合并落款。fill 是把几天后算成日期。 */
-export function shorten(letter: string, fill: (days: number, business?: boolean) => string): string {
+export function shorten(letter: string, fill: (days: number, business?: boolean) => string, now = new Date()): string {
   let text = letter.split("\n").flatMap((l) => {
     const out = l.replace(OPTIONAL, "");
     return out !== l && !out.replace(/[\s,.;:()*#>-]/g, "") ? [] : CC.test(out) && out.includes("[") ? [] : [out];
@@ -127,16 +164,7 @@ export function shorten(letter: string, fill: (days: number, business?: boolean)
   text = oneExample(text.replace(NOTE, "")).replace(FROM_PAPERS, "by the deadline on the papers");
   text = cap(text.replace(OPENING, "\u0001").replace(PHRASE, ""));
   text = text.replace(RANGE, (_, days: string, business?: string) => fill(Number(days), Boolean(business))).replace(WITHIN, "$114$2").replace(NUMBERED, "$1");
-  // 看整句（“by [date], whether the board approves”），列表里的一条连同上面引它的那句；说的是过去的事不填。
-  text = text.replace(BY_DATE, (m, at: number, all: string) => {
-    const before = all.slice(0, at).split(/\n|[.!?]\s/).pop()!;
-    if (/\b(?:paid|sent|was|were|had|did)\b/i.test(before)) return m;
-    // “I am filing my answer by [deadline]”：日子在法院文书上。
-    if (/\b(?:answer|court|summons|complaint|lawsuit)\b/i.test(before) || /deadline/i.test(m) && MINE_OR_COURT.test(before)) return "by the deadline on the papers";
-    if (MINE_OR_COURT.test(before)) return m;
-    const lead = /^[ \t]*(?:\d+[.)]|[-•])/.test(before) ? all.slice(0, at).split("\n").findLast((l) => /:[ \t]*$/.test(l)) ?? "" : "";
-    return ASKS.test(`${lead} ${before} ${all.slice(at + m.length).split(/\n|[.!?](?:\s|$)/)[0]}`) ? `by ${fill(14)}` : m;
-  });
+  text = askDates(text, fill, now);
   const lines = text.split("\n");
   const from = signedFrom(lines);
   // 寄信人那几行整行是空的，不改成 my home。

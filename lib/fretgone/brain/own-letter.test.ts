@@ -98,6 +98,16 @@ assert.equal(letterWatch("Dear Dana,\nPlease fix it.", "manager"), true);
 assert.equal(letterWatch("Dear Dana,\nPlease fix it.", "board"), true);
 assert.equal(letterWatch("Dear Dana,\nPlease fix it.", "fellow_directors"), true);
 assert.deepEqual(["neighbor", "vendor", "insurer", "government", "collector_or_law_firm", "developer", "buyer_or_seller", "other", undefined].filter((other) => letterWatch("Dear Dana,\nPlease fix it.", other) !== "remind"), []);
+// 称呼是人名、给了他自己的话：名字旁边写着董事会或物业的身份才抄送。
+const inside = ["The board president Bo has not answered my two emails.", "Bo, our treasurer, keeps the books.", "our manager Bo never replies", "Bo from the management company came by", "Bo (the president) said no", "Our president is Bo.", "Bo is on the board and our secretary is Bo", "I am an owner. I emailed president Bo."];
+assert.deepEqual(inside.filter((said) => letterWatch("Hi Bo,\nPlease answer.", "other", said) !== true), []);
+const outside = ["Bo, my neighbor, parks there.", "my neighbor Bo", "Bo is a tenant in 4B", "our contractor Bo", "Bo, the roofing contractor", "Bo from the insurance company", "the association's attorney, Bo", "insurance manager Bo called", "Bo has not answered.", "Bo emailed the board", "Our treasurer is Bo. Bo is also my neighbor.", ""];
+assert.deepEqual(outside.filter((said) => letterWatch("Hi Bo,\nPlease answer.", "board", said) !== "remind"), []);
+assert.equal(letterWatch("Dear Mr. Lee,\nPlease fix it.", "other", "our manager, Mr. Lee, ignores me"), true);
+assert.equal(letterWatch("Dear Bo and Dana,\nx", "board", "our president Bo and my neighbor Dana"), "remind");
+assert.equal(letterWatch("Hello,\nPlease fix it.", "manager", "nothing"), true);
+assert.equal(letterWatch("Dear Sir or Madam,\nx", "board", "nothing"), true);
+assert.equal(letterWatch("Dear Neighbor,\nx", "board", "our president Neighbor"), "remind");
 assert.equal(letterWatch("Dear Accounting Department,\nPlease correct the ledger.", "manager"), true);
 assert.equal(letterWatch("Dear Fire Department,\nPlease inspect.", "manager"), "remind");
 

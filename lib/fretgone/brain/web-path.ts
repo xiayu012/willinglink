@@ -111,8 +111,8 @@ export async function gateReply<R extends { text: string; state: BrainState; ste
 
 /** 邮件里的自写信常常没有称呼行，收信人写在信外面那句“Send this to your manager”里（上线抽问）。
  *  信里认不出是给谁的，就看那一句：是董事会、经理、管理公司才带追踪编号；提到外人的不带。 */
-export function mailWatch(body: string, talk: string, other?: string): true | "remind" {
-  if (/^[ \t>*]*(?:dear\b|to\b|hello\b|hi\b|attn|attention)/im.test(body)) return letterWatch(body, other);
+export function mailWatch(body: string, talk: string, other?: string, said?: string): true | "remind" {
+  if (/^[ \t>*]*(?:dear\b|to\b|hello\b|hi\b|attn|attention)/im.test(body)) return letterWatch(body, other, said);
   const line = /\b(?:send|email|copy)\b[^.!?\n]{0,80}\b(?:board|manager|management|president)\b[^.!?\n]{0,40}/i.exec(talk)?.[0];
-  return line ? letterWatch(`To ${line}`, other) : letterWatch(body, other);
+  return line ? letterWatch(`To ${line}`, other) : letterWatch(body, other, said);
 }
