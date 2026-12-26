@@ -1,5 +1,6 @@
 "use client";
 
+import { paperLetter } from "@/lib/fretgone/mail/paper";
 import { MAIL_PRICE } from "@/lib/fretgone/mail/price";
 import styles from "./home.module.css";
 
@@ -13,7 +14,8 @@ export function MailOptions({ letter, extra, selfOnly = false, onPick }: { /** t
     w.document.title = "Letter";
     const pre = w.document.createElement("pre");
     pre.style.cssText = "white-space:pre-wrap;font:12pt/1.5 Georgia,serif;margin:0.75in";
-    pre.textContent = letter;
+    // 自写信（selfOnly）没有现成抬头：补上日期、寄件人、收件地址和签名行。
+    pre.textContent = selfOnly ? paperLetter(letter) : letter;
     w.document.body.appendChild(pre);
     w.print();
   };

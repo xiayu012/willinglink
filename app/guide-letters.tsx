@@ -30,7 +30,7 @@ import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
 import { POWERS } from "@/workers/gmail/owner-powers.mjs";
 import { MailOptions } from "./mail-options";
 import { withLang } from "./owner-survey/zh";
-import { DraftLinks } from "./webmail-links";
+import { DraftLinks, MailedIt } from "./webmail-links";
 
 // 手写页面的功能：原样搬进对话里，答案经 use-prefill 自己填上。页面本身没有 id，放两份不打架。
 const PAGES: Record<string, () => React.ReactNode> = {
@@ -169,6 +169,7 @@ export function OwnLetter({ subject, body, blanks = 0, check = [], unchecked = f
       {left > 0 && <p style={{ margin: "6px 0 0", fontSize: 15 }}>{zh ? `信里还有 ${left} 处 [ ] 要您按实际情况填，用不上的整行删掉。` : `The letter still has ${left} blank${left > 1 ? "s" : ""} in [ ]. Fill in what is true, or delete the line.`}</p>}
       <DraftLinks zh={zh} watch={watch} className={styles.idrOpenMail} to={to} subject={title} body={text} onOpen={onOpen} />
       <MailOptions selfOnly letter={text} onPick={onOpen} />
+      <MailedIt zh={zh} subject={title} body={text} outside={watch !== true} onOpen={onOpen} />
     </details>
   );
 }
