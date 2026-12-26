@@ -29,7 +29,7 @@ import { groupClock, groupReference, handleGroupMail } from './group-tally.mjs';
 import { assessmentClock, assessmentReference, handleAssessmentMail } from './special-assessment.mjs';
 import { handleViolationMail, violationClock, violationReference } from './violation-case.mjs';
 import { consentClock, boardConsentReference, handleConsentMail } from './board-consent.mjs';
-import { handleSurveyMail, surveyClock, surveyReference } from './owner-survey.mjs';
+import { handleSurveyMail, sendSurveyMail, surveyClock, surveyReference } from './owner-survey.mjs';
 import { handleWhoMail, whoClock, whoReference } from './who-handles.mjs';
 import { answerIfSilent, automated } from './unanswered-mail.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
@@ -1075,6 +1075,7 @@ async function watchdog() {
 
 let emailAiBusy = false;
 let outboxBusy = false;
+let surveyMailBusy = false;
 let readingBusy = false;
 let memoryBusy = false;
 let notesBusy = false, notesAt = 0;
@@ -1100,6 +1101,12 @@ while (!stopping) {
   }
   // 事后更正：写给邮件和短信用户的，在这里发出去。
   await correctionClock({ sql, send: sendPlain, text: sendOwnerText }).catch(e => console.error('Correction clock failed:', e.message));
+  // 问每一户：发起人点了头，排好的信这一轮就寄，不等十分钟一次的时钟（2026-12-26 走一遍时等了近十分钟）。
+  if (!surveyMailBusy) {
+    surveyMailBusy = true;
+    void sendSurveyMail({ db: sql, send: sendPlain, until: Date.now() + 60_000 })
+      .catch(e => console.error('Survey mail failed:', e.message)).finally(() => { surveyMailBusy = false; });
+  }
   // 送达层：主动要说的话挑渠道发，回了话才算送达（自己限一分钟一次）。
   if (!outboxBusy) {
     outboxBusy = true;
