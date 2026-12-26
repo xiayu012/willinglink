@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, type RefObject } from "react";
+import { PANEL_LAW_ZH } from "./panel-zh-law";
+import { PAGE_ZH } from "./panel-zh-pages";
 
 // 聊天里展开的功能页跟着他的语言走（2026-12-26 手机走查：中文对话点“开始”出来整页英文）。
-// 只译按钮、标题和填空的说明；信的正文、讲法律的段落照旧英文，免得译走了样。
+// 信的正文照旧英文；讲法律和步骤的段落在 panel-zh-law.ts。
 // 键就是页面上的英文原句（和 owner-survey/zh.ts 同一个做法），没收到的照原样出。
 export const PANEL_ZH: Record<string, string> = {
   // 通用
@@ -140,6 +142,8 @@ export const PANEL_ZH: Record<string, string> = {
   "You send the petition": "您递交请愿书",
 };
 
+const lookup = (en: string) => PANEL_ZH[en] ?? PANEL_LAW_ZH[en] ?? PAGE_ZH[en];
+
 /** 把面板里认得的英文换成中文。只改显示的字：没写 value 的下拉项不动（改了会连值一起变）。 */
 export function useZhPanel(ref: RefObject<HTMLElement | null>, on: boolean) {
   useEffect(() => {
@@ -151,11 +155,11 @@ export function useZhPanel(ref: RefObject<HTMLElement | null>, on: boolean) {
         const parent = node.parentElement;
         if (!parent || parent.closest("textarea") || (parent instanceof HTMLOptionElement && !parent.hasAttribute("value"))) continue;
         const text = node.nodeValue ?? "";
-        const zh = PANEL_ZH[text.trim()];
+        const zh = lookup(text.trim());
         if (zh) node.nodeValue = text.replace(text.trim(), zh);
       }
       for (const el of root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[placeholder]")) {
-        const zh = PANEL_ZH[el.placeholder];
+        const zh = lookup(el.placeholder);
         if (zh) el.placeholder = zh;
       }
     };
