@@ -70,6 +70,8 @@ export function isSpot(value: unknown): value is Spot {
     [s.find, s.draw].every(
       (t) => typeof t === "string" && t.length > 0 && t.length <= 400
     ) &&
+    (s.ask === undefined ||
+      (typeof s.ask === "string" && s.ask.length > 0 && s.ask.length <= 400)) &&
     SPOT_HOW.includes(s.how) &&
     Array.isArray(s.box) &&
     s.box.length === 4 &&

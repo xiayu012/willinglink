@@ -7,6 +7,7 @@ import {
   RECORD_VERSION,
   readRecord,
   workRef,
+  type Spot,
 } from "./format";
 import { steps } from "./spots";
 import { WORKFLOWS } from "./workflows";
@@ -101,10 +102,13 @@ export function editsOfWork(source: Pick<WorkRow, "factory" | "genome">) {
 
 /** 这件作品里用户能影响的每一句话：那句描述，加上局部重画写的。发布前复查用这个。 */
 export function allWordsOfWork(source: Pick<WorkRow, "factory" | "genome">) {
-  const spots = editsOfWork(source)?.spots ?? [];
+  const spots =
+    (source.genome as { spots?: Spot[] } | null)?.spots?.filter(
+      (s) => !s.light || s.ask
+    ) ?? [];
   return [
     wordsOfWork(source),
-    ...steps(spots).map((s) => `${s.find}: ${s.draw}`),
+    ...steps(spots).map((s) => `${s.find}: ${s.draw}${s.ask ? `. ${s.ask}` : ""}`),
   ]
     .filter(Boolean)
     .join("\n");

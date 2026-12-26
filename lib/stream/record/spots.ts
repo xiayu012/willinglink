@@ -62,14 +62,18 @@ const union = (a: Spot["box"], b: Spot["box"]): Spot["box"] => [
  * 整张换时间：不改提示词重画（树和构图全变了，2026-12-24 试画），照原图轮廓一大块一大块刷。
  * 这几块排在清单最前面，之后加的东西画在它们上面。
  */
-export const relit = ({ words, parts }: Light): Spot[] =>
-  parts.map((part) => ({
+export const relit = ({ words, parts, ask }: Light): Spot[] =>
+  (ask ? [parts.join(" and ")] : parts).map((part) => ({
+    ...(ask ? { ask } : {}),
     find: part,
     draw: `${part}, ${words}`,
     box: [0, 0, 1, 1],
     how: "change",
     light: true,
   }));
+
+/** 现在画面里还有的样子：不是过去的，也不是整张换光 */
+export const current = (spot: Spot) => !(spot.past || spot.light);
 
 /** 照清单一下一下画：加进来又换过衣服的，先加、再换 */
 export const steps = (list: Spot[]): Spot[] =>
@@ -87,7 +91,17 @@ export function listed(
   spot: Spot,
   of: number | null = null
 ): Spot[] {
-  const old = of === null ? undefined : list[of - 1];
+  // 编号数的是现在还有的东西，过去的样子不算
+  const old = list.filter(current)[of === null ? -1 : of - 1];
+  // 千问听的是“把眼前这张怎么改”，所以改过的每一步按先后原样重放，新的接在最后（jimmy 2026-12-26 换千问）
+  if (spot.ask) {
+    return [
+      ...list.map((s) =>
+        s === old && spot.how !== "fix" ? { ...s, past: true as const } : s
+      ),
+      spot,
+    ];
+  }
   // 只把画坏的地方修好，不算换样子，旧的那条还要靠它
   if (!old || spot.how === "fix") {
     return [...list, spot];
