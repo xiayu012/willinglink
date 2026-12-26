@@ -3,7 +3,8 @@ import { unsealed } from "./brain/own-letter";
 
 // 网站 AI 的 API（jimmy 2026-12-26：“我们的项目 AI 完全可以做成 API……以后可能还能用来放在别的地方……一瞬间就连开四个”）。
 // 只是在网站那个入口（app/api/open/brain/route.ts）外面包一层：同一个 AI、同一套把关，进出换成干净的 JSON。
-// 进：Authorization: Bearer <钥匙>，{ text, conversation? }。出：{ conversation, reply, letter, next, cost_usd }。
+// 进：{ text, conversation? }，不用钥匙（jimmy 2026-12-26：“带个钥匙就麻烦了，这个没必要”），大家合起来一天 OPEN.per_day 次，免得有人把网关的钱花光。
+// 出：{ conversation, reply, letter, next }。
 // 对话存在服务器上，接着聊只要带回 conversation；它里面拼着钥匙的记号，拿别人的编号接不上。
 // 钥匙只存指纹，在 funnel_event：flow='api_key'，step=名字，ref=指纹，detail={ lab, per_day }。开、关都用 scripts/api-key.mjs。
 // lab：我们自己做试验的钥匙，不算真访客，可以带 options 里的开关。
@@ -18,6 +19,8 @@ type Deps = {
   brain: (request: Request) => Promise<Response>;
 };
 
+/** 没带钥匙的都算这一份。 */
+export const OPEN: Key = { name: "open", lab: false, per_day: 100 };
 export const hashKey = (key: string) => createHash("sha256").update(key).digest("hex");
 const mark = (name: string) => createHash("sha256").update(`ask:${name}`).digest("hex").slice(0, 6);
 const CONV = /^[a-f0-9]{16}$/;
@@ -42,19 +45,19 @@ export function shape(done: Done, conversation: string, lab: boolean) {
 }
 
 export async function askApi(request: Request, deps: Deps, fresh = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10)): Promise<Response> {
-  const given = /^Bearer\s+(\S{20,200})$/i.exec(request.headers.get("authorization") ?? "")?.[1];
-  const key = given ? await deps.key(hashKey(given)) : undefined;
-  if (!key) return fail(401, "A valid key is needed: Authorization: Bearer <key>.");
+  const auth = request.headers.get("authorization"), given = /^Bearer\s+(\S{20,200})$/i.exec(auth ?? "")?.[1];
+  const key = !auth ? OPEN : given ? await deps.key(hashKey(given)) : undefined;
+  if (!key) return fail(401, "That key is not valid. No key is needed: leave the Authorization header out.");
   const body = (await request.json().catch(() => null)) as { text?: unknown; conversation?: unknown; options?: unknown } | null;
   const text = typeof body?.text === "string" ? body.text.trim() : "";
   if (!text || text.length > 20_000) return fail(400, "Send { \"text\": \"...\" }, up to 20,000 characters.");
   const mine = mark(key.name);
   const old = body?.conversation === undefined ? "" : String(body.conversation);
-  if (old && !(CONV.test(old) && old.startsWith(mine))) return fail(404, "No such conversation for this key.");
+  if (old && !(CONV.test(old) && old.startsWith(mine))) return fail(404, "No such conversation.");
   const conversation = old || `${mine}${fresh()}`, vid = `api-${conversation}`;
   const state = old ? await deps.load(vid) : undefined;
-  if (old && !state) return fail(404, "No such conversation for this key.");
-  if ((await deps.used(key.name)) > key.per_day) return fail(429, "This key has reached its limit for today.");
+  if (old && !state) return fail(404, "No such conversation.");
+  if ((await deps.used(key.name)) > key.per_day) return fail(429, "The limit for today has been reached. Please try again tomorrow.");
 
   const asked = body?.options && typeof body.options === "object" ? (body.options as Record<string, unknown>) : {};
   const options = key.lab ? Object.fromEntries(OPTIONS.filter((o) => o in asked).map((o) => [o, asked[o]])) : {};
