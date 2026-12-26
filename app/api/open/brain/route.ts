@@ -103,7 +103,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; noRoutes?: unknown; noHand?: unknown; thinkFirst?: unknown; secondThought?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; noRoutes?: unknown; noHand?: unknown; thinkFirst?: unknown; secondThought?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -211,16 +211,18 @@ export async function POST(request: Request) {
       // 网页：先答他的话，没出信再另走一轮，只取信（selfstep.ts）。FRETGONE_SELF_ONCE=1 回到一轮答完（那一句跟他的话一起发，提问会被当成要信）。
       // 邮件只看这次新写的话；道谢不追问，这条线上已经给过信的也不追问。
       const fresh = mail ? newInMail(said) : said;
-      const mayStep = !notice && (bare || mail) && !signing && !(mail && onlyThanks(fresh));
+      // 只给团队测试：天然的 AI 加轮子（brain.ts NATURAL_TOOLS）。不替他补问话、不催信、不摆功能和走法。
+      const natural = bare && team && body.test === true && body.natural === true;
+      const mayStep = !natural && !notice && (bare || mail) && !signing && !(mail && onlyThanks(fresh));
       const twice = !mail && process.env.FRETGONE_SELF_ONCE !== "1";
       // 网页：开口就说购物车的，答案挪到前面（answer-first.ts）。FRETGONE_ANSWER_FIRST=0 可关。
-      const ordered = bare && !notice && process.env.FRETGONE_ANSWER_FIRST !== "0";
+      const ordered = !natural && bare && !notice && process.env.FRETGONE_ANSWER_FIRST !== "0";
       const held = ordered && options.onText ? heldStream(options.onText) : undefined;
       // 先想再递（2026-12-26 斧头案：功能一摆到眼前，它递上两个就开口，不想这里谁破了哪条规矩；不摆就想得到）。
       // 第一次说一件事：答的那一轮不摆功能、多想一档，写信那一轮再摆。两样少一样都不管用（各问三次比过）。
       // 正在漏水这类急事、明说要换董事的，照旧直接摆。FRETGONE_THINK_FIRST=0 可关；团队测试带 thinkFirst: false 也不走。
-      const thinkFirst = bare && !mail && !notice && !signing && !activeNow([said]) && process.env.FRETGONE_THINK_FIRST !== "0" && !(team && body.test === true && body.thinkFirst === false) && !start?.messages.some((m) => m.role === "user");
-      let reply = await talk(start, said, { ...options, ...(thinkFirst ? { nearTools: async () => [], effort: "high" as const } : {}), ...(held ? { onText: held.write } : {}), askLine: ordered && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
+      const thinkFirst = !natural && bare && !mail && !notice && !signing && !activeNow([said]) && process.env.FRETGONE_THINK_FIRST !== "0" && !(team && body.test === true && body.thinkFirst === false) && !start?.messages.some((m) => m.role === "user");
+      let reply = await talk(start, said, { ...options, ...(natural ? { natural, nearTools: async () => [], routes: async () => [] } : {}), ...(thinkFirst ? { nearTools: async () => [], effort: "high" as const } : {}), ...(held ? { onText: held.write } : {}), askLine: ordered && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
       held?.end();
       if (reply && ordered) { const text = answerFirst(reply.text); if (text !== reply.text) reply = { ...reply, text, steps: [...reply.steps, "answer-first"] }; }
       if (reply && bare && mayStep && twice && !reply.steps.includes("ask_homes:draft") && !ownPlace(reply.offers, said) && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => talk(state, say, { ...options, askEvery: undefined, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null));
