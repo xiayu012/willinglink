@@ -92,13 +92,15 @@ export function shorten(letter: string, fill: (days: number, business?: boolean)
 export const shortenSubject = (subject: string) => reword(subject)
   .replace(/^\[[^\]\n]*\][ \t]*[–—:-]+[ \t]*/, "")
   .replace(OPTIONAL, "")
-  .replace(new RegExp(`(?:[,:]?[ \\t]+(?:for |at )?|^)(?:unit[ \\t]+)?(?:${HOME}|${UNIT})`, "gi"), "")
+  .replace(new RegExp(`(?:[,:]?[ \\t]+(?:for |at |on |of )?|^)(?:unit[ \\t]+)?(?:${HOME}|${UNIT})`, "gi"), "")
   .trim() || "A written request";
 
 /** 换个说法意思不变的，总是换：收件人、协会名、对方回到哪儿这类。 */
 const ALWAYS: [RegExp, string][] = [
+  [/(?<=\b(?:fee|charge|fine|assessment|dues))[ \t]+of \$\[(?:amount|_+)\]/i, ""],
+  [/,?[ \t]+by \[(?:payment )?method\]/i, ""],
+  [/\[proof of payment[^\]\n]*\]/i, "proof of payment"],
   // 他自己的付款细节：收据已经附上，信里不必重写。
-  [/,?[ \t]+by \[payment method\]/i, ""],
   [/,?[ \t]+(?:in the )?amount(?: of)?[ \t]+\$\[(?:amount|_+)\]/i, ""],
   [/[ \t]*\bThe (?:confirmation|receipt|check)(?: number)? is \[[^\]\n]*\]\./i, ""],
   [/[ \t]+in \[county\] County/i, ""],
@@ -115,7 +117,7 @@ const ALWAYS: [RegExp, string][] = [
   [/^(Hi|Hello) \[[^\]\n]*name[^\]\n]*\]/im, "$1"],
   [/(?<=\b(?:President|Secretary|Treasurer|Director)),[ \t]*\[(?:HOA|association|community)(?: name)?\]/i, ""],
   [/\[(?:HOA|association|community)(?:['’]s)?(?: name)?\]/i, "the Association"],
-  [/[ \t]+from \[date[^\]\n]*\] to (?:today|date|the present)/i, " to date"],
+  [/[ \t]+from \[(?:start )?date\b[^\]\n]*\] to (?:today|date|the present)/i, " to date"],
   [/[ \t]+until \[date[^\]\n]*\]/i, " for now"],
   [/,?[ \t]+section \[(?:number|#)\]/i, ""],
   // “direct it to [name, email]” 拿掉就没了收件人，只动 to [payment method] 和 at/via 邮箱电话。
@@ -126,7 +128,6 @@ const IF_MANY: [RegExp, string][] = [
   [/[ \t]+(?:for|in) \[(?:period|month|year|time period)\]/i, ""],
   // 只拿掉修饰用的钱数（“the $[amount] late fee”“a fee of $[amount]”）；要对方付的钱数不能没有。
   [/(?<=\b(?:the|a|this|that))[ \t]+\$\[(?:amount|_+)\](?=[ \t]+[a-z]+ (?:fee|charge|fine|assessment)|[ \t]+(?:fee|charge|fine|assessment))/i, ""],
-  [/(?<=\b(?:fee|charge|fine|assessment))[ \t]+of \$\[(?:amount|_+)\]/i, ""],
 ];
 
 function swap(text: string, rules: [RegExp, string][], wanted: (blank: string) => boolean): string {
