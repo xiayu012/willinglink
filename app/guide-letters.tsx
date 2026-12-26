@@ -31,7 +31,7 @@ import { POWERS } from "@/workers/gmail/owner-powers.mjs";
 import { MailOptions } from "./mail-options";
 import { withLang } from "./owner-survey/zh";
 import { DraftLinks, MailedIt } from "./webmail-links";
-import { NAME_BLANK, UNIT_BLANK } from "@/lib/fretgone/brain/letter-blanks";
+import { blanksIn, fillBlankSlots, NAME_BLANK, UNIT_BLANK } from "@/lib/fretgone/brain/letter-blanks";
 
 // 手写页面的功能：原样搬进对话里，答案经 use-prefill 自己填上。页面本身没有 id，放两份不打架。
 const PAGES: Record<string, () => React.ReactNode> = {
@@ -154,7 +154,7 @@ export function OwnLetter({ subject, body, check = [], unchecked = false, watch 
   const [title, setTitle] = useState(subject);
   // 剩下的空：一个不同的空一格，填一次信里处处换上；姓名和门牌记在这个浏览器里，下封自动带出。
   const [filled, setFilled] = useState<Record<string, string>>({});
-  const blankNames = [...new Set(`${title}\n${text}`.match(/\[[^\]\n]*\]/g) ?? [])].filter((b) => !/^\[FG-/.test(b));
+  const slots = blanksIn(title, text);
   const kept = (b: string) => (b.match(NAME_BLANK) ? "fg.name" : !b.match(UNIT_BLANK) ? "" : /address/i.test(b) ? "fg.address" : "fg.unit");
   useEffect(() => {
     const saved: Record<string, string> = {};
@@ -163,21 +163,22 @@ export function OwnLetter({ subject, body, check = [], unchecked = false, watch 
     } catch {}
     setFilled((x) => ({ ...saved, ...x }));
   }, [body]);
-  const fill = (s: string) => s.replace(/\[[^\]\n]*\]/g, (b) => filled[b] || b);
-  const shown = fill(text), shownTitle = fill(title);
+  const shown = fillBlankSlots(text, filled), shownTitle = fillBlankSlots(title, filled, "title");
+  // 他直接改信：格子里填过的已经写进字里，格子清掉重数，不然后面的 [date] 会串位。
+  const edit = (t: string, b: string) => { setTitle(t); setText(b); setFilled({}); };
   return (
     <details className={`${styles.idrDraftWrap} ${styles.letterCard}`} open>
       <summary style={{ minHeight: 48, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 700, fontSize: 16, lineHeight: 1.35 }}>{zh ? "写好了：您的信" : "Ready: your letter"}</summary>
       <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : "Who it goes to (email)"} aria-label={zh ? "收信人邮箱" : "Who it goes to (email)"} value={to} onChange={(e) => setTo(e.target.value)} />
-      <AutoGrow className={styles.idrTo} label={zh ? "邮件标题" : "Email subject"} value={shownTitle} onChange={(v) => setTitle(v.replace(/\n/g, " "))} />
-      {blankNames.length > 0 && (
+      <AutoGrow className={styles.idrTo} label={zh ? "邮件标题" : "Email subject"} value={shownTitle} onChange={(v) => edit(v.replace(/\n/g, " "), shown)} />
+      {slots.length > 0 && (
         <div style={{ display: "flex", flexWrap: "wrap", columnGap: 8 }}>
-          {blankNames.map((b) => (
-            <input key={b} className={styles.idrTo} style={{ flex: "1 1 140px" }} placeholder={b.slice(1, -1)} aria-label={b.slice(1, -1)} value={filled[b] ?? ""} onChange={(e) => { const v = e.target.value; setFilled((x) => ({ ...x, [b]: v })); try { if (kept(b)) localStorage.setItem(kept(b), v); } catch {} }} />
+          {slots.map(({ key, blank, label }) => (
+            <input key={key} className={styles.idrTo} style={{ flex: "1 1 140px" }} placeholder={label} aria-label={label} value={filled[key] ?? ""} onChange={(e) => { const v = e.target.value; setFilled((x) => ({ ...x, [key]: v })); try { if (kept(blank)) localStorage.setItem(kept(blank), v); } catch {} }} />
           ))}
         </div>
       )}
-      <AutoGrow className={styles.idrDraft} label="Editable letter" value={shown} onChange={setText} />
+      <AutoGrow className={styles.idrDraft} label="Editable letter" value={shown} onChange={(v) => edit(shownTitle, v)} />
       {unchecked && <p style={{ margin: "6px 0 0", fontSize: 15, fontWeight: 700 }}>{zh ? "这封信里的事实这次没能核对，寄出前请您自己看一遍。" : "We could not check the facts in this letter this time. Please read them over before you send it."}</p>}
       {check.filter((x) => shown.includes(x)).length > 0 && (
         <div style={{ margin: "6px 0 0", fontSize: 15 }}>

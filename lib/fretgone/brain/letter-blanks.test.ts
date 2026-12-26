@@ -1,6 +1,6 @@
 // npx tsx lib/fretgone/brain/letter-blanks.test.ts
 import assert from "node:assert/strict";
-import { fillDates, fillHis, tidyBlanks } from "./letter-blanks";
+import { blanksIn, fillBlankSlots, fillDates, fillHis, tidyBlanks } from "./letter-blanks";
 import { ownLetter } from "./own-letter";
 
 // 2026-12-26 是周六（太平洋时间），UTC 已经是 27 号。
@@ -21,4 +21,12 @@ assert.equal(fillHis("[Unit #]\n[property address]", { home: "12 Palm Way" }), "
 assert.equal(fillHis("[Your name]", {}), "[Your name]");
 
 assert.deepEqual(ownLetter("Subject: Gate\n\nDear [Manager name],\nPlease fix it.\n\nThank you,\n[Your name]\n[Phone]"), { subject: "Gate", body: "Dear Manager,\nPlease fix it.\n\nThank you,\n[Your name]" });
+// 别人的空不拿他的填。
+assert.equal(fillHis("Board President [name]\n[address]", { name: "Jane Doe", home: "12 Palm Way" }), "Board President [name]\n[address]");
+// 两个 [date] 是两件事，两格；写明是谁的处处换。
+const body = "I paid on [date]. Reply by [date] please.\n[Your name]\nAgain: [Your name]";
+const slots = blanksIn("Notice of [date]", body);
+assert.deepEqual(slots.map((x) => x.label), ["Notice of [date]", "I paid on [date]", "Reply by [date] please", "Your name"]);
+assert.equal(fillBlankSlots(body, { [slots[2].key]: "May 3", "[Your name]": "Jane" }), "I paid on [date]. Reply by May 3 please.\nJane\nAgain: Jane");
+assert.equal(fillBlankSlots("Notice of [date]", { [slots[0].key]: "May 1" }, "title"), "Notice of May 1");
 console.log("ok: letter-blanks");
