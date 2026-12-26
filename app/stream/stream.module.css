@@ -318,7 +318,9 @@
   padding: 0 12px env(safe-area-inset-bottom);
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  /* 两个按钮往中间靠，不贴屏幕两角（jimmy 2026-12-25） */
+  justify-content: center;
+  gap: 64px;
   pointer-events: none;
 }
 
