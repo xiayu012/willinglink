@@ -67,7 +67,7 @@ export function organizerNote(c) {
  */
 export async function answerIfSilent({ db, send, handle, headers, body, sender, mailbox }) {
   let sent = 0;
-  await handle((...mail) => { sent++; return send(...mail); });
+  if (await handle((...mail) => { sent++; return send(...mail); }) === 'taken') return false;
   const from = String(sender || '').trim().toLowerCase();
   const own = String(mailbox).toLowerCase();
   if (sent || !from || from === own || NOT_A_PERSON.test(from) || automated(headers)) return false;

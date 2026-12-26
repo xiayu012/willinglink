@@ -387,7 +387,7 @@ async function escalationClockTick() {
   await assessmentClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Special assessment clock failed:', e.message));
   await consentClock({ db: sql, send: sendPlain }).catch(e => console.error('Board consent clock failed:', e.message));
   await surveyClock({ db: sql, send: sendPlain, step: askDueStep }).catch(e => console.error('Owner survey clock failed:', e.message));
-  await whoClock({ db: sql, send: sendPlain }).catch(e => console.error('Who handles clock failed:', e.message));
+  await whoClock({ db: sql, send: sendPlain, step: askDueStep }).catch(e => console.error('Who handles clock failed:', e.message));
 }
 
 /** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次，紧急报修每分钟看一次。 */
@@ -659,7 +659,7 @@ async function saveMessage(db, id, enableReply = false) {
   if (whoReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
     await answerIfSilent({ db, send: sendPlain, headers: h, body, sender: parseMailboxAddress(h.get('from')), mailbox,
-      handle: (send) => handleWhoMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }) }).catch(e => console.error('Who handles mail failed:', e.message));
+      handle: (send) => handleWhoMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: automated(h), step: (due) => pendingSteps.push(due) }) }).catch(e => console.error('Who handles mail failed:', e.message));
     return null;
   }
   // 大家一起 [FG-GA]：业主给邻居的邀请抄送我们 → 记个案；邻居回复全部 → 记答案；7 天后把统计发给发起人。
