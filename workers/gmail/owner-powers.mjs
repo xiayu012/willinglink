@@ -541,7 +541,7 @@ export const POWERS = {
       },
     },
     general: {
-      intro: 'Many declarations and bylaws let owners require an audit or a review, and some states require one. Check yours. Start with Get HOA financial records if you have not seen them.',
+      intro: 'Many declarations and bylaws let owners require an audit or a review, and some states require one. Check yours. Start with Get the HOA\'s rules, documents and financial records if you have not seen them.',
       asks: [
         { id: 'audit', label: 'Get an independent audit', text: "Retain an independent CPA to audit the association's financial records" },
         { id: 'share', label: 'Share the report', text: 'Give every owner a copy of the audit report' },
