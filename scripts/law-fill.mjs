@@ -6,6 +6,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
+import { embeddings } from "./paid-batch.mjs";
 
 const MODEL = "alibaba/qwen3-embedding-8b", DIM = 512, MOST = 1500;
 
@@ -42,9 +43,7 @@ async function main() {
     let added = 0;
     for (let i = 0; i < todo.length; i += 20) {
       const some = todo.slice(i, i + 20);
-      const res = await fetch("https://ai-gateway.vercel.sh/v1/embeddings", { method: "POST", headers: { authorization: `Bearer ${AI_GATEWAY_API_KEY}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: some.map((s) => s.text) }), signal: AbortSignal.timeout(90_000) });
-      if (!res.ok) throw new Error(`gateway ${res.status}`);
-      const { data } = await res.json();
+      const { data } = await embeddings(some.map((s) => s.text), { model: MODEL, token: AI_GATEWAY_API_KEY });
       for (const [k, s] of some.entries()) {
         const v = data[k].embedding.slice(0, DIM), n = Math.hypot(...v) || 1;
         added += (await sql`insert into fretgone.law_passage (id, state, url, heads, body, v) values (${s.id}, ${s.state}, ${s.url}, ${s.heads}, ${s.text}, ${`[${v.map((x) => +(x / n).toFixed(4)).join(",")}]`}::halfvec) on conflict (id) do nothing returning 1`).length;
