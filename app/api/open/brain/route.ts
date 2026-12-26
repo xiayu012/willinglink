@@ -5,7 +5,7 @@ import { answerFirst, heldStream } from "@/lib/fretgone/brain/answer-first";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
 import { noBlanks } from "@/lib/fretgone/brain/no-blanks";
 import { ownPlace } from "@/lib/fretgone/brain/own-place";
-import { hisWords, gateReply, mailBare, maySelfstep, webBare, newInMail, onlyThanks, mailLetter, mailWatch } from "@/lib/fretgone/brain/web-path";
+import { hisWords, gateReply, mailBare, mayAsk, maySelfstep, webBare, newInMail, onlyThanks, mailLetter, mailWatch } from "@/lib/fretgone/brain/web-path";
 import { letterAt, letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { needsRecall } from "@/lib/fretgone/brain/first-step";
@@ -211,7 +211,7 @@ export async function POST(request: Request) {
       // 网页：开口就说购物车的，答案挪到前面（answer-first.ts）。FRETGONE_ANSWER_FIRST=0 可关。
       const ordered = bare && !notice && process.env.FRETGONE_ANSWER_FIRST !== "0";
       const held = ordered && options.onText ? heldStream(options.onText) : undefined;
-      let reply = await talk(start, said, { ...options, ...(held ? { onText: held.write } : {}), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
+      let reply = await talk(start, said, { ...options, ...(held ? { onText: held.write } : {}), askLine: ordered && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
       held?.end();
       if (reply && ordered) { const text = answerFirst(reply.text); if (text !== reply.text) reply = { ...reply, text, steps: [...reply.steps, "answer-first"] }; }
       if (reply && bare && mayStep && twice && !ownPlace(reply.offers) && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => talk(state, say, { ...options, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null));

@@ -8,8 +8,12 @@
 export const SELF_LINE = "Write out the message I should send.";
 const TAIL = `\n\n${SELF_LINE}`;
 export const withSelfLine = (wrote: string) => `${wrote}${TAIL}`;
+/** 他只讲遭遇、没有问时，代码替他补的那一句问话。jimmy 2026-12-26 点赞批准的原句：一个字不改、不加（什么时候补见 web-path.ts mayAsk）。 */
+export const ASK_LINE = { en: "What are my rights, and what should I do first?", zh: "我该怎么办？" };
+export const withAskLine = (wrote: string) => `${wrote}\n\n${/[\u4e00-\u9fff]/.test(wrote) ? ASK_LINE.zh : ASK_LINE.en}`;
+const TAILS = [TAIL, `\n\n${ASK_LINE.en}`, `\n\n${ASK_LINE.zh}`];
 /** 去掉代码追加的那一句，只剩他自己打的。 */
-export const ownWords = (content: unknown) => { const x = String(content ?? ""); return x.endsWith(TAIL) ? x.slice(0, -TAIL.length) : x; };
+export const ownWords = (content: unknown) => { const x = String(content ?? ""), tail = TAILS.find((t) => x.endsWith(t)); return tail ? x.slice(0, -tail.length) : x; };
 
 const NOTICE = /^(\[Notice from our system|This is an automatic notice, not typed by the person:)/;
 
@@ -34,6 +38,6 @@ export const eventFacts = (messages: Message[]): string[] =>
 export const isNotice = (content: unknown) => NOTICE.test(String(content ?? "").split("\nWhat they just wrote:\n").at(-1) ?? "");
 
 export const personTurns = <M extends Message>(messages: M[]): M[] =>
-  messages.filter((m) => m.role === "user" && m.content !== SELF_LINE && !isNotice(m.content)).map((m) => (typeof m.content === "string" && m.content.endsWith(TAIL) ? { ...m, content: ownWords(m.content) } : m));
+  messages.filter((m) => m.role === "user" && m.content !== SELF_LINE && !isNotice(m.content)).map((m) => (typeof m.content === "string" && ownWords(m.content) !== m.content ? { ...m, content: ownWords(m.content) } : m));
 
 export const personSaid = (messages: Message[]) => personTurns(messages).map((m) => String(m.content ?? "")).join("\n");
