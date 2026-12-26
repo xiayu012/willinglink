@@ -422,7 +422,7 @@ async function redditFeatureClocks() {
     .catch(e => console.error('Intake failed:', e.message));
   if (Date.now() - lastCaseClock < 600_000) return;
   lastCaseClock = Date.now();
-  await specialMeetingClock({ sql, sendPlain }).catch(e => console.error('Special meeting clock failed:', e.message));
+  await specialMeetingClock({ sql, sendPlain, step: (due) => void askDueStep(due).catch(e => console.error('Special meeting step not run:', due.id, e.message)) }).catch(e => console.error('Special meeting clock failed:', e.message));
   await accountDisputeClock({ sql, sendPlain }).catch(e => console.error('Account dispute clock failed:', e.message));
   await evClock({ sql, sendPlain }).catch(e => console.error('EV charger clock failed:', e.message));
   await repairClock({ sql, sendPlain }).catch(e => console.error('Repair clock failed:', e.message));
@@ -711,6 +711,7 @@ async function saveMessage(db, id, enableReply = false) {
     const deps = { db, sendPlain, replyText, mailbox };
     if (smRef) await handleSpecialMeetingMail({ ...mail, ref: smRef }, {
       ...deps,
+      signed: signedBySender(m, mail.sender), auto: automated(h), step: (due) => pendingSteps.push(due),
       // 邻居回信附的签字委托票（照片或扫描件）：只有选举凑票用得到，用到才下载。
       signedFiles: () => loadSignedForms(collectAttachmentParts(m.payload), async (id) => (await api(`/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(id)}`)).data),
     });
