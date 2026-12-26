@@ -63,7 +63,7 @@ export type Recipe = {
       area?: PartFlow;
       add?: PartFlow;
     };
-    /** 听一整句话改图的模型（千问）。有它、那一条又写了 ask，就不用上面几种 */
+    /** 听一整句话改图的模型（FireRed）。有它、那一条又写了 ask，就不用上面几种 */
     edit?: {
       /** 每一条各接一遍的节点。"@ask" 是那句话，框和羽化的数字同下 */
       part: PartFlow;
@@ -290,7 +290,7 @@ function redraw(
     const whole = asked !== null || spot.how === "area" || spot.how === "add";
     const earlier = spots.slice(0, i).filter((s) => !s.light);
     const taken = earlier.map((s) => s.box);
-    // 交给千问的用不着框：它自己认得改哪里，改完只贴回真变了的地方（qwen-node/changed.py）
+    // 交给它的用不着框：它自己认得改哪里，改完只贴回真变了的地方（edit-node/changed.py）
     const area = roomy(
       spot.how === "add" ? aside(spot.box, taken) : spot.box,
       taken
