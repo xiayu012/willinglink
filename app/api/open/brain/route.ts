@@ -212,7 +212,7 @@ export async function POST(request: Request) {
       // 邮件只看这次新写的话；道谢不追问，这条线上已经给过信的也不追问。
       const fresh = mail ? newInMail(said) : said;
       // 只给团队测试：天然的 AI 加轮子（brain.ts NATURAL_TOOLS）。不替他补问话、不催信、不摆功能和走法。
-      const natural = bare && team && body.test === true && body.natural === true;
+      const natural = bare && team && body.test === true && (body.natural === true || body.natural === "features") ? body.natural : false;
       const mayStep = !natural && !notice && (bare || mail) && !signing && !(mail && onlyThanks(fresh));
       const twice = !mail && process.env.FRETGONE_SELF_ONCE !== "1";
       // 网页：开口就说购物车的，答案挪到前面（answer-first.ts）。FRETGONE_ANSWER_FIRST=0 可关。

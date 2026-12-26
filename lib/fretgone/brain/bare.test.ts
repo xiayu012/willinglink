@@ -60,6 +60,13 @@ import { talk } from "./brain";
   assert.deepEqual(nat[0].tools.sort(), ["ask_every_home", "open_page", "read_law", "read_sample_documents", "search_web", "set_reminder", "state_office", "write_letter"]);
   assert.match(free!.text, /^Ask for the tow records first\.\n{2,}Subject: Tow records\n\nDear Board,/);
   assert.ok(!seen[0].tools.includes("write_letter"));
+  // 我们的功能当轮子：整份目录原样摆上，能读、能放进购物车，别的一句不加。
+  await talk(undefined, post, { channel: "web", bare: true, natural: "features", pick: never, fill: never, routes: async () => [], nearTools: async () => [], engine: (async (a: { system: string; note: string; natural?: boolean; tools: { function: { name: string } }[]; use: (n: string, x: object) => Promise<unknown> }) => {
+    nat.push({ system: a.system, note: a.note, natural: a.natural, tools: a.tools.map((t) => t.function.name) });
+    return { text: "ok", usd: 0, timing: { tools: [] } };
+  }) as never });
+  assert.match(nat[1].system, /^<features>\n[\s\S]*\nboard-conduct: [\s\S]*\n<\/features>$/);
+  assert.ok(nat[1].tools.includes("read_feature") && nat[1].tools.includes("offer_feature") && !nat[1].tools.includes("draft_letter"));
   // 邮件第一步：目录拿掉、工具照新路（邮件本来没有按钮那一样），信同样由 AI 自己写。
   await talk(undefined, post, { channel: "email", bare: true, engine, pick: never, fill: never });
   assert.ok(!seen[3].system.includes("<features>") && !seen[3].tools.includes("draft_letter") && !seen[3].tools.includes("offer_feature") && !seen[3].tools.includes("save_move"));
