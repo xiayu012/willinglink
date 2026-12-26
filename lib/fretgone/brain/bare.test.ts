@@ -37,6 +37,15 @@ import { talk } from "./brain";
   assert.deepEqual(asked, [{ on: "2027-01-11", about: "Your hearing is tomorrow." }]);
   assert.ok(reminded!.steps.includes("reminder:2027-01-11"));
   assert.ok(!seen[0].tools.includes("set_reminder"));
+  // 问每一户：说明是批准的原句；AI 叫它时把他自己说过的话一起交过去核对邮箱。
+  const homes: unknown[] = [];
+  const polled = await talk(undefined, "Ask everyone about the fence. I am ana@example.com.", { channel: "web", bare: true, pick: never, fill: never, askEvery: async (x, said) => { homes.push([x.question, said]); return { sent: false, waiting_for: "yes" }; }, engine: (async (a: { tools: { function: { name: string; description?: string } }[]; use: (n: string, x: object) => Promise<unknown> }) => {
+    assert.equal(a.tools.find((t) => t.function.name === "ask_every_home")?.function.description, "Ask every home one question and count the answers. Give the question and the choices. Nothing goes out until this person says yes.");
+    await a.use("ask_every_home", { question: "Fence?", choices: ["Yes", "No"] });
+    return { text: "Check your email and say yes there.", usd: 0, timing: { tools: [] } };
+  }) as never });
+  assert.deepEqual(homes, [["Fence?", "Ask everyone about the fence. I am ana@example.com."]]);
+  assert.ok(polled!.steps.includes("ask_homes:draft") && !seen[0].tools.includes("ask_every_home"));
   // 邮件第一步：目录拿掉、工具照新路（邮件本来没有按钮那一样），信同样由 AI 自己写。
   await talk(undefined, post, { channel: "email", bare: true, engine, pick: never, fill: never });
   assert.ok(!seen[3].system.includes("<features>") && !seen[3].tools.includes("draft_letter") && !seen[3].tools.includes("offer_feature") && !seen[3].tools.includes("save_move"));
