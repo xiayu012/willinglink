@@ -60,7 +60,7 @@ export function unbacked(reply: string, cards: Card[], drafts: Written[], passed
 }
 
 /** 接着讲刚才那封信、那个功能的句子。只认“它会做什么”，“It is …”“They must …”这种可能在讲别的，不动。 */
-const ABOUT_GONE = /^(?:It|They)\s+(?:also\s+|then\s+|both\s+)?(?:asks?|sends?|goes|go|writes?|tells?|quotes?|cites?|demands?|requests?|names?|notes?|sets?|gives? (?:them|the board)|makes? no)\b|^(?:它|这封信|这两封信)(?:还|也|们)*(?:会|要求|请|写)/;
+const ABOUT_GONE = /^(?:It|They)\s+(?:also\s+|then\s+|both\s+)?(?:asks?|sends?|goes|go|writes?|tells?|quotes?|cites?|demands?|requests?|names?|notes?|sets?|gives? (?:them|the board)|makes? no)\b|^(?:Until then|Before then|After that),|^(?:它|这封信|这两封信)(?:还|也|们)*(?:会|要求|请|写)/;
 
 /** 发出去之前：说过头的句子换成实话。 */
 export function honest(reply: string, cards: Card[], drafts: Written[], passedOn = false, keepLetter = false, /** 删掉或换掉的原句。 */ cut: string[] = [], own = keepLetter && Boolean(ownLetter(reply)), carted: ReadonlySet<string> = new Set()): string {
