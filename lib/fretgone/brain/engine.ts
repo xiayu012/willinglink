@@ -160,7 +160,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
       prompt: promptFor(note, past, message, notice),
       options: {
         model: model || ENGINE_MODEL, env, cwd: "/tmp", pathToClaudeCodeExecutable: binary(), abortController: stop, persistSession: false,
-        systemPrompt: natural ? "" : system.includes(BASICS) ? system : `${system}${HANDS}\n\n${BASICS}`, includePartialMessages: true,
+        systemPrompt: natural ? system : system.includes(BASICS) ? system : `${system}${HANDS}\n\n${BASICS}`, includePartialMessages: true,
         mcpServers: { fg: server }, strictMcpConfig: true, settingSources: [],
         tools: bare ? [] : ["TodoWrite"], ...(effort ? { effort, thinking: { type: "adaptive" as const } } : {}), allowedTools: bare ? ["mcp__fg__*"] : ["mcp__fg__*", "TodoWrite"], permissionMode: "dontAsk", maxTurns: 24,
         // 收尾前看一眼：该做的没做完，就让它接着做。每一种只叫一次（unfinished 自己记着），免得没完没了。
