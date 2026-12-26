@@ -8,13 +8,16 @@ import { human } from "@/workers/gmail/dates.mjs";
 import { addDays } from "@/workers/gmail/fine-dispute.mjs";
 import { homeKey } from "@/workers/gmail/special-meeting.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
-import { approvalsNeeded, boardMail, ownerLetter, ownerMail, planOf, sendQueued, startMail } from "@/workers/gmail/special-assessment.mjs";
+import { approvalsNeeded, boardMail, ownerLetter, ownerMail, planOf, sendQueued, startMail, toStarter } from "@/workers/gmail/special-assessment.mjs";
+import { bindStarter } from "@/workers/gmail/starter-talk.mjs";
 import { countText, homeAccount, homesOf, loanOf, owed, raise, rowsOf, sharedBody, tally, usd, voteHomes } from "@/workers/gmail/special-assessment-letter.mjs";
 import { newCaseRef } from "@/workers/gmail/special-assessment-link.mjs";
 import { type Case, type CaseData, addPerson, type Letter, mail, type Meeting, moneyOf, newId, note, overLimit, patchCase, people, type Person, personOf, type Sql, today, votesOf, withDb } from "./store";
 
 // 特别摊派每一步的动作（2026-12-23）。规矩见 workers/gmail/special-assessment.mjs 开头。
 export class Refused extends Error {}
+export type Step = (due: { vid: string; id: number }) => void;
+type Via = { vid: string; step?: Step };
 type Body = Record<string, unknown>;
 const EMAIL = /^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/;
 const DAY = /^20\d\d-\d\d-\d\d$/;
@@ -178,11 +181,13 @@ export async function draft(sql: Sql, c: Case, kind: string, meta: Record<string
   await sql`insert into fretgone.special_assessment_letter (id, ref, kind, meta, needs) values (${newId()}, ${c.ref}, ${kind}, ${sql.json(meta as never)}, ${needs})`;
   return needs;
 }
-async function tellBoard(sql: Sql, c: Case, subject: string, lines: string[], except = "") {
-  for (const p of await people(sql, c.ref)) if (p.role === "board" && p.id !== except && p.email) await mail(p.email, boardMail(c, p.id, subject, lines));
+async function tellBoard(sql: Sql, c: Case, subject: string, lines: string[], except = "", taken: string | null = null) {
+  for (const p of await people(sql, c.ref)) if (p.role === "board" && p.id !== except && p.id !== taken && p.email) await mail(p.email, boardMail(c, p.id, subject, lines));
 }
+/** 别人做了事：发起人自己做的不用告诉他自己。 */
+const tell = (sql: Sql, c: Case, by: Person, words: string, via: Via) => (by.id === c.data.talk?.by ? null : toStarter(sql, c, { sender: `web:${by.id}`, words }, via.step));
 
-async function approve(sql: Sql, c: Case, me: Person, id: string) {
+async function approve(sql: Sql, c: Case, me: Person, id: string, via: Via) {
   const { board, owners, homes, plan } = await load(sql, c);
   const [open] = await sql<Letter[]>`select id, kind, meta, edited, needs, approved, status, sent_at from fretgone.special_assessment_letter where id=${id} and ref=${c.ref} and status='draft'`;
   if (!open) throw new Refused("This letter has already been handled.");
@@ -193,8 +198,16 @@ async function approve(sql: Sql, c: Case, me: Person, id: string) {
   if (open.kind === "levy" && !c.data.result?.passed) throw new Refused("Close the vote first.");
   const [l] = await sql<Letter[]>`update fretgone.special_assessment_letter set approved = case when ${me.id} = any(approved) then approved else array_append(approved, ${me.id}) end where id=${id} and status='draft' returning id, kind, meta, edited, needs, approved`;
   if (!l) throw new Refused("This letter has already been handled.");
+  // 草稿阶段还没人点过头时点“发出”的，是拿着开头那封私密信的发起人。
+  if (c.stage === "draft" && !open.approved.length && me.email && await bindStarter(sql, c.ref, via.vid, me.email)) {
+    const talk = { by: me.id, letter: l.edited ?? sharedBody(l.kind, c, plan, voteHomes(c, homes), l.meta) };
+    await patchCase(sql, c.ref, { talk });
+    c.data.talk = talk;
+  }
   if (l.approved.length < l.needs) {
-    if (l.approved.length === 1) await tellBoard(sql, c, "Your approval is needed", [`${nameOf(me)} approved the letter to the owners about ${c.data.dues ? "the new monthly dues" : c.data.project}. It goes to the owners once ${l.needs} of ${board.length} directors approve. That is the board’s vote, so read it first.`], me.id);
+    const say = `${nameOf(me)} approved the letter to the owners about ${c.data.dues ? "the new monthly dues" : c.data.project}. It goes to the owners once ${l.needs} of ${board.length} directors approve.`;
+    const taken = await tell(sql, c, me, say, via);
+    if (l.approved.length === 1) await tellBoard(sql, c, "Your approval is needed", [`${say} That is the board’s vote, so read it first.`], me.id, taken);
     return { waiting: l.needs - l.approved.length };
   }
   const set: Record<string, unknown> = l.kind === "notice" ? { noticedOn: now } : l.kind === "levy" || l.kind === "emergency" ? { leviedOn: now } : {};
@@ -214,7 +227,8 @@ async function approve(sql: Sql, c: Case, me: Person, id: string) {
   });
   // 这里先寄 35 秒，剩下的由收信程序的时钟接着寄；先抢到再寄，不会寄两遍。
   await sendQueued({ db: sql, send: mail, ref: c.ref, until: Date.now() + 35_000 });
-  if (l.kind === "notice") for (const p of board) if (p.id !== me.id && p.email) await mail(p.email, boardMail(c, p.id, "The notice has gone to the owners", [`${nameOf(me)} sent it. This is your own page: the votes, ${c.data.dues ? "" : "the payments "}and the letters that need your approval.`]));
+  const taken = await tell(sql, c, me, `${nameOf(me)}: ${titleOf(l.kind, Boolean(c.data.dues))} approved for ${owners.length} owner${owners.length === 1 ? "" : "s"}`, via);
+  if (l.kind === "notice") for (const p of board) if (p.id !== me.id && p.id !== taken && p.email) await mail(p.email, boardMail(c, p.id, "The notice has gone to the owners", [`${nameOf(me)} sent it. This is your own page: the votes, ${c.data.dues ? "" : "the payments "}and the letters that need your approval.`]));
   await recordStep("special_assessment", `sent_${l.kind}`, c.ref, c.state);
   return { sent: true, paper: owners.filter((p) => !p.email).length };
 }
@@ -222,7 +236,7 @@ async function approve(sql: Sql, c: Case, me: Person, id: string) {
 export const TITLE: Record<string, string> = { notice: "Notice to the owners", levy: "Payment letter", emergency: "Emergency notice", failed: "Letter: it did not pass", withdrawn: "Letter: withdrawn", final: "Closing letter" };
 export const titleOf = (kind: string, dues: boolean) => (dues && kind === "levy" ? "Letter: the new dues" : TITLE[kind]);
 
-async function boardAct(sql: Sql, c: Case, me: Person, b: Body) {
+async function boardAct(sql: Sql, c: Case, me: Person, b: Body, via: Via) {
   const id = text(b.id, 40);
   const d = c.data;
   const { owners, homes, plan } = await load(sql, c);
@@ -231,7 +245,7 @@ async function boardAct(sql: Sql, c: Case, me: Person, b: Body) {
   // 草稿里的日子、会议都是现写的；改了这些，已经点过的头不算。
   const reset = () => sql`update fretgone.special_assessment_letter set approved='{}' where ref=${c.ref} and status='draft'`;
   switch (String(b.action)) {
-    case "approve": return approve(sql, c, me, id);
+    case "approve": return approve(sql, c, me, id, via);
     case "save": {
       const body = must(text(b.text, 12_000), "The letter is empty.");
       const [l] = await sql`update fretgone.special_assessment_letter set edited=${body}, approved='{}' where id=${id} and ref=${c.ref} and status='draft' returning id`;
@@ -364,7 +378,10 @@ async function boardAct(sql: Sql, c: Case, me: Person, b: Body) {
       await patchCase(sql, c.ref, { result, ...(totals ? { totals } : {}) });
       await draft(sql, { ...c, data: { ...d, result } }, passed ? "levy" : "failed");
       await note(sql, c.ref, "result", `${nameOf(me)} closed it: ${passed ? "it goes ahead" : "it does not go ahead"}${count ? ` (${count})` : ""}`, me.id);
-      await tellBoard(sql, c, passed ? `It goes ahead. The ${d.dues ? "letter to the owners" : "payment letter"} needs you` : "It did not pass", [count ? `The count: ${count}.` : "", "", passed ? "The letter goes to the owners once more than half of the directors approve it." : "The letter that tells the owners is ready to read."], me.id);
+      const subject = passed ? `It goes ahead. The ${d.dues ? "letter to the owners" : "payment letter"} needs you` : "It did not pass";
+      const lines = [count ? `The count: ${count}.` : "", "", passed ? "The letter goes to the owners once more than half of the directors approve it." : "The letter that tells the owners is ready to read."];
+      const taken = me.id === d.talk?.by ? null : await toStarter(sql, c, { mark: "closed", words: [subject, ...lines].filter(Boolean).join("\n") }, via.step);
+      await tellBoard(sql, c, subject, lines, me.id, taken);
       return {};
     }
     case "money": {
@@ -446,7 +463,7 @@ async function boardAct(sql: Sql, c: Case, me: Person, b: Body) {
   }
 }
 
-async function ownerAct(sql: Sql, c: Case, me: Person, b: Body) {
+async function ownerAct(sql: Sql, c: Case, me: Person, b: Body, via: Via) {
   if (c.stage === "closed") throw new Refused("This is closed.");
   const d = c.data;
   const { homes, plan } = await load(sql, c);
@@ -470,13 +487,13 @@ async function ownerAct(sql: Sql, c: Case, me: Person, b: Body) {
       must(say, "Write your message.");
       if (await overLimit(sql, `say:${me.id}`, 20)) throw new Refused("Please try again tomorrow.");
       await note(sql, c.ref, "owner", say, me.id);
-      await tellBoard(sql, c, `${label} wrote to the board`, [say]);
+      await tellBoard(sql, c, `${label} wrote to the board`, [say], "", await tell(sql, c, me, `${label} wrote to the board:\n${say}`, via));
       return {};
     case "ask_plan": {
       if (c.stage !== "levied") throw new Refused("There is nothing to pay yet.");
       must(say, "Write what you can pay and when.");
       await note(sql, c.ref, "ask_plan", say, me.id);
-      await tellBoard(sql, c, `${label} asks for a payment plan`, [say, "", "Answer on your page. A plan you agree to stops the past due notices while they keep to it."]);
+      await tellBoard(sql, c, `${label} asks for a payment plan`, [say, "", "Answer on your page. A plan you agree to stops the past due notices while they keep to it."], "", await tell(sql, c, me, `${label} asks for a payment plan:\n${say}`, via));
       return {};
     }
     case "paid": {
@@ -485,18 +502,19 @@ async function ownerAct(sql: Sql, c: Case, me: Person, b: Body) {
       const on = day(b.on, "Pick the day you paid.");
       if (!n) throw new Refused("Write the amount.");
       await note(sql, c.ref, "says_paid", `Says ${usd(n)} was paid on ${human(on)}.${say ? ` ${say}` : ""}`, me.id);
-      await tellBoard(sql, c, `${label} says they have paid`, [`${usd(n)} on ${human(on)}.${say ? ` ${say}` : ""}`, "", `Check it and record it on your page. This home is one of ${homes.length}.`]);
+      const paid = `${usd(n)} on ${human(on)}.${say ? ` ${say}` : ""}`;
+      await tellBoard(sql, c, `${label} says they have paid`, [paid, "", `Check it and record it on your page. This home is one of ${homes.length}.`], "", await tell(sql, c, me, `${label} says they have paid ${paid}`, via));
       return {};
     }
     default: throw new Refused("Unknown action.");
   }
 }
 
-export async function act(key: string, body: Body) {
+export async function act(key: string, body: Body, vid = "", step?: Step) {
   return withDb(async (sql) => {
     const who = await personOf(sql, key);
     if (!who) throw new Refused("This link is not valid.");
     if (await overLimit(sql, `act:${who.me.id}`, who.me.role === "board" ? 1500 : 60)) throw new Refused("Please try again tomorrow.");
-    return who.me.role === "board" ? boardAct(sql, who.c, who.me, body) : ownerAct(sql, who.c, who.me, body);
+    return who.me.role === "board" ? boardAct(sql, who.c, who.me, body, { vid, step }) : ownerAct(sql, who.c, who.me, body, { vid, step });
   });
 }

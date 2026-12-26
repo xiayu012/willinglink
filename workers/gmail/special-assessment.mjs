@@ -12,9 +12,10 @@
 // 之后谁没交，走平常的催缴（board-dues-notice）和已有的后续步骤。
 import { human } from './dates.mjs';
 import { addDays } from './fine-dispute.mjs';
-import { bare, greet, homeAccount, homesOf, loanHome, payLine, rowsOf, schedule, sharedBody, signOff, split1, t, thresholdLines, topicOf, usd, voteHomes, workShare } from './special-assessment-letter.mjs';
+import { bare, greet, homeAccount, countText, homesOf, loanHome, payLine, rowsOf, schedule, sharedBody, signOff, split1, t, tally, thresholdLines, topicOf, usd, voteHomes, workShare } from './special-assessment-letter.mjs';
 import { assessmentUrl } from './special-assessment-link.mjs';
 import { assessmentPlan } from './special-assessment-rules.mjs';
+import { tellAnswers, tellStarter } from './starter-talk.mjs';
 
 const TAG = /\[FG-SA-([a-z0-9]{10})\]/i;
 export const assessmentReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
@@ -80,6 +81,21 @@ export function nextStep(c, plan, r, today) {
   }
 }
 
+// ---- 接回发起人的对话（starter-talk.mjs）----
+// data.talk = {by: 发起人, letter: 寄给业主的正文}，只在认下了对话时才有。给对话的只有发起人那一页本来就看得到的。
+/** 回发起人的 id = AI 接手了，别再给他发内容重复的固定邮件；回 null 照旧发。带 mark 的是票齐、到期。 */
+export async function toStarter(db, c, { sender = '', words, mark = '' }, step) {
+  const talk = c.data.talk;
+  if (!talk) return null;
+  const about = { reference: c.ref, letter: talk.letter };
+  try {
+    return (mark ? await tellAnswers(db, { ...about, answers: words }, mark, step) : await tellStarter(db, about, sender, words, step)) ? talk.by : null;
+  } catch (e) {
+    console.error('Special assessment talk not told:', c.ref, e.message);
+    return null;
+  }
+}
+
 // ---- 收信：回复任何一封带标签的信 ----
 const reply = (body) => {
   const lines = String(body || '').replace(/\r\n?/g, '\n').split('\n');
@@ -87,7 +103,7 @@ const reply = (body) => {
   return (cut > 0 ? lines.slice(0, cut) : lines).join('\n').trim().slice(0, 5000);
 };
 /** 业主直接回信：记下来、转给董事。回信里写“我同意”不当票，告诉他去哪投。 */
-export async function handleAssessmentMail({ db, send, subject, body, sender, mailbox }) {
+export async function handleAssessmentMail({ db, send, subject, body, sender, mailbox, signed = false, auto = false, step = /** @type {any} */ (undefined), heard = () => {} }) {
   const ref = assessmentReference(subject);
   const from = t(sender).toLowerCase();
   if (!ref || !from || from === String(mailbox).toLowerCase()) return null;
@@ -100,7 +116,10 @@ export async function handleAssessmentMail({ db, send, subject, body, sender, ma
   if (!text) return null;
   if (who) await db`insert into fretgone.special_assessment_event (ref, person_id, kind, text) values (${ref}, ${who.id}, 'email', ${text})`;
   const label = who ? `${who.name || from}${who.unit ? `, ${who.unit},` : ''}` : `Someone at ${from}, who is not on your list of owners,`;
-  for (const p of people.filter((x) => x.role === 'board' && x.email && x.email.toLowerCase() !== from)) await send(p.email, boardMail(c, p.id, 'An owner wrote back', [`${label} wrote:`, '', text, '', 'An email is not counted as a vote.'])).catch(() => {});
+  const talker = people.find((p) => p.id === c.data.talk?.by);
+  const taken = who && signed && !auto && talker?.email?.toLowerCase() !== from ? await toStarter(db, c, { sender: from, words: `${label} wrote:\n${text}` }, step) : null;
+  if (taken) heard();
+  for (const p of people.filter((x) => x.role === 'board' && x.email && x.email.toLowerCase() !== from && x.id !== taken)) await send(p.email, boardMail(c, p.id, 'An owner wrote back', [`${label} wrote:`, '', text, '', 'An email is not counted as a vote.'])).catch(() => {});
   if (who?.role === 'owner' && c.stage === 'voting' && /\b(approve|reject|vote|yes|no|agree|oppose|against|in favor)\b/i.test(text)) await send(from, ownerMail(c, who, 'The board has your message', ['Your message went to the board. An email is not counted as a vote.'], 'To vote, or to print your ballot, open your page:')).catch(() => {});
   return who ? who.role : 'stranger';
 }
@@ -122,7 +141,8 @@ export async function sendQueued({ db, send, ref = null, until = Infinity }) {
   return sent;
 }
 
-export async function assessmentClock({ db, send, today, now = new Date() }) {
+export async function assessmentClock({ db, send, today, now = new Date(), step = /** @type {((due: { vid: string, id: number }) => Promise<unknown>) | undefined} */ (undefined) }) {
+  const later = step && ((due) => void step(due).catch((e) => console.error('Special assessment step not run:', due.id, e.message)));
   await sendQueued({ db, send, until: Date.now() + 120_000 });
   await db`update fretgone.special_assessment_mail set status='unsure' where status='sending' and at < now() - interval '1 hour'`; // 寄到一半程序停了：不知道收没收到，不重发
   const cases = await db`select * from fretgone.special_assessment where stage in ('draft','voting','levied') and (updated_at > now() - interval '900 days' or data ->> 'loan' is not null)`;
@@ -135,7 +155,11 @@ export async function assessmentClock({ db, send, today, now = new Date() }) {
     const board = people.filter((p) => p.role === 'board' && p.email);
     const owners = people.filter((p) => p.role === 'owner');
     const once = async (mark) => (await db`update fretgone.special_assessment set marks=array_append(marks, ${mark}) where ref=${c.ref} and not (${mark} = any(marks)) returning ref`).length > 0;
-    const tellBoard = async (mark, subject, lines) => { if (await once(mark)) for (const p of board) await send(p.email, boardMail(c, p.id, subject, lines)).catch(() => {}); };
+    const tellBoard = async (mark, subject, lines, answers = '') => {
+      if (!await once(mark)) return;
+      const taken = answers ? await toStarter(db, c, { mark, words: answers }, later) : null;
+      for (const p of board) if (p.id !== taken) await send(p.email, boardMail(c, p.id, subject, lines)).catch(() => {});
+    };
     const homes = homesOf(owners);
     const plan = planOf(c, homes.length);
 
@@ -158,7 +182,13 @@ export async function assessmentClock({ db, send, today, now = new Date() }) {
       }
       if (mins > 60 && mins <= 26 * 60 && await once(`m1:${key}`)) for (const p of people) if (p.email) await send(p.email, p.role === 'owner' ? ownerMail(c, p, 'The meeting is tomorrow', [`About: ${topicOf(d)}`, ...join]) : boardMail(c, p.id, 'The meeting is tomorrow', join)).catch(() => {});
       if (mins > -10 && mins <= 20 && await once(`m0:${key}`)) for (const p of people) if (p.email) await send(p.email, p.role === 'owner' ? ownerMail(c, p, 'The meeting starts soon', join) : boardMail(c, p.id, 'The meeting starts soon', join)).catch(() => {});
-      if (mins < -180) await tellBoard(`m2:${key}`, 'Close the vote', [plan.mode === 'board' ? 'The meeting is over. Say on your page whether the board adopted it, and the letter to the owners is written for you.' : plan.secret ? 'When your inspector has counted the ballots, enter the totals on your page.' : 'The meeting is over. Enter any paper ballots and votes from the meeting, then close the vote. The letter to the owners is written for you.']);
+      const count = plan.mode === 'board' || plan.secret ? '' : countText(voteHomes(c, homes), tally(plan, voteHomes(c, homes), real));
+      // 每户的票都到了：没有固定邮件，只叫发起人的对话接着走。
+      if (count && homes.length && homes.every((h) => inYet.has(h.home))) await toStarter(db, c, { mark: `all:${key}`, words: count }, later);
+      if (mins < -180) {
+        const say = plan.mode === 'board' ? 'The meeting is over. Say on your page whether the board adopted it, and the letter to the owners is written for you.' : plan.secret ? 'When your inspector has counted the ballots, enter the totals on your page.' : 'The meeting is over. Enter any paper ballots and votes from the meeting, then close the vote. The letter to the owners is written for you.';
+        await tellBoard(`m2:${key}`, 'Close the vote', [say], [count, say].filter(Boolean).join('\n'));
+      }
     }
 
     if (c.stage === 'levied' && d.dueOn) {
@@ -181,8 +211,8 @@ export async function assessmentClock({ db, send, today, now = new Date() }) {
       }
       // 只说最近过期的那一期：第三十个月才有人漏交时，不把前面二十九期各报一遍。
       const due = schedule(1, d.loan?.months || d.installments || 1, d.dueOn).map((r) => r.due).filter((x) => today >= addDays(x, 4)).at(-1);
-      if (due && late.length) await tellBoard(`late:${due}`, `${late.length} ${late.length === 1 ? 'home is' : 'homes are'} past due`, [...late.slice(0, 60).map((h) => `- ${h.unit}`), '', 'We wrote to those with an email. If a payment came in, record it on your page.']);
-      if (open === 0 && homes.length) await tellBoard('paid', 'Every home has paid', ['The special assessment is fully collected.', '', 'When the work is done, enter what it cost and we tell the owners where the money went.']);
+      if (due && late.length) await tellBoard(`late:${due}`, `${late.length} ${late.length === 1 ? 'home is' : 'homes are'} past due`, [...late.slice(0, 60).map((h) => `- ${h.unit}`), '', 'We wrote to those with an email. If a payment came in, record it on your page.'], [`${late.length} ${late.length === 1 ? 'home is' : 'homes are'} past due`, ...late.slice(0, 60).map((h) => `- ${h.unit}`)].join('\n'));
+      if (open === 0 && homes.length) await tellBoard('paid', 'Every home has paid', ['The special assessment is fully collected.', '', 'When the work is done, enter what it cost and we tell the owners where the money went.'], 'Every home has paid. The special assessment is fully collected.');
     }
   }
 }

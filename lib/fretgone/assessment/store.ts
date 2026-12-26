@@ -21,6 +21,8 @@ export type CaseData = {
   dues?: { now: number; monthly: number; lines: string; survey: string }; byWeight?: boolean;
   /** 协会贷款（2026-12-23）：协会借 total − reserves，各户按月还；installments 就是 months。rate 是年利率百分数，条款是上限。 */
   loan?: { rate: number; months: number; spend: string }; loanDocs?: string; loanPct?: number; loanBase?: string;
+  /** 认下的发起人对话（workers/gmail/special-assessment.mjs toStarter）。 */
+  talk?: { by: string; letter: string };
   noticedOn?: string; leviedOn?: string; plans?: Record<string, { until: string; text: string }>;
 };
 export type Case = { ref: string; state: string; kind: "hoa" | "condo"; hoa_name: string | null; data: CaseData; stage: string; test: boolean };
