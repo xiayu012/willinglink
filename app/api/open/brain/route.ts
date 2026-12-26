@@ -2,7 +2,6 @@ import { after } from "next/server";
 import postgres from "postgres";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { answerFirst, heldStream } from "@/lib/fretgone/brain/answer-first";
-import { freeThought } from "@/lib/fretgone/brain/free-thought";
 import { afterthought } from "@/lib/fretgone/brain/afterthought";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
 import { noBlanks } from "@/lib/fretgone/brain/no-blanks";
@@ -102,7 +101,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; noRoutes?: unknown; noHand?: unknown; thinkFirst?: unknown; secondThought?: unknown; thinker?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; noRoutes?: unknown; noHand?: unknown; thinkFirst?: unknown; secondThought?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -219,9 +218,7 @@ export async function POST(request: Request) {
       // 第一次说一件事：答的那一轮不摆功能、多想一档，写信那一轮再摆。两样少一样都不管用（各问三次比过）。
       // 正在漏水这类急事、明说要换董事的，照旧直接摆。FRETGONE_THINK_FIRST=0 可关；团队测试带 thinkFirst: false 也不走。
       const thinkFirst = bare && !mail && !notice && !signing && !activeNow([said]) && process.env.FRETGONE_THINK_FIRST !== "0" && !(team && body.test === true && body.thinkFirst === false) && !start?.messages.some((m) => m.role === "user");
-      // 只给团队测试：先想，再干活（lib/fretgone/brain/free-thought.ts）。
-      const freely = bare && team && body.test === true ? freeThought(body.thinker) : undefined;
-      let reply = await talk(start, said, { ...options, ...(thinkFirst ? { nearTools: async () => [], effort: "high" as const } : {}), ...(freely && !notice ? { freely } : {}), ...(held ? { onText: held.write } : {}), askLine: ordered && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
+      let reply = await talk(start, said, { ...options, ...(thinkFirst ? { nearTools: async () => [], effort: "high" as const } : {}), ...(held ? { onText: held.write } : {}), askLine: ordered && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
       held?.end();
       if (reply && ordered) { const text = answerFirst(reply.text); if (text !== reply.text) reply = { ...reply, text, steps: [...reply.steps, "answer-first"] }; }
       if (reply && bare && mayStep && twice && !ownPlace(reply.offers, said) && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => talk(state, say, { ...options, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null));
