@@ -56,13 +56,14 @@ function signOff(text: string): string {
 export const tidyBlanks = (letter: string, now = new Date()) => signOff(fillDates(letter, now)).split("\n").map(heading).join("\n");
 
 export const NAME_BLANK = /\[(?:your |owner(?:['’]s)? )?(?:full |printed )?name\]/gi;
-/** “[Unit #]”“[Unit / address]”“Unit [unit number]”。 */
-export const UNIT_BLANK = /(?:\b(?:unit|lot)[ \t]*#?[ \t]*)?\[(?:your )?(?:(?:unit|lot)(?![a-z])[^\]\n]*|address ?(?:\/|or) ?unit[^\]\n]*)\]/gi;
+/** “[Unit #]”“[Unit / address]”“Unit [unit number]”“[Your address]”。 */
+export const UNIT_BLANK = /(?:\b(?:unit|lot)[ \t]*#?[ \t]*)?\[(?:your )?(?:(?:unit|lot)(?![a-z])[^\]\n]*|(?:(?:property|street|home) )?address(?: ?(?:\/|or|and) ?unit[^\]\n]*)?)\]/gi;
 
-/** 他自己说过的姓名、单元号填进信里。facts 来自 caller-facts.ts。 */
+/** 他自己说过的姓名、门牌单元填进信里。facts 来自 self-facts.ts，home 是“门牌, Unit 12”有哪样放哪样。只要单元号的空不放门牌。 */
 export function fillHis(letter: string, facts: { name?: string; home?: string }): string {
   let out = letter;
   if (facts.name) out = out.replace(NAME_BLANK, () => facts.name!);
-  if (facts.home) out = out.replace(UNIT_BLANK, () => facts.home!);
+  const unit = /\b(?:Unit|Lot) [\w-]+$/.exec(facts.home ?? "")?.[0];
+  if (facts.home) out = out.replace(UNIT_BLANK, (blank) => (/address/i.test(blank) ? facts.home! : unit ?? blank));
   return out;
 }

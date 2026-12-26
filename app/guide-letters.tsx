@@ -155,7 +155,7 @@ export function OwnLetter({ subject, body, check = [], unchecked = false, watch 
   // 剩下的空：一个不同的空一格，填一次信里处处换上；姓名和门牌记在这个浏览器里，下封自动带出。
   const [filled, setFilled] = useState<Record<string, string>>({});
   const blankNames = [...new Set(`${title}\n${text}`.match(/\[[^\]\n]*\]/g) ?? [])].filter((b) => !/^\[FG-/.test(b));
-  const kept = (b: string) => (b.match(NAME_BLANK) ? "fg.name" : b.match(UNIT_BLANK) ? "fg.unit" : "");
+  const kept = (b: string) => (b.match(NAME_BLANK) ? "fg.name" : !b.match(UNIT_BLANK) ? "" : /address/i.test(b) ? "fg.address" : "fg.unit");
   useEffect(() => {
     const saved: Record<string, string> = {};
     try {

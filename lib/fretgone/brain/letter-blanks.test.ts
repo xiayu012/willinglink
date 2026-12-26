@@ -16,7 +16,8 @@ assert.equal(tidyBlanks("Dear Board,\nMy phone is off.\n\nThank you,\n[Your name
 // 信头的日期和句子里的空不动。
 assert.equal(tidyBlanks("[Date]\n\nDear Board,\nCall me at [phone].\n\nSincerely,\n[Your name]", now), "[Date]\n\nDear Board,\nCall me at [phone].\n\nSincerely,\n[Your name]");
 
-assert.equal(fillHis("I own Unit [unit number].\n[Your name]\n[Unit / address]\n[Unit #]\n[property address]", { name: "Jane Doe", home: "Unit 12" }), "I own Unit 12.\nJane Doe\nUnit 12\nUnit 12\n[property address]");
+assert.equal(fillHis("I own Unit [unit number].\n[Your name]\n[Unit / address]\n[Unit #]\n[Association mailing address]", { name: "Jane Doe", home: "12 Palm Way, Unit 3" }), "I own Unit 3.\nJane Doe\n12 Palm Way, Unit 3\nUnit 3\n[Association mailing address]");
+assert.equal(fillHis("[Unit #]\n[property address]", { home: "12 Palm Way" }), "[Unit #]\n12 Palm Way");
 assert.equal(fillHis("[Your name]", {}), "[Your name]");
 
 assert.deepEqual(ownLetter("Subject: Gate\n\nDear [Manager name],\nPlease fix it.\n\nThank you,\n[Your name]\n[Phone]"), { subject: "Gate", body: "Dear Manager,\nPlease fix it.\n\nThank you,\n[Your name]" });

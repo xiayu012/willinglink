@@ -24,7 +24,10 @@ const reply = (text: string, more: Partial<R> = {}) => ({ text, steps: [], draft
   const got = await selfstep(reply("Ask for the rule.", { offers: [{ id: "a" }] as never, usd: 1 }), async (_s, line) => { said.push(line); return reply(letter, { offers: [{ id: "a" }, { id: "b" }] as never, usd: 2, steps: ["bare:6"] }); });
   assert.deepEqual(said, [SELF_LINE]);
   assert.equal(SELF_LINE, "Write out the message I should send.");
-  assert.ok(got.text.startsWith("Ask for the rule.\n\nHere is the message."));
+  // 第二轮只取信：它前后说的话不接上去，会话里也不留。
+  assert.ok(got.text.startsWith("Ask for the rule.\n\nDear Board,") && !got.text.includes("Here is the message."), got.text);
+  const none = await selfstep(reply("Ask for the rule."), async () => reply("Which date was it?"));
+  assert.deepEqual([none.text, none.steps], ["Ask for the rule.", ["selfstep:no-letter"]]);
   assert.deepEqual([got.offers?.map((o) => o.id), got.steps, got.usd], [["a", "b"], ["selfstep", "bare:6"], 3]);
   const note = leftOut(false);
   const one = `I'm sorry about your president. Ask for the rule.\n\n- Keep the photos.\n\n"Get HOA records" is in your cart below; that letter is not written yet.\n\n${note}`;
