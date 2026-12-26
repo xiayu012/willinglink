@@ -62,8 +62,11 @@ try {
     for (let i = 0; i < ready.length; i += 100) {
       const some = ready.slice(i, i + 100);
       const j = await embeddings(some.map((r) => r.words), { model: MODEL, token: AI_GATEWAY_API_KEY });
-      usd += Number(j.usage?.cost ?? 0);
-      for (const [k, r] of some.entries()) await to`insert into fretgone.route_book (source, ends_when, steps, cites, vec) values (${r.source}, ${r.endsWhen}, ${r.steps}, ${to.json(r.cites)}, ${`[${unit(j.data[k].embedding).join(',')}]`}::halfvec) on conflict (source) do nothing`;
+      // 原帖和走法各算一串再相加：只按原帖，常常找来不是一类的事（树枝砸车找来轮胎印赔偿）。2026-12-26 八件事对照过。
+      const w = await embeddings(some.map((r) => `${r.endsWhen}\n${r.steps}`), { model: MODEL, token: AI_GATEWAY_API_KEY });
+      const both = some.map((_, k) => { const a = unit(j.data[k].embedding), b = unit(w.data[k].embedding); return unit(a.map((x, m) => x + b[m])); });
+      usd += Number(j.usage?.cost ?? 0) + Number(w.usage?.cost ?? 0);
+      for (const [k, r] of some.entries()) await to`insert into fretgone.route_book (source, ends_when, steps, cites, vec) values (${r.source}, ${r.endsWhen}, ${r.steps}, ${to.json(r.cites)}, ${`[${both[k].join(',')}]`}::halfvec) on conflict (source) do nothing`;
       added += some.length;
     }
   }
