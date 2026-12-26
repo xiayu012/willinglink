@@ -32,4 +32,12 @@ const shown = routeLines(f, "TX", [p("own", text)], "fine notice");
 assert.ok(shown.includes("要听证（§ 209.006）") && shown.includes("原文 § 209.006"), shown);
 assert.ok(!routeLines(f, "FL", [p("own", text)]).includes("209.006"));
 assert.ok(!routeLines(f, "", [p("own", text)]).includes("209.006"));
+// 佛州整章页（2026-12-26：720.305 出现 95 次，全被当成库里没有）。
+const fl = `s. 6, ch. 2024-221. 720.305&#x2003; Obligations of members; levy of fines. &#x2014; (1)&#x2003; ${"Each member must comply with this chapter. ".repeat(8)}`;
+assert.equal(headingAt(fl, "720.305"), 20);
+assert.equal(headingAt("Contents. 720.305&#x2003; Obligations of members. 720.306&#x2003; Meetings of members. 720.307&#x2003; Transition.", "720.305"), -1, "目录不算");
+assert.ok(excerpt(fl, "720.305", "").startsWith("720.305 Obligations of members; levy of fines. — (1) Each"));
+assert.deepEqual(parseCites("N.J.S.A. 46:8B-14(a)").map((c) => `${c.state} ${c.sec}`), ["NJ 46:8B-14"]);
+assert.deepEqual(parseCites("N.J.S.A. 45:22A-45.2").map((c) => c.sec), ["45:22A-45.2"]);
+assert.ok(headingAt(`\u00a7 55.1-1819 . Adoption and enforcement of rules. A. ${"Except as provided in this chapter. ".repeat(9)}`, "55.1-1819") >= 0, "弗州官网句点前有空格");
 console.log("route-law ok");
