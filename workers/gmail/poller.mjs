@@ -38,6 +38,7 @@ import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, ta
 import { sendOwnerText } from './ai-call.mjs';
 import { emailAiClock } from './email-ai.mjs';
 import { correctionClock } from './corrections.mjs';
+import { filingWatchClock } from './filing-watch.mjs';
 import { outboxClock } from './outbox.mjs';
 import { memoryClock } from './memory.mjs';
 import { refreshProductNotes } from './brain.mjs';
@@ -424,6 +425,7 @@ async function redditFeatureClocks() {
   await repairClock({ sql, sendPlain }).catch(e => console.error('Repair clock failed:', e.message));
   await featureRequestClock({ sql }).catch(e => console.error('Feature request clock failed:', e.message));
   await dropoffClock({ sql }).catch(e => console.error('Drop-off clock failed:', e.message));
+  await filingWatchClock({ sql, today: fineToday() }).catch(e => console.error('Filing watch clock failed:', e.message));
   await followUpClock({ sql, sendPlain, today: fineToday(), call: (c) => placeFollowUpCall(sql, c) }).catch(e => console.error('Follow-up clock failed:', e.message));
 }
 

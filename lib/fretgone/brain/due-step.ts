@@ -5,8 +5,10 @@
 //   flow='due_step'：ref 是 waiting（待走）/ told（正在走）/ said（话得出来了），detail 是 {case, letter, days?, reply?, photos?, words?}。
 //   flow='trial_state' / 'trial_state_live'：团队测试 / 真用户对话的底稿（整段 state）。
 import postgres from "postgres";
+import { filingToWatch } from "@/workers/gmail/filing-watch.mjs";
 import { ownLetter } from "./own-letter";
 import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL } from "./own-words";
+import { stateNamed } from "./states";
 
 export { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL };
 
@@ -113,6 +115,16 @@ export const finishDue = (key: string, id: number, words: string) =>
     if (words) await sql`insert into fretgone.outbox (person_key, body, event) values (${key}, ${words}, ${answers ? `survey_done:${about ?? id}` : photos ? `photos_added:${about ?? id}:${id}` : reply ? `reply_received:${about ?? id}:${id}` : `follow_due:${about ?? id}`}) on conflict do nothing`;
     return about;
   });
+
+/** 他说向官方递了投诉：记下哪天递的和编号，到日子由收信程序问他有没有回音（workers/gmail/filing-watch.mjs）。同一个编号只记一次。 */
+export const queueFiling = (key: string, said: string, all: string) => {
+  const watch = filingToWatch(said, { state: stateNamed(all)[0] ?? "", condo: /\bcondo|公寓/i.test(all), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }) });
+  return watch ? withDb(false, async (sql) => {
+    const rows = await sql`insert into fretgone.funnel_event (flow, step, ref, detail) select 'filing_watch', ${key}, 'waiting', ${JSON.stringify(watch)}
+      where not exists (select 1 from fretgone.funnel_event where flow = 'filing_watch' and step = ${key} and created_at > now() - interval '30 days' and strpos(detail, ${JSON.stringify(watch.number)}) > 0) returning id`;
+    return rows.length > 0;
+  }) : Promise.resolve(false);
+};
 
 export const dueSaid = (key: string) =>
   withDb<{ id: number; words: string }[]>([], async (sql) =>
