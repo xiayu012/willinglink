@@ -1,0 +1,41 @@
+// 网页新路点“开始”：信下面挂着块的功能，每一个都要起出草稿，不然块没地方出来（2026-12-25 法院表格、举报递交整个丢过）。
+import "../../../scripts/fresh-feature-index.mjs";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { MANIFESTS } from "@/lib/fretgone/features/defs";
+import { hasBlocks } from "@/lib/fretgone/features/types";
+import { talk } from "./brain";
+import type { gateway } from "./gateway";
+
+(async () => {
+  // 页面只许按 manifest 的字段挂块，按功能编号挂的这里认不出来。
+  const page = readFileSync("app/guide-letters.tsx", "utf8");
+  assert.doesNotMatch(page, /item\.id === "[a-z-]+" && </);
+  let offered: string[] | undefined;
+  const call: typeof gateway = async ({ tools }) => {
+    const defs = tools as { function: { name: string; parameters: { properties: { id?: { enum?: string[] } } } } }[];
+    const id = defs.find((t) => t.function.name === "draft_letter")?.function.parameters;
+    offered = id?.properties.id?.enum;
+    return { usd: 0, message: { role: "assistant", content: "Ok." } };
+  };
+  const lost: string[] = [];
+  let n = 0;
+  for (const m of MANIFESTS.filter((x) => !x.hidden && hasBlocks(x))) {
+    n += 1;
+    // 州还没说：起不出草稿也得留着补写的路。
+    offered = undefined;
+    await talk(undefined, `Yes, please: ${m.title}`, { bare: true, call });
+    assert.ok((offered as string[] | undefined)?.includes(m.id), `${m.id}: 补写的工具没给`);
+    const home = (await talk(undefined, `I own a home in ${m.states?.includes("California") === false ? m.states[0] : "California"}.`, { bare: true, call }))!;
+    const got = (await talk(home.state, `Yes, please: ${m.title}`, { bare: true, call }))!;
+    if (!got.drafts.some((d) => d.id === m.id)) lost.push(m.id);
+  }
+  assert.deepEqual(lost, []);
+  assert.ok(n > 8);
+  // 不挂块的照旧由 AI 写，也不给起模板信的工具。
+  offered = undefined;
+  const plain = MANIFESTS.find((x) => !x.hidden && !hasBlocks(x))!;
+  assert.equal((await talk(undefined, `Yes, please: ${plain.title}`, { bare: true, call }))!.drafts.length, 0);
+  assert.equal(offered, undefined);
+  console.log(`start-blocks ok (${n} with blocks of ${MANIFESTS.filter((x) => !x.hidden).length})`);
+})();

@@ -2,6 +2,7 @@ import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
 import "./own-facts.test"; // CI 只跑本文件，这一份跟着跑，不用另改工作流
 import "./cited.test";
+import "./start-blocks.test";
 import "./claimed.test";
 import { lettersIn, sameNetworkFits } from "./plate";
 import { ourLaw } from "./our-law";

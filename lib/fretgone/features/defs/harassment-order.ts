@@ -48,6 +48,7 @@ export const harassmentOrder: FeatureManifest = {
       { title: "Bring proof to the hearing", text: "Bring messages, video, photos and anyone who saw it. The other person will have a chance to answer. If the court gives you an order and they break it, call the police." },
     ];
   },
+  block: "harassment-evidence",
   recipient: "Your own email (to print for the court)",
   fields: [
     { ...STATE, ask: "Which state do you live in?" },

@@ -26,6 +26,7 @@ export const urgentStop: FeatureManifest = {
       { title: "What you get", text: `${lastsText(s)}${r ? ` The rule is ${r.rule}.` : ""} It is a pause, not a win: the judge can refuse, and the main case still goes on.` },
     ];
   },
+  block: "evidence",
   recipient: "The lawyer's email",
   fields: [
     { ...STATE, ask: "Which state is the home in?" },

@@ -37,6 +37,7 @@ export const contestLien: FeatureManifest = {
       { title: "If they do not sue", text: florida ? "The lien is void. We send you the letter that asks the association to record a release, so a buyer or lender does not trip over it." : "The lien is void. We send you the affidavit you sign and record with the county recorder, which releases the home from the lien." },
     ];
   },
+  block: "lien-deadline",
   recipient: "Board and manager emails (a copy; email alone does not count)",
   // 佛州由书记官寄，用不着他自己寄挂号信。
   paper: (a) => a.state === "Indiana",

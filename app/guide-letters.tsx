@@ -108,16 +108,16 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
             <AutoGrow className={styles.idrDraft} label={`Editable letter: ${item.title}`} value={text} onChange={(v) => setEdits((x) => ({ ...x, [item.id]: { from: body, text: v } }))} />
             {mailable && <DraftLinks zh={zh} watch={second ? second.watch !== false : typeof m.watch === "function" ? m.watch(answers) : m.watch ?? true} cc={second?.watch === false ? undefined : m.cc} className={styles.idrOpenMail} to={sendTo} subject={second ? second.subject : typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />}
             {m.joint && <JointLetter zh={zh} items={m.joint(answers)} answers={answers} onOpen={() => onOpen(item.id)} />}
-            {item.id === "developer-turnover" && <OwnerSeatsStart zh={zh} answers={answers} />}
+            {m.block === "owner-seats" && <OwnerSeatsStart zh={zh} answers={answers} />}
             {m.forms && <CourtForms zh={zh} forms={m.forms(answers)} blanks={blanksOf(m, answers)} filing={m.filing?.(answers, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }))} />}
             {m.courtTrip && typeof answers.state === "string" && <CourtTrip kind={m.courtKind} zh={zh} state={answers.state} place={typeof answers.county === "string" && answers.county ? `${answers.county} County` : typeof answers.place === "string" ? answers.place : ""} statement={m.forms?.(answers).some((f) => !f.file.startsWith("harassment/")) ? "" : text} />}
-            {item.id === "urgent-stop" && <EvidenceStart zh={zh} answers={answers} />}
-            {item.id === "special-assessment-vote" && <AssessmentStart answers={answers} />}
-            {item.id === "harassment-order" && <EvidenceStart kind="harassment" zh={zh} answers={answers} />}
-            {item.id === "contest-lien" && <LienDeadline zh={zh} answers={answers} notice={text} />}
-            {item.id === "public-records" && <PublicRecordsDate zh={zh} answers={answers} letter={text} />}
-            {item.id === "report-hazard" && <HazardFiling zh={zh} answers={answers} report={text} />}
-            {item.id === "presuit-offer" && <PresuitDeadline zh={zh} answers={answers} paper={text} />}
+            {m.block === "evidence" && <EvidenceStart zh={zh} answers={answers} />}
+            {m.block === "assessment" && <AssessmentStart answers={answers} />}
+            {m.block === "harassment-evidence" && <EvidenceStart kind="harassment" zh={zh} answers={answers} />}
+            {m.block === "lien-deadline" && <LienDeadline zh={zh} answers={answers} notice={text} />}
+            {m.block === "public-records-date" && <PublicRecordsDate zh={zh} answers={answers} letter={text} />}
+            {m.block === "hazard-filing" && <HazardFiling zh={zh} answers={answers} report={text} />}
+            {m.block === "presuit-deadline" && <PresuitDeadline zh={zh} answers={answers} paper={text} />}
           </details>
         );
       })}

@@ -38,6 +38,7 @@ export const publicRecords: FeatureManifest = {
       { title: "Do not wait on an order", text: "An order or citation has its own deadline to appeal or fix it. Asking for records does not pause it." },
     ];
   },
+  block: "public-records-date",
   recipient: "The office's records email",
   cc: "contact@fretgone.com",
   /* 期限由 [FG-PR] 按州法算，不套通用的 14 天跟进。 */
