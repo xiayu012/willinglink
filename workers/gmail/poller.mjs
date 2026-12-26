@@ -31,7 +31,7 @@ import { handleViolationMail, violationClock, violationReference } from './viola
 import { consentClock, boardConsentReference, handleConsentMail } from './board-consent.mjs';
 import { handleSurveyMail, surveyClock, surveyReference } from './owner-survey.mjs';
 import { handleWhoMail, whoClock, whoReference } from './who-handles.mjs';
-import { answerIfSilent } from './unanswered-mail.mjs';
+import { answerIfSilent, automated } from './unanswered-mail.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
 import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
 import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
@@ -640,11 +640,11 @@ async function saveMessage(db, id, enableReply = false) {
       handle: (send) => handleConsentMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }) }).catch(e => console.error('Board consent mail failed:', e.message));
     return null;
   }
-  // 征求业主意见 [FG-OS]：业主回邮件 → 转给董事，告诉他去自己的页面选。
+  // 征求业主意见 [FG-OS]：业主回邮件认得出就记为回答；认不出的转给董事并问一次（owner-survey.mjs 规矩 6）。
   if (surveyReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
     await answerIfSilent({ db, send: sendPlain, headers: h, body, sender: parseMailboxAddress(h.get('from')), mailbox,
-      handle: (send) => handleSurveyMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox }) }).catch(e => console.error('Owner survey mail failed:', e.message));
+      handle: (send) => handleSurveyMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: automated(h) }) }).catch(e => console.error('Owner survey mail failed:', e.message));
     return null;
   }
   // 各方各认各的事 [FG-WH]：回邮件 → 转给发起人，告诉他去自己的页面选。
