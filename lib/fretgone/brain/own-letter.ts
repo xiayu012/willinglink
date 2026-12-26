@@ -130,10 +130,21 @@ function headStart(text: string, start: number): number {
   return from;
 }
 
+/** 信头上面最后一个非空行是 “Subject: …” 时，它也是这封信的（2026-12-26 手机走查：主题行和信头隔一个空行，
+ *  主题框落到默认的 “A written request”，那一行还留在气泡里）。 */
+function subjectAbove(text: string, from: number): { start: number; subject: string } | undefined {
+  const line = linesOf(text.slice(0, from)).reverse().find((l) => l.text.trim());
+  const found = line && SUBJECT.exec(line.text);
+  return line && found ? { start: line.start, subject: found[1] } : undefined;
+}
+
 /** 信框里那封信在回话里的起止位置（含信头），页面把气泡里这一段折起来。 */
 export function letterAt(text: string): [number, number] | undefined {
   const at = letterSpan(text);
-  return at && [boxed(text)?.start === at.start ? at.start : headStart(text, at.start), at.end];
+  if (!at) return;
+  if (boxed(text)?.start === at.start) return [at.start, at.end];
+  const from = headStart(text, at.start);
+  return [subjectAbove(text, from)?.start ?? from, at.end];
 }
 
 /** 交给法院的答辩状（2026-12-24 轻测：离答辩期限 10 天时网站自己起草了，照交可能算承认）：jimmy 12-23 定不做答辩，不给发送框。
@@ -153,13 +164,14 @@ export function ownLetter(text: string): OwnLetter | undefined {
   const at = letterSpan(text);
   if (!at || isPleading(text)) return;
   const box = boxed(text);
-  const letter = box && box.start === at.start ? box.inner : text.slice(headStart(text, at.start), at.end);
+  const from = box && box.start === at.start ? at.start : headStart(text, at.start);
+  const letter = box && box.start === at.start ? box.inner : text.slice(from, at.end);
   // 主题行有时写在框外面、紧挨着框。
-  const above = box && box.start === at.start ? SUBJECT.exec(text.slice(0, at.start).trimEnd().split("\n").pop() ?? "") : null;
-  const subject = (SUBJECT.exec(letter) ?? above)?.[1].trim();
+  const above = subjectAbove(text, from);
+  const subject = (SUBJECT.exec(letter)?.[1] ?? above?.subject)?.trim();
   const body = letter.replace(SUBJECT, "").trim();
   // 信上面那句“主题写……”里的主题。
-  const told = /\bsubject\b[^"“\n]{0,20}["“]([^"”\n]+?)[.,]?["”]/i.exec(text.slice(0, at.start))?.[1];
+  const told = /\bsubject\b[^"“\n]{0,20}["“]([^"”\n]+?)[.,]?["”]/i.exec(text.slice(0, above?.start ?? at.start))?.[1];
   const { body: kept, notes } = takeNotes(body);
   return body ? { subject: tidySubject(subject || RE_LINE.exec(letter)?.[1].trim() || told || "A written request"), body: tidyBlanks(kept), ...(notes.length ? { notes } : {}) } : undefined;
 }

@@ -93,3 +93,12 @@ assert.equal(replyBy("Please reply by December 25.", "2026-12-24"), "");
 assert.equal(replyBy("Please reply by June 1.", "2026-12-24"), "");
 assert.equal(replyBy("Please reply by February 30.", "2026-12-30"), "");
 assert.equal(replyBy("Please reply within 10 days.", "2026-12-24"), "");
+
+// 主题行和信头隔一个空行、没有框：主题框用它，气泡里这一行也一起收掉（2026-12-26 手机走查）。
+{
+  const reply = "哪一户的？\n\nSubject: Vehicle blocking my driveway\n\nTo: Board of Directors\nFrom: Ana Test\n\nDear Board members,\n\nA truck blocks my driveway. Please reply in writing.\n\nSincerely,\nAna Test";
+  const found = ownLetter(reply)!;
+  assert.equal(found.subject, "Vehicle blocking my driveway");
+  assert.ok(found.body.startsWith("To: Board of Directors"), found.body);
+  assert.equal(reply.slice(0, letterAt(reply)![0]), "哪一户的？\n\n");
+}
