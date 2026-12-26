@@ -13,8 +13,13 @@ export function paperLetter(letter: string, today: Date = new Date()) {
   const addresses = head.filter((l) => ZIP.test(l)).length;
   const top: string[] = [];
   if (!head.some((l) => DATE.test(l))) top.push(today.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }));
-  if (addresses < 1) top.push(`From:\n${BLANK}\n${BLANK}`);
-  if (addresses < 2) top.push(`Mail to:\n${BLANK}\n${BLANK}`);
+  // 信头已经写了 “From:” “To:” 行的，空行接在那一行下面，不另起一套（2026-12-26 线上看到两套抬头）。
+  for (const [label, row, need] of [["From:", /^[ \t*]*from\b[ \t*]*:/i, 1], ["Mail to:", /^[ \t*]*to\b[ \t*]*:/i, 2]] as const) {
+    if (addresses >= need) continue;
+    const at = lines.findIndex((l, i) => (greeting < 0 || i < greeting) && row.test(l));
+    if (at < 0) top.push(`${label}\n${BLANK}\n${BLANK}`);
+    else lines.splice(at + 1, 0, BLANK, BLANK);
+  }
   if (!letter.includes("___")) {
     const off = lines.findLastIndex((l) => SIGN_OFF.test(l));
     if (off >= 0) lines.splice(off + 1, 0, "", "", BLANK);

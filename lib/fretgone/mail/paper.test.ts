@@ -9,4 +9,7 @@ assert.match(plain, /Sincerely,\n\n\n_+\nAna Test$/);
 const full = "March 3, 2026\nAna Test\n12 Oak Lane, Columbus, OH 43004\n\nBoard of Directors\n1 Main St, Columbus, OH 43004\n\nDear Board,\n\nx\n\nSincerely,\n\n______\nAna";
 assert.equal(paperLetter(full, day), full);
 assert.match(paperLetter("Dear Board,\nx", day), /x\n\n\nSignature: _+$/);
+// 线上那封：信头自带 To、From、Date 行。
+const headed = paperLetter("To: Board of Directors, [HOA name]\nFrom: Ana Test, 12 Oak Lane\nDate: [date]\n\nDear Board Members,\n\nx\n\nSincerely,\nAna", day);
+assert.match(headed, /^To: Board of Directors, \[HOA name\]\n_+\n_+\nFrom: Ana Test, 12 Oak Lane\n_+\n_+\nDate: \[date\]\n\nDear/);
 console.log("paper ok");
