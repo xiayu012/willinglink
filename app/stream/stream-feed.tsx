@@ -421,6 +421,8 @@ export function StreamFeed({
   /** 还在出图 / 下载中的张数：没好的图不进队列，刷到的永远是已经能看的图。 */
   const loadingRef = useRef(0);
   const pollRef = useRef(0);
+  /** 这一页领到过的（还在下载的也算），告诉服务器别重复发 */
+  const haveRef = useRef<Set<string>>(new Set());
 
   /**
    * 一张真图先在后台加载好，再排进队尾。服务器出图第一次可能超时（GPU 冷启动），
@@ -485,6 +487,12 @@ export function StreamFeed({
         body: JSON.stringify({
           visitor: visitorRef.current,
           judgments,
+          have: [
+            ...new Set([
+              ...haveRef.current,
+              ...itemsRef.current.map((item) => item.id),
+            ]),
+          ].slice(-1000),
           want: BATCH,
           // 储备不到 PREFETCH_AHEAD 张就补到这么多；他自己的新作品不占这个额度，出好就发。
           fill: Math.max(
@@ -524,6 +532,9 @@ export function StreamFeed({
         throw new Error("empty");
       }
       setEnded(false);
+      for (const item of fresh) {
+        haveRef.current.add(item.id);
+      }
       // 程序画的图马上能看，直接排队；真图加载好了才排进去（admit）。
       const instant = fresh.filter((item) => item.src.startsWith("data:"));
       itemsRef.current = [...itemsRef.current, ...instant];

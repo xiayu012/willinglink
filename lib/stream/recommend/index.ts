@@ -85,13 +85,15 @@ function shuffled<T>(list: T[]): T[] {
 
 export async function recommend(
   visitor: string,
-  want: number
+  want: number,
+  /** 这一页已经有的，不重复发 */
+  have: string[] = []
 ): Promise<Card[]> {
   if (want <= 0) {
     return [];
   }
   // 批量导入的图先发，不够的用原来的池子补。
-  const imported = await importCards(visitor, want);
+  const imported = await importCards(visitor, want, have);
   await markServed(
     visitor,
     imported.map((c) => ({ artifactId: c.id, arm: "control" as const })),

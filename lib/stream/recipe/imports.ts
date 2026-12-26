@@ -16,12 +16,14 @@ export type ImportCard = {
 };
 
 /**
- * 他还没看过的；看过但没秒划掉的，两小时后可以再来。20 分钟内发过的不再发。
+ * 他还没看过的先发，再是看过但没秒划掉的，最久没发过的在前。
+ * 只避开这一页已经有的（have）：图不多，按“几小时内不重发”算，重新打开就只剩头几张（老板 2026-12-26）。
  * visitor 为空是打开页面的头几张（还不知道是谁），随机拿。
  */
 export async function importCards(
   visitor: string,
-  limit: number
+  limit: number,
+  have: string[] = []
 ): Promise<ImportCard[]> {
   if (limit <= 0) {
     return [];
@@ -40,18 +42,14 @@ export async function importCards(
         and a.record->>'screened' = 'pass'
         and not exists (select 1 from stream.moderation m where m.artifact_id = a.id and m.hidden_at is not null)
         and not exists (select 1 from stream.report r where r.artifact_id = a.id and r.visitor = ${visitor})
-        and not exists (
-          select 1 from stream.served s where s.visitor = ${visitor} and s.artifact_id = a.id
-            and s.created_at > now() - interval '20 minutes')
+        and a.id <> all(${have}::uuid[])
         and (
           not exists (select 1 from stream.judgment j where j.visitor = ${visitor} and j.artifact_id = a.id)
-          or (
-            exists (select 1 from stream.judgment j where j.visitor = ${visitor} and j.artifact_id = a.id
-              and (j.dwell_ms >= 1200 or j.liked or j.saved or j.captured))
-            and not exists (select 1 from stream.served s where s.visitor = ${visitor} and s.artifact_id = a.id
-              and s.created_at > now() - interval '2 hours')))
+          or exists (select 1 from stream.judgment j where j.visitor = ${visitor} and j.artifact_id = a.id
+            and (j.dwell_ms >= 1200 or j.liked or j.saved or j.captured)))
       order by exists (
           select 1 from stream.judgment j where j.visitor = ${visitor} and j.artifact_id = a.id),
+        (select max(s.created_at) from stream.served s where s.visitor = ${visitor} and s.artifact_id = a.id) nulls first,
         random()
       limit ${limit}`;
     return rows.map((r) => ({
