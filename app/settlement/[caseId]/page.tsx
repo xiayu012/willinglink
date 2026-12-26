@@ -1,3 +1,4 @@
+import { ZhPage } from "../../zh-page";
 import type { Metadata } from "next";
 import { inspectionConfig } from "@/lib/fretgone/inspection/config";
 import { ClaimCase } from "../claim-case";
@@ -16,10 +17,13 @@ export default async function SettlementCasePage({
   const { caseId } = await params;
   const { available, unavailableReason } = inspectionConfig("settlement");
   return (
-    <ClaimCase
-      caseId={caseId}
-      cameraAvailable={available}
-      cameraUnavailableReason={unavailableReason}
-    />
+    <>
+      <ZhPage />
+      <ClaimCase
+        caseId={caseId}
+        cameraAvailable={available}
+        cameraUnavailableReason={unavailableReason}
+      />
+    </>
   );
 }

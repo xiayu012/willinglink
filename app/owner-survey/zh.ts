@@ -81,4 +81,4 @@ export const ZH: Record<string, string> = {
 export const tr = (zh: boolean) => (en: string) => (zh ? ZH[en] ?? en : en);
 
 /** 中文对话里打开发起页时带上语言；别的页面原样。 */
-export const withLang = (href: string, zh: boolean) => (zh && /^\/owner-survey(?=$|\?)/.test(href) ? `${href}${href.includes("?") ? "&" : "?"}lang=zh` : href);
+export const withLang = (href: string, zh: boolean) => (zh && /^\/(?:owner-survey|amendment|settlement|inspection)(?=$|\?)/.test(href) ? `${href}${href.includes("?") ? "&" : "?"}lang=zh` : href);

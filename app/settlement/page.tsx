@@ -1,3 +1,4 @@
+import { ZhPage } from "../zh-page";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { inspectionConfig } from "@/lib/fretgone/inspection/config";
@@ -14,6 +15,7 @@ export default function SettlementPage() {
   const { available, unavailableReason } = inspectionConfig("settlement");
   return (
     <main className={styles.page}>
+      <ZhPage />
       <header className={styles.header}>
         <Link className={styles.brand} href="/">
           FretGone.

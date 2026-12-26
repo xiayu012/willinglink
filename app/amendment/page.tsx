@@ -1,3 +1,4 @@
+import { ZhPage } from "../zh-page";
 import type { Metadata } from "next";
 import Link from "next/link";
 import styles from "../settlement/settlement.module.css";
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 export default function AmendmentPage() {
   return (
     <main className={styles.page}>
+      <ZhPage />
       <header className={styles.header}>
         <Link className={styles.brand} href="/">FretGone.</Link>
         <Link href="/">Back to services</Link>

@@ -1,3 +1,4 @@
+import { ZhPage } from "../zh-page";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -19,6 +20,7 @@ export default function InspectionPage() {
 
   return (
     <main className={styles.page}>
+      <ZhPage />
       <header className={styles.topbar}>
         <Link className={styles.brand} href="/" aria-label="FretGone home">
           FretGone<span>.</span>
