@@ -115,7 +115,7 @@ export async function tellDirectorAnswer({ db, ref, personId, step }) {
 export const approved = (votes, n) => votes.filter((v) => v === 'yes').length >= majority(n);
 
 /** 看一遍答案，把能定的定下来；都定了就把结果和会议通知一次发出。网页每次签名后、时钟每 10 分钟都调用；状态先改再发，所以不会重复发。 */
-export async function settle({ db, send, ref, now = new Date(), step = undefined }) {
+export async function settle({ db, send, ref, now = new Date(), step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
   const [c] = await db`select * from fretgone.board_consent where ref=${ref}`;
   if (!c || !['signing', 'meeting'].includes(c.stage)) return;
   const people = await db`select * from fretgone.board_consent_person where ref=${ref} and active order by created_at, id`;
@@ -165,7 +165,7 @@ export async function settle({ db, send, ref, now = new Date(), step = undefined
 }
 
 /** 每 10 分钟：到期就结，没签的提醒两次，会前提醒两次。 */
-export async function consentClock({ db, send, now = new Date(), step = undefined }) {
+export async function consentClock({ db, send, now = new Date(), step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
   const open = await db`select * from fretgone.board_consent where stage in ('draft', 'signing', 'meeting') and created_at > now() - interval '120 days'`;
   for (const c of open) {
     try { await tick(c); } catch (e) { console.error('Consent clock failed:', c.ref, e.message); }
@@ -209,7 +209,7 @@ const own = (body) => {
   return (cut > 0 ? lines.slice(0, cut) : lines).join('\n').trim().slice(0, 5000);
 };
 /** 董事回邮件：转给其他董事看，并告诉他回信不是签名（每人只告诉一次，免得和自动回复来回）。认不出的人不理。 */
-export async function handleConsentMail({ db, send, subject, body, sender, mailbox, signed = false, auto = false, step = undefined }) {
+export async function handleConsentMail({ db, send, subject, body, sender, mailbox, signed = false, auto = false, step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
   const ref = boardConsentReference(subject);
   const from = t(sender).toLowerCase();
   if (!ref || !from || from === String(mailbox).toLowerCase()) return null;
