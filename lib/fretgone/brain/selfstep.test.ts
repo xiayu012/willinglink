@@ -32,6 +32,13 @@ const reply = (text: string, more: Partial<R> = {}) => ({ text, steps: [], draft
   assert.ok(got.text.startsWith("Ask for the rule.\n\nDear Board,") && !got.text.includes("Here is the message."), got.text);
   const none = await selfstep(reply("Ask for the rule."), async () => reply("Which date was it?"));
   assert.deepEqual([none.text, none.steps], ["Ask for the rule.", ["selfstep:no-letter"]]);
+  // 第二轮没写出信：从原来的地方再来一次，只一次，花费都算上。
+  let tries = 0;
+  const later = await selfstep(reply("Ask for the rule."), async () => (++tries === 1 ? reply("Which date was it?", { usd: 1 }) : reply(letter, { usd: 2 })));
+  assert.deepEqual([tries, later.steps.slice(0, 2), later.usd, later.text.includes("Dear Board,")], [2, ["selfstep", "selfstep:again"], 3, true]);
+  tries = 0;
+  await selfstep(reply("Ask for the rule."), async () => { tries++; return reply("Which date was it?"); });
+  assert.equal(tries, 2);
   assert.deepEqual([got.offers?.map((o) => o.id), got.steps, got.usd], [["a", "b"], ["selfstep", "bare:6"], 3]);
   const note = leftOut(false);
   const one = `I'm sorry about your president. Ask for the rule.\n\n- Keep the photos.\n\n"Get HOA records" is in your cart below; that letter is not written yet.\n\n${note}`;
