@@ -7,13 +7,15 @@ import { SPOT_HOW, type Spot, type Style } from "../record/format";
 
 export const COMFY_FACTORY = "comfy-lonecat-v26";
 /**
- * 同一条工作流存两份（stream.comfy_workflow），差别只在拿哪个底层模型打底：
- * photo 全程用写实的；anime 是老板原来那份，动画的打底、写实的收尾，一个字没动。
- * 没说画法就走 photo，嘴上明说了动画才走 anime（老板 2026-12-18）。
+ * 同一条工作流存两份（stream.comfy_workflow），也是盖在每张图上的章：写实或动漫（jimmy 2026-12-26）。
+ * 第一次画时由听话的模型按他的话挑，以后改图只看章，不再猜；嘴上明说要换画法才换。
+ * 画什么（谁在做什么、怎么摆）先由听得懂整句话的模型打底稿：photo 用 FireRed，anime 用 FLUX.3 Klein；
+ * 长什么样由老板的工作流照底稿重画、精修。改图也用同一个打底稿的模型。
+ * v26.1 是没有底稿的那一版，留着：以前画的作品照它重做，批量导入也还用它。
  */
 export const COMFY_FLOWS: Record<Style, string> = {
-  photo: "lonecat-illu-v26.1-photo",
-  anime: "lonecat-illu-v26.1",
+  photo: "lonecat-illu-v26.2-photo",
+  anime: "lonecat-illu-v26.2",
 };
 
 export type ComfyGenome = {

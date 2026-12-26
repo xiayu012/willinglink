@@ -54,7 +54,7 @@ assert.deepEqual(edited.genome, {
   ...work.genome,
   prompt: "a lighthouse in thick fog at night",
 });
-// 没说画法：新画的走写实，改一张就沿用这张自己的那份；明说了才换
+// 没给画法的走写实；改一张就沿用这张自己的那份（章），明说了才换
 assert.equal(work.genome.flow, COMFY_FLOWS.photo);
 const drawn = { ...work, genome: freshComfy("a fox", () => 0.5, "anime") };
 assert.equal(drawn.genome.flow, COMFY_FLOWS.anime);

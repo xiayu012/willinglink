@@ -14,6 +14,8 @@ from scipy import ndimage
 FAINT = 0.05
 CLEAR = 0.10
 STRONG = 0.25
+# 整张一起走样不会差过这么多
+DRIFT = 0.15
 
 
 def soft(x):
@@ -32,16 +34,25 @@ def terms(x):
 
 
 def recolored(old, new):
-    """把整张一起走样的颜色还原回上一张的样子。真改了的地方对不上这个变法，越对不上越不算数。"""
+    """把整张一起走样的颜色还原回上一张的样子。真改了的地方对不上这个变法，越对不上越不算数。
+
+    差得远的地方就是真改了，既不拿来算这个变法，也不去还原它：灰围裙改成红的，
+    红色全图只有这一处，会被当成走样又还原成灰的（2026-12-26 写实图试出来的）。
+    """
+    far = np.abs(soft(new) - soft(old)).max(axis=2)
+    drift = 1 / (1 + (far / DRIFT) ** 4)
     was = soft(old)[::6, ::6].reshape(-1, 3)
     now = terms(soft(new)[::6, ::6].reshape(-1, 3))
-    trust = np.ones(len(now), np.float32)
+    likely = drift[::6, ::6].reshape(-1).astype(np.float32)
+    trust = likely
     for _ in range(12):
         fit, *_ = np.linalg.lstsq(
             now * trust[:, None], was * trust[:, None], rcond=None
         )
-        trust = 1 / (1 + (np.abs(now @ fit - was).max(axis=1) / 0.03) ** 2)
-    return np.clip(terms(new) @ fit, 0, 1).astype(np.float32)
+        off = np.abs(now @ fit - was).max(axis=1)
+        trust = likely / (1 + (off / 0.03) ** 2)
+    back = (terms(new) @ fit - new) * drift[..., None]
+    return np.clip(new + back, 0, 1).astype(np.float32)
 
 
 def changed(old, new):
@@ -54,7 +65,11 @@ def changed(old, new):
     peak = ndimage.maximum(gap, lab, ids)
     size = ndimage.sum(gap - CLEAR, lab, ids)
     # 改动本来就不明显的（黑夜里的黑猫），留最明显的那处，不能因此把整张换掉
-    good = peak >= max(min(STRONG, peak.max()), 0.7 * peak.max())
+    good = peak >= min(STRONG, peak.max())
+    # 跟改得最多的那一块比，不跟最扎眼的一小点比：袖子上一条反光变亮，
+    # 就把怀里换成的白兔子丢了（2026-12-26 动漫图试出来的）
+    most = np.argmax(np.where(good, size * peak, 0))
+    good &= peak >= 0.7 * peak[most]
     # 小零碎不要；一次加三只鸟，三只差不多大，都留
     keep = ids[good & (size >= 0.15 * size[good].max())]
     mask = np.isin(lab, keep)
