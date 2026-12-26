@@ -200,13 +200,13 @@ export async function POST(request: Request) {
       // 邮件不因以前出过信就不追加：旧事的信挡掉了新事的信，回信里补了新情况也要重出整封（2026-12-24 邮件实测两封都只说不写）。只有道谢不追加。
       const mail = mailBare(channel, team, body);
       const signing = !mail && process.env.FRETGONE_LINKWHEEL !== "0" && needsRecall(said);
-      // 替他追加的那一句跟这条话一起发，一轮答完（own-words.ts）。FRETGONE_SELF_TWICE=1 回到老办法：第一段没出信再另走一轮（selfstep.ts）。
+      // 网页：先答他的话，没出信再另走一轮，只取信（selfstep.ts）。FRETGONE_SELF_ONCE=1 回到一轮答完（那一句跟他的话一起发，提问会被当成要信）。
       // 邮件只看这次新写的话；道谢不追问，这条线上已经给过信的也不追问。
       const fresh = mail ? newInMail(said) : said;
       const mayStep = !notice && (bare || mail) && !signing && !(mail && onlyThanks(fresh));
-      const twice = process.env.FRETGONE_SELF_TWICE === "1";
+      const twice = !mail && process.env.FRETGONE_SELF_ONCE !== "1";
       let reply = await talk(start, said, { ...options, selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
-      if (reply && bare && mayStep && twice && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => { send({ t: "text", piece: "\n\n" }); return talk(state, say, { ...options, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null); });
+      if (reply && bare && mayStep && twice && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => talk(state, say, { ...options, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null));
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
       let blanks = 0, unchecked = false, check: string[] = [];
       // 只有回话里真有信才会问判断模型。

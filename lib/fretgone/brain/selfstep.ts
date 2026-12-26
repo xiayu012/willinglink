@@ -3,7 +3,7 @@
 import { leftOut } from "./applies";
 import { letterDone, type talk } from "./brain";
 import { footer, sentences } from "./cited";
-import { LETTER_STARTS } from "./own-letter";
+import { letterAt, LETTER_STARTS } from "./own-letter";
 import { SELF_LINE } from "./own-words";
 
 export { SELF_LINE };
@@ -46,13 +46,27 @@ export function joinReplies(first: string, second: string): string {
   return tidy([a, [tidy(lead), b.slice(at).trim()].filter(Boolean).join("\n\n"), ...notes].filter(Boolean).join("\n\n"));
 }
 
+/** 第二轮只取那封信（带抬头和主题行）；认不出信就是空的。 */
+export function onlyLetter(text: string): string {
+  const at = letterAt(text);
+  return at ? text.slice(at[0], at[1]).trim() : "";
+}
+
+/** 先答、再写信（2026-12-25 jimmy 截图：他问“怎么确认钱用对了”，开口是“你要的是一封信”）。
+ *  那一句跟他的话一起发时，提问被当成要信；所以第一轮只看他自己的话，第二轮才说那一句，而且只取信，它别的话不要。
+ *  第二轮没写出信：第一轮的回答照旧，不接半截话。 */
 export async function selfstep(first: Reply, again: (state: Reply["state"], line: string) => Promise<Reply | null>): Promise<Reply> {
   if (!needsStep(first)) return first;
   const second = await again(first.state, SELF_LINE);
   // 第二轮没答上：第一轮照样给人。
   if (!second) return { ...first, steps: [...first.steps, "selfstep:failed"] };
+  const letter = onlyLetter(second.text);
+  if (!letter && !letterDone(second.steps, second.drafts)) return { ...first, steps: [...first.steps, "selfstep:no-letter"], usd: first.usd + second.usd };
+  // 会话里也只留信：它那段没给人看过的话留着，下一轮会当自己说过。
+  const last = second.state.messages.at(-1);
+  if (letter && last?.role === "assistant") second.state.messages[second.state.messages.length - 1] = { ...last, content: letter };
   const offers = [...(first.offers ?? []), ...(second.offers ?? []).filter((o) => !(first.offers ?? []).some((x) => x.id === o.id))];
   // 两轮的读入量加在一起报。
   const timing = first.timing && second.timing ? { ...first.timing, tools: [...first.timing.tools, ...second.timing.tools], cacheRead: (first.timing.cacheRead ?? 0) + (second.timing.cacheRead ?? 0), cacheWrite: (first.timing.cacheWrite ?? 0) + (second.timing.cacheWrite ?? 0), fresh: (first.timing.fresh ?? 0) + (second.timing.fresh ?? 0), out: (first.timing.out ?? 0) + (second.timing.out ?? 0), totalMs: (first.timing.totalMs ?? 0) + (second.timing.totalMs ?? 0) } : (second.timing ?? first.timing);
-  return { ...second, text: joinReplies(first.text, second.text), offer: second.offer ?? first.offer, offers, steps: [...first.steps, "selfstep", ...second.steps], usd: first.usd + second.usd, law: [first.law, second.law].filter(Boolean).join("\n"), timing, ...(first.redone || second.redone ? { redone: true } : {}), ...(first.lawPassages || second.lawPassages ? { lawPassages: [...new Map([...(first.lawPassages ?? []), ...(second.lawPassages ?? [])].map((p) => [p.text, p])).values()] } : {}) };
+  return { ...second, text: joinReplies(first.text, letter || second.text), offer: second.offer ?? first.offer, offers, steps: [...first.steps, "selfstep", ...second.steps], usd: first.usd + second.usd, law: [first.law, second.law].filter(Boolean).join("\n"), timing, ...(first.redone || second.redone ? { redone: true } : {}), ...(first.lawPassages || second.lawPassages ? { lawPassages: [...new Map([...(first.lawPassages ?? []), ...(second.lawPassages ?? [])].map((p) => [p.text, p])).values()] } : {}) };
 }
