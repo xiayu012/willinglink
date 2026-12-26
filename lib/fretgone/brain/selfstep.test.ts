@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { leftOut } from "./applies";
+import { ALL_FEATURES } from "@/lib/fretgone/features/registry";
 import { ownPlace } from "./own-place";
 import { holdsLetter, joinReplies, needsStep, SELF_LINE, selfstep } from "./selfstep";
 
@@ -42,7 +43,8 @@ const reply = (text: string, more: Partial<R> = {}) => ({ text, steps: [], draft
   assert.equal(count("- Keep the photos."), 2);
   // 第二段没有信：那句“信还没写”是真话，留着。
   assert.ok(joinReplies(one, "Which date was the meeting?").includes("not written yet"));
-  assert.deepEqual([["petition"], ["harassment-order"], ["report-hazard"], ["records", "petition"], ["records"], []].map((ids) => ownPlace(ids.map((id) => ({ id })))), [true, true, true, true, false, false]);
+  assert.deepEqual([["petition"], ["harassment-order"], ["report-hazard"], ["records", "petition"], ["records"], ["neighbor-leak"], []].map((ids) => ownPlace(ids.map((id) => ({ id })))), [true, true, true, true, false, false, false]);
+  for (const id of ["petition", "ask-owners", "photo-log", "inspection", "court-records", "harassment-order", "report-hazard", "emergency"]) assert.ok(ALL_FEATURES.some((f) => f.id === id), id);
   console.log("ok: selfstep");
   process.exit(0);
 })();
