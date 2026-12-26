@@ -9,7 +9,7 @@ import "server-only";
 // - 直接进老板原来那份工作流（不选动漫/写实：老板说他的工作流自己会判断）。
 // - 显卡：网页只改同时开几台（“同时派几单”）。
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { COMFY_FACTORY, COMFY_FLOWS, freshComfy } from "../comfy/genome";
+import { COMFY_FACTORY, freshComfy } from "../comfy/genome";
 import { db } from "../person";
 import { dispatch, enqueueBatch, IMPORT_OWNER } from "../queue";
 import { type Gpu, GPUS, MAX_WORKERS } from "./batch-plan";
@@ -18,7 +18,8 @@ import { screenPrompt } from "./import";
 import { markScreened } from "./screened";
 export { gpuSetting } from "./gpu-setting";
 
-export const IMPORT_FLOW = COMFY_FLOWS.anime;
+// 导入的是现成的标签，不用打底稿，照旧用没有底稿的那一版
+export const IMPORT_FLOW = "lonecat-illu-v26.1";
 
 function dailyUsd() {
   const n = Number(process.env.STREAM_COMFY_DAILY_USD ?? 3);
