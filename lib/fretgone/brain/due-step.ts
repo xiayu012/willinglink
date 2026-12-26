@@ -4,6 +4,7 @@
 // 借用 fretgone.funnel_event，step 都是 web:<浏览器号>：
 //   flow='due_step'：ref 是 waiting（待走）/ told（正在走）/ said（话得出来了），detail 是 {case, letter, days?, reply?, photos?, words?}。
 //   flow='trial_state' / 'trial_state_live'：团队测试 / 真用户对话的底稿（整段 state）。
+import { setReminder } from "@/workers/gmail/reminder.mjs";
 import postgres from "postgres";
 import { datesToWatch } from "@/workers/gmail/filing-watch.mjs";
 import { ownLetter } from "./own-letter";
@@ -117,6 +118,10 @@ export const finishDue = (key: string, id: number, words: string) =>
   });
 
 /** 他说递了投诉、寄了挂号信、立了案、哪天开庭、对方答应哪天答复：记下来，到日子由收信程序问他（workers/gmail/filing-watch.mjs）。同一件事只记一次。 */
+/** 网站 AI 定的提醒（workers/gmail/reminder.mjs）。库连不上就如实说没记上，它不会对人说记好了。 */
+export const remindOn = (key: string) => (ask: { on?: unknown; about?: unknown }) =>
+  withDb<Record<string, unknown>>({ error: "could not save it just now" }, (sql) => setReminder(sql, key, ask, new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })));
+
 export const queueFiling = (key: string, said: string, all: string) => {
   const watches = datesToWatch(said, { state: stateNamed(all)[0] ?? "", condo: /\bcondo|公寓/i.test(all), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }) });
   return watches.length ? withDb(false, async (sql) => {

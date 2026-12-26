@@ -15,7 +15,7 @@ import { ownSurveyHref } from "@/lib/fretgone/owner-survey/own-draft";
 import { activeNow, urgentHandoff } from "@/lib/fretgone/brain/urgent";
 import { linesInLetter } from "@/lib/fretgone/brain/check-list";
 import { talkMatchesLetter } from "@/lib/fretgone/brain/talk-letter";
-import { answersWords, lastLetter, claimDue, dueWords, finishDue, keepsLive, photoWords, queueFiling, replyLive, replyWords, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
+import { answersWords, lastLetter, claimDue, dueWords, finishDue, keepsLive, photoWords, queueFiling, remindOn, replyLive, replyWords, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
 import { cleanBrainState, letterDone, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
 import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/plate";
 import { hashIp, signWho } from "@/workers/gmail/who.mjs";
@@ -198,7 +198,7 @@ export async function POST(request: Request) {
       const known = notice || resumed ? "" : await recall(key, where, channel, !before, on);
       // 网页默认走新路（web-path.ts）。到期那一步的请求带团队标记（due-step-call.mjs）。
       const bare = webBare(channel, team, body);
-      const options: Parameters<typeof talk>[2] = { /* 只给团队测试：这一次不给走法、不把功能放到手边，好拿来和给了的比。 */ ...(team && body.test === true && body.noRoutes === true ? { routes: async () => [] } : {}), ...(team && body.test === true && body.noHand === true ? { nearTools: async () => [] } : {}), ...(team && body.test === true && (body.effort === "medium" || body.effort === "high") ? { effort: body.effort } : {}), status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs ? startBuild : undefined, channel, background: resumed ? "" : background, attached, lite, notice: Boolean(letter), inbound: Boolean(theirs), ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare: bare || mailBare(channel, team, body), mayBuild: !theirs && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
+      const options: Parameters<typeof talk>[2] = { /* 只给团队测试：这一次不给走法、不把功能放到手边，好拿来和给了的比。 */ ...(team && body.test === true && body.noRoutes === true ? { routes: async () => [] } : {}), ...(team && body.test === true && body.noHand === true ? { nearTools: async () => [] } : {}), ...(team && body.test === true && (body.effort === "medium" || body.effort === "high") ? { effort: body.effort } : {}), status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs ? startBuild : undefined, channel, background: resumed ? "" : background, attached, lite, notice: Boolean(letter), inbound: Boolean(theirs), ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare: bare || mailBare(channel, team, body), mayBuild: !theirs && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), ...(key && !notice && body.outsider !== true ? { remind: remindOn(key) } : {}), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
       const start = before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined);
       const began = Date.now();
       // 罢免董事要的是签名链接（下面 linkwheel 递上），不替他追加那一句：写出来的常是没要的信。
@@ -263,7 +263,8 @@ export async function POST(request: Request) {
       // 真用户的网页对话也留底稿（FRETGONE_DUE_LIVE=0 关）。
       if (reply && vid && keepsLive(channel, team, bare)) await saveTrialState(`web:${vid}`, reply.state, true);
       // 他说向州里递了投诉：替他盯着日子。
-      if (reply && vid && bare && !notice) await queueFiling(`web:${vid}`, words, theirLines(reply.state.messages).join("\n"));
+      // 它自己记了提醒的，不再按字面猜一遍。
+      if (reply && vid && bare && !notice && !reply.steps.some((x) => x.startsWith("reminder:"))) await queueFiling(`web:${vid}`, words, theirLines(reply.state.messages).join("\n"));
       // 换渠道的这一轮也记回原对话，下一封接着它。
       if (reply && resumed) await saveTrialState(resumed.origin, reply.state);
       // 团队测试把这一轮发生的事记一笔（workers/gmail/path-run.mjs）。换渠道回来的记在原对话那一行。
