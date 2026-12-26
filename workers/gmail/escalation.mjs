@@ -203,8 +203,26 @@ export const reopenAck = (ref, due) => ({ subject: `Reopened ${escalationTag(ref
 const isReopen = (body) => /^\s*reopen\b/i.test(stripQuoted(body).split('\n').find((l) => l.trim()) || '');
 const isDone = (body) => /^\s*done\b/i.test(stripQuoted(body).split('\n').find((l) => l.trim()) || '');
 
+// 公共邮箱：同一个域名说明不了是同一家。
+const PUBLIC_MAIL = /^(?:(?:gmail|googlemail|ymail|rocketmail|msn|icloud|aol|protonmail|foxmail)\.com|(?:yahoo|hotmail|outlook|live|gmx)\.[a-z]{2,3}(?:\.[a-z]{2})?|(?:[a-z0-9-]+\.)?rr\.com|me\.com|mac\.com|proton\.me|pm\.me|comcast\.net|att\.net|sbcglobal\.net|bellsouth\.net|verizon\.net|cox\.net|charter\.net|spectrum\.net|earthlink\.net|frontier\.com|windstream\.net|centurylink\.net|q\.com|optonline\.net|juno\.com|netzero\.net|mail\.com|zoho\.com|yandex\.com|fastmail\.com|hey\.com|qq\.com|163\.com|126\.com|sina\.com|agentmail\.to)$/;
+const domainOf = (address) => String(address || '').toLowerCase().split('@')[1] || '';
+
+/** 回信的是不是对方：原收件人本人，或者和某个原收件人同一个公司域名（同事接手回的）。业主自己也在那个域名时分不出，只认本人。 */
+export function fromOtherSide(sender, recipients, owner) {
+  const to = (recipients || []).map((x) => String(x).toLowerCase());
+  if (to.includes(sender)) return true;
+  const domain = domainOf(sender);
+  return !!domain && !PUBLIC_MAIL.test(domain) && domain !== domainOf(owner) && to.some((x) => domainOf(x) === domain);
+}
+
+/** 给 AI 的回信前写明是谁写的，格式同 invite.mjs。From 头里认得出姓名就带上。 */
+const signedBy = (from, sender) => {
+  const name = /^\s*"?([^"<]*?)"?\s*</.exec(String(from || ''))?.[1]?.replace(/\s+/g, ' ').trim().slice(0, 80) || '';
+  return name && !name.includes('=?') && name.toLowerCase() !== sender ? `${name} (${sender}) wrote:` : `${sender} wrote:`;
+};
+
 /** 收到带标签的邮件：业主发出的信 → 记个案；业主回 DONE → 关。返回 true 表示这封邮件归我们处理。 */
-export async function handleEscalationMail({ db, send, subject, body, sender, recipients, mailbox = 'contact@fretgone.com', today = fineToday(), signed = false, step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
+export async function handleEscalationMail({ db, send, subject, body, sender, recipients, mailbox = 'contact@fretgone.com', today = fineToday(), signed = false, auto: autoHeader = false, from = '', step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
   const ref = escalationReference(subject);
   if (!ref || !sender || sender === mailbox) return false;
   const [existing] = await db`select reference, owner_email, stage, recipients, subject, letter from fretgone.escalation_case where reference=${ref}`;
@@ -212,16 +230,19 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
     // 线上有人回复全部（带着我们的地址和标签）：每个人第一次回复时告诉业主一声。
     // 不自动停提醒：邻居、律师也在线上，我们分不出“这是不是董事会的答复”，由业主回 DONE 来停。
     if (sender !== existing.owner_email) {
-      const fromAddressee = (existing.recipients || []).includes(sender);
-      const auto = isAutoReply(body);
+      const fromAddressee = fromOtherSide(sender, existing.recipients, existing.owner_email);
+      const auto = autoHeader || isAutoReply(body);
       await noteEvent(db, 'reply_received', ref, { from: sender, addressee: fromAddressee, auto, kind: fromAddressee && !auto ? replyKind(body) : '', stage: existing.stage, subject: existing.subject || '', text: ownWords(body).slice(0, 2000) });
+      // 信头标明是自动回复的不算回信：记一笔就完，不通知、不占这个人的第一次。
+      if (autoHeader) return true;
       if (existing.stage === 'waiting' || existing.stage === 'reminded') {
-        const taken = signed && fromAddressee && !auto ? await replyStep(db, existing, sender, ownWords(body).slice(0, 2000), step) : false;
+        const words = ownWords(body).slice(0, 2000);
+        const taken = signed && fromAddressee && !auto && words ? await replyStep(db, existing, sender, `${signedBy(from, sender)}\n${words}`, step) : false;
         const [seen] = await db`select 1 as seen from fretgone.funnel_event where flow='escalation' and step='reply' and ref=${ref} and detail=${sender}`;
         if (!seen) {
           await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('escalation', 'reply', ${ref}, ${sender})`.catch(() => {});
           // 回信的是收信人本人（不是被抄进来的邻居）才按回法给下一步。
-          const addressee = (existing.recipients || []).includes(sender) && !isAutoReply(body);
+          const addressee = fromAddressee && !auto;
           const kind = addressee ? replyKind(body) : '';
           if (addressee) await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('escalation', 'answered', ${ref}, ${kind})`.catch(() => {});
           const after = stepsAfterReply(kind, { to: [sender], subject: existing.subject || '' });

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cleanSubject, escalationClock, escalationReference, handleEscalationMail, mailtoHref, parseSentLetter, reminderEmail, secondLetter } from './escalation.mjs';
+import { cleanSubject, escalationClock, escalationReference, fromOtherSide, handleEscalationMail, mailtoHref, parseSentLetter, reminderEmail, secondLetter } from './escalation.mjs';
 
 // 标签和主题
 assert.equal(escalationReference('Request for the reason [FG-ES-abc12345]'), 'abc12345');
@@ -75,7 +75,7 @@ async function replies() {
   const stepped = [];
   const answer = (sender, text, signed = true) => handleEscalationMail({ ...base, body: text, sender, recipients: ['ana@example.com', 'contact@fretgone.com'], signed, step: (due) => stepped.push(due) });
   const rows = () => x.events.filter((e) => e[0] === 'web:vid-1');
-  await answer('neighbor@oak.org', 'I agree with her.');
+  await answer('neighbor@elsewhere.org', 'I agree with her.');
   await answer('board@oak.org', 'I am out of the office until Monday.');
   await answer('board@oak.org', 'The board denies your request.', false);
   assert.equal(stepped.length, 0);
@@ -83,12 +83,12 @@ async function replies() {
   assert.deepEqual(stepped, [{ vid: 'vid-1', id: 7 }]);
   const detail = JSON.parse(rows()[0][1]);
   assert.equal(detail.case, 'rep12345');
-  assert.equal(detail.reply, 'The board denies your request.');
+  assert.equal(detail.reply, 'board@oak.org wrote:\nThe board denies your request.');
   assert.match(detail.letter, /fence denial/);
   // 第二封不一样的回信照样接（2026-12-26：董事会第二次说哪天开会，我们一声没吭）；同一封重投不接两遍；一人最多 8 封。
   await answer('board@oak.org', 'The meeting is January 14 at 7 pm.');
   assert.equal(stepped.length, 2);
-  assert.equal(JSON.parse(rows()[1][1]).reply, 'The meeting is January 14 at 7 pm.');
+  assert.equal(JSON.parse(rows()[1][1]).reply, 'board@oak.org wrote:\nThe meeting is January 14 at 7 pm.');
   await answer('board@oak.org', 'The meeting is  January 14 at 7 pm.');
   assert.equal(stepped.length, 2);
   for (let i = 0; i < 12; i++) await answer('board@oak.org', `Point number ${i} of ours.`);
@@ -111,8 +111,30 @@ async function replies() {
   assert.equal(stepped.length, 1);
 }
 
+// 同一家公司的同事回信也算对方；公共邮箱不算；信头标了自动回复的什么都不做。
+async function colleagues() {
+  assert.ok(fromOtherSide('kim@oak.org', ['board@oak.org'], 'ana@example.com'));
+  assert.ok(!fromOtherSide('kim@gmail.com', ['board@gmail.com'], 'ana@example.com'));
+  assert.ok(!fromOtherSide('kim@yahoo.co.uk', ['board@yahoo.co.uk'], 'ana@example.com'));
+  assert.ok(!fromOtherSide('kim@agentmail.to', ['board@agentmail.to'], 'ana@example.com'));
+  assert.ok(!fromOtherSide('kim@oak.org', ['board@oak.org'], 'ana@oak.org'));
+  assert.ok(!fromOtherSide('kim@other.org', ['board@oak.org'], 'ana@example.com'));
+  const x = fakeDb(), sent = [], stepped = [];
+  x.cases.push({ reference: 'rep12345', owner_email: 'ana@example.com', recipients: ['board@oak.org'], subject: 's', letter: 'l', stage: 'waiting' });
+  x.taps.push({ ref: 'rep12345', vid: 'vid-1' });
+  const mail = (extra) => handleEscalationMail({ db: x.db, send: async (to, m) => { sent.push(m.subject); }, subject: 'Re: x [FG-ES-rep12345]', sender: 'kim@oak.org', recipients: [], signed: true, today: '2026-12-02', step: (due) => stepped.push(due), ...extra });
+  await mail({ body: 'We received it.', auto: true });
+  assert.equal(stepped.length + sent.length, 0);
+  assert.ok(!x.events.some((e) => e.includes('kim@oak.org')), '自动回复不占第一次');
+  await mail({ body: 'We will meet on Friday.', from: '"Kim Lee" <kim@oak.org>' });
+  assert.equal(stepped.length, 1);
+  assert.equal(JSON.parse(x.events.find((e) => e[0] === 'web:vid-1')[1]).reply, 'Kim Lee (kim@oak.org) wrote:\nWe will meet on Friday.');
+  assert.equal(sent.length, 0);
+}
+
 async function main() {
   await replies();
+  await colleagues();
   const { db, cases, events, noted } = fakeDb();
   const mails = [];
   const send = async (to, mail) => { mails.push({ to, ...mail }); };
