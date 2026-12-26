@@ -31,6 +31,7 @@ import { POWERS } from "@/workers/gmail/owner-powers.mjs";
 import { MailOptions } from "./mail-options";
 import { withLang } from "./owner-survey/zh";
 import { DraftLinks, MailedIt } from "./webmail-links";
+import { NAME_BLANK, UNIT_BLANK } from "@/lib/fretgone/brain/letter-blanks";
 
 // 手写页面的功能：原样搬进对话里，答案经 use-prefill 自己填上。页面本身没有 id，放两份不打架。
 const PAGES: Record<string, () => React.ReactNode> = {
@@ -146,30 +147,47 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true }: { zh?:
 }
 
 /** AI 自己写的信：没有功能说明书，正文和收件人由他改。写给董事会、经理的直接抄送带案号；写给小区以外的人，信里没有我们（own-letter.ts letterWatch）。 */
-export function OwnLetter({ subject, body, blanks = 0, check = [], unchecked = false, watch = "remind", zh = false, onOpen }: { subject: string; body: string; blanks?: number; /** 信里他没跟我们说过的句子：留在信里，请他核对。 */ check?: string[]; /** 这封信的事实没能核对。 */ unchecked?: boolean; watch?: true | "remind"; zh?: boolean; onOpen: () => void }) {
+export function OwnLetter({ subject, body, check = [], unchecked = false, watch = "remind", zh = false, onOpen }: { subject: string; body: string; blanks?: number; /** 信里他没跟我们说过的句子：留在信里，请他核对。 */ check?: string[]; /** 这封信的事实没能核对。 */ unchecked?: boolean; watch?: true | "remind"; zh?: boolean; onOpen: () => void }) {
   const [text, setText] = useState(body);
   const [to, setTo] = useState("");
   // 标题里常带 [unit number] 这类空，给他改（2026-12-24 走查）。
   const [title, setTitle] = useState(subject);
-  // 信里还剩几处方括号，按他改到现在的字数（原来只报代码换掉的几处，信里实际十几处）。
-  const left = Math.max(blanks > 0 ? 1 : 0, (text.match(/\[[^\]\n]*\]/g) ?? []).length);
+  // 剩下的空：一个不同的空一格，填一次信里处处换上；姓名和门牌记在这个浏览器里，下封自动带出。
+  const [filled, setFilled] = useState<Record<string, string>>({});
+  const blankNames = [...new Set(`${title}\n${text}`.match(/\[[^\]\n]*\]/g) ?? [])].filter((b) => !/^\[FG-/.test(b));
+  const kept = (b: string) => (b.match(NAME_BLANK) ? "fg.name" : b.match(UNIT_BLANK) ? "fg.unit" : "");
+  useEffect(() => {
+    const saved: Record<string, string> = {};
+    try {
+      for (const b of body.match(/\[[^\]\n]*\]/g) ?? []) { const v = kept(b) && localStorage.getItem(kept(b)); if (v) saved[b] = v; }
+    } catch {}
+    setFilled((x) => ({ ...saved, ...x }));
+  }, [body]);
+  const fill = (s: string) => s.replace(/\[[^\]\n]*\]/g, (b) => filled[b] || b);
+  const shown = fill(text), shownTitle = fill(title);
   return (
     <details className={`${styles.idrDraftWrap} ${styles.letterCard}`} open>
       <summary style={{ minHeight: 48, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 700, fontSize: 16, lineHeight: 1.35 }}>{zh ? "写好了：您的信" : "Ready: your letter"}</summary>
       <input type="email" multiple className={styles.idrTo} placeholder={zh ? "收信人邮箱" : "Who it goes to (email)"} aria-label={zh ? "收信人邮箱" : "Who it goes to (email)"} value={to} onChange={(e) => setTo(e.target.value)} />
-      <AutoGrow className={styles.idrTo} label={zh ? "邮件标题" : "Email subject"} value={title} onChange={(v) => setTitle(v.replace(/\n/g, " "))} />
-      <AutoGrow className={styles.idrDraft} label="Editable letter" value={text} onChange={setText} />
-      {unchecked && <p style={{ margin: "6px 0 0", fontSize: 15, fontWeight: 700 }}>{zh ? "这封信里的事实这次没能核对，寄出前请您自己看一遍。" : "We could not check the facts in this letter this time. Please read them over before you send it."}</p>}
-      {check.filter((x) => text.includes(x)).length > 0 && (
-        <div style={{ margin: "6px 0 0", fontSize: 15 }}>
-          <p style={{ margin: 0, fontWeight: 700 }}>{zh ? "寄出前请核对信里这几句。这些您没有跟我们说过，不对的请改掉或删掉：" : "Before you send it, please check these lines in the letter. You did not tell us them, so change or delete any that are not true:"}</p>
-          <ul style={{ margin: "4px 0 0", paddingLeft: 22, listStyle: "disc" }}>{check.filter((x) => text.includes(x)).map((x) => <li key={x}>{x}</li>)}</ul>
+      <AutoGrow className={styles.idrTo} label={zh ? "邮件标题" : "Email subject"} value={shownTitle} onChange={(v) => setTitle(v.replace(/\n/g, " "))} />
+      {blankNames.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", columnGap: 8 }}>
+          {blankNames.map((b) => (
+            <input key={b} className={styles.idrTo} style={{ flex: "1 1 140px" }} placeholder={b.slice(1, -1)} aria-label={b.slice(1, -1)} value={filled[b] ?? ""} onChange={(e) => { const v = e.target.value; setFilled((x) => ({ ...x, [b]: v })); try { if (kept(b)) localStorage.setItem(kept(b), v); } catch {} }} />
+          ))}
         </div>
       )}
-      {left > 0 && <p style={{ margin: "6px 0 0", fontSize: 15 }}>{zh ? `信里还有 ${left} 处 [ ] 要您按实际情况填，用不上的整行删掉。` : `The letter still has ${left} blank${left > 1 ? "s" : ""} in [ ]. Fill in what is true, or delete the line.`}</p>}
-      <DraftLinks zh={zh} watch={watch} className={styles.idrOpenMail} to={to} subject={title} body={text} onOpen={onOpen} />
-      <MailOptions selfOnly letter={text} onPick={onOpen} />
-      <MailedIt zh={zh} subject={title} body={text} outside={watch !== true} onOpen={onOpen} />
+      <AutoGrow className={styles.idrDraft} label="Editable letter" value={shown} onChange={setText} />
+      {unchecked && <p style={{ margin: "6px 0 0", fontSize: 15, fontWeight: 700 }}>{zh ? "这封信里的事实这次没能核对，寄出前请您自己看一遍。" : "We could not check the facts in this letter this time. Please read them over before you send it."}</p>}
+      {check.filter((x) => shown.includes(x)).length > 0 && (
+        <div style={{ margin: "6px 0 0", fontSize: 15 }}>
+          <p style={{ margin: 0, fontWeight: 700 }}>{zh ? "寄出前请核对信里这几句。这些您没有跟我们说过，不对的请改掉或删掉：" : "Before you send it, please check these lines in the letter. You did not tell us them, so change or delete any that are not true:"}</p>
+          <ul style={{ margin: "4px 0 0", paddingLeft: 22, listStyle: "disc" }}>{check.filter((x) => shown.includes(x)).map((x) => <li key={x}>{x}</li>)}</ul>
+        </div>
+      )}
+      <DraftLinks zh={zh} watch={watch} className={styles.idrOpenMail} to={to} subject={shownTitle} body={shown} onOpen={onOpen} />
+      <MailOptions selfOnly letter={shown} onPick={onOpen} />
+      <MailedIt zh={zh} subject={shownTitle} body={shown} outside={watch !== true} onOpen={onOpen} />
     </details>
   );
 }

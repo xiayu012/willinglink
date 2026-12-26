@@ -31,7 +31,7 @@ assert.deepEqual(mailLetter("Send this to the manager:\n\nSubject: Gate fob for 
 assert.deepEqual(mailLetter("Send this:\n\nSubject: Gate fob\n\nPlease restore it.\n\n[Your name], Unit 12\n\nArizona's statutes do not settle this, so the letter asks for the basis.\n\nOne question: was it a fine? If so, I'll add it."), { own: { subject: "Gate fob", body: "Please restore it.\n\n[Your name], Unit 12" }, talk: "Send this:\n\nArizona's statutes do not settle this, so the letter asks for the basis.\n\nOne question: was it a fine? If so, I'll add it." });
 assert.deepEqual(mailLetter("Ask the board in writing."), { talk: "Ask the board in writing." });
 // 上线抽问（2026-12-24）：没有主题行，“To the Board” 起头，落款只是姓名房号，前后用 --- 隔开。
-assert.deepEqual(mailLetter('Send this with the subject "Fence fine".\n\n---\n\nTo the Board of Directors, [HOA name]\n\nI dispute the fine.\n\nSam Lee, 12 Palm Way\n\n---\n\nDid you get a notice?'), { own: { subject: "Fence fine", body: "To the Board of Directors, [HOA name]\n\nI dispute the fine.\n\nSam Lee, 12 Palm Way" }, talk: 'Send this with the subject "Fence fine".\n\nDid you get a notice?' });
+assert.deepEqual(mailLetter('Send this with the subject "Fence fine".\n\n---\n\nTo the Board of Directors, [HOA name]\n\nI dispute the fine.\n\nSam Lee, 12 Palm Way\n\n---\n\nDid you get a notice?'), { own: { subject: "Fence fine", body: "To the Board of Directors\n\nI dispute the fine.\n\nSam Lee, 12 Palm Way" }, talk: 'Send this with the subject "Fence fine".\n\nDid you get a notice?' });
 assert.deepEqual(mailLetter("To the board you should write first."), { talk: "To the board you should write first." });
 
 assert.equal(mailWatch("My fob stopped.", "Send it with that subject line and copy the board president."), true);

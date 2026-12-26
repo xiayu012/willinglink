@@ -72,6 +72,8 @@ import { obligationsLetterDraft, obligationsLetterSubject } from "@/workers/gmai
 import { neighborRulesJointItems } from "@/workers/gmail/neighbor-rules.mjs";
 import { hasBlocks, type Answers } from "@/lib/fretgone/features/types";
 import { callerFacts } from "./caller-facts";
+import { fillHis } from "./letter-blanks";
+import { letterSpan } from "./own-letter";
 import { neighborNeeds } from "@/workers/gmail/shared-spot.mjs";
 import { boardAnswersChange, onTheirRoof } from "@/workers/gmail/answer-change-request.mjs";
 import { familyCalls, forAnotherHome, helpOffered, noticeSaid, residentFrail, sitsOnBoard } from "@/workers/gmail/resident-notice.mjs";
@@ -1440,6 +1442,9 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       steps.push("sign-link");
     }
     const claims: string[] = [];
+    // 自己写的信里，他说过的姓名、单元号由代码填（letter-blanks.ts）。
+    const at = bare ? letterSpan(said) : undefined;
+    if (at) said = said.slice(0, at.start) + fillHis(said.slice(at.start, at.end), callerFacts(theirWords(state))) + said.slice(at.end);
     const reply = honest(said, offers, state.drafts, steps.some((s) => s.startsWith("pass_on")), bare && (channel === "web" || channel === "email"), claims);
     for (const s of claims.map((c) => `cut-claim:${c.slice(0, 300)}`)) if (!steps.includes(s)) steps.push(s);
     if (reply !== said && !steps.includes("overclaimed")) steps.push("overclaimed");
