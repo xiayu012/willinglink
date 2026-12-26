@@ -685,13 +685,17 @@ export async function handleAccountDisputeMail({ ref, subject, body, sender }, {
   if (mail) { await send(mail); await event(`reply_${r.kind}`); }
 }
 
-export async function accountDisputeClock({ sql, sendPlain }) {
+/** heard：对方回过没有（reply-back.mjs，由收信程序传进来）。回过且 AI 接手了的不发；回过没接手的改发如实的一封。
+ *  @param {{ sql: any, sendPlain: (to: string, mail: any) => Promise<unknown>, heard?: (db: any, about: any) => Promise<{ on: string, ai: boolean } | null>, heardMail?: (code: 'AC', ref: string, sentOn: string, on: string) => any }} deps */
+export async function accountDisputeClock({ sql, sendPlain, heard, heardMail }) {
   const today = fineToday();
   const late = await sql`update fretgone.account_dispute_case set stage='followup_sent', updated_at=now()
     where stage='waiting' and follow_due < ${today}
     returning reference, owner_email, owner_name, state, kind, hoa_name, home, problems, to_char(letter_sent_on,'YYYY-MM-DD') as letter_sent_on`;
   for (const c of late) {
-    await sendPlain(c.owner_email, followUpEmail(c.reference, c)).catch(e => console.error('Account follow-up failed:', c.reference, e.message));
+    const got = await heard?.(sql, { reference: c.reference, code: 'AC', owner: c.owner_email }).catch(e => (console.error('Reply check failed:', c.reference, e.message), null));
+    if (got?.ai) continue;
+    await sendPlain(c.owner_email, got && heardMail ? heardMail('AC', c.reference, c.letter_sent_on, got.on) : followUpEmail(c.reference, c)).catch(e => console.error('Account follow-up failed:', c.reference, e.message));
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('account_dispute', 'followup_emailed', ${c.reference})`.catch(() => {});
   }
 }

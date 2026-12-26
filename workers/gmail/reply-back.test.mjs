@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { handleAccountDisputeMail } from './account-dispute.mjs';
+import { accountDisputeClock, handleAccountDisputeMail } from './account-dispute.mjs';
 import { handlePublicRecordsMail } from './public-records.mjs';
 import { handleRecordsReplyMail } from './records-reply.mjs';
-import { fineReplyBack, replyBack } from './reply-back.mjs';
+import { fineReplyBack, heardEmail, heardFrom, replyBack } from './reply-back.mjs';
 
 const US = 'contact@fretgone.com', OWNER = 'dana@example.com', BOARD = 'board@example.org', OTHER = 'neighbor@example.net';
 const REF = 'abc12345';
@@ -81,4 +81,35 @@ assert.equal(w.due().length, 0);
 w = world();
 assert.equal(await fineReplyBack(w.db, mail({ signed: false })), false);
 assert.equal(w.asked.length, 0);
+// 到期那天：对方本人回过的，不说“没答复”。
+const letterRow = { sender: OWNER, recipients: [BOARD, US], body: 'Please correct my account.', received_at: '2026-12-01T18:00:00Z' };
+function due({ replies = [], taken = false } = {}) {
+  const out = [], events = [];
+  const sql = async (q, ...v) => {
+    const s = q.join('?');
+    if (/update fretgone\.account_dispute_case/.test(s)) return [{ reference: REF, owner_email: OWNER, state: 'Tennessee', kind: 'hoa', problems: ['fees'], letter_sent_on: '2026-12-01' }];
+    if (/gmail_inbound_email/.test(s)) return [letterRow, ...replies];
+    if (/step='reply_ai'/.test(s)) return taken ? [{ seen: 1 }] : [];
+    if (/insert into fretgone\.funnel_event/.test(s)) { events.push(s); return []; }
+    throw new Error(s);
+  };
+  return { out, events, run: () => accountDisputeClock({ sql, sendPlain: async (to, m) => out.push({ to, ...m }), heard: heardFrom, heardMail: heardEmail }) };
+}
+const answer = { sender: `Board <${BOARD}>`, recipients: [US], body: 'We are looking into it.', received_at: '2026-12-05T02:00:00Z' };
+let d = due();
+await d.run();
+assert.match(d.out[0].subject, /No answer|follow-up/i);
+d = due({ replies: [answer] });
+await d.run();
+assert.match(d.out[0].subject, /They wrote back on 2026-12-04/);
+assert.doesNotMatch(d.out[0].body, /no (written )?answer|looking into it/i);
+d = due({ replies: [answer], taken: true });
+await d.run();
+assert.equal(d.out.length, 0);
+assert.equal(d.events.length, 0);
+// 自动回复、外人来信不算回过。
+d = due({ replies: [{ ...answer, body: 'Out of office.' }, { ...answer, sender: OTHER }] });
+await d.run();
+assert.doesNotMatch(d.out[0].subject, /wrote back/);
+assert.match(heardEmail('FN', REF, '2026-12-01', '2026-12-04').body, /HEARING/);
 console.log('ok: reply-back');

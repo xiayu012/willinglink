@@ -42,6 +42,23 @@ const run = async (ids, content, site = null, known = false, { n = 0, told = fal
   return { sent, asked, siteAsked, built };
 };
 
+// 收信程序重启打断的回答：重来一次；正常走完的先记完成再寄，不寄两遍。
+{
+  const steps = [];
+  const sqlFor = (lost) => async (strings, ...v) => {
+    const q = strings.join('?').replace(/\s+/g, ' ');
+    if (q.includes("set step = 'retried'")) return lost.map((ref) => ({ ref }));
+    if (q.includes('set ai_checked_at = null')) { steps.push(`again ${v[0]}`); return []; }
+    if (q.startsWith('update fretgone.intake_message')) return [{ id: 5, source_ref: 'in1', sender: 'ana@x.com', created_at: new Date() }];
+    if (q.includes("'started', ?")) { steps.push(`started ${v[1]}`); return []; }
+    if (q.includes("set step = 'finished'")) { steps.push(`finished ${v[1]}`); return []; }
+    if (q.includes('count(*)::int as n')) return [{ n: 6 }];
+    return [];
+  };
+  const go = (lost, send) => emailAiClock({ sql: sqlFor(lost), api: async () => boxes.in1, bodyOf: async () => 'Is there a fee?', send, apiKey: 'k', mailbox: 'contact@fretgone.com', waits: [0] });
+  await go(['3'], async () => { steps.push('sent'); });
+  assert.deepEqual(steps.slice(0, 4), ['again 3', 'started 5', 'finished 5', 'sent']);
+}
 // 到上限：当天第一次回固定短信、不问 AI；之后不再回。测试信箱只认确切地址，不受限。
 {
   const first = await run(['in1'], '', { text: 'x' }, false, { n: 6 });
