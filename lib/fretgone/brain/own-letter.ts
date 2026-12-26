@@ -1,7 +1,7 @@
 // AI 自己在回话里写的信（2026-12-24 电脑串派活，二号笔记）：不是功能信，没有说明书，只能从文字里认。
 // 认得出头尾才算信：头是主题行或称呼，尾是落款。认不出落款就当没有信，免得把聊天话寄出去。
 
-import { tidyBlanks, tidySubject } from "./letter-blanks";
+import { takeNotes, tidyBlanks, tidySubject } from "./letter-blanks";
 
 export const LETTER_STARTS = /^[ \t>*]*(?:subject\*{0,2}[ \t]*:|(?:to|re)\*{0,2}[ \t]*:\*{0,2}[ \t]*\S|dear\b|to (?:the |my |\[)|hello\b|hi [^\n]{0,40},|\[[^\]\n]*\],[ \t]*$)/im;
 const SUBJECT = /^[ \t]*\*{0,2}subject\*{0,2}[ \t]*:\*{0,2}[ \t]*(.*?)\*{0,2}[ \t]*$/im;
@@ -100,7 +100,7 @@ export function letterSpan(text: string): Span | undefined {
   return open ?? unsigned(text);
 }
 
-export type OwnLetter = { subject: string; body: string };
+export type OwnLetter = { subject: string; body: string; /** 从信里拿出来的、要人确认的话。 */ notes?: string[] };
 
 /** “Re:” 行：没有 Subject 行时拿它当主题，正文里照样留着（打印出来的信要有这一行）。 */
 const RE_LINE = /^[ \t>]*\*{0,2}re\*{0,2}[ \t]*:\*{0,2}[ \t]*(.*?)\*{0,2}[ \t]*$/im;
@@ -160,7 +160,8 @@ export function ownLetter(text: string): OwnLetter | undefined {
   const body = letter.replace(SUBJECT, "").trim();
   // 信上面那句“主题写……”里的主题。
   const told = /\bsubject\b[^"“\n]{0,20}["“]([^"”\n]+?)[.,]?["”]/i.exec(text.slice(0, at.start))?.[1];
-  return body ? { subject: tidySubject(subject || RE_LINE.exec(letter)?.[1].trim() || told || "A written request"), body: tidyBlanks(body) } : undefined;
+  const { body: kept, notes } = takeNotes(body);
+  return body ? { subject: tidySubject(subject || RE_LINE.exec(letter)?.[1].trim() || told || "A written request"), body: tidyBlanks(kept), ...(notes.length ? { notes } : {}) } : undefined;
 }
 
 /** 收信的是小区里的人（董事会、经理、管理公司）：发信按钮直接抄送我们带案号（watch=true）。其余一律 "remind"，信里没有我们
