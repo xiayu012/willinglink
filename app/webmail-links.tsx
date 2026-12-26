@@ -4,6 +4,32 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { escalationTag, groupTag, newEscalationRef, newGroupRef, newOutsideRef, replyBy } from "@/workers/gmail/thread-tags.mjs";
 
+/** 发信或寄出那一下把案号连同浏览器号记下（cookie 带着），到期时 escalation.mjs 才找得回是哪段对话。只记，不改别的。 */
+function noteLetterTap(ref: string) {
+  const data = JSON.stringify({ flow: "letter_ref", step: "tap", ref });
+  if (!navigator.sendBeacon?.("/api/fretgone/event", new Blob([data], { type: "application/json" }))) {
+    void fetch("/api/fretgone/event", { method: "POST", headers: { "content-type": "application/json" }, body: data, keepalive: true }).catch(() => {});
+  }
+}
+
+/** 自己寄纸质信的人点“我寄出了”：从自己邮箱发一封只给我们的，正文是信。收信程序照邮件发出的信立案、计时（escalation.mjs）。
+ * outside：收信的是小区以外的人，到期那封换一种写法。 */
+export function MailedIt({ subject, body, outside, zh = false, onOpen }: { subject: string; body: string; outside: boolean; zh?: boolean; onOpen?: () => void }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  const [ref] = useState(() => (outside ? newOutsideRef() : newEscalationRef()));
+  const by = ready ? replyBy(body, new Date().toLocaleDateString("en-CA")) : "";
+  const byDay = by ? new Date(`${by}T12:00:00`).toLocaleDateString(zh ? "zh-CN" : "en-US", { month: "long", day: "numeric" }) : "";
+  return (
+    <p style={{ margin: "6px 0 0", fontSize: 15 }}>
+      <a style={{ textDecoration: "underline", display: "inline-flex", alignItems: "center", minHeight: 44 }}
+        onClick={() => { noteLetterTap(ref); onOpen?.(); }} href={ready ? `mailto:contact@fretgone.com?subject=${encodeURIComponent(`${subject} ${escalationTag(ref)}`)}&body=${encodeURIComponent(body)}` : undefined}>
+        {zh ? `我寄出了：发邮件告诉我们，${byDay || "14 天后"}提醒您` : `I mailed it: tell us by email, and we remind you ${byDay ? `on ${byDay}` : "in 14 days"}`}
+      </a>
+    </p>
+  );
+}
+
 // 电脑上很多人没有默认邮件程序，mailto 会弹出"你要如何打开"。所以同时给 Gmail / Outlook 网页版写信入口。
 // watch：升级接力（workers/gmail/escalation.mjs）。信抄送 contact@、主题带标签，对方 14 天没回我们给业主发一封写好的第二封。
 // 只给“业主写给对方、对方该回话”的信打开；罚款、账单有自己的跟进，不开。发信的永远是业主自己。
@@ -20,16 +46,12 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   const [ref] = useState(() => (watch === "group" ? newGroupRef() : watch === "remind" ? newOutsideRef() : newEscalationRef()));
   // "remind"：收信的是小区以外的人，信里没有我们。业主寄出后点一下，从自己邮箱发一封只给我们的“寄了”。
   const remind = watch === "remind";
-  // 升级接力的信：点链接那一下把案号连同浏览器号记下（cookie 带着），到期时 escalation.mjs 才找得回是哪段对话。只记，不改别的。
   const tracked = watch === true || remind;
   // 催办信（标题自带 [FG-FU-案号]）也记：电话打完、物业回信时，follow-up.mjs 靠它找回是哪段对话。
   const called = subjectIn.match(/\[FG-FU-([a-z0-9]{6,12})\]/i)?.[1]?.toLowerCase();
   const noteTap = () => {
-    if (!tracked && !called) return;
-    const data = JSON.stringify({ flow: "letter_ref", step: "tap", ref: called ?? ref });
-    if (!navigator.sendBeacon?.("/api/fretgone/event", new Blob([data], { type: "application/json" }))) {
-      void fetch("/api/fretgone/event", { method: "POST", headers: { "content-type": "application/json" }, body: data, keepalive: true }).catch(() => {});
-    }
+    if (called) noteLetterTap(called);
+    else if (tracked) noteLetterTap(ref);
   };
   const tapped = () => { noteTap(); onOpen?.(); };
   if (remind) watch = false;
@@ -124,4 +146,12 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
       <div style={{ flexBasis: "100%" }}>{note}</div>
     </div>
   );
+}
+
+/** 点了把递交日期发给我们：记下编号和浏览器（cookie 带着），收到信后回执接回这段对话（workers/gmail/filing-receipt.mjs）。 */
+export function noteFiling(ref: string, zh: boolean) {
+  const data = JSON.stringify({ flow: "filing_ref", step: "tap", ref, detail: zh ? "zh" : "en" });
+  if (!navigator.sendBeacon?.("/api/fretgone/event", new Blob([data], { type: "application/json" }))) {
+    void fetch("/api/fretgone/event", { method: "POST", headers: { "content-type": "application/json" }, body: data, keepalive: true }).catch(() => {});
+  }
 }

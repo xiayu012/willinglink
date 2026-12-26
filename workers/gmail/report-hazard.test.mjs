@@ -165,3 +165,16 @@ console.log('report-hazard ok');
   assert.doesNotMatch(out, /drink|40 C\.F\.R|operator|undefined/);
   assert.equal(parseHazard(hazardFiledMail('abc123', p, '2026-12-23').body)?.kind, 'pool');
 }
+
+// 回执接回原对话：点过按钮的浏览器收到一行固定话；没点过的不写。
+{
+  const { filingReceipt } = await import('./filing-receipt.mjs');
+  const rows = [];
+  const fake = (tap) => async (q, ...v) => (q[0].trim().startsWith('select vid') ? (tap ? [tap] : []) : (rows.push(v), []));
+  const words = { en: 'en words', zh: '中文' };
+  assert.equal(await filingReceipt(fake(null), 'abc12345', words), false);
+  assert.equal(rows.length, 0);
+  assert.equal(await filingReceipt(fake({ vid: 'v1', detail: 'zh' }), 'abc12345', words), true);
+  assert.deepEqual(rows[0].slice(0, 2), ['web:v1', '中文']);
+  console.log('filing receipt ok');
+}

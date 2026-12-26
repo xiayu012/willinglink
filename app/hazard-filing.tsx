@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Answers } from "@/lib/fretgone/features/types";
 import { byEmail, hazardFiledMail, hazardRoute, noMoldRule } from "@/workers/gmail/report-hazard.mjs";
 import styles from "./home.module.css";
-import { DraftLinks } from "./webmail-links";
+import { DraftLinks, noteFiling } from "./webmail-links";
 
 const text = (a: Answers, k: string) => (typeof a[k] === "string" ? (a[k] as string) : "");
 const button = { position: "static", minHeight: 44, border: 0 } as const;
@@ -55,7 +55,7 @@ export function HazardFiling({ answers, report, zh = false }: { answers: Answers
             <span>{zh ? "举报编号（有的话）" : "Report number, if you have it"}</span>
             <input type="text" value={number} onChange={(e) => setNumber(e.target.value)} />
           </label>
-          {day && <DraftLinks zh={zh} className={styles.idrOpenMail} to="contact@fretgone.com" subject={filed.subject} body={filed.body} />}
+          {day && <DraftLinks zh={zh} onOpen={() => noteFiling(ref, zh)} className={styles.idrOpenMail} to="contact@fretgone.com" subject={filed.subject} body={filed.body} />}
         </>
       )}
     </div>
