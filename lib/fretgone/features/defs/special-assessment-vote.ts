@@ -50,6 +50,7 @@ export const specialAssessmentVote: FeatureManifest = {
       { title: "Then collect it", text: "The payment letter goes out after more than half of the directors approve it. We remind each home before its dates, offer a payment plan before any late step, and keep the account. We do not hold the money." },
     ];
   },
+  block: "assessment",
   recipient: "All owners’ emails",
   fields: [
     STATE,

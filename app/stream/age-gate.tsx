@@ -1,6 +1,7 @@
 "use client";
 
 // 进站先点一下“我满 18 岁”（jimmy 2026-12-24）。只是自己声明，不查证件，也不分州。
+// 半透明浮层，后面的画面模糊着透出来（jimmy 2026-12-25）。
 // 记在 cookie 里，服务器看得到：点过的人不会先闪一下这一页。
 
 import { useState } from "react";
@@ -15,7 +16,7 @@ export function AgeGate() {
     <div
       aria-labelledby="age-gate-title"
       aria-modal="true"
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-black px-6 text-center text-white"
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-black/55 px-6 text-center text-white backdrop-blur-2xl"
       role="dialog"
     >
       <h1 className="font-semibold text-2xl" id="age-gate-title">

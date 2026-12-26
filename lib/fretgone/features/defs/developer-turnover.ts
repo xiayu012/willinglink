@@ -31,6 +31,7 @@ export const developerTurnover: FeatureManifest = {
       ...(law ? [{ title: `In ${a.state}`, text: law }] : []),
     ];
   },
+  block: "owner-seats",
   recipient: "Developer and manager emails",
   fields: [
     STATE,

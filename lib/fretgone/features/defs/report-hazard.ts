@@ -43,6 +43,7 @@ export const reportHazard: FeatureManifest = {
       { title: "We watch the answer", text: "We ask you for the report number after three business days. If nobody answers, we send you the follow-up letter and the next office up." },
     ];
   },
+  block: "hazard-filing",
   recipient: "The office's email",
   sendTo: (a) => hazardEmail(facts(a)),
   mailable: (a) => byEmail(facts(a)),
