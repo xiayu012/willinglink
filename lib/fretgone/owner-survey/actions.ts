@@ -5,7 +5,7 @@ import { formatWhen } from "@/lib/fretgone/board-meeting/rules";
 import { recordStep } from "@/lib/fretgone/funnel";
 import { emails, okEmail, text } from "@/lib/fretgone/violation/actions";
 import { mail, overLimit, type Sql, withDb } from "@/lib/fretgone/violation/store";
-import { answersOf, byLink, byOwner, canHold, closeSurvey, countOf, directorMail, inviteMail, manyOf, passOnMail, queueMail, sendSurveyMail, sharedMail, surveyResultMail, surveyStartMail, withdrawnMail, withDues } from "@/workers/gmail/owner-survey.mjs";
+import { answersOf, byLink, byOwner, canHold, closeSurvey, countOf, directorMail, inviteMail, manyOf, openSurvey, queueMail, sendSurveyMail, sharedMail, surveyResultMail, surveyStartMail, tooClose, withdrawnMail, withDues } from "@/workers/gmail/owner-survey.mjs";
 import { DUES_QUESTION, homesOf, PER, tierText } from "@/workers/gmail/owner-survey-count.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { homeKey } from "@/workers/gmail/special-meeting.mjs";
@@ -108,7 +108,8 @@ export async function startSurvey(b: Body, ip: string, team: boolean) {
     if (!now) throw new Refused("Write today’s monthly dues.");
     dues = { by, name, state, kind: b.kind === "condo" ? "condo" : "hoa", now, ...(owners.some((o) => o.share > 0) ? { weights: Object.fromEntries(owners.map((o) => [o.home, o.weight])) } : {}) };
   }
-  const homes = homesOf(owners.map((o) => ({ ...o, role: "owner" }))).length;
+  const ownerHomes = homesOf(owners.map((o) => ({ ...o, role: "owner" })));
+  const homes = ownerHomes.length;
   // 业主手里常常没有名单：只有自己家也能开始，邻居从转发的链接加进来。会费那一种要按全部户数算，不行。
   const link = by === "owner" && !setsDues && homes < 2;
   if (homes < 2 && !link) throw new Refused("Enter at least two homes.");
@@ -133,7 +134,7 @@ export async function startSurvey(b: Body, ip: string, team: boolean) {
       for (const o of owners) await db`insert into fretgone.owner_survey_person (id, ref, role, name, email, unit, home) values (${newPersonId()}, ${ref}, 'owner', ${o.name || null}, ${o.email || null}, ${o.unit}, ${o.home})`;
     });
   });
-  if (await mail(mine, surveyStartMail({ ref }, first)) === "failed") {
+  if (await mail(mine, surveyStartMail({ ref, question: c.question, background: c.background, options: c.options, close_text: close.said, dues, asker: by === "owner" || b.many === true ? { ...(by === "owner" ? { by, name } : {}), many: b.many === true, ...(link ? { link } : {}) } : null }, first, ownerHomes, ownerHomes.filter((h: { people: { email?: string | null }[] }) => !h.people.some((p) => p.email)).length)) === "failed") {
     await withDb((sql) => sql`delete from fretgone.owner_survey where ref=${ref} and stage='draft'`).catch(() => {});
     throw new Refused("We could not send the email. Check your address and try again.");
   }
@@ -208,15 +209,9 @@ export async function act(key: string, b: Body): Promise<{ said: string; ref: st
       case "send": {
         board();
         if (s.stage !== "draft") throw new Refused("This has already been sent.");
-        if (new Date(s.close_at).getTime() < Date.now() + 2 * DAY) throw new Refused("The last day is now too close. Change it first.");
+        if (tooClose(s)) throw new Refused("The last day is now too close. Change it first.");
         await tx(async (db) => {
-          const [now] = await db<Survey[]>`update fretgone.owner_survey set stage='open', sent_at=now() where ref=${ref} and stage='draft' returning *`;
-          if (!now) throw new Refused("This has already been sent.");
-          await queueMail(db, ref, [
-            ...owners.map((p) => ({ p, m: inviteMail({ ...now, dues: s.dues, asker: s.asker }, p, starter, homes.length) })),
-            ...people.filter((p) => p.role === "board" && !p.starter).map((p) => ({ p, m: directorMail({ ...now, dues: s.dues, asker: s.asker }, p, starter) })),
-            ...(starter && byLink(s) ? [{ p: starter, m: passOnMail({ ...now, dues: s.dues, asker: s.asker }, starter) }] : []),
-          ]);
+          if (!(await openSurvey(db, s, people))) throw new Refused("This has already been sent.");
         });
         await recordStep("owner_survey", "sent", ref, String(homes.length));
         return done(byLink(s) ? "It is open. The link to pass on is on this page, and in your email." : "It is on its way to the owners.");

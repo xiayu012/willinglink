@@ -29,7 +29,7 @@ const FEATURES = [
   { of: boardConsentReference, isNot: 'a signature', page: async (db, ref, from) => (await db`select p.id, p.starter, c.stage from fretgone.board_consent_person p join fretgone.board_consent c on c.ref = p.ref where p.ref=${ref} and p.active and lower(p.email)=${from} limit 1`).map((p) => ({ url: consentUrl(p.id), can: directorCan(p.stage, p.starter) }))[0] },
 ];
 
-const automated = (h) => (h.get('auto-submitted') || 'no').toLowerCase() !== 'no' || h.has('list-id') || h.has('x-autoreply') || /bulk|list|junk|auto_reply/i.test(h.get('precedence') || '');
+export const automated = (h) => (h.get('auto-submitted') || 'no').toLowerCase() !== 'no' || h.has('list-id') || h.has('x-autoreply') || /bulk|list|junk|auto_reply/i.test(h.get('precedence') || '');
 /** 去掉引用的旧信后，他自己写了字没有。 */
 const wrote = (body) => {
   const lines = String(body || '').replace(/\r\n?/g, '\n').split('\n');
