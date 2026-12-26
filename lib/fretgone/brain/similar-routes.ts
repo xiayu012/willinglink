@@ -61,17 +61,32 @@ export function routeLines(f: Pick<Found, "endsWhen" | "steps" | "cites">, state
 
 let db: ReturnType<typeof postgres> | undefined;
 
-export async function nearRoutes(said: string): Promise<Found[]> {
+/** 他的话变成一串数字；同一轮走法和提醒都要用，只算一次。没有钥匙或没话就是空的。 */
+let last: { words: string; q: Promise<string> } | undefined;
+async function asked(said: string): Promise<{ q: string; sql: ReturnType<typeof postgres> } | undefined> {
   const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
   const url = process.env.POSTGRES_URL?.trim();
   const words = said.trim().slice(0, 4000);
-  if (!words || !key || !url) return [];
-  const res = await fetch("https://ai-gateway.vercel.sh/v1/embeddings", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: words }), signal: AbortSignal.timeout(8000) });
-  if (!res.ok) throw new Error(`route embed ${res.status}`);
-  const { data } = (await res.json()) as { data: { embedding: number[] }[] };
-  const q = `[${unit(data[0].embedding).join(",")}]`;
+  if (!words || !key || !url) return undefined;
+  if (last?.words !== words) {
+    const q = (async () => {
+      const res = await fetch("https://ai-gateway.vercel.sh/v1/embeddings", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: words }), signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error(`route embed ${res.status}`);
+      const { data } = (await res.json()) as { data: { embedding: number[] }[] };
+      return `[${unit(data[0].embedding).join(",")}]`;
+    })();
+    q.catch(() => { if (last?.q === q) last = undefined; });
+    last = { words, q };
+  }
   db ??= postgres(url, { max: 1, idle_timeout: 5, prepare: false });
-  const rows = await db`select ends_when, steps, cites, vec::text as vec, vec <=> ${q}::halfvec as d from fretgone.route_book order by vec <=> ${q}::halfvec limit 12`;
+  return { q: await last.q, sql: db };
+}
+
+export async function nearRoutes(said: string): Promise<Found[]> {
+  const got = await asked(said);
+  if (!got) return [];
+  const { q, sql: db } = got;
+  const rows = await db`select ends_when, steps, cites, vec::text as vec, vec <=> ${q}::halfvec as d from fretgone.route_book where source not like ${"note:%"} order by vec <=> ${q}::halfvec limit 12`;
   return rows.map((r) => ({ endsWhen: r.ends_when as string, steps: r.steps as string, v: JSON.parse(r.vec as string) as number[], d: Number(r.d), cites: (typeof r.cites === "string" ? JSON.parse(r.cites) : r.cites) as Cited[] }));
 }
 
@@ -84,6 +99,24 @@ export async function similarRoutes(said: string): Promise<string[]> {
     return picked.map((f) => routeLines(f, state, passages, said));
   } catch (e) {
     console.warn("similar routes failed", e instanceof Error ? e.message.slice(0, 200) : "unknown");
+    return [];
+  }
+}
+
+/** 提醒里写了州名的，只给那个州的人。 */
+export const fitsState = (note: string, state: string) => { const named = stateNamed(note).map(stateCode).filter(Boolean); return !named.length || named.includes(state); };
+
+/** 读帖时记下的实用提醒（遇到什么情况，该问什么、该做什么），最贴近的几条。来源 note: 开头，和走法同一张表。
+ *  不自动塞进附注：才四百来条，20 句里多数取到的不对题（2026-12-26 试过，没有哪条线分得开）。它自己去翻招数库时才给（moves.ts）。 */
+export async function nearNotes(said: string, most = 5): Promise<string[]> {
+  try {
+    const got = await asked(said);
+    if (!got) return [];
+    const state = stateCode(stateNamed(said)[0] ?? "");
+    const rows = await got.sql`select steps, vec <=> ${got.q}::halfvec as d from fretgone.route_book where source like ${"note:%"} order by vec <=> ${got.q}::halfvec limit 16`;
+    return [...new Set(rows.filter((r) => Number(r.d) <= FAR && fitsState(r.steps as string, state)).map((r) => r.steps as string))].slice(0, most);
+  } catch (e) {
+    console.warn("near notes failed", e instanceof Error ? e.message.slice(0, 200) : "unknown");
     return [];
   }
 }

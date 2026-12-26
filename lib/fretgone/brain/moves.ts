@@ -1,6 +1,7 @@
 import postgres from "postgres";
 import { scrub } from "@/workers/gmail/brain.mjs";
 import { BOOK } from "./move-book";
+import { nearNotes } from "./similar-routes";
 
 // 招数库（jimmy 2026-12-20 同意“每次想到的好招，核实后存下来，下次直接用”）。借用 fretgone.funnel_event（flow = 'move'），不改表结构：
 // step 是州（或 any），ref 是来源网址，detail 是“什么局面：什么招”。只收带得出来源的招；访客能间接影响它，所以读出来时注明是参考资料、要重新核对。
@@ -30,7 +31,9 @@ export async function recallMoves(words: string, state: string) {
       and step in ('any', ${where}) order by created_at desc limit 12`;
     return rows.map((r) => ({ state: r.step, move: r.detail, source: r.ref }));
   });
-  return { moves: [...book, ...found], note: "Found in earlier research. Reference only: check the source again before relying on it." };
+  // 分身读帖时记下的实用提醒，按意思找（中文写的）。
+  const notes = await nearNotes(`${words}${state && state !== "any" ? ` in ${state}` : ""}`);
+  return { moves: [...book, ...found], ...(notes.length ? { notes } : {}), note: "Found in earlier research. Reference only: check the source again before relying on it." };
 }
 
 /** seen：这一轮查到、打开过的内容。来源网址必须在里面出现过，编不出来。 */
