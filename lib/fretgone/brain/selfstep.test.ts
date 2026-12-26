@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { leftOut } from "./applies";
+import { ownPlace } from "./own-place";
 import { holdsLetter, joinReplies, needsStep, SELF_LINE, selfstep } from "./selfstep";
 
 type R = Parameters<typeof needsStep>[0];
@@ -41,6 +42,7 @@ const reply = (text: string, more: Partial<R> = {}) => ({ text, steps: [], draft
   assert.equal(count("- Keep the photos."), 2);
   // 第二段没有信：那句“信还没写”是真话，留着。
   assert.ok(joinReplies(one, "Which date was the meeting?").includes("not written yet"));
+  assert.deepEqual([["petition"], ["harassment-order"], ["report-hazard"], ["records", "petition"], ["records"], []].map((ids) => ownPlace(ids.map((id) => ({ id })))), [true, true, true, true, false, false]);
   console.log("ok: selfstep");
   process.exit(0);
 })();
