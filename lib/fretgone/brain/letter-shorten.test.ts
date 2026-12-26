@@ -1,6 +1,6 @@
 // npx tsx lib/fretgone/brain/letter-shorten.test.ts
 import assert from "node:assert/strict";
-import { blanksIn, tidyBlanks, tidySubject } from "./letter-blanks";
+import { blanksIn, takeNotes, tidyBlanks, tidySubject } from "./letter-blanks";
 
 const now = new Date("2026-12-27T03:00:00Z");
 const tidy = (t: string) => tidyBlanks(t, now);
@@ -35,3 +35,15 @@ console.log("ok: exam cases");
 assert.equal(tidy("I paid my dues of $[amount] by [method]. Remove the late fee of $[amount]. Send a statement from [start date, e.g., January 1] to today. I have attached [proof of payment, such as a check]."), "I paid my dues. Remove the late fee. Send a statement to date. I have attached proof of payment.");
 assert.equal(tidySubject("Dispute of late fee on [unit number]", now), "Dispute of late fee");
 console.log("ok: walk case");
+
+// 第三轮（电脑串读 8 封信）。
+assert.equal(tidy("Please reply by [date, 48 hours from sending], within [14] days."), "Please reply by December 28, 2026, within 14 days.");
+assert.equal(tidy("Please tell me:\n1. by [date], whether the board approves."), "Please tell me:\n1. by January 11, 2027, whether the board approves.");
+assert.equal(tidy("I paid it by [date]. Please refund it."), "I paid it by [date]. Please refund it.");
+assert.equal(tidy("A lien for $2,300 [if known] ."), "A lien for $2,300.");
+assert.equal(tidySubject("Records, [Owner name]", now), "Records");
+assert.equal(tidySubject("Assistance animal for [Name]", now), "Assistance animal");
+assert.equal(tidySubject("Answer by [date, 48 hours from sending]", now), "Answer by December 28, 2026");
+assert.equal(blanksIn("", "[Your name] [your name] [Role] [your role]").length, 2);
+assert.deepEqual(takeNotes("We reply.\n[Counsel to confirm: the Association will not remove it.]\nBye."), { body: "We reply.\nBye.", notes: ["Counsel to confirm: the Association will not remove it."] });
+console.log("ok: round three");

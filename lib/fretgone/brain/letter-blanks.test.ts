@@ -27,7 +27,7 @@ assert.equal(fillHis("Board President [name]\n[address]", { name: "Jane Doe", ho
 const body = "I paid on [date]. Reply by [date] please.\n[Your name]\nAgain: [Your name]";
 const slots = blanksIn("Notice of [date]", body);
 assert.deepEqual(slots.map((x) => x.label), ["I paid on [date]", "Reply by [date] please", "Your name", "Notice of [date]"]);
-assert.equal(fillBlankSlots(body, { [slots[1].key]: "May 3", "[Your name]": "Jane" }), "I paid on [date]. Reply by May 3 please.\nJane\nAgain: Jane");
+assert.equal(fillBlankSlots(body, { [slots[1].key]: "May 3", [slots[2].key]: "Jane" }), "I paid on [date]. Reply by May 3 please.\nJane\nAgain: Jane");
 assert.equal(fillBlankSlots("Notice of [date]", { [blanksIn("Notice of [date]", body).at(-1)!.key]: "May 1" }, body), "Notice of May 1");
 // 标题和正文的 “Unit [number]” 一格；“$”“Unit” 不写两遍。
 const fee = "Late fee of $[amount] on Unit [number].";

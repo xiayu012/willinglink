@@ -18,15 +18,17 @@ function dateAfter(now: Date, days: number, business = false): string {
 }
 
 const TODAY = /^(?:insert )?(?:today['’]?s date|today|current date|date of (?:sending|this letter))$/i;
-/** 写明了几天的期限：开头带 date，或结尾说是从今天起算。“开会后 14 天”这类从别的事起算的不认。 */
-const DUE = /^(?:insert )?(?:a )?(date\b[\s,:–-]*)?(?:(?:about|approximately|at least|e\.?g\.?,?) )?(\d{1,3}) (business |working |calendar )?days?( (?:out|from (?:today(?:['’]s date)?|now|sending|the date of this letter)|after (?:today|sending|the date of this letter|this letter)))?$/i;
+/** 写明了几天（几小时）的期限：开头带 date，或结尾说是从今天起算。“开会后 14 天”这类从别的事起算的不认。 */
+const DUE = /^(?:insert )?(?:a )?(date\b[\s,:–-]*)?(?:(?:about|approximately|at least|within|e\.?g\.?,?) )?(\d{1,3}) (business |working |calendar )?(days?|hours?)( (?:out|from (?:today(?:['’]s date)?|now|sending|the date of this letter)|after (?:today|sending|the date of this letter|this letter)))?$/i;
 
 /** 期限和今天的方括号换成真日期。没写天数的 [date] 不动。 */
 export const fillDates = (text: string, now = new Date()) => text.replace(/\[([^\]\n]*)\]/g, (whole, inner: string) => {
   const t = inner.trim();
   if (TODAY.test(t)) return dateAfter(now, 0);
   const due = DUE.exec(t);
-  return due && (due[1] || due[4]) ? dateAfter(now, Number(due[2]), /business|working/i.test(due[3] ?? "")) : whole;
+  if (!due || !(due[1] || due[5])) return whole;
+  const days = /^h/i.test(due[4]) ? Math.ceil(Number(due[2]) / 24) : Number(due[2]);
+  return dateAfter(now, days, /business|working/i.test(due[3] ?? ""));
 });
 
 const HEADING = /^[ \t>*]*(?:to\b|dear\b|attn\b|attention\b)/i;
@@ -73,6 +75,19 @@ export const tidyBlanks = (letter: string, now = new Date()) => {
 };
 
 /** 标题：日期照填，单元地址不写；“答复期限”和正文一样按 14 天。 */
+/** 整个方括号是写给他或律师看的一句话（“[Counsel to confirm: …]”）：不是空，是还没人认过的承诺。 */
+const NOTE = /[ \t]*\[(?:(?:counsel|attorney|lawyer|board|manager)(?: to)? (?:confirm|check|review|verify)|(?:drafting )?note(?: to \w+)?|(?:confirm|verify|check) (?:with counsel|before sending))\b[^\[\]:]*:((?:[^\[\]]|\[[^\[\]]*\])*)\]/gi;
+
+/** 把这种话从信里拿出来，交给页面和邮件列在“请核对”里。整行只剩它就删行。 */
+export function takeNotes(letter: string): { body: string; notes: string[] } {
+  const notes: string[] = [];
+  const body = letter.replace(NOTE, (whole) => {
+    notes.push(whole.trim().slice(1, -1).replace(/\s+/g, " "));
+    return "\u0002";
+  }).split("\n").filter((l) => !l.includes("\u0002") || l.replace(/\u0002|[\s\d.)•*-]/g, "")).join("\n").replace(/\u0002/g, "");
+  return { body, notes };
+}
+
 export const tidySubject = (subject: string, now = new Date()) => shortenSubject(fillDates(subject, now)).replace(/\bby \[(?:date|deadline)\]/gi, `by ${dateAfter(now, 14)}`);
 
 // 只认写明是“他的”的空：光一个 [name]、[address] 常是别人的（出口把关换掉的也是这种），不拿他的填。
@@ -90,7 +105,8 @@ const keys = (text: string, at: string) => {
   const seen: Record<string, number> = {};
   return [...text.matchAll(BLANK)].map((m) => {
     const b = m[0];
-    if (!EACH.test(b)) return { key: b, blank: b, label: b.slice(1, -1) };
+    // [Your name] 和 [your name]、[Role] 和 [your role] 是同一格。
+    if (!EACH.test(b)) return { key: b.toLowerCase().replace(/^\[your /, "["), blank: b, label: b.slice(1, -1) };
     seen[b] = (seen[b] ?? 0) + 1;
     const before = words(text.slice(0, m.index).split(/\n|[.!?;]\s/).pop()!).slice(-3);
     const after = words(text.slice(m.index + b.length).split(/\n|[.!?;](?:\s|$)/)[0]).slice(0, 2);

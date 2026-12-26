@@ -14,7 +14,7 @@ const OPENING = new RegExp(`\\b(?:On(?: or about)?|Since) ${FACT},[ \\t]*`, "g")
 const PHRASE = new RegExp(`(?:,?[ \\t]+dated|(?<!\\b(?:will|shall)\\b[^.!?\\n]{0,60})[ \\t]+on(?: or about)?|[ \\t]+since|[ \\t]+as of|(?<=\\b(?:letter|notice|email|invoice|statement|message))[ \\t]+of) ${FACT}`, "gi");
 
 /** 要对方答复的期限没写天数，按 14 天。 */
-const ASKS = /\b(?:please|will|must|need|respond|reply|answer|confirm|send|provide|pay|complete)\b/i;
+const ASKS = /\b(?:please|whether|will|must|need|respond|reply|answer|confirm|send|provide|pay|complete)\b/i;
 const BY_DATE = /\bby \[(?:(?:answer-by|response|reply|deadline) )?(?:date|deadline)\]/gi;
 /** 照抄对方文书上的日子：不用他填进信里。 */
 const FROM_PAPERS = /\bby \[[^\]\n]*\bfrom the (?:papers|summons|notice|letter)\]/gi;
@@ -27,6 +27,8 @@ function oneExample(text: string): string {
     && !(example.test(l) && example.test(all[i - 2] ?? "") && example.test(all[i - 1] ?? ""))).join("\n");
 }
 const WITHIN = /\b(within )\[(?:number|#|x|insert number)\]((?: business| calendar)? days)\b/gi;
+/** “[14] days”本来就是个数。 */
+const NUMBERED = /\[(\d{1,3})\](?=[ -](?:business |calendar |working )?(?:days?|hours?)\b)/gi;
 const RANGE = /\[(?:date,? )?(?:about |approximately )?\d{1,3}\s*[–-]\s*(\d{1,3}) (business )?days?( out| from (?:today|now))?\]/gi;
 
 /** 他没说过门牌、单元号（说过的 brain.ts 已经填上了）：信里写 my home、my unit，落款那处才留格子。 */
@@ -79,19 +81,29 @@ export function shorten(letter: string, fill: (days: number, business?: boolean)
   text = text.replace(/\[([^\[\]\n,]*)(?:[^\[\]\n]*\[[^\[\]\n]*\])+[^\[\]\n]*\]/g, "[$1]");
   text = oneExample(text.replace(NOTE, "")).replace(FROM_PAPERS, "by the deadline on the papers");
   text = cap(text.replace(OPENING, "\u0001").replace(PHRASE, ""));
-  text = text.replace(RANGE, (_, days: string, business?: string) => fill(Number(days), Boolean(business))).replace(WITHIN, "$114$2");
-  text = text.replace(BY_DATE, (m, at: number, all: string) => (ASKS.test(all.slice(0, at).split(/\n|[.!?]\s/).pop()!) ? `by ${fill(14)}` : m));
+  text = text.replace(RANGE, (_, days: string, business?: string) => fill(Number(days), Boolean(business))).replace(WITHIN, "$114$2").replace(NUMBERED, "$1");
+  // 看整句（“by [date], whether the board approves”），列表里的一条连同上面引它的那句；说的是过去的事不填。
+  text = text.replace(BY_DATE, (m, at: number, all: string) => {
+    const before = all.slice(0, at).split(/\n|[.!?]\s/).pop()!;
+    if (/\b(?:paid|sent|was|were|had|did)\b/i.test(before)) return m;
+    const lead = /^[ \t]*(?:\d+[.)]|[-•])/.test(before) ? all.slice(0, at).split("\n").findLast((l) => /:[ \t]*$/.test(l)) ?? "" : "";
+    return ASKS.test(`${lead} ${before} ${all.slice(at + m.length).split(/\n|[.!?](?:\s|$)/)[0]}`) ? `by ${fill(14)}` : m;
+  });
   const lines = text.split("\n");
   const from = signedFrom(lines);
   // 寄信人那几行整行是空的，不改成 my home。
   const body = cap(lines.slice(0, from).map((l) => (sigLine(l) ? l : myPlace(l))).join("\n"));
-  return oneSignature([...(from ? body.split("\n") : []), ...lines.slice(from)], from ? body.split("\n").length : 0).join("\n").trim();
+  return oneSignature([...(from ? body.split("\n") : []), ...lines.slice(from)], from ? body.split("\n").length : 0).join("\n")
+    // 拿掉空以后多出来的空格（“for $2,300 .”）。
+    .replace(/(?<=\S)[ \t]+(?=[.,;:](?:\s|$))/g, "").replace(/(?<=[^\s.!?])[ \t]{2,}(?=\S)/g, " ").trim();
 }
 
 /** 标题里的单元、地址空直接不写。 */
 export const shortenSubject = (subject: string) => reword(subject)
   .replace(/^\[[^\]\n]*\][ \t]*[–—:-]+[ \t]*/, "")
   .replace(OPTIONAL, "")
+  // 标题里的人名空不留（“animal for [Name]”“The Association, [Owner name]”）。
+  .replace(/(?:[,:]?[ \t]+(?:for |from |of |to )?|^)\[(?!(?:HOA|association|community)\b)[^\]\n]*\bname\][ \t]*$/i, "")
   .replace(new RegExp(`(?:[,:]?[ \\t]+(?:for |at |on |of )?|^)(?:unit[ \\t]+)?(?:${HOME}|${UNIT})`, "gi"), "")
   .trim() || "A written request";
 
