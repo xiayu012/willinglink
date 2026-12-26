@@ -65,17 +65,18 @@ export async function approveInvites(sql, key, lastSaid) {
 }
 export const undoInvite = (sql, id) => sql`update fretgone.funnel_event set ref = 'asked' where flow = 'invite' and id = ${id} and ref = 'sent'`;
 
+// 第一版标题写“某某请您帮忙”、正文写“某某请我们写信给您”，测试信箱当垃圾邮件收了（2026-12-26）。
+// 改成平实的：标题就是这件事，业主本人抄送在上面，邻居看得到认识的人。
 export function inviteMail(x) {
   const url = matterUrl(x.case);
   return {
-    subject: `${x.from} asks for your help: ${x.about} [FG-IN-${x.id}]`,
+    subject: `${x.about} (from ${x.from}) [FG-IN-${x.id}]`,
     body: [
       `Hello ${x.name},`, '',
-      `${x.from} (${x.owner}) asked us to write to you about “${x.about}”.`, '',
-      `What ${x.from} asks: ${x.ask}`, '',
-      ...(url ? ['You can read the emails sent so far here:', url, ''] : []),
-      `To answer, reply to this email in your own words. Your answer goes to ${x.from} and to our AI assistant, which helps ${x.from} with the next step. It is not sent to the board.`, '',
-      'If you do not want to be part of this, reply NO and we will not write to you about it again.', '',
+      `This is about “${x.about}”. ${x.from}, copied here, had our AI assistant write this for them.`, '',
+      x.ask, '',
+      ...(url ? ['The emails with the board so far:', url, ''] : []),
+      `You can answer by replying in your own words. ${x.from} and our AI assistant read it; the board does not. If this is not for you, reply NO and we leave it there.`, '',
       `FretGone, for ${x.from}`,
     ].join('\n'),
   };

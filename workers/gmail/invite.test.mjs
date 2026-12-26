@@ -37,8 +37,8 @@ assert.equal(x.email, 'cy@example.com');
 assert.equal((await approveInvites(sql, 'web:v1', got.shown_to_them)).length, 0, '同一封不发两次');
 const m = inviteMail(x);
 assert.equal(inviteReference(m.subject), x.id);
-assert.match(m.subject, /^Ana asks for your help: Dues increase \[FG-IN-/);
-assert.match(m.body, /Ana \(ana@example\.com\) asked us[\s\S]*fretgone\.com\/matter\/abc12345\.[\s\S]*not sent to the board[\s\S]*reply NO/);
+assert.match(m.subject, /^Dues increase \(from Ana\) \[FG-IN-/);
+assert.match(m.body, /Ana, copied here[\s\S]*January 14 meeting[\s\S]*fretgone\.com\/matter\/abc12345\.[\s\S]*the board does not[\s\S]*reply NO/);
 assert.equal(sentLine(['Cy', 'Dee']), 'Sent to Cy and Dee. When they answer, I will tell you and take the next step.');
 // 回信：只认本人、核验过、不是自动回复的；接回业主那段对话；同一封不接两遍。
 const steps = [], mails = [];
