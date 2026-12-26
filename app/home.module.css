@@ -1287,7 +1287,9 @@
   text-align: left;
 }
 .fillIn legend {
-  padding: 0 6px;
+  /* 浮动后它就是框里的普通一行：标题折两行时不再压在边框上（2026-12-26 手机走查）。 */
+  float: left;
+  padding: 0;
   font-weight: 650;
   font-size: 15px;
   color: var(--ink);

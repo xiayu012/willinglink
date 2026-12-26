@@ -30,6 +30,7 @@ import { OwnerPowerPreview, type PowerId } from "./owner-power-preview";
 import { POWERS } from "@/workers/gmail/owner-powers.mjs";
 import { MailOptions } from "./mail-options";
 import { withLang } from "./owner-survey/zh";
+import { useZhPanel } from "./panel-zh";
 import { DraftLinks, MailedIt } from "./webmail-links";
 import { blanksIn, fillBlankSlots, NAME_BLANK, UNIT_BLANK } from "@/lib/fretgone/brain/letter-blanks";
 import { stillIn } from "@/lib/fretgone/brain/check-list";
@@ -52,6 +53,8 @@ const slugOf = (href: string) => /^\/(?:#)?([\w-]+?)(?:-preview)?$/.exec(href)?.
 
 function InlinePage({ slug, title, values, zh, start }: { slug: string; title: string; values: Answers; zh: boolean; /** 这一轮刚备好、又没有别的信时直接展开（2026-12-22 手机挑刺：AI 说信在屏幕上，屏幕上只有一行折着的标题）。 */ start: boolean }) {
   const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  useZhPanel(panel, zh && open);
   return (
     <details
       open={start || undefined}
@@ -66,7 +69,7 @@ function InlinePage({ slug, title, values, zh, start }: { slug: string; title: s
       }}
     >
       <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 600 }}>{zh ? "可以用了：" : "Ready to use: "}{title}</summary>
-      {open && <div className={styles.idrPanel}>{PAGES[slug]()}</div>}
+      {open && <div ref={panel} className={styles.idrPanel}>{PAGES[slug]()}</div>}
     </details>
   );
 }
