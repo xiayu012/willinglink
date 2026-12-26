@@ -146,3 +146,20 @@ export function fillHis(letter: string, facts: { name?: string; home?: string })
   if (facts.home) out = out.replace(UNIT_BLANK, (blank) => (/address/i.test(blank) ? facts.home! : unit ?? blank));
   return out;
 }
+
+const MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const FULL_DATE = /\b(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2}), (\d{4})\b/g;
+/** 说的是还没到的事。 */
+const COMING = /\b(?:hearing|scheduled|set for|deadline|due|trial|court date|will|upcoming)\b/i;
+const HAPPENED = /\b(?:was held|were held|took place|held (?:a|the) hearing|decided|denied|imposed|ruled|voted|adopted)\b/i;
+/** 年份写错一年：年底说“1 月 12 号听证”，信里写成了今年的 1 月 12 号（2026-12-26 线上）。
+ *  只在这一种情况改：说的是还没到的事，写的那天过去了十个月以上，而明年的同一天在三个月以内；他自己说过那个年份的不动。 */
+export function rightYear(letter: string, said: string, today = new Date()): string {
+  const day = 86_400_000, now = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  return letter.split("\n").map((line) => line.replace(FULL_DATE, (whole, m: string, d: string, y: string, at: number) => {
+    const month = MONTH_NAMES.indexOf(m.toLowerCase()), then = Date.UTC(+y, month, +d), next = Date.UTC(+y + 1, month, +d);
+    const around = line.slice(Math.max(0, at - 110), at + whole.length + 40);
+    if (now - then < 300 * day || next < now || next - now > 92 * day || !COMING.test(around) || HAPPENED.test(around) || said.includes(y)) return whole;
+    return `${m} ${d}, ${+y + 1}`;
+  })).join("\n");
+}
