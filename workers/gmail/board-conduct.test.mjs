@@ -24,6 +24,15 @@ assert.match(boardConductLetter({ kind: 'alone', director: true }), /to the whol
   assert.match(l, /raise this at the next open board meeting/);
   assert.doesNotMatch(l, /share this letter with the other owners/);
 }
+// 斧头案：一位董事说不许孩子在公共区域玩，要他拿出是哪一条、怎么定的。
+{
+  const l = boardConductLetter({ kind: 'rude', who: 'the neighbor on the board', what: 'x', banned: 'children playing in the common area.' });
+  assert.match(l, /\n6\. The neighbor on the board told us this is not allowed: children playing in the common area\. Send me a copy of the written rule/);
+  assert.match(l, /\n7\. If there is no such rule, confirm in writing that this is allowed/);
+  assert.match(boardConductLetter({ kind: 'threat', banned: 'posting online' }), /\n7\. Until[\s\S]*\n8\. A member of the board told us[\s\S]*\n9\. If there/);
+  assert.match(boardConductLetter({ kind: 'hands', banned: 'using the pool' }), /\n6\. Keep any[\s\S]*\n7\. A member[\s\S]*\n8\. If there/);
+  assert.doesNotMatch(boardConductLetter({ kind: 'rude' }), /not allowed/);
+}
 console.log('board-conduct tests passed');
 {
   const l = boardConductLetter({ kind: 'threat', state: 'Florida' });
