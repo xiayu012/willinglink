@@ -59,7 +59,15 @@ export function onlyLetter(text: string): string {
  *  第二轮没写出信：第一轮的回答照旧，不接半截话。 */
 export async function selfstep(first: Reply, again: (state: Reply["state"], line: string) => Promise<Reply | null>): Promise<Reply> {
   if (!needsStep(first)) return first;
-  const second = await again(first.state, SELF_LINE);
+  // 会话存一份原样的：没写出信时从同一个地方再来一次（2026-12-26：明说要信，6 次里有 1 次第二轮没写出信）。只多试一次。
+  const from = structuredClone(first.state);
+  let second = await again(first.state, SELF_LINE);
+  const missed = (r: Reply | null) => Boolean(r) && !onlyLetter(r!.text) && !letterDone(r!.steps, r!.drafts);
+  if (missed(second)) {
+    const more = await again(from, SELF_LINE);
+    if (more && !missed(more)) second = { ...more, usd: more.usd + second!.usd, steps: ["selfstep:again", ...more.steps] };
+    else if (more) second = { ...second!, usd: second!.usd + more.usd };
+  }
   // 第二轮没答上：第一轮照样给人。
   if (!second) return { ...first, steps: [...first.steps, "selfstep:failed"] };
   const letter = onlyLetter(second.text);
