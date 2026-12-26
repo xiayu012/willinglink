@@ -75,7 +75,13 @@ export default async function AlbumPage({
                 <p className="mt-1 mb-3 text-sm text-white/60">
                   {c.machine ? "机器看出疑点" : "用户举报"}
                 </p>
-                <Decide hidden id={c.id} settled={null} token={token} />
+                <Decide
+                  final={c.machine}
+                  hidden
+                  id={c.id}
+                  settled={null}
+                  token={token}
+                />
               </figcaption>
             </figure>
           ))}

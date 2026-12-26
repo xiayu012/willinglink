@@ -8,12 +8,15 @@ export function Decide({
   token,
   hidden,
   settled,
+  final,
 }: {
   id: string;
   token: string;
   hidden: boolean;
   /** 已经决定过、不用再看的，是哪个决定 */
   settled: "restored" | "removed" | null;
+  /** 看图检查撤下的：只能删除，不给放回 */
+  final?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -36,7 +39,7 @@ export function Decide({
   const style = "min-h-11 rounded-full border px-5 disabled:opacity-50";
   return (
     <div className="flex items-center gap-3">
-      {settled === "restored" ? null : (
+      {final || settled === "restored" ? null : (
         <button
           className={style}
           disabled={busy}
