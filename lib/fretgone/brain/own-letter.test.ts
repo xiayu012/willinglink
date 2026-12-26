@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { honest } from "./claimed";
 import { letterAt, letterWatch, ownLetter } from "./own-letter";
+import { fillDates } from "./letter-blanks";
 import { replyBy } from "@/workers/gmail/thread-tags.mjs";
 
 // 没有落款语的信，网页也认（和邮件同一处代码）。
@@ -14,7 +15,7 @@ import { replyBy } from "@/workers/gmail/thread-tags.mjs";
 {
   const head = "[Your name]\n[Property address]\n[Date]\n\n\nTo the Board of Directors, [HOA name]\n[Association mailing address]\n\nRe: Request for hearing on $200 fine\n\nI request a hearing.\n\nSincerely,\n[Your name]";
   const reply = `Here is the letter.\n\n---\n\n${head}\n\n---\n\nOne question: what date is on the notice?`;
-  assert.deepEqual(ownLetter(reply), { subject: "Request for hearing on $200 fine", body: head.replace(", [HOA name]", "") });
+  assert.deepEqual(ownLetter(reply), { subject: "Request for hearing on $200 fine", body: head.replace(", [HOA name]", "").replace("[Date]", fillDates("[today]")) });
   assert.equal(reply.slice(...letterAt(reply)!), head);
   const late = "To: [Manager name], Property Manager\nCopy: [Board President name]\n\n**Re:** Late fee on Unit [#]\n\nPlease reverse it.\n\n[Your name]\n[Phone] | [Email]\n\n---\n\nWhat date did you pay?";
   assert.equal(ownLetter(`Here it is.\n\n---\n\n${late}`)?.subject, "Late fee on Unit [#]");
