@@ -1,7 +1,7 @@
 // 信写好以后再过一遍：除了签名，不用他填什么就能寄（2026-12-26 jimmy 批的一句）。
 // 用代码一条条补填空补不完，AI 每次换个写法就漏。拿 15 封线上真信试过：平均 5.9 处降到 0.4 处，没见它编事实，每封 4 到 11 秒。
 // 改出来的不对劲（多了没人说过的数字、太短太长、认不出是信）就用原来那封。FRETGONE_NO_BLANKS=0 关掉。
-import { ENGINE_MODEL } from "./engine";
+import { HELPER_MODEL } from "./engine";
 import { gateway } from "./gateway";
 import { blanksIn, NAME_BLANK } from "./letter-blanks";
 import { isPleading, letterAt, ownLetter } from "./own-letter";
@@ -11,7 +11,7 @@ export const NO_BLANKS = "Rewrite this letter so it can be sent without filling 
 
 type Ask = (prompt: string) => Promise<{ text: string; usd: number } | null>;
 const ask: Ask = async (prompt) => {
-  const got = await gateway({ system: "", note: "", messages: [{ role: "user", content: prompt }], tools: [], model: ENGINE_MODEL, timeout: 25_000, maxTokens: 3000 }).catch(() => null);
+  const got = await gateway({ system: "", note: "", messages: [{ role: "user", content: prompt }], tools: [], model: HELPER_MODEL, timeout: 25_000, maxTokens: 3000 }).catch(() => null);
   return got ? { text: String(got.message.content ?? ""), usd: got.usd } : null;
 };
 
