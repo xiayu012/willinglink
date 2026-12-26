@@ -8,6 +8,8 @@ import type { BuildRef } from "@/lib/fretgone/brain/builds";
 import { GuideLetters, OwnLetter } from "./guide-letters";
 import styles from "./home.module.css";
 import { withLang } from "./owner-survey/zh";
+import { stateNamed } from "@/lib/fretgone/brain/states";
+import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { readAloud, useMic } from "./use-mic";
 
 // 唯一的 AI 在网页上的样子：一段看得见来回的对话，它推荐时亮出按钮，写好的信出现在对话下面。
@@ -264,6 +266,8 @@ export function BrainChat() {
     seenLetters.current = chat.drafts.length;
     if (!busy) seenOwn.current = chat.own?.body;
   }, [chat.drafts.length, chat.own?.body, busy]);
+  const named = stateNamed(chat.lines.filter((l) => l.who === "you").map((l) => l.text).join("\n"));
+  const home = named.length === 1 ? (MEETING_STATES as readonly string[]).find((n) => n.toLowerCase() === named[0]) : undefined;
   const letters = chat.drafts.map((d) => ({ id: d.id, title: d.title, href: d.href, values: d.values, lawNote: d.lawNote, alsoAsk: d.alsoAsk }));
   // 这一轮信没变（只是在追问）就把信收成一行，新问题才看得见；信新写好或改了就展开。
   const lettersKey = JSON.stringify(letters);
@@ -298,7 +302,7 @@ export function BrainChat() {
         )}
       </div>
       {/* 信紧跟在回话下面，购物车排在信后面（2026-12-26 手机挑刺：说“信在下面的框里”，中间却隔着购物车）。 */}
-      <div ref={lettersBox} style={letters.length || chat.own ? { marginBottom: 20 } : undefined}><GuideLetters zh={zh} fresh={fresh} items={letters} onOpen={(id) => beacon("chat_letter", id)} />{chat.own && <OwnLetter key={chat.own.body} zh={zh} {...chat.own} onOpen={() => beacon("chat_letter", "own")} />}</div>
+      <div ref={lettersBox} style={letters.length || chat.own ? { marginBottom: 20 } : undefined}><GuideLetters home={home} zh={zh} fresh={fresh} items={letters} onOpen={(id) => beacon("chat_letter", id)} />{chat.own && <OwnLetter key={chat.own.body} zh={zh} {...chat.own} onOpen={() => beacon("chat_letter", "own")} />}</div>
       {/* 购物车（2026-12-21 jimmy：“我没有看到购物车呀”）：要一眼认得出是购物车——有名字、有件数，一样一行。 */}
       {(() => {
         const items = busy ? [] : (chat.cart ?? []).filter((x) => !chat.drafts?.some((d) => d.id === x.id));
