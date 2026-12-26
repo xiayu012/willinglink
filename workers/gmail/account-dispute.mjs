@@ -629,8 +629,16 @@ export function followUpEmail(ref, c) {
 }
 
 /** 收信程序调用：带 [FG-AC-…] 的信。 */
-export async function handleAccountDisputeMail({ ref, subject, body, sender }, { db, sendPlain, replyText, mailbox }) {
+export async function handleAccountDisputeMail({ ref, subject, body, sender }, { db, sendPlain, replyText, mailbox, signed = false, relay = /** @type {((db: any, mail: any) => Promise<boolean>) | undefined} */ (undefined), step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
   if (!sender || sender === mailbox) return;
+  // 不是业主本人、发信域名核验过的：可能是对方回信，接回业主那段对话（reply-back.mjs），别的不动。
+  if (signed) {
+    const [open] = await db`select owner_email, stage from fretgone.account_dispute_case where reference=${ref}`;
+    if (open && open.owner_email !== sender) {
+      if (open.stage !== 'closed') await relay?.(db, { reference: ref, code: 'AC', owner: open.owner_email, sender, body, signed, mailbox, step });
+      return;
+    }
+  }
   const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('account_dispute', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
   const send = (mail) => sendPlain(sender, mail).catch(e => console.error('Account dispute email failed:', ref, e.message));
   const direct = parseDirectAccountSubject(subject);

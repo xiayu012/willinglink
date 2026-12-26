@@ -315,13 +315,17 @@ export function replyNext(due, today) {
 }
 
 /** 带标签的来信。返回 true 表示归我们处理。 */
-export async function handleRecordsReplyMail({ db, send, subject, body, sender, recipients = /** @type {string[]} */ ([]), mailbox = MAILBOX, today = fineToday() }) {
+export async function handleRecordsReplyMail({ db, send, subject, body, sender, recipients = /** @type {string[]} */ ([]), mailbox = MAILBOX, today = fineToday(), signed = false, relay = /** @type {((db: any, mail: any) => Promise<boolean>) | undefined} */ (undefined), step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
   const reference = recordsReplyReference(subject);
   if (!reference || !sender || sender === mailbox) return false;
   if (/^(mailer-daemon|postmaster)@/i.test(sender)) return true;
   const [c] = await db`select reference, board_email, state, condo, recipients, facts, stage, next_step, to_char(received_on,'YYYY-MM-DD') as received, to_char(due_on,'YYYY-MM-DD') as due from fretgone.records_reply_case where reference=${reference}`;
   /* 请求人或物业回复全部时，信也会到我们这里：不插嘴，也不让外人改进度。 */
-  if (c && c.board_email !== sender) return true;
+  if (c && c.board_email !== sender) {
+    // 对方的话接回董事会那段对话（reply-back.mjs，只认他们信上的收信人本人）。
+    if (c.stage !== 'closed') await relay?.(db, { reference, code: 'BR', owner: c.board_email, sender, body, signed, mailbox, step });
+    return true;
+  }
   const event = (step) => db`insert into fretgone.funnel_event (flow, step, ref) values ('records_reply', ${step}, ${reference})`.catch(() => {});
   const to = (m) => send(sender, m).catch((e) => console.error('Records reply mail failed:', reference, e.message));
   const set = (stage, step, on, due) => db`update fretgone.records_reply_case set stage=${stage}, next_step=${step}, next_on=${on}, due_on=${due ?? c.due}, updated_at=now() where reference=${reference}`;
