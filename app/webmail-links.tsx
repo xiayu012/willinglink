@@ -51,7 +51,8 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   const called = subjectIn.match(/\[FG-FU-([a-z0-9]{6,12})\]/i)?.[1]?.toLowerCase();
   const noteTap = () => {
     if (called) noteLetterTap(called);
-    else if (tracked) noteLetterTap(ref);
+    // 邻居邀请（FG-GA）也记：邻居回信、到期汇总时 group-tally.mjs 靠它找回是哪段对话。
+    else if (tracked || watch === "group") noteLetterTap(ref);
   };
   const tapped = () => { noteTap(); onOpen?.(); };
   if (remind) watch = false;

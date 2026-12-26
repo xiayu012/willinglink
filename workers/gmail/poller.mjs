@@ -382,7 +382,7 @@ async function escalationClockTick() {
   await recordsReplyClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Records reply clock failed:', e.message));
   await hazardClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Hazard clock failed:', e.message));
   await escalationClock({ db: sql, send: sendPlain, today: fineToday(), step: askDueStep });
-  await groupClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Group clock failed:', e.message));
+  await groupClock({ db: sql, send: sendPlain, today: fineToday(), step: askDueStep }).catch(e => console.error('Group clock failed:', e.message));
   await violationClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Violation clock failed:', e.message));
   await assessmentClock({ db: sql, send: sendPlain, today: fineToday() }).catch(e => console.error('Special assessment clock failed:', e.message));
   await consentClock({ db: sql, send: sendPlain }).catch(e => console.error('Board consent clock failed:', e.message));
@@ -668,7 +668,7 @@ async function saveMessage(db, id, enableReply = false) {
     if (!enableReply || !inserted.length) return null;
     const recips = String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [];
     await answerIfSilent({ db, send: sendPlain, headers: h, body, sender: parseMailboxAddress(h.get('from')), mailbox,
-      handle: (send) => handleGroupMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday() }) }).catch(e => console.error('Group mail failed:', e.message));
+      handle: (send) => handleGroupMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday(), signed: signedBySender(m, parseMailboxAddress(h.get('from'))), step: (due) => pendingSteps.push(due) }) }).catch(e => console.error('Group mail failed:', e.message));
     return null;
   }
   // 升级接力 [FG-ES]：业主发出的信抄送我们 → 记个案，14 天后给他一封写好的第二封；业主回 DONE 就停。
