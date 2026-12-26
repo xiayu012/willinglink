@@ -31,7 +31,7 @@ import type { gateway } from "./gateway";
     if (!got.drafts.some((d) => d.id === m.id)) lost.push(m.id);
   }
   assert.deepEqual(lost, []);
-  assert.ok(n > 8);
+  assert.ok(n >= 5);
   // 不挂块的照旧由 AI 写，也不给起模板信的工具。
   offered = undefined;
   const plain = MANIFESTS.find((x) => !x.hidden && !hasBlocks(x))!;

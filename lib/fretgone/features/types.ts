@@ -126,8 +126,9 @@ export type FeatureManifest = {
   letter: (a: Answers) => string;
 };
 
-/** 信下面挂不挂东西（app/guide-letters.tsx）。挂的功能，网页点“开始”照旧由代码起草稿，不然这些块没地方出来。 */
-export const hasBlocks = (m: Pick<FeatureManifest, "block" | "forms" | "courtTrip" | "joint">) => Boolean(m.block || m.forms || m.courtTrip || m.joint);
+/** 信下面挂不挂递交、表格、盯期限这类块（app/guide-letters.tsx）。挂的功能，网页点“开始”照旧由代码起草稿，不然这些块没地方出来。
+ *  联署（joint）不算：有 39 个功能挂它，算进来等于大半模板信又回来；联署走签名链接那个轮子，信照旧由 AI 写（2026-12-25 电脑串定）。 */
+export const hasBlocks = (m: Pick<FeatureManifest, "block" | "forms" | "courtTrip">) => Boolean(m.block || m.forms || m.courtTrip);
 
 const text = (a: Answers, k: string) => (typeof a[k] === "string" ? (a[k] as string) : "");
 /** 写信函数常用：取出文字答案。 */
