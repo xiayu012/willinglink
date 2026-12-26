@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { MANIFESTS } from "@/lib/fretgone/features/defs";
 import { hasBlocks } from "@/lib/fretgone/features/types";
 import { talk } from "./brain";
+import { callerFacts } from "./caller-facts";
 import type { gateway } from "./gateway";
 
 (async () => {
@@ -44,5 +45,18 @@ import type { gateway } from "./gateway";
   const values = { state: "California", phone: "(415) 555-0100", request: "fix the gate" };
   assert.match(typeof call1.subject === "string" ? call1.subject : call1.subject(values, "ab12cd34"), /\[FG-FU-ab12cd34\]/);
   assert.match(call1.letter(values), /I tried your office at \(415\) 555-0100/);
+  // 他说过的办公电话、姓名、单元号，代码起的催办信里要有；后说的电话也补得进去。
+  const facts = async (first: string, then?: string) => {
+    let s = (await talk(undefined, first, { bare: true, call }))!;
+    s = (await talk(s.state, `Yes, please: ${call1.title}`, { bare: true, call }))!;
+    if (then) s = (await talk(s.state, then, { bare: true, call }))!;
+    return s.drafts.find((d) => d.id === "owner-request")!.values;
+  };
+  const full = await facts("I own unit 12 in California. My property manager has not answered. Their office phone is (415) 555-0100. My name is Test Person.");
+  assert.deepEqual([full.phone, full.name, full.home], ["(415) 555-0100", "Test Person", "Unit 12"]);
+  assert.match(call1.letter(full), /I tried your office at \(415\) 555-0100/);
+  assert.equal((await facts("I own a home in California. My manager ignores me.", "The office number is 415-555-0100.")).phone, "415-555-0100");
+  assert.equal(callerFacts("My cell phone is (415) 555-0199, call me. My neighbor in unit 4 is loud.").phone, undefined);
+  assert.deepEqual(callerFacts("The dog in unit 4 barks. The fine was $4155550100."), {});
   console.log(`start-blocks ok (${n} with blocks of ${MANIFESTS.filter((x) => !x.hidden).length})`);
 })();
