@@ -162,7 +162,7 @@ export async function direct(
   const until = Date.now() + 40_000;
   for (let wait = 1000; ; wait *= 2) {
     try {
-      return understood(await ask(), front);
+      return understood(await ask(), front, words);
     } catch (error) {
       if (Date.now() + wait > until) {
         throw error;
@@ -215,13 +215,24 @@ function lightIn(value: unknown): Light | null {
   return words && parts.length > 0 ? { words, parts } : null;
 }
 
+/** 他的原话就是对整张图的要求 */
+const wholeAs = (words: string): Light => ({
+  words: "changed",
+  parts: ["whole picture"],
+  ask: words.trim().slice(0, 300),
+});
+
 function ofIn(value: unknown, front: Front | null): number | null {
   const n = Number(value);
   const count = front?.edits?.spots.length ?? 0;
   return Number.isInteger(n) && n >= 1 && n <= count ? n : null;
 }
 
-function understood(text: string, front: Front | null): Direction {
+function understood(
+  text: string,
+  front: Front | null,
+  words: string
+): Direction {
   const versions = front?.versions?.length ?? 1;
   const raw = JSON.parse(
     text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)
@@ -238,7 +249,7 @@ function understood(text: string, front: Front | null): Direction {
     ask?: unknown;
     say?: string;
   } | null;
-  const prompt = raw?.prompt?.trim().slice(0, 1100) ?? "";
+  const written = raw?.prompt?.trim().slice(0, 1100) ?? "";
   const can = Boolean(front?.edits) && raw?.about !== "new";
   const dials = can ? dialsIn(raw?.dials) : {};
   const ask = String(raw?.ask ?? "")
@@ -249,8 +260,18 @@ function understood(text: string, front: Front | null): Direction {
   const lit = can ? lightIn(raw?.light) : null;
   // 换光和添东西一起要（“变成晚上，要有月亮”），那一整句已经两样都说了：按整张改，不另画那一小块。
   // 跟着小块走的话，只有月亮那个小框会变晚上（2026-12-26 线上试出来的）
-  const light = lit && { ...lit, ...told };
-  const spot = lit && ask ? null : drawn && { ...drawn, ...told };
+  // 换天气、换季节这类改整张的，它写成了新描述。照新描述重画，树和房子全会变样；
+  // 所以不重画，把他的原话直接交给改图模型，在眼前这张上改（2026-12-26 线上试“积上雪”试出来的）。
+  // 换一张、换画法才是真要重画。
+  const kept = can && written && raw?.again !== true && !raw?.style;
+  const pointed = Boolean(ask && (drawn || lit));
+  const over =
+    kept && !pointed && written !== front?.description.trim() && words.trim()
+      ? wholeAs(words)
+      : null;
+  const prompt = over || (kept && pointed) ? "" : written;
+  const light = over ?? (lit && { ...lit, ...told });
+  const spot = over || (lit && ask) ? null : drawn && { ...drawn, ...told };
   // 什么都没说要画，就是不画。
   if (!(prompt || spot || light || Object.keys(dials).length > 0)) {
     return { kind: "declined", say: raw?.say?.trim().slice(0, 240) ?? "" };
@@ -258,7 +279,7 @@ function understood(text: string, front: Front | null): Direction {
   return {
     kind: raw?.about === "new" ? "new" : "this",
     prompt,
-    picture: (raw?.picture?.trim() || prompt).slice(0, 590),
+    picture: (raw?.picture?.trim() || written).slice(0, 590),
     dials,
     spot,
     light,
