@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { fitsState } from "./similar-routes";
+import { FAR, farFor, fitsState } from "./similar-routes";
 import { stateNamed } from "./states";
 
 // 中文说的州（2026-12-26 线上真问过的两句）。
@@ -13,5 +13,6 @@ assert.deepEqual(stateNamed("My HOA in Arizona"), ["arizona"]);
 // 提醒写了州名的，只给那个州。
 assert.ok(fitsState("内华达等州对垃圾桶有下限", "NV") && !fitsState("内华达等州对垃圾桶有下限", "TX") && !fitsState("内华达等州对垃圾桶有下限", ""));
 assert.ok(fitsState("想停缴物业费：别停", ""));
+assert.ok(farFor("楼上漏水") > FAR && farFor("a leak") === FAR);
 console.log("states ok");
 process.exit(0);
