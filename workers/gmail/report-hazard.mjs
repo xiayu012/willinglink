@@ -13,6 +13,7 @@
 // 寄出以后跟到底：主题带 [FG-RH-xxxxxxxx] 抄送 contact@；三个工作日问编号，到期问结果，没人管就给下一级的办法和写好的催问信。
 import { mailField } from './contest-lien.mjs';
 import { parseDate } from './court-date.mjs';
+import { filingReceipt } from './filing-receipt.mjs';
 import { human } from './dates.mjs';
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { EPA_FORM, fireMarshal, HAZARD_STATES, hazardOffice } from './hazard-offices.mjs';
@@ -278,6 +279,11 @@ export async function handleHazardMail({ db, send, subject, body, sender, mailbo
       on conflict (reference) do update set filed_on=excluded.filed_on, due_on=excluded.due_on, stage='open', next_step=excluded.next_step, next_on=excluded.next_on, updated_at=now()`;
     await answer(hazardAck(row));
     await event('filed');
+    const number = row.facts?.number;
+    await filingReceipt(db, reference, {
+      en: `Noted: your safety report is filed, dated ${human(on)}${number ? `, report number ${number}` : ''}. We will email you to ask whether they answered.`,
+      zh: `记下了：您的安全隐患举报已递交，日期 ${on}${number ? `，编号 ${number}` : ''}。到时我们发邮件问您对方有没有回应。`,
+    });
     return true;
   }
   const move = (stage, facts = c.facts) => {
@@ -291,6 +297,7 @@ export async function handleHazardMail({ db, send, subject, body, sender, mailbo
     const facts = { ...c.facts, number };
     if (c.stage === 'open') await move('open', facts);
     else await db`update fretgone.hazard_report set facts=${db.json(facts)}, updated_at=now() where reference=${reference}`;
+    await filingReceipt(db, reference, { en: `Noted: the report number is ${number}.`, zh: `记下了：举报编号是 ${number}。` });
     await answer(mail(reference, `Saved: ${number}`, ['Give this number every time you call or write.', ...(c.stage === 'open' ? [`We ask you on ${human(c.due > today ? c.due : addDays(today, 1))} whether they answered.`] : []), STOP]));
   } else if (kind === 'answered') {
     await move('found');
