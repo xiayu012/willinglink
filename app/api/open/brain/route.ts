@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import postgres from "postgres";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
+import { answerFirst, heldStream } from "@/lib/fretgone/brain/answer-first";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
 import { noBlanks } from "@/lib/fretgone/brain/no-blanks";
 import { ownPlace } from "@/lib/fretgone/brain/own-place";
@@ -207,7 +208,12 @@ export async function POST(request: Request) {
       const fresh = mail ? newInMail(said) : said;
       const mayStep = !notice && (bare || mail) && !signing && !(mail && onlyThanks(fresh));
       const twice = !mail && process.env.FRETGONE_SELF_ONCE !== "1";
-      let reply = await talk(start, said, { ...options, selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
+      // 网页：开口就说购物车的，答案挪到前面（answer-first.ts）。FRETGONE_ANSWER_FIRST=0 可关。
+      const ordered = bare && !notice && process.env.FRETGONE_ANSWER_FIRST !== "0";
+      const held = ordered && options.onText ? heldStream(options.onText) : undefined;
+      let reply = await talk(start, said, { ...options, ...(held ? { onText: held.write } : {}), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
+      held?.end();
+      if (reply && ordered) { const text = answerFirst(reply.text); if (text !== reply.text) reply = { ...reply, text, steps: [...reply.steps, "answer-first"] }; }
       if (reply && bare && mayStep && twice && !ownPlace(reply.offers) && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say) => talk(state, say, { ...options, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null));
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
       let blanks = 0, unchecked = false, check: string[] = [];
