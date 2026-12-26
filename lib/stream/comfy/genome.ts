@@ -1,6 +1,7 @@
 // 老板的 ComfyUI 工作流（Lonecats Illu v26.1）当一个工厂：一件作品的制作方法就是“这条工作流 + 一句提示词 + 一个种子 + 画面尺寸”。
-// 工作流本身存在数据库（store.ts），这里只认制作方法。不拿任何成品图当来料（老板 2026-12-18：
-// 用户说的话指向的是这张图背后的制作方法；工作流要的那张输入图只拿来定尺寸，交一张空白的）。
+// 工作流本身存在数据库（store.ts），这里只认制作方法。工作流要的那张输入图只拿来定尺寸，交一张空白的。
+// 接着改一张时，从它放大前的底稿接着画（base），不再从头重画（jimmy 2026-12-26 放开了“不拿成品图当来料”）。
+// 清单照旧记全：底稿没了，照样能从原图一步步重做出来。
 
 import { SPOT_HOW, type Spot, type Style } from "../record/format";
 
@@ -29,6 +30,8 @@ export type ComfyGenome = {
   dials?: Partial<Record<Dial, number>>;
   /** 画好底子以后，只重画的几小块，照先后 */
   spots?: Spot[];
+  /** 从哪件作品的底稿接着画，那份底稿里已经做完了清单上的前几步 */
+  base?: { work: string; done: number };
 };
 
 /** 每个旋钮拧的是哪些节点，写在跟工作流一起存的说明里（fill.ts 的 Recipe.dials） */
@@ -44,7 +47,7 @@ export const DIALS = [
 ] as const;
 export type Dial = (typeof DIALS)[number];
 export const MAX_DIAL = 3;
-/** 同一张图能接连改几小块。每改一次都从原图重画、再把以前改过的照先后重做一遍，少记一块那次改动就没了 */
+/** 同一张图能接连改几小块。平常从上一张的底稿接着改；底稿没了才从原图把记着的几步重做一遍 */
 export const MAX_SPOTS = 12;
 
 /** 把听来的档位并进原来的，不认得的名字丢掉，回到 0 的不记。 */
@@ -92,6 +95,18 @@ const areDials = (value: unknown) =>
       Math.abs(level as number) <= MAX_DIAL
   );
 
+const isBase = (value: unknown) => {
+  const b = value as ComfyGenome["base"] | null;
+  return (
+    typeof b === "object" &&
+    b !== null &&
+    typeof b.work === "string" &&
+    b.work.length > 0 &&
+    Number.isInteger(b.done) &&
+    b.done >= 0
+  );
+};
+
 const MAX_SEED = 2 ** 31;
 /** 竖图，SDXL 系的常用尺寸 */
 export const COMFY_SIZE = { width: 832, height: 1216 };
@@ -114,6 +129,7 @@ export function isComfyGenome(value: unknown): value is ComfyGenome {
       (Array.isArray(g.spots) &&
         g.spots.length <= MAX_SPOTS &&
         g.spots.every(isSpot))) &&
+    (g.base === undefined || isBase(g.base)) &&
     [g.width, g.height].every(
       (n) => Number.isInteger(n) && n >= 256 && n <= 2048 && n % 8 === 0
     )

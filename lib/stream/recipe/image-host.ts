@@ -3,6 +3,7 @@ import "server-only";
 // 图片放在文件托管（Vercel Blob），不放数据库（2026-12-15 老板：“流量的需求，肯定不是走传统数据库”）。
 // 那天图片把数据库一个月的免费流量用完，信息流和 HOA 两个网站一起停了。
 // 地址只由作品编号决定，不用查库就知道图在哪；浏览器直接找文件托管要图，不经过我们的服务器。
+import { createHmac } from "node:crypto";
 import { del, put } from "@vercel/blob";
 
 const YEAR = 31_536_000;
@@ -52,8 +53,28 @@ export async function fetchHosted(
     : null;
 }
 
+/**
+ * 底稿（放大前的小图）放在另一个地址，地址里带一段用口令算出来的尾巴：
+ * 底稿没有角标，不能让人拿着作品编号就猜到它在哪。
+ */
+const draftName = (id: string) =>
+  `draft/${id}-${createHmac("sha256", process.env.BLOB_READ_WRITE_TOKEN ?? "")
+    .update(`draft:${id}`)
+    .digest("hex")
+    .slice(0, 32)}`;
+
+export const hostDraft = (id: string, bytes: Uint8Array, mime: string) =>
+  hostImage(draftName(id), bytes, mime);
+
+/** 没有（早先的作品没存过）、或拿不到，返回 null。 */
+export const fetchDraft = (id: string) =>
+  fetchHosted(draftName(id)).catch(() => null);
+
 export async function unhost(ids: string[]) {
-  const urls = ids.map(hostedUrl).filter((u): u is string => u !== null);
+  const urls = ids
+    .flatMap((id) => [id, draftName(id)])
+    .map(hostedUrl)
+    .filter((u): u is string => u !== null);
   if (urls.length > 0) {
     await del(urls);
   }

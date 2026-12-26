@@ -31,7 +31,7 @@ import {
   type Stage,
   workRef,
 } from "./format";
-import { current, listed, relit } from "./spots";
+import { current, listed, relit, steps, untouched } from "./spots";
 
 export type Edits = { dials: Record<string, number>; spots: Spot[] };
 
@@ -44,7 +44,13 @@ export type Workflow = {
    * 略微改：拿这一件作品自己的阶段和配料，照意图改出几份新的。只给它这一件，所以混不进别的作品。
    * 不写 = 这条工作流的作品不再往下造。
    */
-  tweak?: (stages: Stage[], intent: Intent, rng: Rng) => Stage[][];
+  tweak?: (
+    stages: Stage[],
+    intent: Intent,
+    rng: Rng,
+    /** 这一件作品的编号 */
+    id: string
+  ) => Stage[][];
   /** 有人对着它说话时，拿给语言模型改的那句话 */
   words?: (stages: Stage[]) => string;
   /** 除了那句话还能怎么改：旋钮现在各在几档、已经重画过哪几小块。没有就是只能改话 */
@@ -179,6 +185,14 @@ const comfy: Workflow = {
                 made("dial", { name, level })
               ),
               ...(genome.spots ?? []).map((spot) => made("spot", spot)),
+              ...(genome.base
+                ? [
+                    {
+                      ...borrowed("draft", workRef(genome.base.work)),
+                      value: genome.base.done,
+                    },
+                  ]
+                : []),
             ],
           },
         ]
@@ -190,6 +204,7 @@ const comfy: Workflow = {
       only(stages, kind).map((i) => i.value as T);
     const dials = all<{ name: string; level: number }>("dial");
     const spots = all<Spot>("spot");
+    const [draft] = only(stages, "draft");
     return {
       flow: one("workflow"),
       prompt: one("prompt"),
@@ -200,9 +215,12 @@ const comfy: Workflow = {
         ? { dials: Object.fromEntries(dials.map((d) => [d.name, d.level])) }
         : {}),
       ...(spots.length > 0 ? { spots } : {}),
+      ...(draft?.ref
+        ? { base: { work: draft.ref.slice("work:".length), done: draft.value } }
+        : {}),
     };
   },
-  tweak(stages, intent, rng) {
+  tweak(stages, intent, rng, id) {
     if (intent.type !== "language") {
       return [];
     }
@@ -214,22 +232,35 @@ const comfy: Workflow = {
     const old = (s: Spot) => s.light && !s.ask;
     const light = intent.light && !intent.again ? relit(intent.light) : [];
     const things = before.filter((s) => !old(s));
-    const spots = [
-      ...(light.length > 0 && !intent.light?.ask ? light : before.filter(old)),
-      ...[
-        ...(isSpot(intent.spot)
-          ? listed(things, intent.spot, intent.again ? null : intent.of)
-          : things),
-        ...(intent.light?.ask ? light : []),
-      ].slice(-MAX_SPOTS),
+    const lights =
+      light.length > 0 && !intent.light?.ask ? light : before.filter(old);
+    const all = [
+      ...lights,
+      ...(isSpot(intent.spot)
+        ? listed(things, intent.spot, intent.again ? null : intent.of)
+        : things),
+      ...(intent.light?.ask ? light : []),
     ];
+    const spots = [...lights, ...all.slice(lights.length).slice(-MAX_SPOTS)];
+    // 沿用这张图自己那份；他嘴上明说要换画法才换
+    const flow = intent.style ? COMFY_FLOWS[intent.style] : genome.flow;
+    const prompt = stress(genome.prompt, intent.words).slice(0, 2000);
+    // 底子没换、以前几步也没动，就从这一张的底稿接着画；不然只能从头画
+    const fresh = steps(all.slice(before.length)).length;
+    const base =
+      !intent.again &&
+      flow === genome.flow &&
+      prompt === genome.prompt &&
+      untouched(before, all)
+        ? { work: id, done: Math.max(0, steps(spots).length - fresh) }
+        : undefined;
     const next = comfy.describe({
       ...genome,
       dials: turnDials(genome.dials, intent.dials ?? {}),
       spots: spots.length > 0 ? spots : undefined,
-      // 沿用这张图自己那份；他嘴上明说要换画法才换
-      flow: intent.style ? COMFY_FLOWS[intent.style] : genome.flow,
-      prompt: stress(genome.prompt, intent.words).slice(0, 2000),
+      base,
+      flow,
+      prompt,
       seed: intent.again ? comfySeed(rng) : genome.seed,
     });
     return next ? [next] : [];

@@ -101,7 +101,12 @@ export type Intent =
       of?: number | null;
     };
 
-export type Made = { bytes: Uint8Array; mime: string };
+export type Made = {
+  bytes: Uint8Array;
+  mime: string;
+  /** 放大、精修之前的底稿。下次接着改这一张就从它开始，不用从头重画 */
+  draft?: { bytes: Uint8Array; mime: string };
+};
 
 /** 生产入口：一份配方交给谁做、怎么拿回来。submit 和 make 二选一。 */
 export type Maker = {

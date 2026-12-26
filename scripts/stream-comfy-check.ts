@@ -10,6 +10,7 @@ import {
   type Recipe,
   already,
   aside,
+  DRAFT_FILE,
   grow,
   roomy,
   strong,
@@ -152,6 +153,7 @@ assert.deepEqual(bright, {
   ...work.genome,
   dials: { brightness: 3 },
   spots: [spot],
+  base: { work: work.id, done: 0 },
 });
 assert.ok(isComfyGenome(bright));
 assert.deepEqual(
@@ -574,5 +576,44 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
   assert.equal(flow["spot0-out"].inputs.say, "Change thing 1. Keep.");
   assert.deepEqual(flow["spot3-out"].inputs.image, ["spot2-out", 0]);
   assert.deepEqual(flow["12"].inputs.images, ["spot3-out", 0]);
+
+  // 从上一张的底稿接着画：前三步已经在底稿里，只做第四步；底稿没了照旧从头画
+  assert.deepEqual(now.genome.base, { work: work.id, done: 3 });
+  const nowRecord = describeWork({ ...now, parents: [work.id] });
+  assert.ok(nowRecord);
+  assert.deepEqual(genomeFrom(nowRecord), now.genome);
+  const drafted: Recipe = {
+    ...able,
+    draft: {
+      save: { class_type: "Save", inputs: { images: "@image", filename: "@file" } },
+      load: { class_type: "LoadImage", inputs: { image: "@file" } },
+    },
+    spot: {
+      ...plan,
+      edit: {
+        nodes: { "edit-model": { class_type: "Load", inputs: {} } },
+        part: out({ image: "@image", say: "@ask Keep." }),
+        all: out({ image: "@image", say: "@ask" }),
+      },
+    },
+  };
+  const quick = fillWorkflow(full, drafted, now.genome, "x.png", "d.webp");
+  assert.equal(quick["draft-in"].inputs.image, "d.webp");
+  assert.equal(quick["spot2-out"], undefined);
+  assert.deepEqual(quick["spot3-out"].inputs.image, ["draft-in", 0]);
+  assert.deepEqual(quick["draft-out"].inputs.images, ["spot3-out", 0]);
+  assert.equal(quick["draft-out"].inputs.filename, DRAFT_FILE);
+  const slow = fillWorkflow(full, drafted, now.genome, "x.png");
+  assert.equal(slow["draft-in"], undefined);
+  assert.ok(slow["spot0-out"]);
+  // 只拧旋钮：底稿原样往下走，不装改图模型
+  const turned = { ...now, genome: say(now, { dials: { warmth: 1 } }) };
+  assert.equal(turned.genome.base?.done, 4);
+  const same = fillWorkflow(full, drafted, turned.genome, "x.png", "d.webp");
+  assert.equal(same["edit-model"], undefined);
+  assert.deepEqual(same["12"].inputs.images, ["draft-in", 0]);
+  // 换一张、换了描述：底子变了，不能接着画
+  assert.equal(say(now, { again: true }).base, undefined);
+  assert.equal(say(now, { words: "something else" }).base, undefined);
 }
 console.log("ok: comfy factory record, edit and fill");

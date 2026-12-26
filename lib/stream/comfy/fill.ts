@@ -39,6 +39,18 @@ export type Recipe = {
       inputs: Record<string, unknown>;
     }[];
   };
+  /**
+   * 放大、精修之前的底稿：每次都存一份，接着改时从它开始画，不用从头重画。
+   * 交给放大那一步的口就是 spot.into。
+   */
+  draft?: {
+    /** 存底稿的节点。"@image" 是那张图，"@file" 是文件名 */
+    save: Node;
+    /** 读上一张底稿的节点。"@file" 是文件名 */
+    load: Node;
+    /** 从底稿开始画时要拔掉的线：不拔的话，画底子的大模型会白装一遍 */
+    cut?: Slot[];
+  };
   /** 局部重画怎么做。做法整段存在这里，调做法不用改代码 */
   spot?: {
     /** 从哪张图开始改（修完脸的那张），改完交给谁 */
@@ -242,7 +254,9 @@ const REPLACE_MARGIN = 0.03;
 function redraw(
   flow: ApiWorkflow,
   plan: NonNullable<Recipe["spot"]>,
-  list: Spot[]
+  list: Spot[],
+  /** 从底稿开始：图在哪、前几步已经做完了 */
+  base?: { image: [string, number]; done: number }
 ) {
   const spots = steps(list);
   const into = flow[plan.into[0]];
@@ -250,9 +264,10 @@ function redraw(
     throw new Error("workflow has no place to redraw a part");
   }
   const [width, height] = plan.size;
-  let image = plan.from;
+  const done = base?.done ?? 0;
+  let image = base?.image ?? plan.from;
   const { edit } = plan;
-  if (edit && spots.some((s) => s.ask)) {
+  if (edit && spots.slice(done).some((s) => s.ask)) {
     for (const [name, node] of Object.entries(edit.nodes)) {
       if (flow[name]) {
         throw new Error(`workflow already has a node ${name}`);
@@ -261,6 +276,9 @@ function redraw(
     }
   }
   spots.forEach((spot, i) => {
+    if (i < done) {
+      return;
+    }
     const at = (n: number, size: number) =>
       Math.round((Math.max(0, Math.min(1, n)) * size) / 8) * 8;
     const margin = spot.how === "replace" ? REPLACE_MARGIN : SPOT_MARGIN;
@@ -368,11 +386,27 @@ function redraw(
   into.inputs[plan.into[1]] = image;
 }
 
+/** 底稿存成的文件名，收图时靠它认出哪张是底稿 */
+export const DRAFT_FILE = "stream-draft";
+
+/** 把节点里的记号换成真东西 */
+const named = (node: Node, words: Record<string, unknown>): Node => ({
+  class_type: node.class_type,
+  inputs: Object.fromEntries(
+    Object.entries(node.inputs).map(([k, v]) => [
+      k,
+      typeof v === "string" && Object.hasOwn(words, v) ? words[v] : v,
+    ])
+  ),
+});
+
 export function fillWorkflow(
   template: ApiWorkflow,
   recipe: Recipe,
   genome: ComfyGenome,
-  imageName: string
+  imageName: string,
+  /** 上一张的底稿叫什么。不给就从头画 */
+  draftName?: string
 ): ApiWorkflow {
   const flow = slashes(structuredClone(template)) as ApiWorkflow;
   const put = ([node, input]: Slot, value: unknown) => {
@@ -418,8 +452,27 @@ export function fillWorkflow(
   for (const [node, input, value] of turned) {
     put([node, input], value);
   }
-  if (recipe.spot && genome.spots?.length) {
-    redraw(flow, recipe.spot, genome.spots);
+  const { draft, spot } = recipe;
+  const from = draft && draftName && genome.base ? genome.base : null;
+  if (draft && from) {
+    flow["draft-in"] = named(draft.load, { "@file": draftName });
+    for (const [node, input] of draft.cut ?? []) {
+      delete flow[node]?.inputs[input];
+    }
+  }
+  if (spot && (from || genome.spots?.length)) {
+    redraw(
+      flow,
+      spot,
+      genome.spots ?? [],
+      from ? { image: ["draft-in", 0], done: from.done } : undefined
+    );
+  }
+  if (draft && spot) {
+    flow["draft-out"] = named(draft.save, {
+      "@file": DRAFT_FILE,
+      "@image": flow[spot.into[0]].inputs[spot.into[1]],
+    });
   }
   // 去掉不跑的节点，再去掉只能靠它们才跑得起来的节点。
   const gone = new Set(recipe.drop ?? []);
