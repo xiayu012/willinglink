@@ -120,4 +120,8 @@ export const PANEL_LAW_ZH: Record<string, string> = {
   "Check at least one item above.": "请至少勾选上面一项。",
   "When you first asked in writing (if you did)": "第一次书面索要的日期（要过的话）",
   "Your bylaws set how many owners must sign. Look for \"special meetings\" in the bylaws.": "需要多少业主签名由您的 bylaws（章程细则）规定。请在 bylaws 里找 “special meetings”。",
+  "Under N.C. Gen. Stat. §55A-16-04, the court can order inspection quickly, at the HOA's expense, and make the HOA pay your costs and attorney's fees unless it refused in good faith. This is filed in regular court, not small claims.": "根据 N.C. Gen. Stat. §55A-16-04，法院可以很快下令开放查阅，费用由协会承担，并让协会支付您的费用和律师费，除非它是善意拒绝。这要向普通法院提出，不是小额法庭。",
+  "Under Iowa Code §504.1604, the court can order inspection quickly, at the HOA's expense, and make the HOA pay your costs and attorney's fees unless it refused in good faith. This is filed in regular court, not small claims.": "根据 Iowa Code §504.1604，法院可以很快下令开放查阅，费用由协会承担，并让协会支付您的费用和律师费，除非它是善意拒绝。这要向普通法院提出，不是小额法庭。",
+  "Under 11B V.S.A. §16.04, the court can order inspection quickly, at the HOA's expense, and make the HOA pay your costs and attorney's fees unless it refused in good faith. This is filed in regular court, not small claims.": "根据 11B V.S.A. §16.04，法院可以很快下令开放查阅，费用由协会承担，并让协会支付您的费用和律师费，除非它是善意拒绝。这要向普通法院提出，不是小额法庭。",
+  "Under RCW 24.03A.230, the court can order inspection quickly, at the HOA's expense, and make the HOA pay your costs and attorney's fees unless it refused in good faith. This is filed in regular court, not small claims.": "根据 RCW 24.03A.230，法院可以很快下令开放查阅，费用由协会承担，并让协会支付您的费用和律师费，除非它是善意拒绝。这要向普通法院提出，不是小额法庭。",
 };

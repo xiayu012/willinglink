@@ -132,7 +132,7 @@ function courtOrderRoute(state: (typeof STATES)[number]): CourtRoute {
       writtenRequest("your state's HOA or condominium law and its nonprofit corporation law", "Give at least the written notice your state requires, often 5 business days."),
       {
         title: "Ask a court to order inspection",
-        text: `${cite ? `Under ${cite}, the` : "Most states' nonprofit corporation laws let the"} court order inspection quickly, at the HOA's expense, and make the HOA pay your costs and attorney's fees unless it refused in good faith. This is filed in regular court, not small claims.`,
+        text: `${cite ? `Under ${cite}, the court can` : "Most states' nonprofit corporation laws let the court"} order inspection quickly, at the HOA's expense, and make the HOA pay your costs and attorney's fees unless it refused in good faith. This is filed in regular court, not small claims.`,
       },
       {
         title: "Use the fee risk as leverage",
