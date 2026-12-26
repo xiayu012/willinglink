@@ -6,7 +6,8 @@ import { join } from 'node:path';
 
 const EXPENSIVE = /claude-(sonnet|opus|fable)|claude-[\d.]+-(sonnet|opus)|openai\/gpt-5(?![\w.]*-(mini|nano))|gemini-[\w.]*-pro|sonar-(pro|deep|reasoning)/i;
 // 模板自带的聊天模型可选清单，不是我们后台在调。
-const ALLOWED = new Set(['lib/ai/models.ts']);
+// 网站 AI 的主模型：jimmy 2026-12-26 “彻底换成sonnet”“全面改用 Sonnet”，只准写在 engine.ts 这一处。
+const ALLOWED = new Set(['lib/ai/models.ts', 'lib/fretgone/brain/engine.ts']);
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
   const p = `${dir}/${e.name}`;
