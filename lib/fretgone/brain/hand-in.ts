@@ -4,7 +4,7 @@
 // 这里管没走正路的：信还是写在话里时，叫小模型用同一个工具把信交一遍，只拿它说的“到哪一行为止”，信的字一个不用它的，照原文切。
 import { gateway, type GatewayMessage } from "./gateway";
 import { HELPER_MODEL } from "./engine";
-import { letterAt, ownLetter, sealed, sealLetter } from "./own-letter";
+import { framed, letterAt, ownLetter, sealed, sealLetter } from "./own-letter";
 import { SELF_LINE } from "./own-words";
 
 /** 说明是 jimmy 2026-12-26 批准的原句，一个字不改。 */
@@ -34,7 +34,7 @@ export function endsAt(text: string, from: number, handed: string): number {
 
 /** 回话里有信、又不是用工具交的：把头尾标死，信后面那几句留在话里。没认出来就照旧。from 是这一轮开始前会话里的条数。 */
 export async function handIn<R extends { text: string; state: { messages: GatewayMessage[] }; steps: string[]; usd?: number }>(reply: R, from: number, model: Ask = ask): Promise<R> {
-  if (process.env.FRETGONE_HAND_IN === "0" || sealed(reply.text) || !ownLetter(reply.text)) return reply;
+  if (process.env.FRETGONE_HAND_IN === "0" || sealed(reply.text) || framed(reply.text) || !ownLetter(reply.text)) return reply;
   const got = await model(reply.text);
   const note = (step: string) => ({ ...reply, steps: [...reply.steps, step], usd: (reply.usd ?? 0) + (got?.usd ?? 0) });
   if (!got) return note("hand-in:failed");

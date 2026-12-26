@@ -26,6 +26,8 @@ function sealedAt(text: string): (Span & { inner: string }) | undefined {
   return m && { start: m.index, end: m.index + m[0].length, inner: m[1] };
 }
 export const sealed = (text: string) => Boolean(sealedAt(text));
+/** 信整封放在引用或代码块里：框就是头尾，用不着再问。 */
+export const framed = (text: string) => { const b = boxed(text), at = letterSpan(text); return Boolean(b && at && b.start === at.start && b.end === at.end); };
 /** 去掉头尾记号，给不经过信框的出口用。 */
 export const unsealed = (text: string) => text.replace(/^\u2063{2,3}\n?/gm, "");
 

@@ -60,6 +60,13 @@ import { talk } from "./brain";
   assert.deepEqual(nat[0].tools.sort(), ["ask_every_home", "open_page", "read_law", "read_sample_documents", "search_web", "set_reminder", "state_office", "write_letter"]);
   assert.match(free!.text, /^Ask for the tow records first\.\n{2,}\u2063{3}\nSubject: Tow records\n\nDear Board,/);
   assert.ok(!seen[0].tools.includes("write_letter"));
+  // 话里引了没读过的条号，被叫重答一次：话换新的，交上来的信还在。
+  const redone = await talk(undefined, post, { channel: "web", bare: true, letterTool: true, pick: never, fill: never, call: (async () => ({ message: { role: "assistant", content: "Ask for the records in writing." }, usd: 0 })) as never, engine: (async (a: { use: (n: string, x: Record<string, unknown>) => Promise<unknown> }) => {
+    await a.use("write_letter", { to: "the board", subject: "Tow records", text: "Dear Board,\n\nPlease send me the tow records.\n\nSincerely,\n[Your name]" });
+    return { text: "Fla. Stat. § 715.999 says they must keep them for 45 days.", usd: 0, timing: { tools: [] } };
+  }) as never });
+  assert.ok(redone!.steps.some((s) => s.startsWith("redo:")), redone!.steps.join());
+  assert.match(redone!.text, /^Ask for the records in writing\.\n{2,}\u2063{3}\nSubject: Tow records\n\nDear Board,/);
   // 写信那一轮翻开挑中的功能：原来只有一行名字，现在连那封信一起摆上；没翻开的照旧一行。
   let laid = "";
   await talk(undefined, post, { channel: "web", bare: true, open: ["board-conduct"], pick: never, fill: never, nearTools: async () => ["records", "board-conduct"], engine: (async (a: { note: string }) => { laid = a.note; return { text: "ok", usd: 0, timing: { tools: [] } }; }) as never });

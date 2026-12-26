@@ -1677,13 +1677,20 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     });
     if (silent && !got?.text) return got ? { text: "", offers: [], drafts: state.drafts, state, steps: [...steps, "silent"], usd: usd + got.usd, timing: got.timing } : null;
     // 信单独交了，话里又抄了一遍的不要：只留交上来的那封。只交了信、没说话的，就是那封信。
-    if (got && ownWritten) { const at = letterSpan(got.text); got.text = [at ? `${got.text.slice(0, at.start).trimEnd()}\n\n${got.text.slice(at.end).trimStart()}`.trim() : got.text.trim(), ownWritten].filter(Boolean).join("\n\n"); steps.push("letter:handed"); }
+    // 重答一次的，话换新的，交上来的信还在（2026-12-26 四个案例同时问，信全丢了：重答的话把信一起盖掉了）。
+    const withLetter = (t: string) => {
+      if (!ownWritten) return t;
+      const at = letterSpan(t);
+      return [at ? `${t.slice(0, at.start).trimEnd()}\n\n${t.slice(at.end).trimStart()}`.trim() : t.trim(), ownWritten].filter(Boolean).join("\n\n");
+    };
+    if (got && ownWritten) { got.text = withLetter(got.text); steps.push("letter:handed"); }
     if (got?.text) {
       gate?.flush();
       const redo = stripped || (!outsider && channel !== "sms") ? redoFor(got.text) : undefined;
       if (redo) {
         const from = Date.now();
-        got.text = (await answerAgain(redo)) || got.text;
+        const again = await answerAgain(redo);
+        if (again) got.text = withLetter(again);
         steps.push(`redo-ms:${Date.now() - from}`);
       }
       got.text = checked(await runTyped(got.text));
