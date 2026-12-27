@@ -57,14 +57,17 @@ export async function noBlanks<R extends { text: string; state: { messages: { ro
   let next = signHere(got.text.replace(/^[ \t]*```.*$/gm, "").trim());
   if (!/^[ \t]*subject[ \t]*:/im.test(next)) next = `Subject: ${mine.subject}\n\n${next}`;
   next = keepAmount(mine.body, next);
-  const seen = ownLetter(next), known = numbers(`${said}\n${letter}`);
+  // 标了头尾的信和没标的，代码认到的“信到哪儿为止”不一样（没标的到落款就停）：要拿同一种写法来比。
+  // 2026-12-27 线上：卷宗的信全是标了头尾的，每次改好都放不回去，白等十秒。
+  const form = (t: string) => (sealed(t) ? sealLetter(next) : next);
+  const seen = ownLetter(form(reply.text)), known = numbers(`${said}\n${letter}`);
   const odd = !seen ? "no-letter" : [...numbers(next.replace(ASKS, ""))].some((n) => !known.has(n)) ? "new-number" : seen.body.length < mine.body.length * 0.4 || seen.body.length > mine.body.length * 2.5 ? "length" : toFill(seen.subject, seen.body) >= toFill(mine.subject, mine.body) ? "no-better" : "";
   if (odd) return note(`no-blanks:${odd}`);
   const swap = (t: string) => {
     const at = letterAt(t);
     if (!at || ownLetter(t)?.body !== mine.body) return t;
-    const out = `${t.slice(0, at[0]).trimEnd()}\n\n${sealed(t) ? sealLetter(next) : next}\n\n${t.slice(at[1]).trimStart()}`.trim();
-    return ownLetter(out)?.body === seen!.body ? out : t;
+    const out = `${t.slice(0, at[0]).trimEnd()}\n\n${form(t)}\n\n${t.slice(at[1]).trimStart()}`.trim();
+    return ownLetter(out)?.body === ownLetter(form(t))?.body ? out : t;
   };
   const text = swap(reply.text);
   if (text === reply.text) return note("no-blanks:not-placed");

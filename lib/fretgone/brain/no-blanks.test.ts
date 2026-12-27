@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { keepAmount, NO_BLANKS, noBlanks, signHere } from "./no-blanks";
-import { ownLetter } from "./own-letter";
+import { ownLetter, sealLetter } from "./own-letter";
 
 (async () => {
   assert.equal(signHere("Pay me.\n\nSincerely,\n\n______________________\nSignature\n\nFor the Board"), "Pay me.\n\nSincerely,\n\n[Your name and unit]\n\nFor the Board");
@@ -36,6 +36,10 @@ import { ownLetter } from "./own-letter";
   const full = "Dear Board,\n\nPlease fix the gate this week.\n\nSincerely,\n[Your name]";
   await noBlanks({ ...reply(), text: full }, 1, "x", async () => { asked++; return null; });
   assert.equal(asked, 0, "只剩签名就不再叫模型");
+  // 标了头尾的信（卷宗交的都是）：落款下面还有附件一行，改好也放得回去。
+  const wrapped = `Here it is.\n\n${sealLetter("Subject: Fine\n\nDear Board,\n\nThe fine at [Address exactly as shown on the notice] is disputed. Please answer in writing.\n\nSincerely,\n[Your name]\n[Your email]\n\nEnclosure: the notice")}`;
+  const sent = await noBlanks({ ...reply(), text: wrapped }, 1, "x", async () => ({ text: "Subject: Fine\n\nDear Board,\n\nThe fine is disputed. Please answer in writing.\n\nSincerely,\n[Your name]\n\nEnclosure: the notice", usd: 0 }));
+  assert.ok(sent.steps.includes("no-blanks") && sent.text.includes("The fine is disputed"), `got ${sent.steps.join()} ${sent.text}`);
   console.log("no-blanks ok");
   process.exit(0);
 })();
