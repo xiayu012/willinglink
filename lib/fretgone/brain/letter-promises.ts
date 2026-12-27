@@ -31,12 +31,18 @@ const PROOF: [string, RegExp][] = [
   ["witness(?:es)?|证人", /witness|\bsaw\b|证人|看到|看见/i],
 ];
 const FILLER = "(?:(?:a|an|the|my|our|some|several|many|two|three|four|\\d+|dated|date-stamped|time-?stamped|timestamped|written|recent|clear|all|these|those|supporting|cop(?:y|ies) of|got|taken|kept|saved) ){0,5}";
+/** 删掉了那一句，紧跟着指着它说的下一句（“They show…”）也不能留，不然读不通。 */
+export const pointsBack = (sentence: string): boolean =>
+  /^\W*(?:(?:they|these|those)\b|the (?:photo(?:graph)?s|pictures|videos?|recordings?|receipts|screenshots)\b)|^\s*(?:这些|它们|这张|这段)/i.test(sentence);
+
 /** 他（信里的“我”）手里有、能交出来、随信附上的那样东西，他自己的话里没提过。 */
 export function unsaidEvidence(sentence: string, own: string): boolean {
+  // “以后边做边发给你照片”是打算，不是说手里已经有。
+  const claim = sentence.replace(/\b(?:I|we) will (?:send|provide|share)\b[^.;]*?\b(?:as|once|when|after)\b[^.;]*/gi, "");
   return PROOF.some(([noun, told]) => {
     if (told.test(own)) return false;
     const has = `\\b(?:I|we)(?:['’]ve| have| has| still have| kept| keep| hold| saved| took| can (?:send|provide|share|show)| will (?:send|provide|share|attach)| am (?:attaching|enclosing)| attach(?:ed)?| enclose(?:d)?)(?: you)? ${FILLER}(?:${noun})`;
     const attached = `(?:${noun})[^.;]{0,30}\\b(?:are|is) (?:attached|enclosed)|\\b(?:attached|enclosed) (?:are|is) ${FILLER}(?:${noun})`;
-    return new RegExp(`${has}|${attached}|我(?:们)?(?:手[里上]|这边)?(?:有|保留了|拍了|留着|存了|可以提供|随信附)[^。，；]{0,10}(?:${noun})`, "i").test(sentence);
+    return new RegExp(`${has}|${attached}|我(?:们)?(?:手[里上]|这边)?(?:有|保留了|拍了|留着|存了|可以提供|随信附)[^。，；]{0,10}(?:${noun})`, "i").test(claim);
   });
 }

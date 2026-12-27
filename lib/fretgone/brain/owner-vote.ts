@@ -1,4 +1,4 @@
-// 替董事会办业主表决：定会费或一次性收费（2026-12-26 从头走了一遍：董事说“帮我把会和表决办起来”，AI 只会递一个页面叫他自己填）。
+// 替董事会办业主表决：会费、一次性收费，和改章程、罢免、选举、别的提案（owner-motion.mjs）。起头是定会费或一次性收费（2026-12-26 从头走了一遍：董事说“帮我把会和表决办起来”，AI 只会递一个页面叫他自己填）。
 // 底下是现成的那一套（lib/fretgone/assessment）：通知、会议、每户一票、按州法计票。先只给董事自己发一封，他点头之前业主一个都不联系。
 // 这里只管：邮箱必须是他自己打过的（AI 不许编），缺什么如实退回去让 AI 去问，会议时间按当地钟点算。
 export type Vote = {
@@ -6,7 +6,12 @@ export type Vote = {
   association?: unknown; state?: unknown; condo?: unknown; meeting?: unknown; time_zone?: unknown; starts_on?: unknown;
   their_name?: unknown; their_email?: unknown; other_directors?: unknown; homes?: unknown; documents_percent?: unknown;
   documents_quorum_percent?: unknown; documents_notice_days?: unknown; documents_count?: unknown; online_voting?: unknown;
+  motion?: unknown; person?: unknown; candidates?: unknown; seats?: unknown; they_are_a_director?: unknown; threshold_unknown?: unknown;
 };
+import { amendmentShare } from "@/workers/gmail/amendment-vote-law.mjs";
+import { MOTION_KINDS } from "@/workers/gmail/owner-motion.mjs";
+import { meetingRule, petitionNeedLine, REMOVAL_FACTS } from "@/workers/gmail/special-meeting-states.mjs";
+
 type Start = (body: Record<string, unknown>) => Promise<unknown>;
 
 // 章程里的数只能来自本人说的话或他传的文件（都在 said 里）。AI 填的数那里面找不到，就退回去让它问。
@@ -42,16 +47,30 @@ export function localTime(at: string, zone: string): string {
 
 /** said：他自己说过的全部话（含邮件渠道已核验的寄件地址）。start：建草稿、给他自己发信那一步；填得不对时抛出说得明白的话。 */
 export async function ownerVote(ask: Vote, said: string, start: Start): Promise<Record<string, unknown>> {
-  const dues = ask.for === "dues", charge = ask.for === "charge";
+  const dues = ask.for === "dues", charge = ask.for === "charge", kind = MOTION_KINDS.find((k) => k === ask.for) ?? "";
+  const motion = line(ask.motion, 6000), person = line(ask.person, 100), candidates = list(ask.candidates);
   const name = line(ask.their_name, 100), email = line(ask.their_email, 254).toLowerCase(), homes = list(ask.homes), directors = list(ask.other_directors);
   const association = line(ask.association, 200), state = line(ask.state, 40), budget = String(ask.budget ?? "").trim().slice(0, 6000);
   const zone = line(ask.time_zone, 60), at = localTime(line(ask.meeting, 40), zone);
   const missing = [
-    !dues && !charge && "for", !association && "association", !state && "state", !name && "their_name", !email && "their_email", !homes.length && "homes",
-    !zone && "time_zone", !at && "meeting", !line(ask.starts_on, 10) && "starts_on", !line(ask.what_it_pays, 300) && "what_it_pays",
+    !dues && !charge && !kind && "for", !association && "association", !state && "state", !name && "their_name", !email && "their_email", !homes.length && "homes",
+    !zone && "time_zone", !at && "meeting", !kind && !line(ask.starts_on, 10) && "starts_on", !kind && !line(ask.what_it_pays, 300) && "what_it_pays",
+    (kind === "amendment" || kind === "other") && !motion && "motion", kind === "removal" && !person && "person", kind === "election" && candidates.length < 1 && "candidates", kind === "election" && !line(ask.seats, 4) && "seats",
+    kind && typeof ask.they_are_a_director !== "boolean" && "they_are_a_director",
     dues && !line(ask.monthly, 40) && "monthly", dues && !line(ask.monthly_now, 40) && "monthly_now", dues && !budget && "budget", charge && !line(ask.total, 40) && "total",
   ].filter(Boolean);
+  // 佛州 HOA 罢免走书面签名，不是开会投票。
+  if (kind === "removal" && state === "Florida" && ask.condo !== true) return { sent: false, not_this_way: `In a Florida HOA directors are recalled in writing, not at a meeting (${REMOVAL_FACTS.Florida.cite}). ${REMOVAL_FACTS.Florida.mechanism.trigger} ${REMOVAL_FACTS.Florida.tip}` };
+  // 只有董事能开这个表决。业主要先凑签名逼董事会开会。
+  if (kind && ask.they_are_a_director === false) {
+    const rule = meetingRule(state, ask.condo === true ? "condo" : "hoa");
+    const recall = kind === "removal" ? (REMOVAL_FACTS as Record<string, { mechanism: { trigger: string }; cite: string }>)[state] : undefined;
+    return { sent: false, not_this_way: "Only a director can start the vote. First the owners sign a request for a meeting and hand it to the board (ask_people, answer sign).", signatures_needed: recall ? `${recall.mechanism.trigger} (${recall.cite})` : petitionNeedLine(rule) };
+  }
   if (missing.length) return { sent: false, missing };
+  // 名字只能是他说过的。
+  const unnamed = [...(person ? [person] : []), ...candidates].filter((n) => !said.toLowerCase().includes(n.toLowerCase()));
+  if (kind && unnamed.length) return { sent: false, error: `they did not give this name: ${unnamed.join(", ")}` };
   const heard = new Set((said.match(MAIL) ?? []).map((x) => x.toLowerCase()));
   const unheard = [email, ...[...homes, ...directors].flatMap((h) => h.match(MAIL) ?? [])].map((x) => x.toLowerCase()).filter((x) => !heard.has(x));
   if (unheard.length) return { sent: false, error: `they never gave this address: ${[...new Set(unheard)].slice(0, 3).join(", ")}` };
@@ -65,14 +84,17 @@ export async function ownerVote(ask: Vote, said: string, start: Start): Promise<
   ].filter(Boolean);
   if (made.length) return { sent: false, error: `they did not say this and it is not in their files: ${made.join(", ")}. Ask them, or leave it out.` };
   if ((quorum || base) && !pct) return { sent: false, error: "a quorum or a way of counting only applies to the vote their documents require: ask what percentage the documents need" };
+  if ((kind === "removal" || kind === "other") && !pct && ask.threshold_unknown !== true) return { sent: false, missing: ["documents_percent"], or: "if they cannot find it, set threshold_unknown" };
+  if (kind === "amendment" && !pct && ask.threshold_unknown !== true && !amendmentShare({ state, condo: ask.condo === true })) return { sent: false, missing: ["documents_percent"], or: "if they cannot find it, set threshold_unknown" };
   let brief: unknown;
   try {
     brief = await start({
       online: ask.online_voting === true, byShare: shares.length > 0,
       answers: {
-        state, condo: ask.condo === true, hoaName: association, name, role: "director", project: line(ask.what_it_pays, 300), reason: String(ask.why ?? "").trim().slice(0, 1500),
+        state, condo: ask.condo === true, hoaName: association, name, role: "director", project: kind ? "" : line(ask.what_it_pays, 300), reason: String(ask.why ?? "").trim().slice(0, 1500),
         ...(charge ? { total: line(ask.total, 40), reserves: line(ask.reserves, 40) } : {}), ...(pct ? { docs: "vote", docsPct: pct } : {}), ...(quorum ? { quorum } : {}), ...(notice ? { docsNotice: notice } : {}), ...(base ? { docsBase: base } : {}),
       },
+      ...(kind ? { motion: { kind, text: motion, person, candidates, seats: Number(line(ask.seats, 4)) || 1 } } : {}),
       ...(dues ? { dues: { now: line(ask.monthly_now, 40), monthly: line(ask.monthly, 40), lines: budget } } : {}),
       directors: [email, ...directors.flatMap((d) => d.match(MAIL) ?? []).map((x) => x.toLowerCase())].join("\n"),
       owners: homes.join("\n"), at, tz: zone, dueOn: line(ask.starts_on, 10),

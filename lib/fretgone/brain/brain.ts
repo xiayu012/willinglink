@@ -11,6 +11,8 @@ import { SERVICE_ITEM, servicePaidNotDone } from "@/workers/gmail/paid-service.m
 import { finesWithoutPower } from "@/workers/gmail/fining-power.mjs";
 import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
+import { markCases } from "./case-law";
+import { dropUnreadLaw, leftOutNote, originalEntries } from "./letter-law";
 import { onlyRead, readGate, redoNote, unread } from "./cited";
 import { misapplied, onlyHis, rightSection } from "./applies";
 import { typedOffers } from "./typed-calls";
@@ -109,7 +111,10 @@ export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这�
 export type Build = { request: string; slug: string };
 export type CartItem = { id: string; title: string; what: string; /** 有现成预填好的页面时，“开始”直接打开它。 */ href?: string; zh?: { title: string; what: string } };
 export type LawPassage = { url: string; text: string };
-export type BrainReply = { text: string; /** 卷宗那条路：它自己说的那段，不含代码接上的话（second-thought.ts 只看这一段）。 */ speech?: string; /** 接在话里的别的提议，说到替他寄信时收起来。 */ asks?: string[]; /** 他要我们寄这一轮的信（hands/connect.ts）。 */ send?: SendAsk; /** 替他填好的法院表格，在他浏览器里画。 */ forms?: CourtForm[]; offer?: string; /** 这一轮放进购物车的功能。 */ offers?: CartItem[]; /** true：offers 就是整个购物车（每轮按最新情况重算，撤掉的不再显示）。 */ whole?: boolean; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; /** 这一轮读到的材料，给信出口把关核金额用；不发给网页。 */ law?: string; build?: Build; timing?: Timing; /** 这一轮 read_law 取到的条文原文，一段一项（库里的原样，最长 1800 字；有些段是转载站的说明文字）。要逐段引用、核对原句从这里取。 */ lawPassages?: LawPassage[]; /** 这一轮法条闸打回重答过：成品里可能有提“上一版”的话，出口判断据此多问一句。 */ redone?: boolean; };
+/** 返回原文的工具。search_web 给的是模型摘要，recall_moves、search_project 是笔记，其余多半回显 AI 自己填的话。 */
+const ORIGINAL_TOOLS = /^(read_law|open_page|read_feature|offer_feature|draft_letter|fill_form|open_file|read_sample_documents)$/;
+
+export type BrainReply = { text: string; /** 接在话里的别的提议，说到替他寄信时收起来。 */ asks?: string[]; /** 他要我们寄这一轮的信（hands/connect.ts）。 */ send?: SendAsk; /** 替他填好的法院表格，在他浏览器里画。 */ forms?: CourtForm[]; offer?: string; /** 这一轮放进购物车的功能。 */ offers?: CartItem[]; /** true：offers 就是整个购物车（每轮按最新情况重算，撤掉的不再显示）。 */ whole?: boolean; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; /** 这一轮读到的材料，给信出口把关核金额用；不发给网页。 */ law?: string; /** 其中是原文的部分，信里引的条文要在这里面；不发给网页。 */ lawOriginal?: string; build?: Build; timing?: Timing; /** 这一轮 read_law 取到的条文原文，一段一项（库里的原样，最长 1800 字；有些段是转载站的说明文字）。要逐段引用、核对原句从这里取。 */ lawPassages?: LawPassage[]; /** 这一轮法条闸打回重答过：成品里可能有提“上一版”的话，出口判断据此多问一句。 */ redone?: boolean; };
 
 const MAX_STEPS = 24;
 const NUDGE = "[Notice from our system, not typed by the person: nothing has reached them yet. What you think is not shown to them. Write your whole reply to them now, in their language.]";
@@ -196,7 +201,7 @@ const REMIND_TOOL = { type: "function" as const, function: { name: "set_reminder
 const ASK_HOMES_TOOL = { type: "function" as const, function: { name: "ask_people", description: "Ask people something, or just tell them, on their own private link. Say who, what they read, and whether they choose, sign, write or none. none is a notice: nothing to answer, no reminders, we only count who opened it; what_they_read is the whole note, facts they told you. Otherwise we count, remind, and bring the result back to this matter. Nothing goes out until this person says yes.", parameters: { type: "object", properties: { who: { type: "string", enum: ["every_home", "named_people"] }, list: { type: "array", items: { type: "string" }, description: "every_home: unit, name, email. named_people: name, email" }, answer: { type: "string", enum: ["choose", "sign", "write", "none"] }, title: { type: "string" }, what_they_read: { type: "string" }, choices: { type: "array", items: { type: "string" } }, signatures_needed: { type: "integer" }, association: { type: "string" }, their_name: { type: "string" }, their_email: { type: "string" }, last_day: { type: "string", description: "YYYY-MM-DD" }, for_board: { type: "boolean" }, statement_state: { type: "string", description: "only for write: witness statements for a court or agency, in this state" } }, required: ["who", "answer", "title"] } } };
 /** 办事的轮子三：写信。说明是 jimmy 2026-12-26 批准的原句，一个字不改。 */
 /** 替董事会办业主表决（owner-vote.ts）。栏位只写名字和格式；后两句是 2026-12-27 加的（章程的数不许自己填、点头前先讲门槛）。 */
-const OWNER_VOTE_TOOL = { type: "function" as const, function: { name: "hold_owner_vote", description: "Hold the owners' vote on dues or a one-time charge. Give the amount, the budget, the meeting and the homes. We write the notice, email it to each home, and count the votes by the state's rule. Nothing goes out until a director says yes. Fill documents_* , online_voting and ownership percentages only from their words or files; ask when you do not have them. After it, tell them what it takes to pass, whether web clicks count and why, and what is not settled.", parameters: { type: "object", properties: { for: { type: "string", enum: ["dues", "charge"] }, monthly: { type: "string" }, monthly_now: { type: "string" }, total: { type: "string" }, reserves: { type: "string" }, what_it_pays: { type: "string" }, why: { type: "string" }, budget: { type: "string" }, association: { type: "string" }, state: { type: "string" }, condo: { type: "boolean" }, meeting: { type: "string", description: "YYYY-MM-DDTHH:MM" }, time_zone: { type: "string", description: "America/Phoenix" }, starts_on: { type: "string", description: "YYYY-MM-DD" }, their_name: { type: "string" }, their_email: { type: "string" }, other_directors: { type: "array", items: { type: "string" } }, homes: { type: "array", items: { type: "string" }, description: "unit, name, email" }, documents_percent: { type: "string" }, documents_quorum_percent: { type: "string" }, documents_notice_days: { type: "string" }, documents_count: { type: "string", enum: ["all", "voting"], description: "percentage of all homes, or of votes cast" }, online_voting: { type: "boolean", description: "their documents or law allow it" } }, required: ["for"] } } };
+const OWNER_VOTE_TOOL = { type: "function" as const, function: { name: "hold_owner_vote", description: "Hold an owners' vote with its meeting: dues, a one-time charge, amending the documents, removing a director, a board election, or any other proposal. Give the matter, the meeting and the homes. We write the notice, email it to each home, and count the votes. Nothing goes out until a director says yes. Fill documents_* , online_voting and ownership percentages only from their words or files; ask when you do not have them. After it, tell them what it takes to pass, whether web clicks count and why, and what is not settled.", parameters: { type: "object", properties: { for: { type: "string", enum: ["dues", "charge", "amendment", "removal", "election", "other"] }, motion: { type: "string", description: "exact wording of the change or proposal, from their words" }, person: { type: "string", description: "director to remove" }, candidates: { type: "array", items: { type: "string" } }, seats: { type: "string" }, they_are_a_director: { type: "boolean" }, threshold_unknown: { type: "boolean", description: "they cannot find the documents’ percentage" }, monthly: { type: "string" }, monthly_now: { type: "string" }, total: { type: "string" }, reserves: { type: "string" }, what_it_pays: { type: "string" }, why: { type: "string" }, budget: { type: "string" }, association: { type: "string" }, state: { type: "string" }, condo: { type: "boolean" }, meeting: { type: "string", description: "YYYY-MM-DDTHH:MM" }, time_zone: { type: "string", description: "America/Phoenix" }, starts_on: { type: "string", description: "YYYY-MM-DD" }, their_name: { type: "string" }, their_email: { type: "string" }, other_directors: { type: "array", items: { type: "string" } }, homes: { type: "array", items: { type: "string" }, description: "unit, name, email" }, documents_percent: { type: "string" }, documents_quorum_percent: { type: "string" }, documents_notice_days: { type: "string" }, documents_count: { type: "string", enum: ["all", "voting"], description: "percentage of all homes, or of votes cast" }, online_voting: { type: "boolean", description: "their documents or law allow it" } }, required: ["for"] } } };
 /** 把人请进来（workers/gmail/invite.mjs）。说明是 jimmy 2026-12-26 批准的原句，一个字不改。 */
 const INVITE_TOOL = { type: "function" as const, function: { name: "invite_person", description: "Invite someone into this matter. Give their name, their email and what they are asked to do. They can see what has happened so far and answer by email. Nothing goes out until this person says yes.", parameters: { type: "object", properties: { name: { type: "string" }, email: { type: "string" }, ask: { type: "string" }, their_name: { type: "string", description: "this person's own name" } }, required: ["name", "email", "ask"] } } };
 const FEEDBACK_TOOL = { type: "function" as const, function: { name: "leave_feedback", description: "Pass on what the person says about this website itself (a bug, a wish, a complaint, praise) to the people who build it, in their words. Not for their HOA problem.", parameters: { type: "object", properties: { message: { type: "string" }, email: { type: "string", description: "only if they typed one for a reply" } }, required: ["message"] } } };
@@ -884,6 +889,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let ownLawShown = false;
   // 这一轮它实际读到的材料：回话里的条号和期限只许从这里来（cited.ts）。自己记的笔记、交出去的话不算读到。
   const toolRead: string[] = [];
+  // 其中是原文的那部分（法条库、打开的网页、我们自己的功能和信）。搜网摘要不算：引进信里的条文要在这里面（letter-law.ts）。
+  const originals: string[] = [];
   const lawPassages = new Map<string, LawPassage>();
   const looked = new Set<string>();
   const lookedStates: string[] = [];
@@ -1046,6 +1053,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       else if (name === "draft_letter") out = await withLawNote(draftLetter(state, id, (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>, channel, args.alsoAsk ?? (args.facts as Record<string, unknown> | undefined)?.alsoAsk), state, id, channel, call);
       // 读法里被划掉的那几行带着没核到的条号，不算读到。
       if (!/^(update_case_file|save_move|hand_to_dev|leave_feedback|pass_on)$/.test(name)) toolRead.push(JSON.stringify(out).replace(/\[not in the text we hold, do not state: .*?\.\.\.\]/g, " ").replace(/\\[nrt]/g, " "));
+      if (ORIGINAL_TOOLS.test(name)) originals.push(toolRead.at(-1)!);
       return out;
   };
   // 聊天 AI 这一轮自己放进车里的（它的话里会提到，收口时不许挤掉）。
@@ -1101,10 +1109,10 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     })]);
   };
   /* 读过的材料：通知里的信和回信也算读到了，这里要全部 user 消息。 */
-  const material = () => [BASICS, soFar, ...(known ?? []), state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"), shown, ...toolRead, ...records(),
+  const material = (read: string[] = toolRead, earlier: string[] = known ?? []) => [BASICS, soFar, ...earlier, state.messages.filter((m) => m.role === "user").map((m) => String(m.content ?? "")).join("\n"), shown, ...read, ...records(),
     ...state.drafts.flatMap((d) => {
       const m = manifestById(d.id);
-      let letter = d.body ?? "";
+      let letter = read === toolRead ? d.body ?? "" : "";
       let note = "";
       try {
         const answers = m && { ...m.defaults, ...d.values };
@@ -1112,6 +1120,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       } catch {}
       return [letter, note, d.lawNote ?? ""];
     })].join("\n");
+  /** 只含原文的材料。卷宗里的要点和“查到的事实”是上一轮 AI 自己的归纳，不算。 */
+  const original = () => material([...originals, ...[...lawPassages.values()].map((p) => p.text)], originalEntries(known ?? []));
   // “信放进车里了”而信没写：换成实话（claimed.ts）。
   const trueToDrafts = (said: string) => {
     if (outsider) return said;
@@ -1167,8 +1177,21 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     }
     return cut;
   };
-  /** 发出去之前：没读到的条号和期限摘掉。 */
+  /** 他说自己在哪个州；说了两个以上就当不知道。判例按这个比（case-law.ts）。 */
+  const homeState = () => {
+    const named = stateNamed(theirWords(state));
+    return named.length === 1 ? named[0] : named.length ? undefined : knownFacts(state.drafts).state;
+  };
+  /** 发出去之前：信里没读到原文的条文整句拿掉，别州的判例注明，回话里没读到的条号和期限摘掉。 */
   const checked = (said: string) => {
+    const law = dropUnreadLaw(said, original);
+    if (law.dropped.length) steps.push(`letter-law:${law.dropped.join("+").slice(0, 120)}`);
+    const read = heldBack(law.text);
+    const marked = markCases(read, () => material(), homeState());
+    if (marked !== read && !steps.includes("case-state")) steps.push("case-state");
+    return law.dropped.length ? `${leftOutNote(law.dropped, /[\u4e00-\u9fff]/.test(theirWords(state)))}\n\n${marked}` : marked;
+  };
+  const heldBack = (said: string) => {
     // 先拿掉说的是别人那部法的句子（applies.ts），再核条号和期限。
     const cut: string[] = [];
     const reply = onlyHis(said, theirWords(state), cut);
@@ -1284,7 +1307,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       if (hand) got.text += `\n\n${hand}`;
       got.text = trueToDrafts(got.text);
       state.messages.push({ role: "assistant", content: got.text });
-      return { text: got.text, offer, offers, drafts: state.drafts, state, steps, usd: usd + got.usd, law: material(), timing: got.timing, ...(redone ? { redone } : {}), ...(lawPassages.size ? { lawPassages: [...lawPassages.values()] } : {}), ...(build ? { build } : {}) };
+      return { text: got.text, offer, offers, drafts: state.drafts, state, steps, usd: usd + got.usd, law: material(), lawOriginal: original(), timing: got.timing, ...(redone ? { redone } : {}), ...(lawPassages.size ? { lawPassages: [...lawPassages.values()] } : {}), ...(build ? { build } : {}) };
     }
     usd += got?.usd ?? 0;
   }
@@ -1354,7 +1377,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     return bulky.has(kept.tool_call_id ?? "") && (kept.content?.length ?? 0) > 1500 ? { ...kept, content: `${kept.content?.slice(0, 1500)} …(cut)` } : kept;
   });
   // 记进会话的也是查过的那版，下一轮不带着没读到的条号走。
-  state.messages = state.messages.map((m, i) => (i >= first && m.role === "assistant" && m.content ? { ...m, content: ((mine) => (unread(mine, "").length ? onlyRead(mine, material()) : mine))(onlyHis(m.content, theirWords(state))) } : m));
+  state.messages = state.messages.map((m, i) => (i >= first && m.role === "assistant" && m.content ? { ...m, content: ((mine) => markCases(unread(mine, "").length ? onlyRead(mine, material()) : mine, () => material(), homeState()))(onlyHis(dropUnreadLaw(m.content, original).text, theirWords(state))) } : m));
   spoken = checked(spoken);
   const more = outsider || stripped || !spoken ? "" : nuisanceAsk(spoken, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
   if (more) {
@@ -1368,7 +1391,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   }
   spoken = trueToDrafts(spoken);
   state.messages = state.messages.map((m, i) => (i >= first && m.role === "assistant" && m.content ? { ...m, content: trueToDrafts(m.content) } : m));
-  return { text: spoken, offer, offers, drafts: state.drafts, state, steps, usd, law: material(), ...(redone ? { redone } : {}), ...(lawPassages.size ? { lawPassages: [...lawPassages.values()] } : {}), ...(build ? { build } : {}) };
+  return { text: spoken, offer, offers, drafts: state.drafts, state, steps, usd, law: material(), lawOriginal: original(), ...(redone ? { redone } : {}), ...(lawPassages.size ? { lawPassages: [...lawPassages.values()] } : {}), ...(build ? { build } : {}) };
 }
 
 const cleanDrafts = (raw: unknown): Draft[] =>

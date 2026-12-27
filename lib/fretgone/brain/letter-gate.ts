@@ -1,11 +1,12 @@
 // AI 自己写的信出口把关（2026-12-24 电脑串派活，f20 读帖）：信会以他的名义寄出去，
 // 信里的具体事实只认他自己在对话里说过的话，AI 的话不算证据。
-// 判断模型认为他没说过的句子不删、不改，列出来请他自己核对（2026-12-24 同 10 帖：判中 11 句，真编的 3 句，
+// 说他手里有某样证据而他没提过的句子由代码整句删掉，删了什么告诉他（2026-12-27：只列清单，线上照样寄得出去）。
+// 别的判断模型认为他没说过的句子不删、不改，列出来请他自己核对（2026-12-24 同 10 帖：判中 11 句，真编的 3 句，
 // 其余是“附上通知”“已抄送房东”这类；删成空反倒要他重写。jimmy 12-18：拿不准就向本人确认）。
 // 日期、钱数、门牌这类核不上的仍只换那个词。
 // 法条条号和期限不归这里（法条闸管）。
 import { sentences } from "./cited";
-import { unsaidDuesStop, unsaidEvidence, unsaidPromise } from "./letter-promises";
+import { pointsBack, unsaidDuesStop, unsaidEvidence, unsaidPromise } from "./letter-promises";
 import { letterSpan } from "./own-letter";
 
 const MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
@@ -78,7 +79,7 @@ const longMonths = (s: string) => s.replace(/\b(jan|feb|mar|apr|jun|jul|aug|sept
 const REQUEST = /^\W*(?:if\b|please\b|tell me\b|send\b|provide\b|let me\b|reply\b|i(?:['’]d| would)? (?:appreciate|request|like)\b|i(?: a|['’])m (?:writing to ask|asking)\b|we (?:request|ask)\b|请)/i;
 
 /** 一段信：逐行逐句看。judge 说他没说过的句子记进 check，一个字不动；代码核不上的日期、钱、称呼只换那个词。 */
-function gateText(text: string, said: string, law: string, flagged: Set<string>, own = said): { text: string; blanks: number; check: string[] } {
+function gateText(text: string, said: string, law: string, flagged: Set<string>, own = said): { text: string; blanks: number; check: string[]; removed: string[] } {
   const low = longMonths(said.toLowerCase());
   const theyWrote = (x: string) => low.includes(longMonths(x.toLowerCase()));
   const numbers = new Set((said.match(/\d[\d,]*/g) ?? []).map(digits));
@@ -106,30 +107,35 @@ function gateText(text: string, said: string, law: string, flagged: Set<string>,
     .replace(CLAUSE, (m, a, n) => (!OWN_PAPERS.test(s) || theyWrote(n) ? m : `${a}${blank("[number]")}`))
     // 单独一个 president、treasurer 不再换成 [title]：称呼和抄送行里的“Board President”被挖掉（2026-12-24 手机走查）。
     .replace(TITLED, (m, title, name) => (!name.startsWith("[") && theyWrote(name) ? m : name.startsWith("[") && title && theyWrote(title) ? m : NOT_A_NAME.has(name.split(" ")[0]) ? m : blank("[name]")));
-  const check: string[] = [];
+  const check: string[] = [], removed: string[] = [];
   const lines = text.split("\n").flatMap((line) => {
     const { lead, rest, judged } = lineParts(line);
     if (!judged) return [/^I left out /.test(rest) || !rest.trim() ? line : lead + facts(rest)];
     // 带方括号的句子本来就要他填，不再列出来请他核对（手机走查：列出来的几乎全是待填的空）。
     // 停付会费他没说过就不要；没说过的打算和威胁列进清单，原句留着（letter-promises.ts）。带空的也列：里面的打算照样是替他说的。
-    const kept = judged.filter((x) => !unsaidDuesStop(x, said));
+    let gone = false;
+    const kept = judged.filter((x) => {
+      gone = unsaidEvidence(x, own) || (gone && pointsBack(x));
+      if (gone) removed.push(x.trim());
+      return !gone && !unsaidDuesStop(x, said);
+    });
     // 清单里放挖过空之后的那句，和信里对得上。
     const made = kept.map((x) => {
       const out = facts(x), line = out.trim();
-      if ((unsaidPromise(x, said) || unsaidEvidence(x, own) || (flagged.has(x.trim()) && !(/\[[^\]\n]*\]/.test(x) && REQUEST.test(x)))) && !check.includes(line)) check.push(line);
+      if ((unsaidPromise(x, said) || (flagged.has(x.trim()) && !(/\[[^\]\n]*\]/.test(x) && REQUEST.test(x)))) && !check.includes(line)) check.push(line);
       return out;
     });
     return made.join("").trim() ? [lead + made.join("").trimEnd()] : [];
   });
-  const out = lines.join("\n");
-  return { text: out, blanks, check };
+  const out = removed.length ? lines.join("\n").replace(/\n{3,}/g, "\n\n") : lines.join("\n");
+  return { text: out, blanks, check, removed };
 }
 
 /** 没落款时只认明确的信头，免得把聊天话当信。 */
 const UNSIGNED = /^[ \t>*]*(?:subject\*{0,2}[ \t]*:|dear\b|hello\b[^\n]{0,40},|hi [^\n]{0,40},|to (?:the )?(?:board|management|association|hoa)\b[^\n.?!]{0,90}$)/im;
 
 /** 回话里自己写的每封信在哪儿（从后往前找落款的；认不出落款的从称呼查到末尾）。信外面的话不动。 */
-function letters(reply: string): { start: number; end: number }[] {
+export function letters(reply: string): { start: number; end: number }[] {
   const at = letterSpan(reply);
   if (at) return [...letters(reply.slice(0, at.start)), at];
   const start = UNSIGNED.exec(reply)?.index;
@@ -143,18 +149,19 @@ const longEnough = (s: string) => (/[\u4e00-\u9fff]/.test(s) ? (s.match(/[\u4e00
 export const letterSentences = (reply: string): string[] =>
   letters(reply).flatMap((at) => reply.slice(at.start, at.end).split("\n").flatMap((line) => (lineParts(line).judged ?? []).map((s) => s.trim()).filter((s) => asked(s) && longEnough(s))));
 
-/** 把关。words 只放他自己说过的话；flagged 是判断模型认定他没说过的句子（letter-judge.ts），没核对成就传空的。check 是请他核对的句子，按信里的先后。 */
-export function gateLetters(reply: string, words: string, law = "", flagged: Set<string> = new Set(), /** 只有他本人说的话（不含对方的回信）：手里有什么证据只认这个。 */ own = words): { text: string; blanks: number; check: string[] } {
+/** 把关。words 只放他自己说过的话；flagged 是判断模型认定他没说过的句子（letter-judge.ts），没核对成就传空的。check 是请他核对的句子、removed 是删掉的句子，按信里的先后。 */
+export function gateLetters(reply: string, words: string, law = "", flagged: Set<string> = new Set(), /** 只有他本人说的话（不含对方的回信）：手里有什么证据只认这个。 */ own = words): { text: string; blanks: number; check: string[]; removed: string[] } {
   const said = fromChinese(words);
   let text = reply, blanks = 0;
-  const check: string[] = [];
+  const check: string[] = [], removed: string[] = [];
   for (const at of letters(reply).reverse()) {
     const got = gateText(reply.slice(at.start, at.end), said, law, flagged, own);
     text = text.slice(0, at.start) + got.text + text.slice(at.end);
     blanks += got.blanks;
     check.unshift(...got.check.filter((x) => !check.includes(x)));
+    removed.unshift(...got.removed);
   }
-  return { text, blanks, check };
+  return { text, blanks, check, removed };
 }
 
 /** 信从哪儿到哪儿；没落款的信认信头，到末尾为止。给别的出口代码用，别改到信里去。 */

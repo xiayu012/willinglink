@@ -9,12 +9,15 @@ import { WHOLE_MATTER } from "./own-words";
 import type { BrainState } from "./brain";
 
 export const secondOn = () => process.env.FRETGONE_SECOND_THOUGHT !== "0";
-export const LOOK_AGAIN = "You have just sent the reply above. Look once more at the turning point, what was found, the letter and your reply. Most of the time nothing needs adding: then answer NOTHING. Only if something that changes what this person should do was missed or is wrong, say it to them in one or two sentences, in their language. Reminders and sending letters are handled separately and really happen: do not speak of them.";
+export const LOOK_AGAIN = "You have just sent the reply above. Look once more at the turning point, what was found, the letter and your reply. Most of the time nothing needs adding: then answer NOTHING. Only if something that changes what this person should do was missed or is wrong, say it to them in one or two sentences, in their language. Everything listed under what we can do for them is real, and your reply may already offer or have done it: do not speak of what we can or cannot do, and do not take anything back about it.";
 
 /** 说“没有了”也算不出声：只认整条就是这么一句的。 */
 const NOTHING = /^[\s"'“”*().（）\[\]]*(?:nothing(?: (?:else|more|further|important))?(?: (?:to add|needs adding))?|none|no|n\/a|没有(?:了|别的了?|其他的?了?|要补充的了?)?|无)[\s"'“”*().。!！（）\[\]]*$/i;
 const sentences = (t: string) => t.split(/(?<=[.!?。！？])\s*|\n+/).map((s) => s.trim()).filter(Boolean);
 const same = (s: string) => s.replace(/[\s*#\-•\d.、,，]+/g, "").toLowerCase();
+/** 说我们办不到、叫他别理刚才那句：补的话一律不许。手是代码给的，它这一眼看不全（2026-12-27 线上考试第 7 个：
+ *  回话刚说可以替他发问收答复，补话说“我做不到联系董事和邻居，请忽略上面那个提议”）。宁可不补。 */
+const DENIES = /(?:我|我们)[^。！？，,]{0,6}(?:做不到|办不到|无法|没法|没办法|没有办法|不能|帮不了|没有依据)|(?:忽略|无视|别理会|不要理会|撤回|收回|作废)[^。！？]{0,6}(?:上面|上述|刚才|前面|之前|那个|那条|提议)|请?不要依赖|\b(?:I|we)(?:['’]m| am| are|['’]re)? ?(?:cannot|can['’]?t|can not|unable|not able|don['’]t have|do not have|have no way|won['’]t be able)\b|\b(?:ignore|disregard)\b[^.!?]{0,30}\b(?:above|earlier|previous|offer|i said|we said)\b|\btake (?:that|it) back\b/i;
 /** 回话里除了信的那部分。 */
 const talkOf = (text: string) => { const at = letterAt(text); return (at ? `${text.slice(0, at[0])}${text.slice(at[1])}` : text).replace(/\u2063/g, "").trim(); };
 
@@ -22,16 +25,16 @@ const talkOf = (text: string) => { const at = letterAt(text); return (at ? `${te
 export function worthAdding(more: string, shown: string, sources: string): string {
   const said = new Set(sentences(shown).map(same));
   const text = sentences(more).filter((s) => !said.has(same(s))).join(" ").trim();
-  if (!text || NOTHING.test(text) || NOTHING.test(more) || /\u2063|^subject:/im.test(more) || text.length > 500 || sentences(text).length > 3) return "";
+  if (!text || NOTHING.test(text) || NOTHING.test(more) || /\u2063|^subject:/im.test(more) || text.length > 500 || sentences(text).length > 3 || DENIES.test(more)) return "";
   return unread(text, sources).length ? "" : text;
 }
 
-/** speech 是它自己说的那段。提醒设好了、信可以代寄这些是代码接在后面的，不给它看：2026-12-27 线上它看了以后说“这些我没有依据，请不要依赖”，把真办了的事收回了。 */
-export async function secondThought(reply: { text: string; speech?: string; state: BrainState }, call: typeof gateway = gateway): Promise<{ more: string; raw: string; usd: number }> {
+/** hands 是这一轮真在手边的几样（各一句）。回话整段给它看（代码接上的提议、提醒也在里面），不然它不知道已经说过、办过什么。 */
+export async function secondThought(reply: { text: string; state: BrainState }, hands: string[] = [], call: typeof gateway = gateway): Promise<{ more: string; raw: string; usd: number }> {
   const file = reply.state.matter;
   if (!file) return { more: "", raw: "", usd: 0 };
-  const known = `The turning point: ${file.point}\n\n${file.entries.join("\n\n")}`, shown = reply.speech || talkOf(reply.text);
-  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `The file on this matter.\n\n${known}\n\nYour reply to them just now:\n"""\n${shown}\n"""\n\n${LOOK_AGAIN}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000 }).catch(() => null);
+  const known = `The turning point: ${file.point}\n\n${file.entries.join("\n\n")}`, shown = talkOf(reply.text), can = ["Send the letter in the file for them once they say yes, and watch for the answer.", ...hands].map((x) => `- ${x}`).join("\n");
+  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `The file on this matter.\n\n${known}\n\nWhat we can do for them:\n${can}\n\nYour reply to them just now:\n"""\n${shown}\n"""\n\n${LOOK_AGAIN}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000 }).catch(() => null);
   const raw = plain(String(r?.message.content ?? "")).trim();
   return { more: worthAdding(raw, reply.text, `${known}\n${shown}`), raw, usd: r?.usd ?? 0 };
 }

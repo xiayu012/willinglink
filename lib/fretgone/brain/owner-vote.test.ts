@@ -44,5 +44,18 @@ import { localTime, ownerVote } from "./owner-vote";
   assert.deepEqual([b.online, b.byShare, b.answers.quorum, b.answers.docsNotice, b.answers.docsBase], [true, true, "40", "30", "voting"]);
   const told = await ownerVote(vote, said, async () => ({ threshold: ["x"] }));
   assert.deepEqual(told.tell_them_before_they_say_yes, { threshold: ["x"] });
+  // 不涉钱的议题：不问金额和日期；业主自己发不了，先凑签名；名字不许编；比例没读到就问。
+  const who = `${said} Remove director Dan Lee. Candidates Ann Poe and Raj Kim.`;
+  const base = { ...vote, for: "removal", person: "Dan Lee", they_are_a_director: true, monthly: undefined, budget: undefined, what_it_pays: undefined, starts_on: undefined };
+  const at = got.length;
+  assert.deepEqual((await ownerVote(base, who, start)).missing, ["documents_percent"]);
+  assert.match(String((await ownerVote({ ...base, they_are_a_director: false }, who, start)).not_this_way), /sign a request/);
+  assert.match(String((await ownerVote({ ...base, state: "Florida", condo: false }, who, start)).not_this_way), /in writing/);
+  assert.match(String((await ownerVote({ ...base, person: "Sue Fox", threshold_unknown: true }, who, start)).error), /Sue Fox/);
+  assert.equal(got.length, at);
+  await ownerVote({ ...base, threshold_unknown: true }, who, start);
+  await ownerVote({ ...base, for: "election", candidates: ["Ann Poe", "Raj Kim"], seats: "1" }, who, start);
+  await ownerVote({ ...base, for: "amendment", condo: true, motion: "No rentals under 30 days." }, who, start);
+  assert.deepEqual(got.slice(at).map((b) => (b.motion as { kind: string }).kind), ["removal", "election", "amendment"]);
   console.log("ok: owner-vote");
 })();

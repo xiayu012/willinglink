@@ -26,7 +26,7 @@ export const TOOL = {
 } as const;
 
 /** case：跟进的信留在原来那个案子里；cid：是哪段对话写的；above：确认信里放在信上面的话。 */
-export type Ctx = { key: string; said: string; ip: string; team: boolean; case?: string; cid?: string; above?: string; /** 把关列出的、他没告诉过我们的句子；unchecked：这次没核对成。 */ check?: string[]; unchecked?: boolean };
+export type Ctx = { key: string; said: string; ip: string; team: boolean; case?: string; cid?: string; above?: string; /** 把关列出的、他没告诉过我们的句子；unchecked：这次没核对成。 */ check?: string[]; removed?: string[]; unchecked?: boolean };
 export type Draft = { key: string; name: string; email: string; to: string[]; subject: string; letter: string; outside: boolean; case?: string; cid?: string };
 export type Deps = {
   /** 存草稿（同一个人还没点头的旧草稿作废）。超过当天次数回 false。 */
@@ -65,7 +65,7 @@ export async function run(args: Record<string, unknown>, ctx: Ctx, deps: Deps = 
   const ref = newHandRef();
   try {
     if (!(await deps.save(ref, draft, ctx))) return { sent: false, error: "too many letters today; try again tomorrow" };
-    if (!(await deps.mail(email, confirmMail(ref, draft, ctx.above, linesInLetter(ctx.check ?? [], letter), ctx.unchecked)))) {
+    if (!(await deps.mail(email, confirmMail(ref, draft, ctx.above, linesInLetter(ctx.check ?? [], letter), ctx.unchecked, ctx.removed)))) {
       await deps.drop(ref);
       return { sent: false, error: `could not send the confirmation email to ${email}` };
     }
