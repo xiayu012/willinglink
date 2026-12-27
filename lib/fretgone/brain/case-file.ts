@@ -142,9 +142,8 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   // 想定的点放进同一段话里，不当成它答过的一句：放成对话时，它对用户说“更正一下之前的回答”，用户从没见过（2026-12-27 缅因空调帖）。
   // 这时还什么都没查，里面的法条是凭记忆写的。没想成的，照旧和下一步一起问。
   const messages: GatewayMessage[] = [ask(turning ? `The turning point, before anything was looked up:\n${quoted(turning)}\n\n${NEXT_WORK}` : `${FIND_POINT}\n\n${NEXT_WORK}`)];
-  // 关键点想定了、手边有得查：第一句先不摆“交卷”那一格。2026-12-27 三个帖子，三回都是一边说要查一边把整封信写完，查完又重写一遍，白等一趟。
-  // 没什么要查的，说一句就到下一句交卷，不逼它查。
-  const ahead = Boolean(turning) && hands.some((t) => LOOKUPS.test(t.function.name));
+  // “交卷”那一格从头就摆着。2026-12-27 试过第一句先收起来（省得一边查一边先把信写完）：它改用一句话回答，代码接着说“Put it in the file.”，
+  // 等于催它没查就交，特区公寓帖一条法都没查。别再收。
   const system = workSystem(hands.map((t) => t.function.name));
   let usd = thought?.usd ?? 0, sentBack = false, held = false, asked: string[] = [];
   // 这一步里查工具读到的原文（整份，不是截过给模型的）。
@@ -154,11 +153,11 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   for (let i = 0; i < STEPS; i++) {
     // 查得太久就只留“交回来”这一样。
     const last = i >= STEPS - 2 || now() - began > patience;
-    const r = await call({ system, note: "", messages, tools: (last ? [finish] : i === 0 && ahead ? hands : [...hands, finish]) as never, model: ENGINE_MODEL, effort: "high", timeout: 90_000, maxTokens: 20_000 }).catch(() => null);
+    const r = await call({ system, note: "", messages, tools: (last ? [finish] : [...hands, finish]) as never, model: ENGINE_MODEL, effort: "high", timeout: 90_000, maxTokens: 20_000 }).catch(() => null);
     if (!r) return { usd };
     usd += r.usd;
     messages.push(r.message);
-    if (!r.message.tool_calls?.length) { messages.push({ role: "user", content: "Put it in the file." }); continue; }
+    if (!r.message.tool_calls?.length) { steps.push(`work:words:${i}`); messages.push({ role: "user", content: "Put it in the file." }); continue; }
     let work: Work | undefined;
     const calls = r.message.tool_calls.map((c) => {
       let args: Record<string, unknown> = {}, cut = r.finish === "length" && (c.function.arguments || "{}") === "{}";

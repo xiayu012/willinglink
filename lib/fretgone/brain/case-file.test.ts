@@ -159,8 +159,8 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
       return seen.length === 1 ? words("Has he any authority over the children?") : seen.length === 2 ? tool("read_law", { question: "q" }) : slots({ point: "P", facts: [], letter });
     }) as never });
     assert.ok(got.work && seen.length === 3);
-    // 查过一轮才摆出交卷那一格，省得一边查一边先把信写完。
-    assert.deepEqual([seen[1].names, seen[2].names], [["read_law"], ["read_law", "put_in_file"]]);
+    // 交卷那一格从头就摆着（收起来那次，它一句话没查就被催着交了）。
+    assert.deepEqual([seen[1].names, seen[2].names], [["read_law", "put_in_file"], ["read_law", "put_in_file"]]);
     assert.ok(seen[0].tools === 0 && seen[0].last.endsWith(FIND_POINT) && !seen[0].system.includes("You can look through"));
     // 想定的点写在同一段话里，不当成它答过的一句。
     assert.deepEqual(seen[1].roles, ["user"]);
