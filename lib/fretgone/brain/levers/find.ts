@@ -4,11 +4,13 @@ import { createHash } from "node:crypto";
 import postgres from "postgres";
 import { embed } from "../shelf";
 import rowsA from "./rows/a";
+import rowsB from "./rows/b";
+import rowsC from "./rows/c";
 import sweeps from "./rows/sweeps";
 import { type Lever, STATES, type State } from "./types";
 
 /** rows/ 里的招。每加一个文件在这里接一行。 */
-export const LEVERS: Lever[] = [...rowsA, ...sweeps];
+export const LEVERS: Lever[] = [...rowsA, ...rowsB, ...rowsC, ...sweeps];
 
 const MOST = 5;
 /** 相似度低于这个就不给。还没用真向量量过：拿 scripts/levers-check.ts 的 20 句量了再改。 */
