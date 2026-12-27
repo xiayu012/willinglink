@@ -5,6 +5,7 @@ import type { CourtForm } from "@/lib/fretgone/features/types";
 import type { BrainReply } from "../brain";
 import { ownLetter } from "../own-letter";
 import { fillFormTool, run as fillForm } from "./fill-form";
+import { openClaim, tool as claimTool } from "./open-claim";
 import { description as photoWords, name as photoName, parameters as photoArgs, run as photoRecord } from "./photo-record";
 import { run as sendLetter } from "./send-letter";
 import { name as meetingName, run as callMeeting, tool as meetingTool } from "./call-board-meeting";
@@ -39,6 +40,7 @@ export function hands({ key, ip, team }: Who): Record<string, Hand> {
     [photoName]: { tool: { type: "function", function: { name: photoName, description: photoWords, parameters: photoArgs } }, use: (args, said) => photoRecord(args, ctx(said)) },
     [meetingName]: { tool: meetingTool, use: (args, said) => callMeeting(args, ctx(said)) },
     fill_form: { tool: fillFormTool, use: (args, said) => fillForm(args, ctx(said)) },
+    open_claim: { tool: claimTool, use: (args, said) => openClaim(args, ctx(said)) },
   };
 }
 
