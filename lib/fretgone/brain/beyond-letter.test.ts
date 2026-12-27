@@ -10,18 +10,18 @@ const base = { point: "Is the extension real?", facts: ["Fines need a hearing."]
 (async () => {
   const ids = DOING.map((f) => f.id);
   // 能办事的都在；一封信就办完的、纯目录的不在。
-  for (const id of ["urgent-stop"]) assert.ok(ids.includes(id), id);
+  for (const id of ["emergency"]) assert.ok(ids.includes(id), id);
   // 几只手已经能办的旧页面也不在。
-  for (const id of ["letters", "fine-dispute", "violation-response", "records", "petition", "ask-owners", "photo-log", "idr", "adr", "neighbor-rules", "court-records", "hoa-audit", "reject-budget", "every-home-note", "inspection", "binding-order", "tow-notice", "injunctive-relief", "harassment-order"]) assert.ok(!ids.includes(id), id);
+  for (const id of ["letters", "fine-dispute", "violation-response", "records", "petition", "ask-owners", "photo-log", "idr", "adr", "neighbor-rules", "court-records", "hoa-audit", "reject-budget", "every-home-note", "inspection", "binding-order", "tow-notice", "injunctive-relief", "harassment-order", "urgent-stop"]) assert.ok(!ids.includes(id), id);
 
   const used: [string, unknown][] = [];
-  const use = async (name: string, args: Record<string, unknown>) => { used.push([name, args]); return name === "set_reminder" ? { set: true } : args.id === "urgent-stop" ? { error: "wrong state" } : { shown: true }; };
+  const use = async (name: string, args: Record<string, unknown>) => { used.push([name, args]); return name === "set_reminder" ? { set: true } : { shown: true }; };
   let seen: Asked | undefined;
   const call = (x: object) => (async (a: Asked) => { seen = a; return answer(x); }) as never;
   const zh = "one_sentence_to_them_in_chinese";
   const got = await beyondLetter({ ...base, zh: true, use, call: call({ features: [{ id: "emergency", [zh]: "拍照能证明草坪每天的样子。" }, { id: "urgent-stop", [zh]: "找州里机构。" }], reminder: { on: "2027-01-05", about: "Ask the board again", [zh]: "业委会还不回就催。" } }) });
   assert.deepEqual(got.lines, ["拍照能证明草坪每天的样子。", "提醒已经设好，2027-01-05 会来找您：业委会还不回就催。"]);
-  assert.deepEqual(used.map((u) => u[0]), ["offer_feature", "offer_feature", "set_reminder"]);
+  assert.deepEqual(used.map((u) => u[0]), ["offer_feature", "set_reminder"]);
   assert.ok(seen!.messages[0].content.endsWith(BEYOND) && seen!.messages[0].content.includes("- emergency: ") && seen!.messages[0].content.includes("- ask_people: "));
 
   // 递过的不再摆；过去的日子不设；没存下就不说；什么都不挑就是空的。
@@ -30,6 +30,8 @@ const base = { point: "Is the extension real?", facts: ["Fines need a hearing."]
   const again = await beyondLetter({ ...base, zh: false, had: ["emergency", "ask_people"], use, call: call({ features: [{ id: "emergency", [en]: "x" }, { id: "ask_people", [en]: "x" }], reminder: { on: "2026-12-01", about: "x", [en]: "x" } }) });
   assert.deepEqual([again.lines, used], [[], []]);
   assert.ok(!seen!.messages[0].content.includes("- emergency: "));
+  // 那边挡下来的（州不对），话也不说。
+  assert.deepEqual((await beyondLetter({ ...base, zh: false, use: async () => ({ error: "wrong state" }), call: call({ features: [{ id: "emergency", [en]: "x" }] }) })).lines, []);
   // 手：不递页面，说一句，再由代码问缺什么。
   used.length = 0;
   const hand = await beyondLetter({ ...base, zh: false, use, call: call({ features: [{ id: "photo_record", [en]: "Photos show progress." }] }) });

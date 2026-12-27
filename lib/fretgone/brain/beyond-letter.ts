@@ -25,6 +25,8 @@ export const REPLACED = ["ask-owners", "set-monthly-dues", "petition", "amendmen
   "every-home-note",
   // 禁止骚扰令（fill_form 填表写陈述，photo_record 开证据册）。
   "harassment-order",
+  // 紧急叫停（fill_form 出材料，photo_record 开证据册，ask_people 收邻居陈述）。
+  "urgent-stop",
   // 损坏索赔（open_claim 直接开案，页面只接着办）。
   "damage",
   // 对照他给的规则看照片（photo_record 的照片回到那件事时 AI 看得到，2026-12-27 线上走过）。
