@@ -15,8 +15,8 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   assert.match(String(sendAsk({ to: ["made@up.com"], their_name: "Ana", their_email: "ana@example.com" }, said, "web:x").error), /made@up\.com/);
   assert.deepEqual(sendAsk({}, "", "web:x").missing, ["to", "their_name", "their_email"]);
   assert.equal((sendAsk({ to: ["board@example.com"], their_name: "Ana" }, "board@example.com", "email:ana@example.com").ready as { email: string }).email, "ana@example.com");
-  // 邮件渠道没有浏览器，不给填表。
-  assert.deepEqual([Object.keys(hands({ key: "web:x", ip: "", team: true, web: true })), Object.keys(hands({ key: "email:x", ip: "", team: true, web: false }))], [["send_letter", "photo_record", "fill_form"], ["send_letter", "photo_record"]]);
+  // 网页和邮件同样三只手（邮件里表格由收信程序填成附件）。
+  for (const key of ["web:x", "email:x"]) assert.deepEqual(Object.keys(hands({ key, ip: "", team: true })), ["send_letter", "photo_record", "fill_form"]);
 
   // 整条路：AI 在格子里写寄给谁 → 信用格子里的那一封 → 改定以后才起草。
   const slots = tool("put_in_file", { send_to: ["board@example.com"], their_name: "Ana Ruiz", their_email: "ana@example.com", who: "Ana, the owner; she signs", point: "P", facts: ["F"], letter: `Subject: Lawn\n\n${letter}` });
@@ -29,13 +29,16 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
     if (names.includes("answer")) return tool("answer", { features: [] });
     return { message: { role: "assistant", content: "It turns on the date." }, usd: 0.01 };
   }) as never;
-  const mine: Record<string, Hand> = { ...hands({ key: "web:x", ip: "", team: true, web: true }), fill_form: { tool: { type: "function", function: { name: "fill_form", description: "", parameters: {} } }, use: async () => ({ filled: true, forms: [{ file: "sc100.pdf", name: "SC100.pdf", title: "SC-100", values: { zzprivate: "x" }, todo: "Sign." }] }) } };
+  const mine: Record<string, Hand> = { ...hands({ key: "web:x", ip: "", team: true }), fill_form: { tool: { type: "function", function: { name: "fill_form", description: "", parameters: {} } }, use: async () => ({ filled: true, forms: [{ file: "sc100.pdf", name: "SC100.pdf", title: "SC-100", values: { zzprivate: "x" }, todo: "Sign." }] }) } };
   const post = `The board wants my lawn fixed and I do not know how long I have. ${said} ${"Please help me with it. ".repeat(6)}`;
   const turn = (await caseTurn(talk, undefined, post, post, { channel: "web", pick: async () => [], fill: async () => ({}), hands: mine } as never, model)).reply!;
   assert.deepEqual([turn.send, turn.forms?.length], [{ to: ["board@example.com"], name: "Ana Ruiz", email: "ana@example.com" }, 1]);
   // 工具真的摆到了它面前（2026-12-27 线上：接是接了，先被另一份保留名单筛掉，它说“我不能发邮件”）。
   assert.ok(JSON.stringify(seen[0].tools).includes("send_to") && !seen[0].tools.some((t) => t.function.name === "send_letter"));
   for (const n of ["photo_record", "fill_form"]) assert.ok(seen[0].tools.some((t) => t.function.name === n), n);
+  // 填了表：回话开头由代码点出来，说话那一步也知道。
+  assert.match(turn.text, /^We filled in your court forms \(SC-100\); they are right below\./);
+  assert.ok(seen.some((a) => a.messages[0].content.includes("Court forms SC-100 are already filled in")));
   // 表里填的内容不给模型看，只给表名；说话那一步知道对面是谁。
   const all = JSON.stringify(seen);
   assert.ok(!all.includes("zzprivate") && all.includes("SC-100"));
