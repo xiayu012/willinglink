@@ -10,6 +10,10 @@ import { recordPaid } from "@/lib/fretgone/brain/spend";
 import { guardReply, onlyCommand, wholeSentences } from "@/workers/gmail/brain.mjs";
 import { factsFor } from "@/workers/gmail/memory.mjs";
 import { GOT_IT } from "@/workers/gmail/emergency-intake.mjs";
+import { mailFile, saveMailFile } from "@/lib/fretgone/brain/due-step";
+import { fixedReply, takesCaseFile } from "@/lib/fretgone/brain/web-path";
+import { mail } from "@/lib/fretgone/violation/store";
+import { mailFiled, smsCaseOn, smsCaseTurn } from "@/lib/fretgone/sms-case";
 
 // 短信渠道上的 AI（2026-12-13 jimmy："在对话的渠道上安装上 AI"）。固定代码照常回它的话；
 // 这里独立看每一条来信和双方往来（Twilio 本身就是记录），决定要不要再补一句、要不要把话带给另一方。
@@ -80,6 +84,24 @@ export async function smsAi(from: string, body: string, codeReply: string | null
     const attached = await mediaText(media).catch(() => "");
     // 同一个人在别的渠道说过的话（短信号码就是凭证；同号的短信往来上面已经给了）。
     const known = await recall(`sms:${phone}`, "", "sms", false);
+    // 走卷宗（开关默认关）。修理公司、开着的报修单、固定代码已经回过话的、打招呼道谢，照旧走下面。
+    if (smsCaseOn() && !outsider && !job && !codeReply && (attached || !onlyCommand(body))) {
+      const file = await mailFile(`sms:${phone}`, "sms");
+      const said = [body, attached].filter(Boolean).join("\n\n");
+      let words = await mailFiled(body, file, mail);
+      if (!words && !fixedReply(body, false) && takesCaseFile({ said: body, fresh: body, filed: Boolean(file), talked: Boolean(file), done: false })) {
+        const turn = await smsCaseTurn(said, file, { status: known, background: [facts && `What we know about them:\n${facts}`, texts && `Our texts with them, oldest first:\n${texts}`].filter(Boolean).join("\n\n") });
+        await recordPaid("sms_ai", turn.usd);
+        if (turn.file) await saveMailFile(`sms:${phone}`, "sms", turn.file);
+        words = turn.words;
+      }
+      if (words) {
+        await remember(`sms:${phone}`, "", "sms", body, words);
+        await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_sms', 'replied', ${phone})`;
+        await sendSms(phone, wholeSentences(words, 640));
+        return;
+      }
+    }
     const said = !attached && onlyCommand(body) ? null : await talk(undefined, body, {
       attached, status: known,
       channel: "sms", outsider, urgent: job, ...(job ? { passOn: (w: string) => { words = w; } } : {}),
