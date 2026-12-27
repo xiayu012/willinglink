@@ -92,8 +92,8 @@ export const wholeLine = (x: unknown) => { const t = plain(String(x ?? "")).repl
 /** 挑好、放好、提醒设好，返回要接在回话后面的几句。什么都没挑就是空的；出错也当没挑，不影响回话。 */
 export async function beyondLetter({ point, facts, letter, zh, had, canRemind, today, use, call = gateway, wrote = "", earlier = [], byMail }: Ask): Promise<{ lines: string[]; /** 其中还要他开口的几句（提醒是已经设好的，不算）。 */ asks?: string[]; usd: number }> {
   const left = DOING.filter((f) => !had.includes(f.id)), free = HANDS.filter((h) => !had.includes(h.id));
-  // 栏位名就是全部说明：每样一句话，用他的语言。
-  const why = zh ? "one_sentence_to_them_in_chinese" : "one_sentence_to_them";
+  // 栏位名就是全部说明：每样一句话，用他的语言。叫 to_them 时，它把要问邻居的话写给了他（2026-12-27 亚利桑那物业经理帖）。
+  const why = zh ? "one_sentence_to_this_person_in_chinese" : "one_sentence_to_this_person";
   const text = { type: "string", maxLength: 240 };
   const tool = { type: "function" as const, function: { name: "answer", description: "", parameters: { type: "object", properties: { features: { type: "array", maxItems: MOST, items: { type: "object", properties: { id: { type: "string", enum: [...free, ...left].map((f) => f.id) }, [why]: text }, required: ["id", why] } }, ...(canRemind ? { reminder: { type: "object", properties: { on: { type: "string", format: "date" }, about: text, [why]: text }, required: ["on", "about", why] } } : {}) }, required: ["features"] } } };
   const list = [...free.map((h) => `- ${h.id}: ${h.what}`), ...left.map((f) => `- ${f.id}: ${f.title}. ${f.what}`), ...(canRemind ? [`- reminder: On that day we write to them here or by email. Today is ${today}.`] : [])].join("\n");

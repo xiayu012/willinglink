@@ -18,7 +18,7 @@ const base = { point: "Is the extension real?", facts: ["Fines need a hearing."]
   const use = async (name: string, args: Record<string, unknown>) => { used.push([name, args]); return name === "set_reminder" ? { set: true } : { shown: true }; };
   let seen: Asked | undefined;
   const call = (x: object) => (async (a: Asked) => { seen = a; return answer(x); }) as never;
-  const zh = "one_sentence_to_them_in_chinese";
+  const zh = "one_sentence_to_this_person_in_chinese";
   const got = await beyondLetter({ ...base, zh: true, use, call: call({ features: [{ id: "emergency", [zh]: "拍照能证明草坪每天的样子。" }, { id: "urgent-stop", [zh]: "找州里机构。" }], reminder: { on: "2027-01-05", about: "Ask the board again", [zh]: "业委会还不回就催。" } }) });
   assert.deepEqual(got.lines, ["拍照能证明草坪每天的样子。", "提醒已经设好，2027-01-05 会来找您：业委会还不回就催。"]);
   assert.deepEqual(used.map((u) => u[0]), ["offer_feature", "set_reminder"]);
@@ -26,7 +26,7 @@ const base = { point: "Is the extension real?", facts: ["Fines need a hearing."]
 
   // 递过的不再摆；过去的日子不设；没存下就不说；什么都不挑就是空的。
   used.length = 0;
-  const en = "one_sentence_to_them";
+  const en = "one_sentence_to_this_person";
   const again = await beyondLetter({ ...base, zh: false, had: ["emergency", "ask_people"], use, call: call({ features: [{ id: "emergency", [en]: "x" }, { id: "ask_people", [en]: "x" }], reminder: { on: "2026-12-01", about: "x", [en]: "x" } }) });
   assert.deepEqual([again.lines, used], [[], []]);
   assert.ok(!seen!.messages[0].content.includes("- emergency: "));
