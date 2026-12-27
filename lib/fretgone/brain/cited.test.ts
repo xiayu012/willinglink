@@ -127,6 +127,11 @@ console.log("redo ok");
   assert.equal(cut("Check the bylaws and 765 ILCS 605/18."), "Check the bylaws and the statute.");
   assert.equal(cut("Cite Transportation Code § 545.302."), "Cite the statute.");
   assert.ok(!cut("Read § 720.999 and also Section 720.999 of the Property Code.").includes("720"));
+  // 信里我们自己提的日子（“I would appreciate …”也算），回话里照说；没提过的，换完不知所云，整句不要。
+  const talk = "The statute sets no response deadline, so the 14 days is your request, not a legal requirement.";
+  const both = `${talk} Keep a copy.\n\nI would appreciate a written reply within 14 days.`;
+  assert.equal(onlyRead(both, ""), both);
+  assert.equal(cut(`${talk} Keep a copy.`), "Keep a copy.");
   // 没读到的期限照样不给看。
   assert.ok(!onlyRead("You must file within 45 days. Keep the notice.", said).includes("45"));
 }

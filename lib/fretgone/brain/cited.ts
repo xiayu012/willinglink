@@ -73,7 +73,7 @@ export const redoNote = (missing: string[]) => `${NOT_SENT}${missing.join(", ")}
 
 // 信里请对方几天内答复，那是我们自己定的日子，不是法条的期限（2026-12-26 线上草坪案：“请三个工作日内回复，期限很短”里的天数被删了，提醒却还按那天设）。
 // 只认“请……”起头、没引条号、也没提法律的句子；“请确认会照法律给 14 天通知”照旧要查。
-const OUR_ASK = /^\s*(?:(?:\d+|\(?[a-z])[.)]\s*)?(?:Please\b|I (?:ask|request)\b|请)/i;
+const OUR_ASK = /^\s*(?:(?:\d+|\(?[a-z])[.)]\s*)?(?:Please\b|I (?:ask|request|would (?:appreciate|like|be grateful))\b|I['’]d (?:appreciate|like)\b|请)/i;
 const ours = (s: string) => OUR_ASK.test(s) && !LAWISH.test(s) && !citations(s).length;
 /** 信里自己定的那几个日子；回话里再说到，也不算没读到。 */
 const ourPeriods = (text: string) => sentences(text).filter(ours).flatMap((s) => durations(s).map((d) => d.said)).join("; ");
@@ -103,7 +103,7 @@ const OWNER = "a|an|the|your|their|my|our|his|her|this|that";
 // 期限后面跟这些词的，它自己就是那个名词（“30 days to ask”）；跟别的词是修饰语（“4-month waits”）。
 const HEADS = "to|of|is|are|was|were|from|after|before|and|or|in|on|for|if|you|that|which|so|but|the|a|an";
 /** 换完还读不通的样子。 */
-const GARBLED = new RegExp(`\\b(?:${OWNER})\\s+(?:a set time|the statute)\\b|(?:\\d|\\b(?:Code|Act|ILCS))\\s+the statute\\b|\\bstatute\\s+statute\\b`, "i");
+const GARBLED = new RegExp(`\\b(?:${OWNER})\\s+(?:a set time|set time|the statute)\\b|(?:\\d|\\b(?:Code|Act|ILCS))\\s+the statute\\b|\\bstatute\\s+statute\\b`, "i");
 
 /** 从一句话里只拿掉一个没读到的条号或天数，别的字原样留着。 */
 export function without(sentence: string, said: string): string {
