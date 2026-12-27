@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import postgres from "postgres";
 import { WHOLE_MATTER } from "@/lib/fretgone/brain/own-words";
-import { caseFileOn, caseTurn, fileFinalLetter, fileOf } from "@/lib/fretgone/brain/case-file";
+import { caseFileOn, caseTurn, fileFinalLetter, fileOf, timed } from "@/lib/fretgone/brain/case-file";
 import { relay, relayAnswer, relayOn } from "@/lib/fretgone/brain/relay";
 import { findPoint, pointsOn, wholeMatter } from "@/lib/fretgone/brain/turning-point";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
@@ -14,6 +14,7 @@ import { letterAt, letterWatch, ownLetter } from "@/lib/fretgone/brain/own-lette
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { needsRecall } from "@/lib/fretgone/brain/first-step";
 import { linkwheel } from "@/lib/fretgone/brain/linkwheel";
+import { fillCard } from "@/lib/fretgone/card/fill";
 import { ownSurveyHref } from "@/lib/fretgone/owner-survey/own-draft";
 import { noteSurveyTap, startSurvey } from "@/lib/fretgone/owner-survey/actions";
 import { askHomes } from "@/lib/fretgone/brain/ask-homes";
@@ -256,10 +257,18 @@ export async function POST(request: Request) {
       // 没有卷宗的旧对话转过来：带上最近几句，和邮件往来一起只给这一轮看。
       const about = [background, !filedAlready && start ? recentTalk(start.messages) : ""].filter(Boolean).join("\n\n");
       const came = theirs ? `The answer that came back to the letter:\n${theirs.slice(0, 4000)}` : [mail ? mailCame(said, filedAlready) : said, options.attached].filter(Boolean).join("\n\n");
-      const turned = road ? await caseTurn(talk, start, said, came, options, undefined, about) : { usd: 0 };
+      // 每一步花多久（毫秒）：团队测试回给页面，也打进服务器日志。
+      const ms: Record<string, number> = {};
+      let firstText = false;
+      const hear = options.onText && ((piece: string) => { if (!firstText) { firstText = true; ms.firstText = Date.now() - began; } options.onText?.(piece); });
+      const turned = road ? await timed(ms, "case", caseTurn(talk, start, said, came, { ...options, onText: hear }, undefined, about)) : { usd: 0 };
       const inner: { reply?: NonNullable<Awaited<ReturnType<typeof talk>>>; point: string; usd: number } = turned.reply ? { reply: turned.reply, point: "", usd: turned.usd } : theirs && before && relayOn() ? /* 对方回信了 */ await relayAnswer(before, { letter, theirs, notice: said }) : whole && relayOn() && !options.attached && !options.background ? await relay(said) : whole ? await findPoint(said) : { point: "", usd: 0 };
       const relayed = inner.reply;
-      if (relayed) options.onText?.(relayed.text.split("\u2063")[0].trim());
+      if (relayed && !firstText) hear?.(relayed.text.split("\u2063")[0].trim());
+      // 话已经在屏幕上了，后面还在核对信：让页面接着显示“在写信”。
+      if (turned.reply && ownLetter(turned.reply.text)) options.onStep?.("write_letter");
+      // 填处境卡（给 linkwheel 用）只看他自己说过的话，和把关互不相干：同时做。
+      const carding = relayed && bare && process.env.FRETGONE_LINKWHEEL !== "0" && (signing || ownLetter(relayed.text)) ? timed(ms, "card", fillCard(theirLines(relayed.state.messages))).catch(() => undefined) : undefined;
       let reply: Awaited<ReturnType<typeof talk>> = relayed ?? await talk(start, said, { ...options, ...(natural ? { natural, nearTools: async () => [], routes: async () => [] } : {}), ...(thinkFirst ? { nearTools: async () => [], effort: "high" as const, ...(process.env.FRETGONE_WHOLE_MATTER !== "0" ? { frame: WHOLE_MATTER } : {}), ...(inner.point ? { point: inner.point } : {}) } : { letterTool: (bare || mail) && !notice }), ...(held ? { onText: held.write } : {}), askLine: ordered && !inner.point && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
       held?.end();
       if (reply && !turned.reply && turned.usd) reply = { ...reply, usd: reply.usd + turned.usd };
@@ -271,12 +280,12 @@ export async function POST(request: Request) {
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
       let blanks = 0, unchecked = false, check: string[] = [];
       // 只有回话里真有信才会问判断模型。
-      if (reply && (bare || mail)) ({ reply, blanks, unchecked, check } = await gateReply(reply, start?.messages.length ?? 0));
+      if (reply && (bare || mail)) ({ reply, blanks, unchecked, check } = await timed(ms, "gate", gateReply(reply, start?.messages.length ?? 0)));
       // 把关会把核不上的日期、钱数挖成空，所以去填空（no-blanks.ts）放在它后面；改过的信再过一次把关，它改出来的话也要核。
       if (reply && (bare || mail) && !unchecked) {
-        const before = reply.text, next = await noBlanks(reply, start?.messages.length ?? 0, hisWords(reply.state));
+        const before = reply.text, next = await timed(ms, "noBlanks", noBlanks(reply, start?.messages.length ?? 0, hisWords(reply.state)));
         if (next.text === before) reply = next;
-        else ({ reply, blanks, unchecked, check } = await gateReply(next, start?.messages.length ?? 0));
+        else ({ reply, blanks, unchecked, check } = await timed(ms, "gate", gateReply(next, start?.messages.length ?? 0)));
       }
       // 回话里讲信的话和信对齐（lib/fretgone/brain/talk-letter.ts）。
       if (reply && (bare || mail)) reply = talkMatchesLetter(reply, start?.messages.length ?? 0);
@@ -302,7 +311,7 @@ export async function POST(request: Request) {
       if (reply && team && body.test === true && body.autodraft === true) await autodraft(reply, channel).catch((e) => console.warn("autodraft failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"));
       // 新路里默认开（FRETGONE_LINKWHEEL=0 可关）：这一轮出了信就补填一次处境，多户的事把“问每一户”放进车里（lib/fretgone/brain/linkwheel.ts）。
       let filled: Awaited<ReturnType<typeof linkwheel>>["card"] | undefined;
-      if (reply && bare && process.env.FRETGONE_LINKWHEEL !== "0" && (signing || ownFound || letterDone(reply.steps, reply.drafts))) ({ reply, card: filled } = await linkwheel(reply, theirLines(reply.state.messages)));
+      if (reply && bare && process.env.FRETGONE_LINKWHEEL !== "0" && (signing || ownFound || letterDone(reply.steps, reply.drafts))) ({ reply, card: filled } = await timed(ms, "linkwheel", linkwheel(reply, theirLines(reply.state.messages), async (s) => (await carding) ?? fillCard(s))));
       // 几只手已经能办的旧页面，卷宗这条路上不再递。
       if (reply?.steps.includes("case-file") && reply.offers?.some((o) => REPLACED.includes(o.id))) reply = { ...reply, offers: reply.offers.filter((o) => !REPLACED.includes(o.id)) };
       // 这一轮递上了“问每一户”、又有自写信：按钮直接打开按信的主题预填好的发起页。
@@ -379,6 +388,11 @@ export async function POST(request: Request) {
         // 说过的就记下，页面不再催第二遍。
         for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing" && (!ready || x.id === ready))) b.told = true;
         logOpen("suggest", request.headers.get("user-agent"), null, [reply.offer, ...reply.drafts.map((d) => d.id)].filter(Boolean).join(","));
+      }
+      if (reply) {
+        ms.total = Date.now() - began;
+        if (reply.timing) reply.timing.ms = { ...reply.timing.ms, ...ms };
+        console.log("turn ms", JSON.stringify(reply.timing?.ms ?? ms));
       }
       send(reply ? { t: "done", text: mailed && own ? mailed.talk : reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, ...(reply.forms?.length ? { forms: reply.forms } : {}), build: channel === "email" ? reply.build : undefined, hotline: urgent || isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd } : {}), ...(own ? { own: { ...own, at: mail ? undefined : letterAt(reply.text) } } : {}) } : { t: "failed" });
       try {

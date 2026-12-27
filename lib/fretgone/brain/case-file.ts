@@ -72,6 +72,14 @@ export function fileOf(state: BrainState | undefined): CaseFile | undefined {
 }
 
 type Tool = { function: { name: string } };
+/** 只查不改的那几样：同一次要了好几样就一起查，别一样等一样。 */
+const LOOKUPS = /^(read_|search_|open_|recall_|state_)/;
+export type Ms = Record<string, number>;
+/** 记这一步花了多久（同名的累加）。 */
+export async function timed<T>(ms: Ms, step: string, work: Promise<T>): Promise<T> {
+  const from = Date.now();
+  try { return await work; } finally { ms[step] = (ms[step] ?? 0) + Date.now() - from; }
+}
 type Work = { who?: string; point: string; facts: string[]; letter: string; /** 他要我们寄的：收信地址、他的名字和邮箱，照格子里写的，还没核。 */ send?: Record<string, unknown> };
 /** 想、翻、做，直到把三格交回来。没交成返回空，由外面退回原来的走法。 */
 export async function doWork(file: CaseFile | undefined, came: string, { tools, use, known, about, call = gateway, pages = pageParts, now = Date.now, look = photosFor }: { /** 这件事以外我们手里已有的（邮件的往来、在办的事），不进卷宗。 */ about?: string; tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; known: string[]; call?: typeof gateway; pages?: typeof pageParts; now?: () => number; /** 来的是照片通知时取照片。 */ look?: typeof photosFor }): Promise<{ work?: Work; usd: number }> {
@@ -91,9 +99,25 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
     messages.push(r.message);
     if (!r.message.tool_calls?.length) { messages.push({ role: "user", content: "Put it in the file." }); continue; }
     let work: Work | undefined;
-    for (const c of r.message.tool_calls) {
+    const calls = r.message.tool_calls.map((c) => {
       let args: Record<string, unknown> = {};
       try { args = JSON.parse(c.function.arguments || "{}"); } catch {}
+      return { c, args };
+    });
+    const run = async ({ c, args }: (typeof calls)[number]): Promise<unknown> => {
+      if (c.function.name === "open_page") {
+        const url = String(args.url ?? "").replace(/\s+/g, " ").trim();
+        // 个人信息不许塞进网址里带出去。
+        const page = scrub(url) === url ? await pages(url, [...asked, came]).catch(() => undefined) : undefined;
+        if (page) known.push(`${url}\n${page.whole}`);
+        return page?.parts || { error: "could not open that page" };
+      }
+      asked = [...asked, ...[args.question, args.legal_wording, args.query].filter((x): x is string => typeof x === "string" && x.length > 0)].slice(-3);
+      return use(c.function.name, args).catch(() => ({ error: "that did not work" }));
+    };
+    const early = calls.map((x) => (LOOKUPS.test(x.c.function.name) ? run(x) : undefined));
+    for (const [n, one] of calls.entries()) {
+      const { c, args } = one;
       let out: unknown;
       if (c.function.name === "put_in_file") {
         const facts = (Array.isArray(args.facts) ? args.facts : []).map((x) => String(x).trim()).filter(Boolean), letter = String(args.letter ?? "").trim(), point = String(args.point ?? "").trim();
@@ -102,16 +126,7 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
         const wrong = !point ? "point is empty" : !letter ? "letter is empty: put the letter in, or NONE: and the reason" : choice ? `letter: it leaves a choice in brackets: ${choice.slice(0, 160)}. Settle it from what they said, or leave that sentence out` : facts.some((x) => x.length > 400) ? "facts: at most 6, each under 260 characters" : "";
         if (wrong && !(sentBack && point)) { sentBack = true; out = { error: wrong }; }
         else { work = { who: String(args.who ?? "").trim().slice(0, 300), point, facts: facts.slice(0, 6).map((x) => x.slice(0, 600)), letter, ...(Array.isArray(args.send_to) && args.send_to.length ? { send: { to: args.send_to, their_name: args.their_name, their_email: args.their_email } } : {}) }; out = "ok"; }
-      } else if (c.function.name === "open_page") {
-        const url = String(args.url ?? "").replace(/\s+/g, " ").trim();
-        // 个人信息不许塞进网址里带出去。
-        const page = scrub(url) === url ? await pages(url, [...asked, came]).catch(() => undefined) : undefined;
-        if (page) known.push(`${url}\n${page.whole}`);
-        out = page?.parts || { error: "could not open that page" };
-      } else {
-        asked = [...asked, ...[args.question, args.legal_wording, args.query].filter((x): x is string => typeof x === "string" && x.length > 0)].slice(-3);
-        out = await use(c.function.name, args).catch(() => ({ error: "that did not work" }));
-      }
+      } else out = await (early[n] ?? run(one));
       messages.push({ role: "tool", tool_call_id: c.id, content: (typeof out === "string" ? out : JSON.stringify(out) ?? "").slice(0, 12_000) });
     }
     if (work) return { work, usd };
@@ -162,7 +177,8 @@ type Options = NonNullable<Parameters<typeof talk>[2]>;
 export async function caseTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options, call: typeof gateway = gateway, about = options.background): Promise<{ reply?: BrainReply; usd: number }> {
   const file = fileOf(before), known: string[] = file ? [file.point, ...file.entries] : [];
   let work: Work | undefined, usd = 0, told = "", asks: string[] = [], letter = "", send: SendAsk | undefined, forms: CourtForm[] = [];
-  const engine = async (a: { tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown> }) => {
+  const ms: Ms = {};
+  const engine = async (a: { tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void }) => {
     const waiting: Record<string, unknown>[] = [], photos: Record<string, unknown>[] = [];
     const use: typeof a.use = async (name, args) => { 
       const out = await a.use(name, args);
@@ -173,7 +189,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       if (name === "fill_form") { const f = formsOf(got); if (f.forms.length) forms = f.forms; return f.told; }
       return out;
     };
-    const got = await doWork(file, came, { tools: a.tools, use, known, about: about || undefined, call });
+    const got = await timed(ms, "work", doWork(file, came, { tools: a.tools, use: (name, args) => timed(ms, `tool:${name}`, use(name, args)), known, about: about || undefined, call }));
     usd += got.usd;
     if (got.work) {
       letter = /^\W*NONE\b/i.test(got.work.letter) ? "" : onlyTheLetter(got.work.letter) || plain(got.work.letter).trim();
@@ -181,24 +197,30 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       // 上几回合已经问过要不要用这只手的，不再问。
       const askedFor = (id: keyof typeof NEEDS) => (before?.messages ?? []).some((m) => m.role === "assistant" && Object.values(NEEDS[id]).some((x) => String(m.content ?? "").includes(x)));
       const lang = `${before?.messages.find((m) => m.role === "user")?.content ?? ""}\n${came}`;
-      // 说话和挑功能同时做，不多等。他不在场的那几种（对方回信、到期通知）不挑。
+      const zh = /[\u4e00-\u9fff]/.test(lang);
+      const parts = (said: string) => [formsLine(forms, zh, options.channel === "email"), said, waitingLine(waiting, zh, Boolean(letter)), photoLine(photos, zh)];
+      // 说话和挑功能同时做。话一好就先给他看（过同一道条号核对），信、挑功能、把关在后面接着做。
+      // 他不在场的那几种（对方回信、到期通知）不挑。
       const [t, more] = await Promise.all([
-        tell(got.work, letter, came, !file, saidBefore(file), lang, call, forms),
-        beyondOn() && !options.notice && !options.inbound ? beyondLetter({ ...got.work, letter, zh: /[\u4e00-\u9fff]/.test(lang), had: [...(before?.cart ?? []), ...(waiting.some((x) => x.sent_to) || askedFor("ask_people") ? ["ask_people"] : []), ...(photos.some((x) => x.sent_to) || askedFor("photo_record") ? ["photo_record"] : []), ...(forms.length ? ["harassment-order", "court-records"] : [])], canRemind: a.tools.some((x) => x.function.name === "set_reminder"), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 })) : { lines: [] as string[], asks: [] as string[], usd: 0 },
+        timed(ms, "tell", tell(got.work, letter, came, !file, saidBefore(file), lang, call, forms)).then((t) => {
+          if (t.said) a.onText?.(`${parts(t.said).filter(Boolean).join("\n\n")}\n`);
+          return t;
+        }),
+        beyondOn() && !options.notice && !options.inbound ? timed(ms, "beyond", beyondLetter({ ...got.work, letter, zh, had: [...(before?.cart ?? []), ...(waiting.some((x) => x.sent_to) || askedFor("ask_people") ? ["ask_people"] : []), ...(photos.some((x) => x.sent_to) || askedFor("photo_record") ? ["photo_record"] : []), ...(forms.length ? ["harassment-order", "court-records"] : [])], canRemind: a.tools.some((x) => x.function.name === "set_reminder"), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 },
       ]);
       usd += t.usd + more.usd;
       asks = more.asks ?? [];
-      told = t.said && [formsLine(forms, /[\u4e00-\u9fff]/.test(lang), options.channel === "email"), t.said, waitingLine(waiting, /[\u4e00-\u9fff]/.test(lang), Boolean(letter)), photoLine(photos, /[\u4e00-\u9fff]/.test(lang)), ...more.lines].filter(Boolean).join("\n\n");
+      told = t.said && [...parts(t.said), ...more.lines].filter(Boolean).join("\n\n");
       if (told) work = got.work;
     }
     // 没成也交一个字，免得 talk 再走一遍它的老循环。
     return { text: work ? [told, letter ? sealLetter(letter) : ""].filter(Boolean).join("\n\n") : "-", usd: 0, timing: { tools: [] } };
   };
-  const reply = await run(before, said, { ...options, attached: "", bare: true, natural: true, known, onText: undefined, nearTools: async () => [], routes: async () => [], engine: engine as never }).catch(() => null);
+  const reply = await run(before, said, { ...options, attached: "", bare: true, natural: true, known, nearTools: async () => [], routes: async () => [], engine: engine as never }).catch(() => null);
   if (!reply || !work) return { usd };
   const w = work as Work;
   const matter = trimmed({ point: w.point, entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...(w.facts.length ? [`Found:\n${w.facts.map((x) => `- ${x}`).join("\n")}`] : []), ...(letter ? [`${LETTER}${quoted(letter)}`] : [])] });
-  return { usd, reply: { ...reply, ...(send && letter ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file"], state: { ...reply.state, point: w.point.slice(0, 1500), matter } } };
+  return { usd, reply: { ...reply, ...(send && letter ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file"], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...reply.state, point: w.point.slice(0, 1500), matter } } };
 }
 
 /** 信过了把关、改定了：卷宗里存改定的那一封。 */
