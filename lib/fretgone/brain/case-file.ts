@@ -25,6 +25,14 @@ const SLOTS = {
   letter: { type: "string", description: "The full letter to send, in English. If no letter is needed now, write NONE: and the reason." },
 };
 const DONE = { type: "function" as const, function: { name: "put_in_file", description: "Put the finished work in the file.", parameters: { type: "object", properties: SLOTS, required: ["who", "point", "facts", "letter"] } } };
+/** 能替他寄的时候多出来的几格。寄信做成格子、不做成工具：交卷那一步一做就收工，“寄卷宗里那封”排不到它后面
+ *  （2026-12-27 线上：他明说“寄给他们”，寄信工具就在手边，它也没拿）。 */
+const SEND_SLOTS = {
+  send_to: { type: "array", maxItems: 5, items: { type: "string" }, description: "If this person asked us to send the letter for them, the email addresses it goes to. Otherwise empty." },
+  their_name: { type: "string" },
+  their_email: { type: "string" },
+};
+const DONE_SEND = { type: "function" as const, function: { ...DONE.function, parameters: { type: "object", properties: { ...SLOTS, ...SEND_SLOTS }, required: ["who", "point", "facts", "letter", "send_to"] } } };
 
 export type CaseFile = { point: string; entries: string[] };
 export const caseFileOn = () => process.env.FRETGONE_CASE_FILE !== "0";
@@ -63,18 +71,19 @@ export function fileOf(state: BrainState | undefined): CaseFile | undefined {
 }
 
 type Tool = { function: { name: string } };
-type Work = { who?: string; point: string; facts: string[]; letter: string };
+type Work = { who?: string; point: string; facts: string[]; letter: string; /** 他要我们寄的：收信地址、他的名字和邮箱，照格子里写的，还没核。 */ send?: Record<string, unknown> };
 /** 想、翻、做，直到把三格交回来。没交成返回空，由外面退回原来的走法。 */
 export async function doWork(file: CaseFile | undefined, came: string, { tools, use, known, about, call = gateway, pages = pageParts, now = Date.now }: { /** 这件事以外我们手里已有的（邮件的往来、在办的事），不进卷宗。 */ about?: string; tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; known: string[]; call?: typeof gateway; pages?: typeof pageParts; now?: () => number }): Promise<{ work?: Work; usd: number }> {
   const began = now();
   // 提醒放在写完信以后那一步设（beyond-letter.ts），免得两处各设一次。
-  const hands = tools.filter((t) => t.function.name !== "write_letter" && !(beyondOn() && t.function.name === "set_reminder"));
+  const hands = tools.filter((t) => t.function.name !== "write_letter" && t.function.name !== "send_letter" && !(beyondOn() && t.function.name === "set_reminder"));
+  const finish = tools.some((t) => t.function.name === "send_letter") ? DONE_SEND : DONE;
   const messages: GatewayMessage[] = [{ role: "user", content: `${file ? `The file on this matter.\n\nThe turning point: ${file.point}\n\n${file.entries.join("\n\n")}\n\n` : ""}${about ? `What we already had about them:\n${quoted(about)}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${FIND_POINT}\n\n${NEXT_WORK}` }];
   let usd = 0, sentBack = false, asked: string[] = [];
   for (let i = 0; i < STEPS; i++) {
     // 查得太久就只留“交回来”这一样。
     const last = i >= STEPS - 2 || now() - began > STOP_LOOKING_MS;
-    const r = await call({ system: WHOLE_MATTER, note: "", messages, tools: (last ? [DONE] : [...hands, DONE]) as never, model: ENGINE_MODEL, effort: "high", timeout: 90_000, maxTokens: 20_000 }).catch(() => null);
+    const r = await call({ system: WHOLE_MATTER, note: "", messages, tools: (last ? [finish] : [...hands, finish]) as never, model: ENGINE_MODEL, effort: "high", timeout: 90_000, maxTokens: 20_000 }).catch(() => null);
     if (!r) return { usd };
     usd += r.usd;
     messages.push(r.message);
@@ -89,7 +98,7 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
         // 格子没填好就退回去，只退一次；第二次多的条不要，太长的截短。
         const wrong = !point ? "point is empty" : !letter ? "letter is empty: put the letter in, or NONE: and the reason" : facts.some((x) => x.length > 400) ? "facts: at most 6, each under 260 characters" : "";
         if (wrong && !(sentBack && point)) { sentBack = true; out = { error: wrong }; }
-        else { work = { who: String(args.who ?? "").trim().slice(0, 300), point, facts: facts.slice(0, 6).map((x) => x.slice(0, 600)), letter }; out = "ok"; }
+        else { work = { who: String(args.who ?? "").trim().slice(0, 300), point, facts: facts.slice(0, 6).map((x) => x.slice(0, 600)), letter, ...(Array.isArray(args.send_to) && args.send_to.length ? { send: { to: args.send_to, their_name: args.their_name, their_email: args.their_email } } : {}) }; out = "ok"; }
       } else if (c.function.name === "open_page") {
         const url = String(args.url ?? "").replace(/\s+/g, " ").trim();
         // 个人信息不许塞进网址里带出去。
@@ -147,7 +156,6 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       const got = out as Record<string, unknown>;
       if (name === "ask_people") waiting.push(got);
       if (name === "photo_record") photos.push(got);
-      if (name === "send_letter" && got.ready) { send = got.ready as SendAsk; return { sent: false, goes_out: got.goes_out }; }
       if (name === "fill_form") { const f = formsOf(got); if (f.forms.length) forms = f.forms; return f.told; }
       return out;
     };
@@ -155,6 +163,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
     usd += got.usd;
     if (got.work) {
       letter = /^\W*NONE\b/i.test(got.work.letter) ? "" : onlyTheLetter(got.work.letter) || plain(got.work.letter).trim();
+      if (got.work.send && letter) send = ((await a.use("send_letter", got.work.send).catch(() => null)) as { ready?: SendAsk } | null)?.ready;
       // 上几回合已经问过要不要用这只手的，不再问。
       const askedFor = (id: keyof typeof NEEDS) => (before?.messages ?? []).some((m) => m.role === "assistant" && Object.values(NEEDS[id]).some((x) => String(m.content ?? "").includes(x)));
       const lang = `${before?.messages.find((m) => m.role === "user")?.content ?? ""}\n${came}`;
