@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { cleanBrainState, talk } from "./brain";
-import { caseTurn, cleanCaseFile, doWork, fileFinalLetter, fileOf, NEXT_WORK } from "./case-file";
+import { caseTurn, cleanCaseFile, doWork, fileFinalLetter, fileOf, NEXT_WORK, saidBefore } from "./case-file";
 import { ownLetter } from "./own-letter";
 import { pageParts } from "./page-parts";
 import { SAY_WHY } from "./relay";
@@ -38,6 +38,12 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.equal(second.state.matter?.point, "They concede it.");
   assert.equal(second.state.messages.length, 4);
 
+  // 说话那一步看得到他后面几回合说过的话，看不到原帖。
+  const three = model([slots({ point: "P", facts: [], letter: "NONE: x" }), words("Told.")]);
+  await caseTurn(talk, cleanBrainState(JSON.parse(JSON.stringify(second.state))), "Friday is the deadline.", "Friday is the deadline.", quiet, three.call);
+  const told = three.asked.find((a) => !a.tools.length)!.messages[0].content!;
+  assert.ok(told.includes("They wrote: private dispute.") && told.includes("Friday is the deadline.") && !told.includes("came out with an axe"), told);
+  assert.equal(saidBefore(undefined), "");
   // 没交成：退回，不留半截。
   assert.equal((await caseTurn(talk, kept, "x y z", "x y z", quiet, model([]).call)).reply, undefined);
   // 信那一格空着退回去一次；卷宗要的手都在，单独写信那只不给。
@@ -68,6 +74,10 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.match(first.state.matter!.entries.at(-1)!, /^Letter written for them\. Whether and how it was sent is only what they say\.\n/);
   assert.match(cleanCaseFile({ point: "P", entries: ["Letter written for them:\nabc"] })!.entries[0], /only what they say\.\nabc$/);
   assert.ok(cleanCaseFile({ point: "P", entries: Array(9).fill("x".repeat(6000)) })!.entries.length <= 4);
+
+  // 太长时丢旧信，原帖和他后来说的话留着。
+  const big = cleanCaseFile({ point: "P", entries: ["Came in:\npost", ...[1, 2, 3, 4].flatMap((n) => [`Came in:\nround ${n}`, `Letter ${n} ${"x".repeat(9000)}`])] })!.entries;
+  assert.deepEqual(big.map((e) => e.slice(0, 16)), ["Came in:\npost", "Came in:\nround 1", "Came in:\nround 2", "Came in:\nround 3", "Letter 3 xxxxxxx", "Came in:\nround 4", "Letter 4 xxxxxxx"].map((e) => e.slice(0, 16)));
 
   const long = Array.from({ length: 12 }, (_, i) => `${i} ${"word ".repeat(250)}`).join("\n\n");
   const cut = await pageParts("https://x.example.com", ["seven"], { open: async (_u, from) => (from ? long.slice(12_000) : `${long.slice(0, 12_000)}\n[more: call again with from_char 12000]`), near: async (t) => t.map((x) => (x === "seven" || x.startsWith("7 ") ? [1, 0] : [0, 1])) });

@@ -36,10 +36,19 @@ export function cleanCaseFile(raw: unknown): CaseFile | undefined {
   if (!r || typeof r.point !== "string" || !r.point || !Array.isArray(r.entries)) return undefined;
   return trimmed({ point: r.point.slice(0, 3000), entries: r.entries.filter((x): x is string => typeof x === "string").map((x) => (x.startsWith(OLD_LETTER) ? LETTER + x.slice(OLD_LETTER.length) : x)) });
 }
-/** 太长时先丢最早的。 */
+const CAME = "Came in:\n";
+/** 太长时先丢最早的信和查到的事实，他自己说的话最后才丢，原帖永远留着。
+ *  2026-12-27 北卡案：第四回合存完，最先被丢掉的正是原帖，再聊下去就真的忘了。 */
 function trimmed(f: CaseFile): CaseFile {
-  const entries = f.entries.slice(-60);
-  while (entries.length > 1 && entries.join("").length > MOST) entries.shift();
+  const entries = f.entries.slice(0, 1).concat(f.entries.slice(1).slice(-59));
+  const long = () => entries.length > 1 && entries.join("").length > MOST;
+  // 最近这一回合的（最后三条）不丢。
+  while (long()) {
+    const at = entries.findIndex((e, i) => i > 0 && i < entries.length - 3 && !e.startsWith(CAME));
+    if (at < 0) break;
+    entries.splice(at, 1);
+  }
+  while (long()) entries.splice(1, 1);
   return { ...f, entries };
 }
 /** 以前的对话还没有卷宗的：有点、有信就从那里立一份。 */
@@ -95,11 +104,19 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   return { usd };
 }
 
+/** 他后面几回合说过的话，说话那一步也看得到。第一条是原帖，不给（见 tell）。
+ *  2026-12-27 北卡案第三回合：他上一回合说过“41 天”，回话却说“您没跟我说过”。太长时先丢最早的。 */
+export function saidBefore(file: CaseFile | undefined): string {
+  const all = (file?.entries ?? []).filter((e) => e.startsWith(CAME));
+  const later = all.slice(1);
+  while (later.length > 1 && later.join("").length > 8000) later.shift();
+  return later.join("\n\n").slice(-8000);
+}
 /** 转过身告诉他。第一次说事时不把原话再摆给它看：原帖一到眼前，回话就被最吓人的那件事牵走。 */
-async function tell(work: Work, letter: string, came: string, first: boolean, lang: string, call: typeof gateway) {
+export async function tell(work: Work, letter: string, came: string, first: boolean, earlier: string, lang: string, call: typeof gateway) {
   const done = [...work.facts.map((x) => `- ${x}`), ...(letter ? [`\n${letter}`] : [])].join("\n");
   const why = letter ? sayWhy(lang) : sayWhy(lang).replace("what this letter does", "what this work does");
-  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `Someone's matter turns on this:\n\n${work.point}\n\n${first ? "" : `What just came in:\n\n${quoted(came)}\n\n`}This was done for them:\n\n${quoted(done)}\n\n${why}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000 }).catch(() => null);
+  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `Someone's matter turns on this:\n\n${work.point}\n\n${earlier ? `${earlier}\n\n` : ""}${first ? "" : `What just came in:\n\n${quoted(came)}\n\n`}This was done for them:\n\n${quoted(done)}\n\n${why}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000 }).catch(() => null);
   return { said: plain(String(r?.message.content ?? "")).trim(), usd: r?.usd ?? 0 };
 }
 
@@ -116,7 +133,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       const lang = `${before?.messages.find((m) => m.role === "user")?.content ?? ""}\n${came}`;
       // 说话和挑功能同时做，不多等。他不在场的那几种（对方回信、到期通知）不挑。
       const [t, more] = await Promise.all([
-        tell(got.work, letter, came, !file, lang, call),
+        tell(got.work, letter, came, !file, saidBefore(file), lang, call),
         beyondOn() && !options.notice && !options.inbound ? beyondLetter({ ...got.work, letter, zh: /[\u4e00-\u9fff]/.test(lang), had: before?.cart ?? [], canRemind: a.tools.some((x) => x.function.name === "set_reminder"), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], usd: 0 })) : { lines: [] as string[], usd: 0 },
       ]);
       usd += t.usd + more.usd;
@@ -129,7 +146,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
   const reply = await run(before, said, { ...options, attached: "", bare: true, natural: true, known, onText: undefined, nearTools: async () => [], routes: async () => [], engine: engine as never }).catch(() => null);
   if (!reply || !work) return { usd };
   const w = work as Work;
-  const matter = trimmed({ point: w.point, entries: [...(file?.entries ?? []), `Came in:\n${quoted(came.slice(0, 8000))}`, ...(w.facts.length ? [`Found:\n${w.facts.map((x) => `- ${x}`).join("\n")}`] : []), ...(letter ? [`${LETTER}${quoted(letter)}`] : [])] });
+  const matter = trimmed({ point: w.point, entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...(w.facts.length ? [`Found:\n${w.facts.map((x) => `- ${x}`).join("\n")}`] : []), ...(letter ? [`${LETTER}${quoted(letter)}`] : [])] });
   return { usd, reply: { ...reply, usd: reply.usd + usd, steps: [...reply.steps, "case-file"], state: { ...reply.state, point: w.point.slice(0, 1500), matter } } };
 }
 
