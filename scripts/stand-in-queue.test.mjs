@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const code = `
 import assert from "node:assert/strict";
 import { checked, record, scrubber } from "./scripts/stand-in/worker.ts";
-import { accountEmail, cliEnv, cliModel, mask, standIn } from "./scripts/stand-in/model.ts";
+import { accountEmail, cliEnv, cliModel, mask, searchArgs, standIn } from "./scripts/stand-in/model.ts";
 import { ENGINE_MODEL, HELPER_MODEL } from "./lib/fretgone/brain/engine.ts";
 import { fakeFetch, fatal } from "./scripts/stand-in/run.ts";
 // 替身的型号必须跟网站同一代。
@@ -24,7 +24,7 @@ assert.equal(mask("Sincerely,\\nJdoe Roe (jdoeroe99@example.com)", "jdoe.roe99@e
 assert.equal(mask("Sincerely,\\nDoe Roe, " + e, e).includes("Roe"), false);
 assert.equal(mask("The Board must answer in writing.", e), "The Board must answer in writing.");
 void (async () => {
-  // 联网搜索：有钥匙走真网关，关着就说搜不了，都不许让答题的模型凭记忆冒充。
+  // 联网搜索由答题的 Claude 开着它自己的搜索去搜，不走收费的网关；关着就说搜不了。
   let went = 0, made = 0;
   const net = fakeFetch({ real: (async () => { went++; return new Response("{}"); }) as never, answer: (async () => { made++; return { content: "x" }; }) as never, key: "k", log: () => {} });
   const search = () => net("https://ai-gateway.vercel.sh/v1/chat/completions", { method: "POST", body: JSON.stringify({ model: "perplexity/sonar", messages: [] }) });
@@ -32,7 +32,8 @@ void (async () => {
   await search();
   process.env.STAND_IN_NO_WEB = "1";
   assert.equal((await search()).status, 503);
-  assert.deepEqual([went, made], [1, 0]);
+  assert.ok(searchArgs.join(" ").includes("--tools WebSearch --allowedTools WebSearch"));
+  assert.deepEqual([went, made], [0, 1]);
   assert.equal(await accountEmail(async () => '{"email":"' + e + '"}'), e);
   assert.equal(await accountEmail(async (_p, m) => (m ? e : "{}")), e);
   await assert.rejects(accountEmail(async () => "I can't say"));

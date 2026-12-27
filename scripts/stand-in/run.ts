@@ -3,7 +3,7 @@
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { byCli, byMail, requestPage, standIn, type Answer, type Asked } from "./model";
+import { byCli, byMail, requestPage, searchCli, standIn, type Answer, type Asked } from "./model";
 
 const require_ = createRequire(__filename);
 const arg = (name: string) => { const at = process.argv.indexOf(`--${name}`); return at >= 0 ? process.argv[at + 1] : undefined; };
@@ -31,14 +31,8 @@ export function fakeFetch({ real, answer, key, log }: { real: typeof fetch; answ
         return json({ answers: (got.decisions ?? []).map((p, i) => ({ name: `s${i}`, probability: p })), provider_metadata: { gateway: { cost: "0" } } });
       }
       if (url.endsWith("/chat/completions")) {
-        // 联网搜索：有钥匙就走真网关（一次约 0.3 美分），不让 claude 凭记忆冒充搜到的；关着（STAND_IN_NO_WEB）就照实说搜不了；没钥匙的照旧由答题的人去搜。
-        if (/sonar|perplexity/.test(body.model)) {
-          if (process.env.STAND_IN_NO_WEB) return json({ error: "no web search in the stand-in" }, 503);
-          if (key) {
-            log("gateway search 1");
-            return real(url, { ...init, headers: { ...(init?.headers as Record<string, string>), authorization: `Bearer ${key}` } });
-          }
-        }
+        // 联网搜索也由答题的 Claude 去搜（命令行那种开着它自己的 WebSearch，model.ts），不花网关的钱；关着（STAND_IN_NO_WEB）就照实说搜不了。
+        if (process.env.STAND_IN_NO_WEB && /sonar|perplexity/.test(body.model)) return json({ error: "no web search in the stand-in" }, 503);
         const got = await answer(body, "chat");
         const calls = (got.tool_calls ?? []).map((c, i) => ({ index: i, id: `call_${Math.random().toString(36).slice(2, 10)}`, type: "function", function: { name: c.name, arguments: typeof c.arguments === "string" ? c.arguments : JSON.stringify(c.arguments ?? {}) } }));
         const finish = calls.length ? "tool_calls" : "stop", usage = { cost: 0, prompt_tokens: 0, completion_tokens: 0 };
@@ -89,7 +83,7 @@ async function main() {
   globalThis.fetch = fakeFetch({ real: globalThis.fetch, key, log: (x) => notes.push(x), answer: (q, kind) => {
     const model = standIn(q.model), page = requestPage(q, kind);
     asked.push({ model: q.model, as: model });
-    return paused(how === "cli" ? byCli(page, model) : byMail(out, page, model)).then((got) => { calls.push(...(got.tool_calls ?? [])); return got; }, (e: Error) => { errors.push(e.message); throw e; });
+    return paused(how === "cli" ? (model === "websearch" ? searchCli(q) : byCli(page, model)) : byMail(out, page, model)).then((got) => { calls.push(...(got.tool_calls ?? [])); return got; }, (e: Error) => { errors.push(e.message); throw e; });
   } });
   const { POST } = require_("../../app/api/open/brain/route") as { POST: (r: Request) => Promise<Response> };
   const state = arg("state") ? JSON.parse(readFileSync(arg("state") as string, "utf8")) : undefined;
