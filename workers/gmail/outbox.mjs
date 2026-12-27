@@ -21,7 +21,6 @@ const TEST_MAILBOX = /@agentmail\.to$/;
 const GIVE_UP_DAYS = 7;
 const LATE_REPLY_DAYS = 30;
 export const WAIT_MINUTES = { web: 10, email: 24 * 60, sms: 60 };
-const SUBJECT = 'A follow-up from our last conversation';
 
 export const channelOf = (key) => key.slice(0, key.indexOf(':'));
 const addressOf = (key) => key.slice(key.indexOf(':') + 1);
@@ -126,6 +125,52 @@ export async function askLuna(candidates, row, { sql, apiKey, now, request = fet
   }
 }
 
+const clean = (s) => String(s || '').replace(/\[FG-[^\]]*\]/gi, '').replace(/^(?:\s*(?:re|fwd?|回复|答复|转发)\s*[:：])+/i, '').replace(/^\s*Please check:\s*/i, '').replace(/\s+/g, ' ').trim();
+
+/** 这件事开头的几个字：跳过称呼，信里有 Subject: 行就用它。 */
+export function opening(text) {
+  const lines = String(text || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const named = lines.find((l) => /^subject:/i.test(l));
+  if (named) return clean(named.replace(/^subject:/i, '')).slice(0, 80);
+  const first = lines.find((l) => !/^(dear\b|hi\b|hello\b|to whom|尊敬|您好|你好)/i.test(l) && !/^(their photo record is about:|-{3,})/i.test(l)) || '';
+  const words = clean(first).split(' ').slice(0, 8).join(' ').slice(0, 60);
+  return words.replace(/[\s,.;:，。；：]+$/, '');
+}
+
+/** 写下这句话的那条待办（due-step.ts finishDue 把话记在它的 words 里）。 */
+async function dueOf(sql, row) {
+  const rows = await sql`select detail from fretgone.funnel_event where flow = 'due_step' and step = ${row.person_key} order by id desc limit 8`.catch(() => []);
+  for (const r of rows) {
+    try { const got = JSON.parse(String(r.detail)); if (got.words === row.body) return got; } catch {}
+  }
+  return {};
+}
+
+/** 邮件标题用这件事自己的（固定的一句话标题进过垃圾箱，2026-12-27）：上一封信的标题，没有信就用开头几个字。小区外的人只看话本身。 */
+async function titleFor(sql, row, due, outsider) {
+  if (outsider) return opening(row.body) || 'Your visit';
+  const ref = due.case || String(row.event || '').split(':')[1] || '';
+  const [c] = ref ? await sql`select subject from fretgone.escalation_case where reference = ${ref}`.catch(() => []) : [];
+  return clean(c?.subject) || clean(due.thread) || opening(due.letter) || opening(row.body) || 'Your letter';
+}
+
+/**
+ * 之前跟这个地址有过同一个标题的邮件，就接在那一串里。标题带 [FG-] 编号的不接：他回这封会被当成回那个编号的案子。
+ * api 是收信程序的 Gmail 读接口。
+ */
+export async function earlierMail(api, to, title) {
+  const q = `{to:${to} from:${to}} subject:"${title.replace(/["\\]/g, ' ')}"`;
+  const found = await api(`/messages?q=${encodeURIComponent(q)}&maxResults=10`);
+  for (const { id } of found.messages || []) {
+    const m = await api(`/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=Subject&metadataHeaders=Message-ID&metadataHeaders=References`);
+    const head = (name) => (m.payload?.headers || []).find((h) => h.name.toLowerCase() === name)?.value || '';
+    const subject = head('subject'), messageId = head('message-id').trim();
+    if (/\[FG-/i.test(subject) || clean(subject).toLowerCase() !== title.toLowerCase() || !/^<[^<>\s]+>$/.test(messageId) || !m.threadId) continue;
+    return { subject: /^re:/i.test(subject) ? subject : `Re: ${subject}`, reply: { threadId: m.threadId, messageId, references: head('references').replace(/\s+/g, ' ').trim() } };
+  }
+  return null;
+}
+
 async function deliver({ sql, send, text }, key, row) {
   const channel = channelOf(key);
   // 网页：写一行事后更正那条现成通道，页面打开时接进原对话（lib/fretgone/brain/corrections.ts）。
@@ -134,21 +179,18 @@ async function deliver({ sql, send, text }, key, row) {
   const to = addressOf(key);
   // 修理公司是小区以外的人：对外不报 FretGone 名字。
   const [vendor] = await sql`select 1 from fretgone.emergency_plan where lower(array_to_string(vendors, ' ')) like ${`%${to}%`} limit 1`;
-  return send(to, { subject: row.subject || SUBJECT, body: `${row.body}${vendor ? '' : await letterFor(sql, row)}\n\n${vendor ? 'Automated assistant' : 'FretGone AI assistant'}` });
+  const due = await dueOf(sql, row);
+  const subject = row.subject || (await titleFor(sql, row, due, !!vendor));
+  return send(to, { subject, body: `${row.body}${vendor ? '' : letterFor(row, due)}\n\n${vendor ? 'Automated assistant' : 'FretGone AI assistant'}` });
 }
 
 /** 事件那一步的话说的是对话里那封信（“发之前附上照片”）：邮件里看不到对话，把信接在话后面，排法同 email-ai.mjs。
- * 信从那条待办里取（lib/fretgone/brain/due-step.ts）；话里已经带着信就不接。取不到照旧发。 */
-async function letterFor(sql, row) {
-  const rows = await sql`select detail from fretgone.funnel_event where flow = 'due_step' and step = ${row.person_key} order by id desc limit 8`.catch(() => []);
-  for (const r of rows) {
-    let got;
-    try { got = JSON.parse(String(r.detail)); } catch { continue; }
-    const letter = String(got.letter || '').trim();
-    // 原信位置放的是“记录是关于什么的”那一行时（due-step.ts RECORD_ABOUT），没有信可接。
-    if (got.words === row.body && letter && !letter.startsWith('Their photo record is about:')) return row.body.includes(letter.slice(0, 80)) ? '' : `\n\n----- Your letter -----\n\n${letter}`;
-  }
-  return '';
+ * 信从那条待办里取（dueOf）；话里已经带着信就不接。取不到照旧发。 */
+function letterFor(row, due) {
+  const letter = String(due.letter || '').trim();
+  // 原信位置放的是“记录是关于什么的”那一行时（due-step.ts RECORD_ABOUT），没有信可接。
+  if (!letter || letter.startsWith('Their photo record is about:')) return '';
+  return row.body.includes(letter.slice(0, 80)) ? '' : `\n\n----- Your letter -----\n\n${letter}`;
 }
 
 /** “走通的一串”里记发件这一步：哪条渠道、离写下这句话几分钟、结果（path-run.mjs，只追加到团队测试开过的行）。 */

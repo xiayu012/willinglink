@@ -179,3 +179,24 @@ console.log('outbox ok');
   assert.equal(rows.length, 1);
   assert.equal(w.out.mail.length, 0);
 }
+
+// 标题用这件事自己的，之前有同一标题的邮件就接在那一串里。
+{
+  const { opening, earlierMail } = await import('./outbox.mjs');
+  const { composeFinancialReportMime } = await import('./gmail-send.mjs');
+  assert.equal(opening('Dear Board,\n\nThe side gate latch outside my unit is broken, please fix it.'), 'The side gate latch outside my unit is');
+  assert.equal(opening('Subject: Gate latch [FG-ES-abc123]\n\nDear Board,'), 'Gate latch');
+  const rows = [row({ person_key: 'email:t@agentmail.to', body: 'Your trailer record has a new photo.', created_at: at(9999999) })];
+  const w = world({ rows, dues: [{ key: 'email:t@agentmail.to', detail: JSON.stringify({ words: 'Your trailer record has a new photo.', thread: 'Re: Trailer in my space', letter: 'Please move it.' }) }] });
+  await outboxClock({ ...w, now: at(10000000) });
+  assert.equal(w.out.mail[0].subject, 'Trailer in my space');
+
+  const api = (subject) => async (path) => (path.includes('?q=') ? { messages: [{ id: 'm1' }] } : { threadId: 't1', payload: { headers: [{ name: 'Subject', value: subject }, { name: 'Message-ID', value: '<a@mail.gmail.com>' }] } });
+  const prior = await earlierMail(api('Trailer in my space'), 't@agentmail.to', 'Trailer in my space');
+  assert.deepEqual(prior, { subject: 'Re: Trailer in my space', reply: { threadId: 't1', messageId: '<a@mail.gmail.com>', references: '' } });
+  assert.equal(await earlierMail(api('Please check: Trailer in my space [FG-SL-abc]'), 't@agentmail.to', 'Trailer in my space'), null, '带编号的不接');
+  assert.equal(await earlierMail(api('Something else'), 't@agentmail.to', 'Trailer in my space'), null);
+  const mime = Buffer.from(composeFinancialReportMime({ mailbox: 'contact@fretgone.com', recipient: 't@agentmail.to', body: 'b', ...prior }), 'base64url').toString();
+  assert.match(mime, /In-Reply-To: <a@mail\.gmail\.com>\r\nReferences: <a@mail\.gmail\.com>/);
+  console.log('outbox subject and thread ok');
+}
