@@ -5,6 +5,7 @@ import postgres from "postgres";
 import { factsFor } from "@/workers/gmail/memory.mjs";
 import { stateNamed } from "../states";
 import { AREA_STATE } from "./area-codes";
+import { isDatacenter } from "./datacenter";
 import { STATES } from "./types";
 
 export type ClueInput = {
@@ -19,6 +20,8 @@ export type ClueInput = {
   text?: string;
   /** 他说过的协会名。 */
   hoaName?: string;
+  /** 他到现在说过的话：里面认得出州，就不再按网络猜。 */
+  said?: string;
 };
 
 /** 网页浏览器确实认得出是哪个邮箱时（binding：发信核验过的那种），带上邮件那边同样条件的小区档案。认不出就什么都没有。 */
@@ -47,6 +50,9 @@ const stateOf = (code: string) => (/^[A-Z]{2}$/.test(code) ? OTHER[code] ?? STAT
 const PUBLIC_MAIL = /^(?:gmail|googlemail|yahoo|ymail|outlook|hotmail|live|msn|icloud|me|mac|aol|proton|protonmail|pm|gmx|mail|zoho|fastmail|comcast|verizon|att|sbcglobal|bellsouth|cox|charter|earthlink|juno|frontier|windstream|centurylink|optonline|roadrunner|rr|qq|163|126|foxmail|sina)\./i;
 
 function network(headers: Headers): string[] {
+  // 机房、VPN（含 Vercel 标了的）：位置是出口的，不是他的（2026-12-27 考试：云机器上的测试被猜成爱荷华，还照着查了法）。
+  const ip = (headers.get("x-forwarded-for") ?? "").split(",")[0];
+  if (isDatacenter(ip) || /vpn|proxy|tor/.test(headers.get("x-vercel-waf-source") ?? "")) return [];
   const get = (n: string) => { const v = headers.get(n) ?? ""; try { return decodeURIComponent(v); } catch { return ""; } };
   const country = get("x-vercel-ip-country"), city = short(get("x-vercel-ip-city")), state = stateOf(get("x-vercel-ip-country-region"));
   if (country && country !== "US") return [`Guess from their network: connecting from outside the US (${short(country)}). The property may still be in the US.`];
@@ -88,6 +94,6 @@ export async function cluesFor(x: ClueInput, profile: typeof profileFor = profil
     ...(x.hoaName ? [`Association name they gave: ${short(x.hoaName)}. A state business register search on that name can show where it is.`] : []),
     ...(x.channel === "email" ? [...signature(x.text ?? ""), ...mail(x.key ?? "", x.fromName ?? "")] : []),
     ...(x.channel === "sms" ? phone(x.key ?? "") : []),
-    ...(x.channel === "web" && x.headers ? network(x.headers) : []),
+    ...(x.channel === "web" && x.headers && !stateNamed(x.said ?? "").length ? network(x.headers) : []),
   ];
 }

@@ -23,6 +23,14 @@ import { STATES } from "./types";
   assert.deepEqual([AREA_STATE.get("201"), AREA_STATE.get("787"), AREA_STATE.get("602")], ["New Jersey", "Puerto Rico", "Arizona"]);
   assert.deepEqual([...new Set(AREA_STATE.values())].filter((s) => !(STATES as readonly string[]).includes(s)), []);
   assert.match((await web({ "x-vercel-ip-country": "US", "x-vercel-ip-country-region": "DC" }))[0], /District of Columbia/);
+  // 机房和 VPN：不猜州。家用宽带、手机网照猜。
+  const at = (ip: string, more: Record<string, string> = {}) => ({ "x-forwarded-for": ip, "x-vercel-ip-country": "US", "x-vercel-ip-country-region": "IA", ...more });
+  for (const ip of ["34.0.0.1", "3.5.140.2", "104.131.0.1", "160.79.104.10", "13.89.0.1"]) assert.deepEqual(await web(at(ip)), [], ip);
+  for (const ip of ["73.15.10.2", "174.192.0.5", "99.100.1.1", "2601:647::1"]) assert.equal((await web(at(ip))).length, 1, ip);
+  assert.deepEqual(await web(at("73.15.10.2", { "x-vercel-waf-source": "vpn" })), []);
+  // 他说了州（英文、中文、缩写）：不再按网络猜。
+  for (const said of ["I live in a condo in Texas.", "加州的公寓", "our HOA [FL] fined me"]) assert.deepEqual(await cluesFor({ channel: "web", key: "web:abc", headers: new Headers(at("73.15.10.2")), said }, none), [], said);
+  assert.equal((await cluesFor({ channel: "web", key: "web:abc", headers: new Headers(at("73.15.10.2")), said: "The board fined me." }, none)).length, 1);
   // 不是网页的键、没配数据库：不给档案。
   assert.equal(await profileFor("email:a@b.com"), "");
   console.log("ok: clues");
