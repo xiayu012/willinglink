@@ -21,8 +21,8 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   const first = (await caseTurn(talk, undefined, post, post, quiet, one.call)).reply!;
   assert.ok(first, "第一次说一件事就立卷宗");
   assert.ok(one.asked[0].messages[0].content!.includes(post) && one.asked[0].messages[0].content!.endsWith(`${FIND_POINT}\n\n${NEXT_WORK}`));
-  // 转过身说话那一步，第一次不摆原帖。
-  assert.ok(!one.asked[1].messages[0].content!.includes("came out with an axe") && one.asked[1].messages[0].content!.includes(SAY_WHY) && !one.asked[1].messages[0].content!.includes("Begin with") && one.asked[1].tools.length === 0);
+  // 转过身说话那一步，他的原话整段摆着。
+  assert.ok(one.asked[1].messages[0].content!.includes(post) && one.asked[1].messages[0].content!.includes(SAY_WHY) && !one.asked[1].messages[0].content!.includes("Begin with") && one.asked[1].tools.length === 0);
   assert.match(first.text, /^It turns on his authority\.\n{2,}\u2063{3}\nSubject: Authority/);
   assert.equal(first.state.messages[0].content, post);
   assert.deepEqual([first.state.matter?.point, first.state.matter?.entries.length, first.offers], ["Has he any authority?", 3, []]);
@@ -60,11 +60,17 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.equal(second.state.matter?.point, "They concede it.");
   assert.equal(second.state.messages.length, 4);
 
-  // 说话那一步看得到他后面几回合说过的话，看不到原帖。
+  // 说话那一步看得到他说过的所有话，原帖在内。
   const three = model([slots({ point: "P", facts: [], letter: "NONE: x" }), words("Told.")]);
   await caseTurn(talk, cleanBrainState(JSON.parse(JSON.stringify(second.state))), "Friday is the deadline.", "Friday is the deadline.", quiet, three.call);
   const told = three.asked.find((a) => !a.tools.length)!.messages[0].content!;
-  assert.ok(told.includes("They wrote: private dispute.") && told.includes("Friday is the deadline.") && !told.includes("came out with an axe"), told);
+  assert.ok(told.includes("They wrote: private dispute.") && told.includes("Friday is the deadline.") && told.includes("came out with an axe"), told);
+  // 先改定信，再开口：说话那一步看到的、交出去的，都是改定的那封；拿掉了什么也告诉他。
+  const four = model([slots({ point: "P", facts: [], letter }), words("Told.")]);
+  const fixed = letter.replace("Please answer in writing", "Please answer in writing within 14 days");
+  const settled = (await caseTurn(talk, undefined, post, post, { ...(quiet as object), settle: async (x) => { assert.ok(x.includes("Please answer in writing")); return { letter: fixed, note: "I left out of the letter one thing.", usd: 0 }; } }, four.call)).reply!;
+  assert.ok(four.asked[1].messages[0].content!.includes("within 14 days") && settled.text.includes("within 14 days"));
+  assert.ok(settled.text.indexOf("Told.") < settled.text.indexOf("I left out of the letter one thing."));
   assert.equal(saidBefore(undefined), "");
   // 起好了要发给大家的东西：一定告诉他去邮箱点头。
   const ready = { sent: false, sent_to: "a@example.com", people: 2, signing: true };

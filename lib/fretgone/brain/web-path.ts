@@ -1,7 +1,7 @@
 // 网页和邮件这条路上的小判断：走不走卷宗、要不要追问、固定回话、信出口把关。
 import { activeNow } from "./urgent";
 import type { BrainState } from "./brain";
-import { dropUnreadLaw, leftOutNote } from "./letter-law";
+import { besideLetter, dropUnreadLaw, leftOutNote } from "./letter-law";
 import { gateLetters, letterSentences } from "./letter-gate";
 import { judgeSentences } from "./letter-judge";
 import { eventFacts, ownCameIn, personTurns, PHOTO_LABEL } from "./own-words";
@@ -114,7 +114,7 @@ export async function gateReply<R extends { text: string; state: BrainState; ste
   const zh = /[\u4e00-\u9fff]/.test(said);
   const notes = [...(removed.length ? [removedNote(removed, zh)] : []), ...(dropped.length ? [leftOutNote(dropped, zh)] : [])].join("\n\n");
   // 挨着信放，不抢在答案前头。
-  const withNotes = (t: string) => { const at = t.indexOf("\u2063\u2063\u2063"), talk = t.slice(0, Math.max(at, 0)).trim(); return talk ? `${talk}\n\n${notes}\n\n${t.slice(at)}` : `${notes}\n\n${t}`; };
+  const withNotes = (t: string) => besideLetter(t, notes);
   const noted = notes ? withNotes(text) : text;
   if (notes) {
     const last = reply.state.messages.at(-1);

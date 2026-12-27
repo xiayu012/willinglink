@@ -12,7 +12,7 @@ import { finesWithoutPower } from "@/workers/gmail/fining-power.mjs";
 import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
 import { BASICS } from "./basics";
 import { markCases } from "./case-law";
-import { dropUnreadLaw, leftOutNote, originalEntries } from "./letter-law";
+import { dropUnreadLaw, besideLetter, leftOutNote, originalEntries } from "./letter-law";
 import { onlyRead, readGate, redoNote, unread } from "./cited";
 import { misapplied, onlyHis, rightSection } from "./applies";
 import { typedOffers } from "./typed-calls";
@@ -1191,7 +1191,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const read = heldBack(law.text);
     const marked = markCases(read, () => material(), homeState());
     if (marked !== read && !steps.includes("case-state")) steps.push("case-state");
-    return law.dropped.length ? `${leftOutNote(law.dropped, /[\u4e00-\u9fff]/.test(theirWords(state)))}\n\n${marked}` : marked;
+    return law.dropped.length ? besideLetter(marked, leftOutNote(law.dropped, /[\u4e00-\u9fff]/.test(theirWords(state)))) : marked;
   };
   const heldBack = (said: string) => {
     // 先拿掉说的是别人那部法的句子（applies.ts），再核条号和期限。

@@ -17,6 +17,7 @@ import { ENGINE_MODEL, plain } from "./engine";
 import { gateway, type GatewayMessage } from "./gateway";
 import { LETTER_STARTS, letterSpan, ownLetter, sealLetter } from "./own-letter";
 import { pageParts } from "./page-parts";
+import type { Settle } from "./settle-letter";
 import { scrub } from "@/workers/gmail/brain.mjs";
 
 // 网页只有一条路：围着卷宗转，不围着聊天转（jimmy 2026-12-26 同意：“让网站每一回合都走这条路”）。
@@ -202,32 +203,23 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   return { usd };
 }
 
-/** 他后面几回合说过的话，说话那一步也看得到。第一条是原帖，不给（见 tell）。
- *  2026-12-27 北卡案第三回合：他上一回合说过“41 天”，回话却说“您没跟我说过”。太长时先丢最早的。 */
+/** 他以前说过的话，说话那一步也看得到，原帖在内。太长时先丢中间最早的，原帖留着。
+ *  2026-12-27 北卡案第三回合：他上一回合说过“41 天”，回话却说“您没跟我说过”。 */
 export function saidBefore(file: CaseFile | undefined): string {
-  const all = (file?.entries ?? []).filter((e) => e.startsWith(CAME));
-  const later = all.slice(1);
+  const [post = "", ...later] = (file?.entries ?? []).filter((e) => e.startsWith(CAME));
   while (later.length > 1 && later.join("").length > 8000) later.shift();
-  return later.join("\n\n").slice(-8000);
+  return [post.slice(0, 8000), later.join("\n\n").slice(-8000)].filter(Boolean).join("\n\n");
 }
-/** 第一回合摆给说话那一步的原话：一两句话的整句给，长帖只给里面的问句（整帖一到眼前，回话就被最吓人的那件事牵走）。
- *  2026-12-27 线上：他问“我的狗叫什么”，说话那一步看不到这句，只好事后补一条“刚才漏答了”。 */
-export function askedNow(came: string): string {
-  if (came.replace(/[\u4e00-\u9fff]/g, "xxx").trim().length < 160) return came.trim();
-  return (came.match(/[^.!?。！？\n]*[?？]/g) ?? []).map((s) => s.trim()).join("\n").slice(0, 600);
-}
-/** 转过身告诉他。第一次说事时不把整篇原话再摆给它看（askedNow）。 */
+/** 转过身告诉他。他的原话整段摆着：2026-12-27 之前故意遮住（怕它跟着最吓人的那件事走），结果 12 个帖子有 7 个没答他真正想知道的。 */
 export async function tell(work: Work, letter: string, came: string, first: boolean, earlier: string, lang: string, call: typeof gateway, forms: CourtForm[] = [], onText?: (piece: string) => void, sms = false) {
   const names = filledNames(forms);
   const done = [...(names ? [`- Court forms ${names} are already filled in and handed to them. Say how to file them first; do not push them to send another demand letter.`] : []), ...work.facts.map((x) => `- ${x}`), ...(letter ? [`\n${letter}`] : [])].join("\n");
   // 后面几句是 2026-12-27 加的：线上两回，回话把帮忙的业主当成董事、对着本人说“Olivia 和 Ned”；查到的要紧话（通知要提前几天、只有业主能罢免他）留在笔记里没告诉他。
   // 短信：只说得下一两句；整封信另走邮件（sms-case.ts）。
   const short = `This reaches them as a text message: one or two plain sentences, under 300 characters, ${/[\u4e00-\u9fff]/.test(lang) ? "in Chinese" : "in their language"}, no lists. Say the one thing that matters for them now and what to do next.${letter ? " A letter is written for them: say what it is for, not its words." : ""} Talk to them as "you".`;
-  // 他问了什么（askedNow）：直接答，别等事后补。
-  const asked = askedNow(came);
   // 2026-12-27：想的那一步原样不动（线上版斧头案 7 次对 6 次，动过的 9 次对 3 次），只改说话：先答他问的，短到手机上一眼看完。
-  const why = sms ? short : `${asked ? "Answer what they asked first, in a sentence or two. Then: " : ""}${letter ? sayWhy(lang) : sayWhy(lang).replace("what this letter is for", "what this work is for")}${first ? "" : " Begin with what the thing that just came in means for them."} Pass on any finding that changes what they should do next. Short enough to read on a phone in one go. Talk to them as "you".`;
-  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${work.who ? `Who you are talking to: ${work.who}\n\n` : ""}Someone's matter turns on this:\n\n${work.point}\n\n${earlier ? `${earlier}\n\n` : ""}${!first ? `What just came in:\n\n${quoted(came)}\n\n` : asked ? `What they just wrote or asked:\n\n${quoted(asked)}\n\n` : ""}This was done for them:\n\n${quoted(done)}\n\n${why}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000, onText }).catch(() => null);
+  const why = sms ? short : `Answer what they want to know first, in a sentence or two. Then: ${letter ? sayWhy(lang) : sayWhy(lang).replace("what this letter is for", "what this work is for")}${first ? "" : " Begin with what the thing that just came in means for them."} Pass on any finding that changes what they should do next. Short enough to read on a phone in one go. Talk to them as "you".`;
+  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${work.who ? `Who you are talking to: ${work.who}\n\n` : ""}Someone's matter turns on this:\n\n${work.point}\n\n${earlier ? `${earlier}\n\n` : ""}${first ? "What they wrote" : "What just came in"}:\n\n${quoted(came.slice(0, 8000))}\n\nThis was done for them:\n\n${quoted(done)}\n\n${why}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000, onText }).catch(() => null);
   return { said: plain(String(r?.message.content ?? "")).trim(), usd: r?.usd ?? 0 };
 }
 
@@ -265,7 +257,7 @@ export function keepInFile(reply: BrainReply, kept: CaseFile): BrainReply {
 
 /** 一个回合。工具、改信、核条号都借 talk 的，不重写；说明书和聊天记录不带。
  *  哪一步没成就把那一步再跑一次；再不成返回空回话，带上要记进卷宗的东西。 */
-export async function caseTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options & { levers?: Levers }, call: typeof gateway = gateway, about = options.background): Promise<CaseTurn> {
+export async function caseTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options & { levers?: Levers; settle?: Settle }, call: typeof gateway = gateway, about = options.background): Promise<CaseTurn> {
   const file = fileOf(before), known: string[] = file ? [file.point, ...file.entries] : [];
   let work: Work | undefined, usd = 0, told = "", asks: string[] = [], letter = "", send: SendAsk | undefined, forms: CourtForm[] = [];
   const ms: Ms = {};
@@ -317,6 +309,9 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       facts = got.work.facts;
       point = got.work.point;
       letter = ready || (/^\W*NONE\b/i.test(got.work.letter) ? "" : onlyTheLetter(got.work.letter) || plain(got.work.letter).trim());
+      // 先改定信，再开口（settle-letter.ts）。
+      let cut = "";
+      if (letter && !ready && options.settle) { const done = await timed(ms, "settle", options.settle(letter)); letter = done.letter; cut = done.note; usd += done.usd; }
       if (got.work.send && letter) send = ((await a.use("send_letter", got.work.send).catch(() => null)) as { ready?: SendAsk } | null)?.ready;
       // 上几回合已经问过要不要用这只手的，不再问。
       const askedFor = (id: keyof typeof NEEDS) => (before?.messages ?? []).some((m) => m.role === "assistant" && Object.values(NEEDS[id]).some((x) => String(m.content ?? "").includes(x)));
@@ -347,7 +342,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       ]);
       usd += t.usd + more.usd;
       asks = more.asks ?? [];
-      told = t.said && [...parts(t.said), ...more.lines].filter(Boolean).join("\n\n");
+      told = t.said && [...parts(t.said), ...more.lines, cut].filter(Boolean).join("\n\n");
       if (told) work = got.work;
     }
     // 没成也交一个字，免得 talk 再走一遍它的老循环。
