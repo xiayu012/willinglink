@@ -166,15 +166,23 @@ export function saidBefore(file: CaseFile | undefined): string {
   while (later.length > 1 && later.join("").length > 8000) later.shift();
   return later.join("\n\n").slice(-8000);
 }
-/** 转过身告诉他。第一次说事时不把原话再摆给它看：原帖一到眼前，回话就被最吓人的那件事牵走。 */
+/** 第一回合摆给说话那一步的原话：一两句话的整句给，长帖只给里面的问句（整帖一到眼前，回话就被最吓人的那件事牵走）。
+ *  2026-12-27 线上：他问“我的狗叫什么”，说话那一步看不到这句，只好事后补一条“刚才漏答了”。 */
+export function askedNow(came: string): string {
+  if (came.replace(/[\u4e00-\u9fff]/g, "xxx").trim().length < 160) return came.trim();
+  return (came.match(/[^.!?。！？\n]*[?？]/g) ?? []).map((s) => s.trim()).join("\n").slice(0, 600);
+}
+/** 转过身告诉他。第一次说事时不把整篇原话再摆给它看（askedNow）。 */
 export async function tell(work: Work, letter: string, came: string, first: boolean, earlier: string, lang: string, call: typeof gateway, forms: CourtForm[] = [], onText?: (piece: string) => void, sms = false) {
   const names = filledNames(forms);
   const done = [...(names ? [`- Court forms ${names} are already filled in and handed to them. Say how to file them first; do not push them to send another demand letter.`] : []), ...work.facts.map((x) => `- ${x}`), ...(letter ? [`\n${letter}`] : [])].join("\n");
   // 后面几句是 2026-12-27 加的：线上两回，回话把帮忙的业主当成董事、对着本人说“Olivia 和 Ned”；查到的要紧话（通知要提前几天、只有业主能罢免他）留在笔记里没告诉他。
   // 短信：只说得下一两句；整封信另走邮件（sms-case.ts）。
   const short = `This reaches them as a text message: one or two plain sentences, under 300 characters, ${/[\u4e00-\u9fff]/.test(lang) ? "in Chinese" : "in their language"}, no lists. Say the one thing that matters for them now and what to do next.${letter ? " A letter is written for them: say what it is for, not its words." : ""} Talk to them as "you".`;
-  const why = sms ? short : `${letter ? sayWhy(lang) : sayWhy(lang).replace("what this letter does", "what this work does")}${first ? "" : " Begin with what the thing that just came in means for them."} Pass on any finding that changes what they should do next. Talk to them as "you".`;
-  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${work.who ? `Who you are talking to: ${work.who}\n\n` : ""}Someone's matter turns on this:\n\n${work.point}\n\n${earlier ? `${earlier}\n\n` : ""}${first ? "" : `What just came in:\n\n${quoted(came)}\n\n`}This was done for them:\n\n${quoted(done)}\n\n${why}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000, onText }).catch(() => null);
+  // 第一回合他问了什么（askedNow）：直接答，别等事后补。
+  const asked = first ? askedNow(came) : "";
+  const why = sms ? short : `${letter ? sayWhy(lang) : sayWhy(lang).replace("what this letter does", "what this work does")}${first ? "" : " Begin with what the thing that just came in means for them."}${asked ? " If they asked something, answer it directly, first." : ""} Pass on any finding that changes what they should do next. Talk to them as "you".`;
+  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${work.who ? `Who you are talking to: ${work.who}\n\n` : ""}Someone's matter turns on this:\n\n${work.point}\n\n${earlier ? `${earlier}\n\n` : ""}${!first ? `What just came in:\n\n${quoted(came)}\n\n` : asked ? `What they just wrote or asked:\n\n${quoted(asked)}\n\n` : ""}This was done for them:\n\n${quoted(done)}\n\n${why}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000, onText }).catch(() => null);
   return { said: plain(String(r?.message.content ?? "")).trim(), usd: r?.usd ?? 0 };
 }
 
