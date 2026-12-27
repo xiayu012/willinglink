@@ -135,3 +135,7 @@ console.log("redo ok");
   // 没读到的期限照样不给看。
   assert.ok(!onlyRead("You must file within 45 days. Keep the notice.", said).includes("45"));
 }
+
+// 挨着的几个换掉后只说一次。
+for (const s of ["The notice rules in Tex. Prop. Code § 209.006 and Tex. Prop. Code § 209.007 require it.", "Ask about § 209.006, § 209.007, and § 209.008 today."]) assert.doesNotMatch(onlyRead(s, "nothing"), /the statute\s*,?\s*(and\s+)?the statute/i);
+assert.ok(onlyRead("Please see Chapter 2308 and 209 citations before you pay.", "nothing").startsWith("Please see the statute before you pay."));

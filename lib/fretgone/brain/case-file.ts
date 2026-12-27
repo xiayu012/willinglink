@@ -18,6 +18,7 @@ import { gateway, type GatewayMessage } from "./gateway";
 import { LETTER_STARTS, letterSpan, ownLetter, sealLetter } from "./own-letter";
 import { pageParts } from "./page-parts";
 import { fit } from "./fit";
+import { unreadRefs } from "./cited";
 import { stateCode } from "./law-search";
 import type { Settle, Settled } from "./settle-letter";
 import { scrub } from "@/workers/gmail/brain.mjs";
@@ -125,6 +126,8 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   const images = await look(came);
   const messages: GatewayMessage[] = [{ role: "user", ...(images.length ? { images } : {}), content: `${worth}${file ? `The file on this matter.\n\n${file.point ? `The turning point: ${file.point}\n\n` : ""}${file.entries.join("\n\n")}\n\n` : ""}${past ? `From before, not part of this matter:\n${quoted(past)}\n\n` : ""}${about ? `What we already had about them:\n${quoted(about)}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${images.length ? `${LOOK}\n\n` : ""}${FIND_POINT}\n\n${NEXT_WORK}` }];
   let usd = 0, sentBack = false, asked: string[] = [];
+  // 这一步里查工具读到的原文（整份，不是截过给模型的）。
+  const results: string[] = [];
   // 考的人核对两边：这一轮模型真正收到的工具名单（只开了试验开关才记，回给团队测试）。
   if (levers) steps.push(`lever:tools:${[...hands, finish].map((t) => t.function.name).join("+")}`);
   for (let i = 0; i < STEPS; i++) {
@@ -170,10 +173,18 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
         // 说他手里有某样证据、他没提过的，退回去改一次；改过还在的，出口把关整句删掉（letter-gate.ts）。
         const badLaw = lever?.wrong(letter);
         const proof = letter.split("\n").flatMap((l) => sentences(l)).find((x) => unsaidEvidence(x, own));
-        const wrong = !point ? "point is empty" : !letter ? "letter is empty: put the letter in, or NONE: and the reason" : choice ? `letter: it leaves a choice in brackets: ${choice.slice(0, 160)}. Settle it from what they said, or leave that sentence out` : facts.some((x) => x.length > 400) ? "facts: at most 6, each under 260 characters" : proof ? `letter: it says they have something they never said they have: ${proof.trim().slice(0, 160)}. Say they will gather it, or leave that out` : badLaw ? `letter: it relies on ${badLaw}, which we have not read for their state. Read it with read_law, or leave that sentence out` : "";
-        if (wrong && !(sentBack && point)) { sentBack = true; out = { error: wrong }; }
+        const faults = [!point ? "point is empty" : "", !letter ? "letter is empty: put the letter in, or NONE: and the reason" : "", choice ? `letter: it leaves a choice in brackets: ${choice.slice(0, 160)}. Settle it from what they said, or leave that sentence out` : "", facts.some((x) => x.length > 400) ? "facts: at most 6, each under 260 characters" : "", proof ? `letter: it says they have something they never said they have: ${proof.trim().slice(0, 160)}. Say they will gather it, or leave that out` : "", badLaw ? `letter: it relies on ${badLaw}, which we have not read for their state. Read it with read_law, or leave that sentence out` : ""].filter(Boolean);
+        // 引了条号、这一步手里没有它原文的，也退回去叫它读（还能查的时候；总共仍只退一次）。
+        const canRead = !sentBack && i + 1 < STEPS - 2 && now() - began <= patience && hands.some((t) => t.function.name === "read_law");
+        const read = canRead ? [...known, own, about ?? "", ...results].join("\n") : "";
+        const unread = canRead ? [...new Map([letter, ...facts, point].flatMap((x) => x.split("\n")).flatMap((l) => sentences(l)).flatMap((x) => unreadRefs(x, read)).map((r) => [r.num, r])).values()].slice(0, 4) : [];
+        const wrong = unread.length ? [...faults, `it cites ${unread.map((r) => r.said).join(", ")}, which you have not read. Read it with read_law, naming the sections, then put the file in again; leave out what the text does not support`].join(". Also: ") : faults[0] ?? "";
+        if (wrong && !(sentBack && point)) { sentBack = true; if (unread.length) steps.push(`work:unread-law:${unread.map((r) => r.num).join("+")}`); out = { error: wrong }; }
         else { work = { who: (String(args.who ?? "").trim() || "").slice(0, 300), point, facts: facts.slice(0, 6).map((x) => x.slice(0, 600)), letter, ...(Array.isArray(args.send_to) && args.send_to.length ? { send: { to: args.send_to, their_name: args.their_name, their_email: args.their_email } } : {}) }; out = "ok"; }
-      } else out = await (early[n] ?? run(one));
+      } else {
+        out = await (early[n] ?? run(one));
+        results.push(typeof out === "string" ? out : (JSON.stringify(out) ?? "").replace(/\\[nrt]/g, " "));
+      }
       messages.push({ role: "tool", tool_call_id: c.id, content: fit(out, stateCode(String(args.state ?? ""))) });
     }
     if (work) { lever?.record(work.letter); return { work, usd }; }
