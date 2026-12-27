@@ -60,6 +60,8 @@ const PLACE_FIELD = new RegExp(`^[ \\t>*]*(?:property|property address|address|h
 const OTHERS = /\bneighbou?r|\banother\b|\bother (?:owner|unit|home|resident)|\b(?:their|his|her)\b|violat|next door/i;
 const placeIn = (s: string) => {
   const theirs = OTHERS.test(s) || !/\b(?:I|I['’]m|my|we|our|me)\b/.test(s) && !/\[your /i.test(s);
+  // “Owner: [Your full name], [Your address]”这种抬头栏：名字后面不接 my home（2026-12-27 斧头案信头写成“[Your full name], my home”）。
+  if (/^[ \t>*]*(?:owner|homeowner|member|from|name)\*{0,2}[ \t]*:/i.test(s)) s = s.replace(new RegExp(`,[ \\t]*(?:${HOME}|${UNIT})`, "gi"), "");
   // “I am an owner at [address]”：at 这半截没用，去掉。
   let out = s.replace(new RegExp(`(\\b(?:an?|one of the) (?:\\w+ )?(?:owner|homeowner|resident|member))[ \\t]+(?:at|of|residing at)[ \\t]+(?:${HOME}|${UNIT})`, "gi"), "$1");
   if (theirs) return out.replace(new RegExp(`,?[ \\t]+(?:located |residing )?(?:at|of|on|for)[ \\t]+(?:(?:unit|lot)[ \\t]*#?[ \\t]*)?(?:${HOME})`, "gi"), "");
@@ -246,7 +248,7 @@ const ALWAYS: [RegExp, string][] = [
   [/^(Hi|Hello) \[[^\]\n]*name[^\]\n]*\]/im, "$1"],
   [/(?<=\b(?:President|Secretary|Treasurer|Director)),[ \t]*\[(?:HOA|association|community)(?: name)?\]/i, ""],
   [/\[(?:HOA|association|community)(?:['’]s)?(?: name)?\]/i, "the Association"],
-  [/[ \t]+from \[(?:start )?date\b[^\]\n]*\] to (?:today|date|the present)/i, " to date"],
+  [/,?[ \t]+from \[(?:start )?date\b[^\]\n]*\] (?:to|through|until) (?:today|date|the present|the date of (?:this|my) (?:request|letter))/i, " to date"],
   [/[ \t]+until \[date[^\]\n]*\]/i, " for now"],
   [/,?[ \t]+section \[(?:number|#)\]/i, ""],
   // “direct it to [name, email]” 拿掉就没了收件人，只动 to [payment method] 和 at/via 邮箱电话。

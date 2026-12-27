@@ -149,15 +149,25 @@ export const footer = (zh: boolean, section: boolean, time: boolean) => zh
 /** 挨着的几个都换掉了，只说一次（原来读成 “the statute and the statute”“the statute and 209 citations”）。 */
 const oneStatute = (s: string) => s.replace(/\b(the statute)(?:(?:\s*,)?\s*(?:and|or|&)?\s*(?:the statute\b|\d+(?:[.:\-]\d+)*\s+citations?\b))+/gi, "$1");
 
+/** 靠上一句才读得通的话。 */
+const LEANING = /^\W*(?:it|that|this|these|those|which|also|and|so)\b|\b(?:it|them|those|these)[.!?]?["”)]?\s*$|\bwhich (?:version|one|of (?:them|these|those))\b/i;
+
 /** 只把没读到的条号和天数拿掉，意思留着（2026-12-23：整句换掉时，连“这可能是种族歧视”也一起没了，比多引一个条号害处大）。 */
 export function onlyRead(text: string, from: string): string {
   const read = `${from}\n${ourPeriods(text)}`;
   let section = false;
   let time = false;
   const all = sentences(text);
+  // 整句拿掉以后，同一行里靠它才读得通的下一句一起走；读得通的留下，列表的横杠还给它
+  // （2026-12-27 伊州预算帖：删了一条，剩下没头的“Confirm which version applies before you cite it.”）。
+  let gone: string | undefined;
+  const drop = (s: string, tail: string) => { gone = tail.includes("\n") ? undefined : gone ?? s.match(/^[ \t]*(?:[-•]|\d+[.)])[ \t]+/)?.[0] ?? ""; return tail.includes("\n") ? tail : ""; };
   const out = all.map((s) => {
+    const mark = gone;
+    if (mark !== undefined && LEANING.test(s)) return drop(s, s.match(/\s*$/)![0]);
+    gone = undefined;
     const bad = unread(s, read);
-    if (!bad.length) return s;
+    if (!bad.length) return mark ? mark + s.trimStart() : s;
     const tail = s.match(/\s*$/)![0];
     let kept = s.slice(0, s.length - tail.length);
     // 同一条号的另一种写法（“§ 1”“Section 1”）一次只认出一个：换到认不出为止。
@@ -169,10 +179,10 @@ export function onlyRead(text: string, from: string): string {
       }
     }
     // 还换不掉的绝不给看。
-    if (unread(kept, read).length) return tail.includes("\n") ? tail : "";
+    if (unread(kept, read).length) return drop(s, tail);
     // 换不出通顺的句子就整句不要；全文只有这一句时留着换过的。
-    if (GARBLED.test(kept) && !GARBLED.test(s) && all.filter((x) => x.trim()).length > 1) return tail.includes("\n") ? tail : "";
-    return oneStatute(kept) + tail;
+    if (GARBLED.test(kept) && !GARBLED.test(s) && all.filter((x) => x.trim()).length > 1) return drop(s, tail);
+    return (mark ? mark + oneStatute(kept).trimStart() : oneStatute(kept)) + tail;
   }).join("").trim();
   if (!section && !time) return text;
   return `${out}\n\n${footer(/[\u4e00-\u9fff]/.test(text), section, time)}`;
