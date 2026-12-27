@@ -19,18 +19,19 @@ export type PacketForm = (typeof PACKET_FORMS)[number];
 export const isPacket = (form: unknown): form is PacketForm => (PACKET_FORMS as readonly unknown[]).includes(form);
 
 /** 接线时拼在 fill_form 的 facts 说明后面（给模型读的）。 */
-export const PACKET_FACTS = "Papers: lists are arrays, one item each; write dates as they said them and ask for any you lack. urgent_stop (only when something that cannot be undone happens within days): state, act, facts (as I, with dates), next (day or time only), harm, asked, reasons (only what the board said, never their own aim), proof, witnesses, place (county), hoaName, name, home; with place it already gives the court window, so do not also call court_window. binding_order (the HOA still breaks the law after written requests): state, hoaName, issues (list), fix, name, home, tried, discovered. injunctive_relief (written requests or mediation already failed): state, hoaName, orders (list), name, home, tried. tow_report, tow_card_dispute, tow_court, tow_letter: state, when, where, company, amount, whose, name, home, phone, and true only if they said it: noSign, noNotice, noAuth, nobodyThere, notReleased. court_window (where to file): state, county, kind (harassment or urgent-stop). Neighbors who saw it each write their own statement: ask_people, answer write, statement_state.";
+export const PACKET_FACTS = "Papers: lists are arrays, one item each; write dates as they said them and ask for any you lack. urgent_stop (only when something that cannot be undone happens within days): state, act, facts (as I, with dates), next (day or time only), harm, asked, reasons (only what the board said, never their own aim), proof, witnesses, place (county), hoaName, name, home; with place it already gives the court window, so do not also call court_window. binding_order (the HOA still breaks the law after written requests): state, hoaName, issues (list), fix, name, home, tried, discovered. injunctive_relief (written requests or mediation already failed): state, hoaName, orders (list), name, home, tried. tow_report, tow_card_dispute, tow_court, tow_letter: state, when, where, company, amount, whose, name, home, phone, and true only if they said it: noSign, noNotice, noAuth, nobodyThere, notReleased. court_window (where to file): state, county, kind (harassment, urgent-stop, small-claims or civil-claim). Neighbors who saw it each write their own statement: ask_people, answer write, statement_state.";
 
 /** fill-form 里的那一个：这一格能不能照填，不能就说为什么。 */
 export type Wrong = (said: string, key: string, value: string, exact: boolean) => string | undefined;
-export type Lookup = (ask: { state: string; place: string; kind: "harassment" | "urgent-stop" }, ip: string) => Promise<Record<string, unknown> | null>;
+export type CourtKind = "harassment" | "urgent-stop" | "small-claims" | "civil-claim";
+export type Lookup = (ask: { state: string; place: string; kind: CourtKind }, ip: string) => Promise<Record<string, unknown> | null>;
 type Result = Record<string, unknown>;
 
 const NO_WINDOW = "We could not look up that court just now. Call the clerk of the court in your county and ask which window takes this request and what to bring.";
-const NOT_LOOKED = "We have not looked up the office or window for this one. Call the clerk of that court and ask where it is filed, the fee and what to bring.";
+export const NOT_LOOKED = "We have not looked up the office or window for this one. Call the clerk of that court and ask where it is filed, the fee and what to bring.";
 
 // 就是页面上“查你那个法院”的那个接口：缓存 30 天、按 IP 限次、花费记账都照旧。
-const live: Lookup = async (ask, ip) => {
+export const live: Lookup = async (ask, ip) => {
   const { POST } = await import("@/app/api/open/court-trip/route");
   const res = await POST(new Request("http://local/api/open/court-trip", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip }, body: JSON.stringify(ask) }));
   return res.ok ? ((await res.json()) as Record<string, unknown>) : null;
@@ -177,7 +178,7 @@ export function shownText(out: Result): string {
   return [steps.length ? ["What to do:", ...steps.map((x, i) => `${i + 1}. ${x}`)].join("\n") : "", court.join("\n"), text(out.document, 40_000)].filter(Boolean).join("\n\n");
 }
 
-async function windowOf(state: string, county: string, kind: "harassment" | "urgent-stop", ip: string, lookup: Lookup) {
+export async function windowOf(state: string, county: string, kind: CourtKind, ip: string, lookup: Lookup) {
   const place = /\b(county|parish|borough|city|municipio)\b/i.test(county) ? county : `${county} County`;
   const sheet = await lookup({ state, place, kind }, ip).catch(() => null);
   return sheet ?? { not_looked_up: NO_WINDOW };
@@ -192,7 +193,7 @@ export async function run(form: PacketForm, facts: Record<string, unknown>, ctx:
   const s = stateOf(facts, said);
   if (s.error) return { sent: false, error: s.error };
   const county = text(facts.county, 40);
-  const kind = facts.kind === "urgent-stop" ? "urgent-stop" : "harassment";
+  const kind = (["urgent-stop", "small-claims", "civil-claim"] as const).find((k) => k === facts.kind) ?? "harassment";
   const missing = [!s.state && "state", !county && "county"].filter(Boolean);
   if (missing.length) return { sent: false, missing };
   const why = wrong(said, "county", county, true);

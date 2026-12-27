@@ -243,7 +243,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       if (name === "open_claim") claims.push(got);
       if (name === "fill_form") { const f = formsOf(got); if (f.forms.length) forms = f.forms;
         if (typeof got.document !== "string" && !got.court) return f.told;
-        if (args.form === "tow_letter") { ready = String(got.document); return { ...got, note: "Code puts this in the letter box word for word." }; }
+        if (args.form === "tow_letter" || args.form === "adr_request") { ready = String(got.document); return { ...got, note: "Code puts this in the letter box word for word." }; }
         papers.set(String(args.form), shownText(got));
         return { ...got, note: "Shown to them word for word below your words. Do not copy it." };
       }
