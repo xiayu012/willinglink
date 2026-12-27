@@ -7,7 +7,7 @@ const UNITS: [RegExp, string][] = [[/^(hours?|hrs?|小时)$/i, "hour"], [/^(busi
 const ONES = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
 const TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
 const WORD = `(?:(?:${TENS.join("|")})(?:[- ](?:${ONES.slice(0, 9).join("|")}))?|${[...ONES].reverse().join("|")})`;
-const DURATION = new RegExp(`(?<![\\d.,$])(\\d{1,4}|\\b${WORD}\\b)(?:\\s*\\(\\d{1,4}\\))?[\\s-]*(business days?|working days?|calendar days?|hours?\\b|hrs?\\b|days?\\b|weeks?\\b|months?\\b|years?\\b|小时|个?工作日|天|周|个?星期|个月)`, "gi");
+const DURATION = new RegExp(`(?<![\\d.,$])(\\d{1,4}|\\b${WORD}\\b)\\+?(?:\\s*\\(\\d{1,4}\\))?[\\s-]*(business days?|working days?|calendar days?|hours?\\b|hrs?\\b|days?\\b|weeks?\\b|months?\\b|years?\\b|小时|个?工作日|天|周|个?星期|个月)`, "gi");
 
 const numberOf = (x: string) => {
   if (/^\d/.test(x)) return Number(x);
@@ -95,6 +95,16 @@ const quoted = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // 中文年限只认后面跟“内”的写法，补一个“内”再认。
 const isDuration = (said: string) => durations(`${said}内`).some((d) => d.said === said);
 
+// 换掉条号时整个引法一起换：前面的卷号和法典名（“765 ILCS”“Transportation Code §”），后面的 “of the … Code”。
+const CODE_WORD = "(?:(?!(?:The|Under|See|Check|Ask|Per|Your|A|An|If|And|But|So|Also|Read|Cite|Search|Look|In|On|Our|This|That)\\b)[A-Z][A-Za-z.&'’-]*\\s+)";
+const BEFORE_REF = `(?:\\b\\d+\\s+)?(?:${CODE_WORD}{0,4}(?:Code|Act|Law|Stat\\.?|Statutes?|ILCS|U\\.?S\\.?C\\.?|C\\.?F\\.?R\\.?)(?: Ann\\.?)?,?\\s*(?:§+\\s*|(?:Sections?|Sec\\.)\\s+)?)?`;
+const AFTER_REF = `(?:\\s+of\\s+the\\s+${CODE_WORD}{0,4}(?:Code|Act))?(?:\\s+statute\\b)?`;
+const OWNER = "a|an|the|your|their|my|our|his|her|this|that";
+// 期限后面跟这些词的，它自己就是那个名词（“30 days to ask”）；跟别的词是修饰语（“4-month waits”）。
+const HEADS = "to|of|is|are|was|were|from|after|before|and|or|in|on|for|if|you|that|which|so|but|the|a|an";
+/** 换完还读不通的样子。 */
+const GARBLED = new RegExp(`\\b(?:${OWNER})\\s+(?:a set time|the statute)\\b|(?:\\d|\\b(?:Code|Act|ILCS))\\s+the statute\\b|\\bstatute\\s+statute\\b`, "i");
+
 /** 从一句话里只拿掉一个没读到的条号或天数，别的字原样留着。 */
 export function without(sentence: string, said: string): string {
   const x = `${quoted(said)}(?:\\([\\w]+\\))*`;
@@ -112,12 +122,15 @@ export function without(sentence: string, said: string): string {
       .replace(new RegExp(`(提前)(?:至少)?\\s*${x}`, "g"), "$1")
       // “usually at least 12 hours”这种补一句的说法整个拿走。
       .replace(new RegExp(`,\\s*(?:usually|typically|generally|normally)\\s+(?:at least\\s+)?${x}`, "gi"), "")
-      .replace(new RegExp(`(?:\\bat least\\s+)?${x}`, "gi"), zh ? "一定时间" : "a set time");
+      // 修饰后面那个名词的整个拿走，冠词和 your 留着（“your 4-month waits”→“your waits”）。
+      .replace(new RegExp(`(\\b(?:${OWNER})\\s+)?${x}(?<![sS])[\\s-]+(?=((?!(?:${HEADS})\\b)[a-z]+))`, "gi"), (m, owner: string | undefined, next: string) => (zh ? m : (owner ?? "").replace(/^([Aa])n? /, (_x, a: string) => `${a}${/^[aeio]/i.test(next) ? "n" : ""} `)))
+      // 自己当名词的，冠词一起换（“the 30 days is”→“the set time is”）。
+      .replace(new RegExp(`(\\b(?:${OWNER})\\s+)?(?:\\bat least\\s+)?${x}`, "gi"), (_m, owner?: string) => (zh ? `${owner ?? ""}一定时间` : owner ? `${owner}set time` : "a set time"));
   } else {
     out = out
-      .replace(new RegExp(`,?\\s*\\b(?:under|pursuant to|per)\\s+(?:the )?(?:[A-Z][\\w.]*\\s+){0,4}${x}`, "gi"), "")
+      .replace(new RegExp(`,?\\s*\\b(?:under|pursuant to|per)\\s+(?:the )?(?:\\d+\\s+)?(?:[A-Z][\\w.]*\\s+){0,4}(?:§+\\s*)?${x}${AFTER_REF}`, "gi"), "")
       .replace(new RegExp(`第\\s*${x}\\s*[条章节]`, "g"), "相关条文")
-      .replace(new RegExp(`(\\b(?:the|a|an)\\s+)?${x}`, "gi"), (_m, article?: string) => (zh ? "相关条文" : `${article ?? "the "}statute`));
+      .replace(new RegExp(`(\\b(?:${OWNER})\\s+)?${zh ? "" : /^(?:Code|Stat|ILCS|U\.?S\.?C|C\.?F\.?R)/.test(said) ? `(?:\\b\\d+\\s+)?${CODE_WORD}{0,4}` : BEFORE_REF}${x}${zh ? "" : AFTER_REF}`, "g"), (_m, article?: string) => (zh ? "相关条文" : `${article ?? "the "}statute`));
   }
   out = out.replace(/^(\s*),\s*/, "$1").replace(/ +([,.;!?，。；])/g, "$1").replace(/(\S) {2,}/g, "$1 ");
   return out.replace(/^(\s*(?:[-•]\s*|\d+[.)]\s+)?)([a-z])/, (_m, a: string, b: string) => a + b.toUpperCase());
@@ -133,16 +146,24 @@ export function onlyRead(text: string, from: string): string {
   const read = `${from}\n${ourPeriods(text)}`;
   let section = false;
   let time = false;
-  const out = sentences(text).map((s) => {
+  const all = sentences(text);
+  const out = all.map((s) => {
     const bad = unread(s, read);
     if (!bad.length) return s;
     const tail = s.match(/\s*$/)![0];
     let kept = s.slice(0, s.length - tail.length);
-    for (const said of bad) {
-      if (isDuration(said)) time = true;
-      else section = true;
-      kept = without(kept, said);
+    // 同一条号的另一种写法（“§ 1”“Section 1”）一次只认出一个：换到认不出为止。
+    for (let left = bad, i = 0; left.length && i < 4; left = unread(kept, read), i++) {
+      for (const said of left) {
+        if (isDuration(said)) time = true;
+        else section = true;
+        kept = without(kept, said);
+      }
     }
+    // 还换不掉的绝不给看。
+    if (unread(kept, read).length) return tail.includes("\n") ? tail : "";
+    // 换不出通顺的句子就整句不要；全文只有这一句时留着换过的。
+    if (GARBLED.test(kept) && !GARBLED.test(s) && all.filter((x) => x.trim()).length > 1) return tail.includes("\n") ? tail : "";
     return kept + tail;
   }).join("").trim();
   if (!section && !time) return text;

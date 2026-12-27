@@ -117,3 +117,16 @@ const script = (...replies: Partial<GatewayMessage>[]): typeof gateway => async 
 }
 console.log("redo ok");
 })();
+// 换词换出的病句（2026-12-27 线上回话）：他说过的期限任何写法都算读过；换的时候连冠词、法典名一起换。
+{
+  const said = "I have been waiting 4+ months.";
+  for (const t of ["Your 4-month waits are your strongest ground under the notice rule.", "You have waited 4 months, and the law requires a reply.", "The four months you waited must count."]) assert.equal(onlyRead(t, said), t);
+  const cut = (t: string) => onlyRead(t, "").split("\n\n")[0];
+  assert.equal(cut("Your 4-month waits are your strongest ground under the notice rule."), "Your waits are your strongest ground under the notice rule.");
+  assert.equal(cut("The law sets the deadline, so the 30 days is your request."), "The law sets the deadline, so the set time is your request.");
+  assert.equal(cut("Check the bylaws and 765 ILCS 605/18."), "Check the bylaws and the statute.");
+  assert.equal(cut("Cite Transportation Code § 545.302."), "Cite the statute.");
+  assert.ok(!cut("Read § 720.999 and also Section 720.999 of the Property Code.").includes("720"));
+  // 没读到的期限照样不给看。
+  assert.ok(!onlyRead("You must file within 45 days. Keep the notice.", said).includes("45"));
+}
