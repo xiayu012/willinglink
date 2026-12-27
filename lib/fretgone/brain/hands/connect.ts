@@ -1,0 +1,84 @@
+// 把几只手接到网站 AI 手里（jimmy 2026-12-27：分身各做一只，最后由一处连起来）。
+// 第一只 ask_people 早就接在 talk 里；这里接另外三只：寄信、拍照、填表。
+// 寄信的特别：AI 只交“寄给谁、他是谁”，信用卷宗那一格里的，等出口把关改定以后才真去起草（sendFinal），免得寄出去的是没核过的那一版。
+import type { CourtForm } from "@/lib/fretgone/features/types";
+import type { BrainReply } from "../brain";
+import { ownLetter } from "../own-letter";
+import { fillFormTool, run as fillForm } from "./fill-form";
+import { description as photoWords, name as photoName, parameters as photoArgs, run as photoRecord } from "./photo-record";
+import { run as sendLetter } from "./send-letter";
+
+export type Hand = { tool: { type: "function"; function: { name: string; description: string; parameters: unknown } }; use: (args: Record<string, unknown>, said: string) => Promise<Record<string, unknown>> };
+export type SendAsk = { to: string[]; name: string; email: string };
+type Who = { key: string; ip: string; team: boolean; web: boolean };
+
+const line = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, most);
+const MAIL = /[\w.+%-]+@[\w-]+(?:\.[\w-]+)+/g;
+const zhIn = (t: string) => /[\u4e00-\u9fff]/.test(t);
+
+const SEND_TOOL = { type: "function" as const, function: { name: "send_letter", description: "Email the letter you put in the file for this person and watch for the reply. Give the addresses it goes to, and this person's own name and email. A reply, or an answer date that passes, comes back to this matter. Nothing goes out until this person says yes.", parameters: { type: "object", properties: { to: { type: "array", items: { type: "string" }, maxItems: 5 }, their_name: { type: "string" }, their_email: { type: "string" } }, required: ["to", "their_name", "their_email"] } } };
+
+/** 只核对地址，不寄：缺什么、哪个地址他没说过，当场退回给 AI。 */
+export function sendAsk(args: Record<string, unknown>, said: string, key: string): Record<string, unknown> {
+  const to = [...new Set((Array.isArray(args.to) ? args.to : [args.to]).map((x) => line(x, 254).toLowerCase()).filter(Boolean))].slice(0, 5);
+  const name = line(args.their_name, 100), email = line(args.their_email, 254).toLowerCase() || (key.startsWith("email:") ? key.slice(6) : "");
+  const missing = [!to.length && "to", !name && "their_name", !email && "their_email"].filter(Boolean);
+  if (missing.length) return { sent: false, missing };
+  const heard = new Set([...(said.match(MAIL) ?? []), ...(key.startsWith("email:") ? [key.slice(6)] : [])].map((x) => x.toLowerCase()));
+  const bad = [email, ...to].filter((x) => !heard.has(x));
+  if (bad.length) return { sent: false, error: `they never gave this address: ${[...new Set(bad)].slice(0, 3).join(", ")}` };
+  return { sent: false, ready: { to, name, email } satisfies SendAsk, goes_out: "after their yes, with the letter you put in the file" };
+}
+
+/** 这一轮能用的几只手。填表的结果要在浏览器里画，邮件渠道不给。 */
+export function hands({ key, ip, team, web }: Who): Record<string, Hand> {
+  const ctx = (said: string) => ({ key, said, ip, team });
+  return {
+    send_letter: { tool: SEND_TOOL, use: async (args, said) => sendAsk(args, said, key) },
+    [photoName]: { tool: { type: "function", function: { name: photoName, description: photoWords, parameters: photoArgs } }, use: (args, said) => photoRecord(args, ctx(said)) },
+    ...(web ? { fill_form: { tool: fillFormTool, use: (args: Record<string, unknown>, said: string) => fillForm(args, ctx(said)) } } : {}),
+  };
+}
+
+/** 拍照记录开好了：链接在他邮箱里，这句由代码说。 */
+export function photoLine(got: Record<string, unknown>[], zh: boolean): string {
+  const p = got.find((x) => typeof x.sent_to === "string" && (x.sent === true || x.already_open === true));
+  if (!p) return "";
+  return zh ? `照片记录开好了，链接在 ${p.sent_to} 的邮箱里。用手机打开就能拍，每张自动带日期，新照片会回到这里。` : `Your photo record is open. The link is in your inbox at ${p.sent_to}. Open it on your phone to take photos; each one is saved with its time and comes back here.`;
+}
+/** AI 看到的结果里不带整张表的填写内容，只留名字。 */
+export function formsOf(out: Record<string, unknown>): { forms: CourtForm[]; told: Record<string, unknown> } {
+  const forms = (Array.isArray(out.forms) ? out.forms : []) as CourtForm[];
+  return { forms, told: forms.length ? { ...out, forms: forms.map((f) => f.title) } : out };
+}
+
+const OPEN = "\u2063\u2063\u2063";
+/** 放在信前面；没有信就放最后。 */
+export const beforeLetter = (text: string, add: string) => { const at = text.indexOf(OPEN); return at < 0 ? `${text.trimEnd()}\n\n${add}` : `${text.slice(0, at).trimEnd()}\n\n${add}\n\n${text.slice(at)}`; };
+const WANT = { en: "We can send this letter for you and watch for the answer.", zh: "这封信我们可以替您寄，并盯着对方回没回。" };
+
+/** 信改定以后：他要寄的，去起草、发确认信；没说要寄的，说一次“我们可以替您寄”。signing：正等着收签名的那封先不寄。 */
+export async function sendFinal(reply: BrainReply, { key, ip, team, said, notice, signing }: { key: string; ip: string; team: boolean; said: string; notice: boolean; signing: boolean }, send = sendLetter): Promise<BrainReply> {
+  const own = ownLetter(reply.text), ask = reply.send;
+  if (!own || !key || !reply.steps.includes("case-file")) return reply;
+  const zh = zhIn(said);
+  let add = "", step = "";
+  if (ask) {
+    // 落款那一格就是他自己的名字。
+    const letter = own.body.replace(/\[(?:your|my) (?:full )?name[^\]\n]*\]/gi, ask.name);
+    const got = await send({ to: ask.to, subject: own.subject, letter, their_name: ask.name, their_email: ask.email }, { key, said, ip, team }).catch(() => ({}) as Record<string, unknown>);
+    const blank = /still has a blank: (.+)$/.exec(String(got.error ?? ""))?.[1];
+    if (got.sent_to) {
+      step = "send:draft";
+      add = zh ? `这封信已经发到 ${got.sent_to} 给您过目。您回那封邮件一个词 YES，我们就寄给 ${ask.to.join("、")}，并抄送您；点头之前什么都不寄。对方回信会回到这里。` : `We emailed this letter to ${got.sent_to} for you to check. Reply to that email with the single word YES and we send it to ${ask.to.join(", ")}, with a copy to you. Nothing goes out before that, and their answer comes back here.`;
+    } else if (blank) {
+      step = "send:blank";
+      add = zh ? `还差一处就能替您寄：${blank}。告诉我们填什么就行。` : `One thing is missing before we can send it for you: ${blank}. Tell us what goes there.`;
+    } else step = `send:no:${String(got.error ?? "unknown").slice(0, 60)}`;
+  } else if (!notice && !signing && !reply.state.messages.some((m) => m.role === "assistant" && Object.values(WANT).some((w) => String(m.content ?? "").includes(w)))) {
+    add = zh ? `${WANT.zh}把收信人的邮箱、您的名字和邮箱告诉我们，您点头以后才寄。` : `${WANT.en} Tell us the address it goes to, your name and your email. It goes out only after you say yes.`;
+  }
+  if (!add) return step ? { ...reply, steps: [...reply.steps, step] } : reply;
+  const last = reply.state.messages.at(-1), messages = last?.role === "assistant" ? [...reply.state.messages.slice(0, -1), { ...last, content: beforeLetter(String(last.content ?? ""), add) }] : reply.state.messages;
+  return { ...reply, text: beforeLetter(reply.text, add), state: { ...reply.state, messages }, steps: step ? [...reply.steps, step] : reply.steps };
+}

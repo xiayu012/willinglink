@@ -1,5 +1,7 @@
 "use client";
 
+import type { CourtForm } from "@/lib/fretgone/features/types";
+import { CourtForms } from "./court-forms";
 import { EARLY, takeEarly } from "./brain-early";
 import { ArrowRight, Mic, Paperclip, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -23,7 +25,7 @@ const trial = () => {
   return q.get("old") === "1" ? { old: true } : q.get("bare") === "1" ? { test: true, bare: true } : {};
 };
 
-type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; href?: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写在回话里的信。 */ own?: { subject: string; body: string; blanks?: number; check?: string[]; unchecked?: boolean; watch?: true | "remind" }; hotline?: string; /** 这一轮给了信或递了功能、他话里又认不出州：回话下面摆选州框。 */ askState?: boolean };
+type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; href?: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写在回话里的信。 */ own?: { subject: string; body: string; blanks?: number; check?: string[]; unchecked?: boolean; watch?: true | "remind" }; hotline?: string; /** 替他填好的法院表格。 */ forms?: CourtForm[]; /** 这一轮给了信或递了功能、他话里又认不出州：回话下面摆选州框。 */ askState?: boolean };
 const KEY = "fg-brain";
 // 等的时候告诉人它在干什么（2026-12-21 实测：难题要查二三十秒，屏幕上只有三个点）。只写它真的正在做的事。
 const DOING: Record<string, [string, string]> = {
@@ -216,7 +218,7 @@ export function BrainChat() {
             finished = true;
             if (spokenAloud) readAloud(d.text || spoken);
             const gave = Boolean(d.own || d.offers?.length || JSON.stringify(d.drafts ?? []) !== JSON.stringify(before.drafts));
-            keep({ askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(d.own?.at ? { fold: d.own.at } : {}) }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, own: d.own ?? before.own, hotline: d.hotline ?? before.hotline });
+            keep({ askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(d.own?.at ? { fold: d.own.at } : {}) }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, own: d.own ?? before.own, hotline: d.hotline ?? before.hotline, forms: d.forms ?? before.forms });
           }
         }
         if (done) break;
@@ -377,6 +379,8 @@ export function BrainChat() {
       )}
       {/* 信紧跟在回话下面，购物车排在信后面（2026-12-26 手机挑刺：说“信在下面的框里”，中间却隔着购物车）。 */}
       <div style={letters.length || chat.own ? { marginBottom: 20 } : undefined}><GuideLetters home={home} zh={zh} fresh={fresh} items={letters} onOpen={(id) => beacon("chat_letter", id)} />{chat.own && <OwnLetter key={chat.own.body} zh={zh} fresh={Boolean(chat.lines.findLast((l) => l.who === "ai")?.fold)} {...chat.own} onOpen={() => beacon("chat_letter", "own")} />}</div>
+      {/* AI 自己填好的法院表格：在他浏览器里生成，不经过我们。 */}
+      {Boolean(chat.forms?.length) && !busy && <div style={{ marginBottom: 20 }}><CourtForms forms={chat.forms ?? []} blanks={[]} zh={zh} /></div>}
       {/* 购物车（2026-12-21 jimmy：“我没有看到购物车呀”）：要一眼认得出是购物车——有名字、有件数，一样一行。 */}
       {(() => {
         const items = busy ? [] : (chat.cart ?? []).filter((x) => !chat.drafts?.some((d) => d.id === x.id));
