@@ -14,7 +14,7 @@ export const revokeLink = (ref) => `${signPage(ref)}/revoke`;
 
 /** 从开会那天倒排。已经过去的日子写“今天”。 */
 export function countdown(p, today = fineToday()) {
-  if (!p.meeting_on) return ['Reply MEETING and the date as soon as you know it. Every step below is counted back from that day, and the form must name it.'];
+  if (!p.meeting_on) return ['Tell us the meeting date as soon as you know it. Every step below is counted back from that day, and the form must name it.'];
   const ballot = electionMethod(p).by === 'ballot';
   const day = (d) => (d <= today ? 'Today' : `By ${d}`);
   const due = proxiesDue(p);
@@ -158,14 +158,14 @@ export function voteOpening(ref, p, { invitation }) {
     '',
     'Before you collect: find in your documents how many votes this needs to pass, and whether it is counted among those present or among all homes. A proxy also counts toward the number needed for the meeting to be held, whichever way it is marked.',
     ...(missing.length ? ['', 'Still needed. Reply with these lines filled in:', ...missing.map((x) => `${x}:`)] : []),
-    ...(p.meetingText && !p.meeting_on ? ['', `We could not read "${p.meetingText.slice(0, 80)}" as a coming date. Reply MEETING and the date, like MEETING 2027-01-15, 7 PM, Clubhouse.`] : []),
+    ...(p.meetingText && !p.meeting_on ? ['', `We could not read "${p.meetingText.slice(0, 80)}" as a coming date. Just tell us the date, time and place.`] : []),
     '',
     'What to do:',
     '1. Forward the invite below to your neighbors.',
     m.by === 'ballot' ? '2. We tell each neighbor how to vote, remind them, and count the ballots they say they mailed.' : `2. Each neighbor gets the form and a reminder. When a signed proxy is in your hands, reply PROXY and the home, like PROXY Unit 4B. ${holder(p)} must bring them to the meeting.`,
     ...(m.by === 'ballot' ? [] : [`3. A neighbor who already gave a proxy to someone else and changes their mind signs this: ${revokeLink(ref)}`]),
     '',
-    'Reply STATUS for the count and the list of homes. Reply MEETING and the date if it changes.',
+    'Reply STATUS for the count and the list of homes. If the date changes, just tell us.',
     '',
     '---',
     invitation,
@@ -191,7 +191,7 @@ export function voteOrganizerMail(ref, p, key, { counts, roster, meetingText }) 
     '- If you disagree with how something is handled, say so and ask for it to be written in the minutes.',
   ]);
   return mail(ref, 'How did the vote go?', [
-    `The meeting was on ${p.meeting_on}.`, '', 'It is done: reply DONE.', 'It was moved or could not be held: reply MEETING and the new date. We tell every neighbor, and the count carries on.', '',
+    `The meeting was on ${p.meeting_on}.`, '', 'It is done: reply DONE.', 'It was moved or could not be held: tell us the new date. We tell every neighbor, and the count carries on.', 'Votes were counted: tell us how many for and against, and we draft the result for the neighbors.', '',
     'Ask the board in writing for the result, the number of votes cast, how many were needed, and the proxies and ballots.',
   ]);
 }

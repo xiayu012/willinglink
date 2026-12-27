@@ -18,6 +18,8 @@ const db = Object.assign((first, ...v) => {
   if (q.includes("flow = 'starter_talk'")) return found((r) => r.step === 'answers' && r.ref === v[0] && r.detail === v[1]);
   if (q.includes("values ('starter_talk'")) { const step = q.match(/'starter_talk', '(\w+)'/)[1]; rows.push({ flow: 'starter_talk', step, ref: v[0], detail: v[1] }); return ok; }
   if (q.includes("values ('escalation', 'reply_ai'")) { rows.push({ flow: 'escalation', step: 'reply_ai', ref: v[0], detail: v[1] }); return ok; }
+  if (q.includes("'ready', ")) { rows.push({ flow: 'special_meeting', step: 'ready', ref: v[0], detail: v[1] }); return ok; }
+  if (q.includes('select step, detail')) return found((r) => r.step === 'ready' && r.ref === v[0]).then((x) => x.slice(-1));
   if (q.includes("values ('due_step'")) { rows.push({ flow: 'due_step', step: v[0], detail: v[1] }); return Promise.resolve([{ id: rows.length }]); }
   if (q.includes('insert into fretgone.special_meeting_petition')) return Promise.resolve([{ reference: ref }]);
   if (q.includes('select') && q.includes('from fretgone.special_meeting_petition where reference=')) return Promise.resolve([petition]);
@@ -46,7 +48,8 @@ await reply('pat@example.com', 'Name: Pat\nHome (address or unit): 5 Oak', false
 assert.equal(steps.length, 1);
 
 // 投给董事会后，董事回到我们这里的话接回去，不再向他要签名。
-await reply('dana@example.com', 'SEND board@example.com');
+await reply('dana@example.com', 'board@example.com');
+await reply('dana@example.com', 'YES');
 sent.length = 0;
 await reply('board@example.com', 'We will call the meeting.');
 assert.equal(steps.length, 2);

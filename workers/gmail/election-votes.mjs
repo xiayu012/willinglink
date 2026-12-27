@@ -5,6 +5,8 @@
 // 选董事不许用委托票的州或公寓（proxy-rules.mjs），整套换成催大家寄选票，邻居寄出后回 MAILED。
 // 只替发起人本人交参选报名书；别的候选人得自己交，我们不替没点头的人报名。双方都能用，不评论现任董事。
 // 确定性模板，不调模型。邻居的邮箱不给发起人，也不给董事会。
+import { readGoAhead } from './owner-survey-reply.mjs';
+import { emailsIn, hold, held, used } from './owner-words.mjs';
 import { addDays, fineToday, parseDate } from './fine-dispute.mjs';
 import { electionMethod, electionRule, needsFreshProxies, proxiesDue, quorumLine, quorumOf, turnoutLine } from './proxy-rules.mjs';
 import { voteCounts, voteInvitation, voteNeighborSteps, voteOpening, voteProxyForm, voteOrganizerMail } from './proposal-vote.mjs';
@@ -260,18 +262,18 @@ export function openingEmail(ref, p) {
       ]),
     ...(rule.failed ? ['', rule.failed] : []),
     ...(missing.length ? ['', 'Still needed. Reply with these lines filled in:', ...missing.map((x) => `${x}:`)] : []),
-    ...(p.meetingText && !p.meeting_on ? ['', `We could not read "${p.meetingText.slice(0, 80)}" as a coming date. Reply MEETING and the date, like MEETING 2027-01-15, 7 PM, Clubhouse.`] : []),
+    ...(p.meetingText && !p.meeting_on ? ['', `We could not read "${p.meetingText.slice(0, 80)}" as a coming date. Just tell us the date, time and place.`] : []),
     ...(p.deadlineText && !p.deadline ? ['', `We could not read "${p.deadlineText}" as a coming date, so we will not remind you before the candidate deadline.`] : []),
     '',
     'What to do:',
     `1. Sign up to run${p.deadline ? ` before ${p.deadline}` : ' now, before the deadline in the notice'}. Print and sign this, one for each candidate: ${candidateLink(ref)}`,
-    '   Or reply SEND and the board\'s email addresses, and we deliver yours with you copied.',
+    '   Or paste the board\'s email addresses in a reply; after your YES we deliver yours with you copied.',
     '2. Forward the invite below to your neighbors.',
     m.by === 'ballot'
       ? '3. We tell each neighbor how to vote, remind them, and count the ballots they say they mailed.'
       : `3. Each neighbor gets the form and a reminder. When a signed proxy is in your hands, reply PROXY and the home, like PROXY Unit 4B. ${rule.oneEach ? '' : `${holderOf(p)} must bring them to the meeting.`}`.trim(),
     '',
-    'Reply STATUS for the count and the list of homes. Reply MEETING and the date if it changes.',
+    'Reply STATUS for the count and the list of homes. If the date changes, just tell us.',
     '',
     '---',
     electionInvitation(ref, p),
@@ -311,7 +313,7 @@ export function organizerMail(ref, p, key, people) {
   const ballot = electionMethod(p).by === 'ballot';
   const what = key.split(':')[0];
   if (what === 'candidate') return mail(ref, `Candidate deadline: ${p.deadline}`, [
-    `The last day to sign up as a candidate is ${p.deadline}. If you have not, print and sign this today: ${candidateLink(ref)}`, '', 'Or reply SEND and the board\'s email addresses, and we deliver it with you copied.',
+    `The last day to sign up as a candidate is ${p.deadline}. If you have not, print and sign this today: ${candidateLink(ref)}`, '', 'Or paste the board\'s email addresses in a reply; after your YES we deliver it with you copied.',
   ]);
   if (what === 'confirm') return mail(ref, 'Are you on the ballot?', [
     `You told the board on ${p.board_sent_on} that you are running. If it has not confirmed in writing, send this today:`, '', '---',
@@ -332,7 +334,7 @@ export function organizerMail(ref, p, key, people) {
     ...(rule.failed ? ['', rule.failed] : []),
   ]);
   return mail(ref, 'How did the election go?', [
-    `The meeting was on ${p.meeting_on}.`, '', 'It is done: reply DONE.', 'Too few owners came: reply MEETING and the new date. We tell every neighbor, and the count carries on.', '', failedText(p), '',
+    `The meeting was on ${p.meeting_on}.`, '', 'It is done: reply DONE.', 'Too few owners came: tell us the new date. We tell every neighbor, and the count carries on.', '', failedText(p), '',
     ...(p.state === 'Florida' && p.kind !== 'condo' ? ['If something was wrong with the election, a challenge must start within 60 days after the results are announced (Fla. Stat. §720.306(9)(a)).', ''] : []),
     'If the board will not say what happened, ask in writing for the minutes, the proxies and the count.',
   ]);
@@ -407,7 +409,7 @@ export async function handleElectionMail({ ref, p, text, sender }, deps) {
   return neighborReply({ ref, p, text, sender }, deps);
 }
 
-async function organizerReply({ ref, p, text, sender }, { db, send, event }) {
+async function organizerReply({ ref, p, text, sender }, { db, send, event, read = async () => null }) {
   const today = fineToday();
   const first = text.split('\n').map((l) => l.trim()).find(Boolean) || '';
   const status = async (q, lead) => send(sender, electionStatus(ref, q, await people(db, ref), lead));
@@ -434,10 +436,13 @@ async function organizerReply({ ref, p, text, sender }, { db, send, event }) {
     await status(next, [ok ? `Noted: your bylaws allow proxies.${rule.boardForm ? '' : ` The form: ${proxyLink(ref)}`}` : 'Noted: no proxies. Neighbors who planned one are now asked to send in a ballot or come.']);
     return event('reply_proxies', ok ? 'yes' : 'no');
   }
-  if (p.mode === 'vote' && /^result\b/i.test(first)) {
-    const forN = first.match(/\bfor\D{0,3}(\d+)/i)?.[1];
-    const against = first.match(/\bagainst\D{0,3}(\d+)/i)?.[1];
-    if (!forN || !against) return say('How many for and against?', 'Reply with the count read out at the meeting, like: RESULT For 30, Against 12');
+  const command = /^(done|closed?|cancel|cancell?ed|prox|undo|mailed|status|send|meeting|yes|no)\b/i.test(first);
+  // 说的是票数：认出来，给他看结果信。
+  const words = !command && !emailsIn(text).length && /\d|\b(vote|meeting|moved)/i.test(text) ? await read(db, { text, today }) : null;
+  if (p.mode === 'vote' && (words?.kind === 'vote_result' || /^result\b/i.test(first))) {
+    const forN = words?.votes_for ?? first.match(/\bfor\D{0,3}(\d+)/i)?.[1];
+    const against = words?.votes_against ?? first.match(/\bagainst\D{0,3}(\d+)/i)?.[1];
+    if (forN === undefined || against === undefined) return say('How many for and against?', 'Tell us the count read out at the meeting, for example: 30 voted for it and 12 against.');
     await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('special_meeting', 'result_draft', ${ref}, ${JSON.stringify([Number(forN), Number(against)])})`;
     const draft = resultLetter(ref, p, Number(forN), Number(against));
     const known = (await people(db, ref)).filter((s) => !s.email.startsWith('paper:') && s.email !== sender);
@@ -488,29 +493,38 @@ async function organizerReply({ ref, p, text, sender }, { db, send, event }) {
     return event('ballot_mailed');
   }
   if (/^status\b/i.test(first)) { await status(p); return event('reply_status'); }
-  if (/^send\b/i.test(first) && p.mode !== 'vote') {
-    const emails = [...new Set((text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).map((e) => e.toLowerCase()))].slice(0, 15);
-    if (!emails.length) return say('Which addresses?', 'Reply SEND and the email address of every director and the manager, like: SEND board@example.com, manager@example.com');
+  const yes = readGoAhead(text) === 'send';
+  const waiting = p.mode === 'election' && yes ? await held(db, ref) : null;
+  const pasted = emailsIn(text).filter((e) => e !== sender).slice(0, 15);
+  if (p.mode === 'election' && (waiting?.what === 'candidate' || pasted.length || /^send\b/i.test(first))) {
+    const emails = waiting?.to || pasted;
+    if (!emails.length) return say('Which addresses?', 'Paste the email address of every director and the manager in a reply.');
     const same = (a, b) => a.toLowerCase().replace(/[^a-z]/g, '').includes(b.toLowerCase().replace(/[^a-z]/g, ''));
-    if (!p.organizer_name) return say('Your name, please', 'Reply with these two lines, then SEND again:', '', 'Your name:', 'Your home:');
+    if (!p.organizer_name) return say('Your name, please', 'Reply with these two lines, then paste the addresses again:', '', 'Your name:', 'Your home:');
     if (p.items.length && !p.items.some((c) => same(c, p.organizer_name))) return say('Each candidate signs up in person', `You are not on your list of candidates, and only a candidate can sign up. Send them this form: ${candidateLink(ref)}`, '', 'Running yourself? Reply with "Candidates:" and every name, one per line, then SEND again.');
     const [me] = (await people(db, ref)).filter((s) => s.email === sender);
     const letter = {
       subject: subjectFor(ref, `Candidate for the board: ${p.organizer_name}`),
       body: [`${p.organizer_name} asked FretGone to deliver this. Please reply to ${p.organizer_name} at ${sender}.`, '', '---', ...declarationLines(p, p.organizer_name, me?.home), '', p.organizer_name, ...(me?.home ? [me.home] : []), '---', '', 'FretGone records the time of this delivery.'].join('\n'),
     };
+    if (!waiting) {
+      await hold(db, ref, { what: 'candidate', to: emails });
+      return say('Check before we deliver it', `Reply YES and we deliver the message below to: ${emails.join(', ')}. You are copied. Nothing goes out until you do.`, '', '---', letter.body, '---');
+    }
+    await used(db, ref);
     for (const to of emails) await send(to, letter);
     await send(sender, { subject: `Copy: ${letter.subject}`, body: letter.body });
     await db`update fretgone.special_meeting_petition set board_sent_on=${today}, board_due=${addDays(today, 5)}, updated_at=now() where reference=${ref}`;
     await say('Delivered to your board', `We delivered your candidate form on ${today} to: ${emails.join(', ')}. You were copied.`, '', `Some boards want a signed form too. Print and sign it: ${candidateLink(ref)}`, '', 'We check back in 5 days that you are on the ballot.');
     return event('reply_send');
   }
-  const moved = first.match(/^meeting\b(?!\s+(?:date|time)[^:]*:)[\s:,-]*(.*)$/i);
+  const said = !/^meeting\b/i.test(first) && ['plan_meeting', 'board_set_date'].includes(words?.kind) && words.date ? `${words.date}, ${[words.time, words.place].filter(Boolean).join(', ')}` : null;
+  const moved = said ? [said, said] : first.match(/^meeting\b(?!\s+(?:date|time)[^:]*:)[\s:,-]*(.*)$/i);
   const fix = parseElectionBody(text, today);
   if (p.mode === 'vote') fix.items = fix.proposal ? [fix.proposal] : [];
-  const date = moved ? readDate(moved[1], today) : fix.meeting_on;
-  if (moved && !(date && date >= today)) return say('Which date?', 'We could not read that as a coming date. Reply like: MEETING 2027-01-15, 7 PM, Clubhouse');
-  const place = moved ? afterDate(moved[1]) : fix.meeting_place;
+  const date = said ? words.date : moved ? readDate(moved[1], today) : fix.meeting_on;
+  if (moved && !(date && date >= today)) return say('Which date?', 'We could not read that as a coming date. Tell us like: January 15, 2027 at 7 PM, Clubhouse');
+  const place = said ? [words.time, words.place].filter(Boolean).join(', ') : moved ? afterDate(moved[1]) : fix.meeting_place;
   if (!moved && !(fix.community || fix.homes || fix.items.length || fix.meeting_on || fix.meeting_place || fix.deadline || fix.proxy_holder || fix.bylaws_pct || (fix.name && fix.home) || fix.proxies_ok !== null)) return;
 
   const changedDate = date && date !== p.meeting_on;
@@ -531,7 +545,7 @@ async function organizerReply({ ref, p, text, sender }, { db, send, event }) {
   if (changedDate || before !== by || (place && place !== p.meeting_place)) await tellEveryone(db, ref);
   await status(next, [
     ...(changedDate ? [`Noted: the meeting is on ${meetingText(next)}. We are emailing every neighbor who signed up.`] : ['Updated.']),
-    ...(changedDate && !next.meeting_place ? ['What time and place? Reply MEETING with the date, time and place. The proxy form needs them.'] : []),
+    ...(changedDate && !next.meeting_place ? ['What time and place? The proxy form needs them.'] : []),
     ...(fresh ? ['Proxies signed for the earlier date no longer count, so we ask for new ones.']
       : changedDate && p.meeting_on && by === 'proxy' ? ['Proxies already signed stay in your count because the form covers an adjourned meeting. If the board calls this a new meeting instead, collect new ones: reply UNDO and the homes.'] : []),
   ]);
