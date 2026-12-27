@@ -5,7 +5,7 @@ import { caseTurn } from "./case-file";
 
 const answer = (x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "a", type: "function", function: { name: "answer", arguments: JSON.stringify(x) } }] }, usd: 0.02 });
 type Asked = { messages: { content: string }[]; tools: { function: { name: string; parameters: unknown } }[] };
-const base = { point: "Is the extension real?", facts: ["Fines need a hearing."], letter: "Dear Board,", had: [] as string[], canRemind: true, today: "2026-12-26", said: "The hearing is on January 5 and I am worried." };
+const base = { point: "Is the extension real?", facts: ["Fines need a hearing."], letter: "Dear Board,", had: [] as string[], canRemind: true, today: "2026-12-26" };
 
 (async () => {
   const ids = DOING.map((f) => f.id);
@@ -19,7 +19,7 @@ const base = { point: "Is the extension real?", facts: ["Fines need a hearing."]
   let seen: Asked | undefined;
   const call = (x: object) => (async (a: Asked) => { seen = a; return answer(x); }) as never;
   const zh = "one_sentence_to_them_in_chinese";
-  const got = await beyondLetter({ ...base, zh: true, use, call: call({ features: [{ id: "emergency", [zh]: "拍照能证明草坪每天的样子。" }, { id: "urgent-stop", [zh]: "找州里机构。" }], reminder: { from: "January 5", on: "2027-01-05", about: "Ask the board again", [zh]: "业委会还不回就催。" } }) });
+  const got = await beyondLetter({ ...base, zh: true, use, call: call({ features: [{ id: "emergency", [zh]: "拍照能证明草坪每天的样子。" }, { id: "urgent-stop", [zh]: "找州里机构。" }], reminder: { on: "2027-01-05", about: "Ask the board again", [zh]: "业委会还不回就催。" } }) });
   assert.deepEqual(got.lines, ["拍照能证明草坪每天的样子。", "提醒已经设好，2027-01-05 会来找您：业委会还不回就催。"]);
   assert.deepEqual(used.map((u) => u[0]), ["offer_feature", "set_reminder"]);
   assert.ok(seen!.messages[0].content.endsWith(BEYOND) && seen!.messages[0].content.includes("- emergency: ") && seen!.messages[0].content.includes("- ask_people: "));
@@ -27,7 +27,7 @@ const base = { point: "Is the extension real?", facts: ["Fines need a hearing."]
   // 递过的不再摆；过去的日子不设；没存下就不说；什么都不挑就是空的。
   used.length = 0;
   const en = "one_sentence_to_them";
-  const again = await beyondLetter({ ...base, zh: false, had: ["emergency", "ask_people"], use, call: call({ features: [{ id: "emergency", [en]: "x" }, { id: "ask_people", [en]: "x" }], reminder: { from: "January 5", on: "2026-12-01", about: "x", [en]: "x" } }) });
+  const again = await beyondLetter({ ...base, zh: false, had: ["emergency", "ask_people"], use, call: call({ features: [{ id: "emergency", [en]: "x" }, { id: "ask_people", [en]: "x" }], reminder: { on: "2026-12-01", about: "x", [en]: "x" } }) });
   assert.deepEqual([again.lines, used], [[], []]);
   assert.ok(!seen!.messages[0].content.includes("- emergency: "));
   // 那边挡下来的（州不对），话也不说。
@@ -36,16 +36,9 @@ const base = { point: "Is the extension real?", facts: ["Fines need a hearing."]
   used.length = 0;
   const hand = await beyondLetter({ ...base, zh: false, use, call: call({ features: [{ id: "photo_record", [en]: "Photos show progress." }] }) });
   assert.deepEqual([hand.lines, used], [[`Photos show progress. ${NEEDS.photo_record.en}`], []]);
-  const lost = await beyondLetter({ ...base, zh: false, use: async () => ({ error: "x" }), call: call({ features: [], reminder: { from: "January 5", on: "2027-01-05", about: "x", [en]: "x" } }) });
+  const lost = await beyondLetter({ ...base, zh: false, use: async () => ({ error: "x" }), call: call({ features: [], reminder: { on: "2027-01-05", about: "x", [en]: "x" } }) });
   assert.deepEqual(lost.lines, []);
   assert.deepEqual((await beyondLetter({ ...base, zh: false, use, call: (async () => null) as never })).lines, []);
-
-  // 日子不是他给的（按“今天寄出”自己推的）就不设提醒。
-  for (const from of [undefined, "", "in 14 days", "worried"]) {
-    used.length = 0;
-    const none = await beyondLetter({ ...base, zh: false, use, call: call({ features: [], reminder: { from, on: "2027-01-05", about: "x", [en]: "x" } }) });
-    assert.deepEqual([none.lines, used], [[], []], String(from));
-  }
 
   // 整条路走一遍：话在前、挑的在后、信在最后，按钮真的递上了。
   const post = "The board wants my lawn fixed and I do not know how long I have to do it. ".repeat(3).trim();

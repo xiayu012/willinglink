@@ -24,6 +24,7 @@ import { linesInLetter } from "@/lib/fretgone/brain/check-list";
 import { talkMatchesLetter } from "@/lib/fretgone/brain/talk-letter";
 import { answersWords, lastLetter, claimDue, dueWords, finishDue, keepsLive, newerState, photoWords, queueFiling, remindOn, replyLive, replyWords, resumeFor, saveTrialState, trialState, mailFile, mailFileFor, saveMailFile } from "@/lib/fretgone/brain/due-step";
 import { cleanBrainState, talk, stateFromLetters, knownFacts } from "@/lib/fretgone/brain/brain";
+import { leversOn } from "@/lib/fretgone/brain/levers/connect";
 import { findLevers } from "@/lib/fretgone/brain/levers/find";
 import { cluesFor } from "@/lib/fretgone/brain/levers/clues";
 import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/plate";
@@ -109,7 +110,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; reply?: unknown; test?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; caseFile?: unknown; old?: unknown; /** 页面说它接得住回话之后补的那一句。 */ more?: unknown; /** 收信程序带来的发件人名字。 */ fromName?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; reply?: unknown; test?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; caseFile?: unknown; old?: unknown; /** 页面说它接得住回话之后补的那一句。 */ more?: unknown; /** 团队测试开招的药房或书架，见 levers/connect.ts leversOn。 */ levers?: unknown; /** 收信程序带来的发件人名字。 */ fromName?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -256,8 +257,9 @@ export async function POST(request: Request) {
       const ms: Record<string, number> = {};
       let firstText = false;
       const hear = options.onText && ((piece: string) => { if (!firstText) { firstText = true; ms.firstText = Date.now() - began; } options.onText?.(piece); });
-      // 招的药房（levers/connect.ts）：走卷宗的都有。线索只当猜测。
-      const levers = road ? { find: findLevers, clues: await cluesFor({ channel, headers: request.headers, key, fromName: typeof body.fromName === "string" ? body.fromName : undefined, text: mail ? said : undefined, hoaName: knownFacts(start?.drafts ?? []).hoaName, said: [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, said].join("\n") }).catch(() => []) } : undefined;
+      // 招的药房：只给团队测试开（levers/connect.ts）。线索只当猜测。
+      const mode = road ? leversOn(team, body) : undefined;
+      const levers = mode ? { ...(mode.find ? { find: findLevers } : {}), after: mode.after, clues: await cluesFor({ channel, headers: request.headers, key, fromName: typeof body.fromName === "string" ? body.fromName : undefined, text: mail ? said : undefined, hoaName: knownFacts(start?.drafts ?? []).hoaName, said: [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, said].join("\n") }).catch(() => []) } : undefined;
       const turned: CaseTurn = road ? await timed(ms, "case", caseTurn(talk, start, said, came, { ...options, onText: hear, ...(levers ? { levers } : {}) }, undefined, about)) : { usd: 0 };
       for (const step of turned.retried ?? []) marks.push(["case_retry", step]);
       if (turned.failed) marks.push(["case_fallback", turned.failed]);
@@ -392,7 +394,7 @@ export async function POST(request: Request) {
       }
       send(reply ? { t: "done", text: mailed && own ? mailed.talk : reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, ...(reply.forms?.length ? { forms: reply.forms } : {}), build: channel === "email" ? reply.build : undefined, hotline: urgent || isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd } : {}), ...(own ? { own: { ...own, at: mail ? undefined : letterAt(reply.text) } } : {}) } : { t: "failed" });
       // 回话已经在他眼前了，再看一眼，有要紧的才补一句。只跟着他自己开口的轮次，别人来信引起的不走。
-      if (reply && body.more === true && secondOn() && channel === "web" && !theirs && !letter && !claimed.words && !resumed && reply.steps.includes("case-file") && !reply.steps.some((x) => x === "wants:answer" || x === "wants:heard")) {
+      if (reply && body.more === true && secondOn() && channel === "web" && !theirs && !letter && !claimed.words && !resumed && reply.steps.includes("case-file")) {
         const can = Object.values(options.hands ?? {}).map((h) => h.tool.function.description);
         if (options.askEvery) can.push(HANDS[0].what);
         if (options.remind) can.push("Set a reminder and write to them on that day.");

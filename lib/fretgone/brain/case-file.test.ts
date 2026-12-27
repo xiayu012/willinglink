@@ -3,7 +3,7 @@ import { hands as liveHands } from "./hands/connect";
 import { shownText } from "./hands/court-packet";
 import { run } from "./hands/fill-form";
 import { cleanBrainState, talk } from "./brain";
-import { waitingLine, caseTurn, cleanCaseFile, doWork, fileFinalLetter, fileOf, FIND_POINT, keepInFile, NEXT_WORK, onlyTheLetter, saidBefore, SHORT_REPLY } from "./case-file";
+import { waitingLine, caseTurn, cleanCaseFile, doWork, fileFinalLetter, fileOf, FIND_POINT, keepInFile, NEXT_WORK, onlyTheLetter, saidBefore, SAY_WHY } from "./case-file";
 import { ownLetter } from "./own-letter";
 import { pageParts } from "./page-parts";
 
@@ -22,7 +22,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.ok(first, "第一次说一件事就立卷宗");
   assert.ok(one.asked[0].messages[0].content!.includes(post) && one.asked[0].messages[0].content!.endsWith(`${FIND_POINT}\n\n${NEXT_WORK}`));
   // 转过身说话那一步，第一次不摆原帖。
-  assert.ok(!one.asked[1].messages[0].content!.includes("came out with an axe") && one.asked[1].messages[0].content!.includes(SHORT_REPLY) && !one.asked[1].messages[0].content!.includes("Start from") && one.asked[1].tools.length === 0);
+  assert.ok(!one.asked[1].messages[0].content!.includes("came out with an axe") && one.asked[1].messages[0].content!.includes(SAY_WHY) && !one.asked[1].messages[0].content!.includes("Begin with") && one.asked[1].tools.length === 0);
   assert.match(first.text, /^It turns on his authority\.\n{2,}\u2063{3}\nSubject: Authority/);
   assert.equal(first.state.messages[0].content, post);
   assert.deepEqual([first.state.matter?.point, first.state.matter?.entries.length, first.offers], ["Has he any authority?", 3, []]);
@@ -56,7 +56,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.ok(seen.includes("The turning point: Has he any authority?") && seen.includes("They wrote: private dispute.") && !seen.includes("It turns on his authority."));
   assert.equal(two.asked[0].messages.length, 1);
   assert.ok(second.text === "You have what you need." && !ownLetter(second.text), second.text);
-  assert.match(two.asked[1].messages[0].content!, /Start from what just came in\./);
+  assert.match(two.asked[1].messages[0].content!, /what this work does about it\. Begin with what the thing that just came in means/);
   assert.equal(second.state.matter?.point, "They concede it.");
   assert.equal(second.state.messages.length, 4);
 
@@ -86,7 +86,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   const flaky = (bad: "work" | "tell") => {
     const n = { work: 0, tell: 0 };
     return { n, call: (async (a: Asked) => {
-      const step = a.tools.some((t) => t.function.name === "put_in_file") ? "work" : a.messages[0].content?.startsWith("For your own bearing") ? "tell" : undefined;
+      const step = a.tools.some((t) => t.function.name === "put_in_file") ? "work" : a.messages[0].content?.includes("tell them what their matter turns on") ? "tell" : undefined;
       if (!step || (++n[step] === 1 && step === bad)) return null;
       return step === "work" ? slots({ point: "P", facts: [], letter }) : words("Told.");
     }) as never };
@@ -134,8 +134,8 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.equal(onlyTheLetter(`${letter}\n[Date]\n\nNotes before sending:\n- Send it by certified mail.`), `${letter}\n[Date]`);
   assert.equal(onlyTheLetter("I cannot write that."), "");
   assert.equal(onlyTheLetter(`Here it is.\n\n${letter}\n\nNotes before sending: check it.`), letter);
-  // 关键点空着退回去一次；卷宗要的手都在，单独写信那只不给。
-  const empty = model([slots({ point: "", facts: [] }), slots({ point: "P", facts: ["a", "b", "c", "d", "e", "f", "g"], letter })]);
+  // 信那一格空着退回去一次；卷宗要的手都在，单独写信那只不给。
+  const empty = model([slots({ point: "P", facts: [] }), slots({ point: "P", facts: ["a", "b", "c", "d", "e", "f", "g"], letter })]);
   const hands = ["read_law", "write_letter", "invite_person"].map((name) => ({ function: { name } }));
   // 邮件带来的往来给找事做的那一步看，不记进卷宗。
   const mailed = model([slots({ point: "p", facts: [], letter: "NONE" }), words("ok")]);
@@ -144,24 +144,8 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.ok(!got2.state.matter!.entries.join("\n").includes("hearing Friday"));
   const got = await doWork(undefined, "x", { tools: hands, use: async () => ({}), known: [], call: empty.call });
   assert.equal(got.work?.facts.length, 6);
-  assert.match(empty.asked[1].messages.at(-1)!.content!, /point is empty/);
+  assert.match(empty.asked[1].messages.at(-1)!.content!, /letter is empty/);
   assert.deepEqual(empty.asked[0].tools.map((t) => t.function.name), ["read_law", "invite_person", "put_in_file"]);
-  // 没有信不退回：不是每件事都要一封信。
-  const bare = model([slots({ they_want: "answer", point: "P", facts: [] })]);
-  assert.equal((await doWork(undefined, "Did I do wrong?", { tools: [], use: async () => ({}), known: [], call: bare.call })).work?.wants, "answer");
-  assert.equal(bare.asked.length, 1);
-  // 他现在要什么，这一回合跟着它：只要回答、只想有人听的，写了信也不给，不挑功能、不设提醒；要办事的照旧。
-  for (const [want, keeps] of [["answer", false], ["heard", false], ["done", true], ["both", true]] as const) {
-    const m = model([slots({ they_want: want, asked: "Know if I did wrong.", point: "P", facts: [], letter }), words("Told."), words("unused")]);
-    const out = (await caseTurn(talk, undefined, post, post, quiet, m.call)).reply!;
-    assert.equal(Boolean(ownLetter(out.text)), keeps, want);
-    assert.ok(out.steps.includes(`wants:${want}`));
-    // 挑功能那一步问的是另一样工具；只要回答的一次都不问。
-    assert.equal(m.asked.some((a) => a.tools.some((t) => t.function.name === "answer")), keeps, want);
-    const told = m.asked.find((a) => !a.tools.length)!.messages[0].content!;
-    assert.ok(told.includes("What they want from us now: Know if I did wrong.") && told.includes(SHORT_REPLY) && !told.includes("turns on and why"), told);
-    assert.equal(told.includes("Pass on any finding"), want !== "heard");
-  }
   // 查太久就只留“交回来”。
   let clock = 0;
   const slow = model([tool("read_law", { question: "q" }), slots({ point: "P", facts: [], letter })]);

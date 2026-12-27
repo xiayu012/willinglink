@@ -57,16 +57,16 @@ export const NEEDS = {
 };
 
 type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
-type Ask = { point: string; facts: string[]; letter: string; zh: boolean; /** 以前递过的，不再递。 */ had: string[]; canRemind: boolean; today: string; /** 他自己说过的话：提醒的日子要出自这里。 */ said: string; use: Use; call?: typeof gateway };
+type Ask = { point: string; facts: string[]; letter: string; zh: boolean; /** 以前递过的，不再递。 */ had: string[]; canRemind: boolean; today: string; use: Use; call?: typeof gateway };
 const oneLine = (x: unknown) => plain(String(x ?? "")).replace(/\s+/g, " ").trim().slice(0, 300);
 
 /** 挑好、放好、提醒设好，返回要接在回话后面的几句。什么都没挑就是空的；出错也当没挑，不影响回话。 */
-export async function beyondLetter({ point, facts, letter, zh, had, canRemind, today, said, use, call = gateway }: Ask): Promise<{ lines: string[]; /** 其中还要他开口的几句（提醒是已经设好的，不算）。 */ asks?: string[]; usd: number }> {
+export async function beyondLetter({ point, facts, letter, zh, had, canRemind, today, use, call = gateway }: Ask): Promise<{ lines: string[]; /** 其中还要他开口的几句（提醒是已经设好的，不算）。 */ asks?: string[]; usd: number }> {
   const left = DOING.filter((f) => !had.includes(f.id)), free = HANDS.filter((h) => !had.includes(h.id));
   // 栏位名就是全部说明：每样一句话，用他的语言。
   const why = zh ? "one_sentence_to_them_in_chinese" : "one_sentence_to_them";
   const text = { type: "string", maxLength: 240 };
-  const tool = { type: "function" as const, function: { name: "answer", description: "", parameters: { type: "object", properties: { features: { type: "array", maxItems: MOST, items: { type: "object", properties: { id: { type: "string", enum: [...free, ...left].map((f) => f.id) }, [why]: text }, required: ["id", why] } }, ...(canRemind ? { reminder: { type: "object", properties: { from: { type: "string", description: "their own words that give this date, copied exactly; empty if they gave none" }, on: { type: "string", format: "date" }, about: text, [why]: text }, required: ["from", "on", "about", why] } } : {}) }, required: ["features"] } } };
+  const tool = { type: "function" as const, function: { name: "answer", description: "", parameters: { type: "object", properties: { features: { type: "array", maxItems: MOST, items: { type: "object", properties: { id: { type: "string", enum: [...free, ...left].map((f) => f.id) }, [why]: text }, required: ["id", why] } }, ...(canRemind ? { reminder: { type: "object", properties: { on: { type: "string", format: "date" }, about: text, [why]: text }, required: ["on", "about", why] } } : {}) }, required: ["features"] } } };
   const list = [...free.map((h) => `- ${h.id}: ${h.what}`), ...left.map((f) => `- ${f.id}: ${f.title}. ${f.what}`), ...(canRemind ? [`- reminder: On that day we write to them here or by email. Today is ${today}.`] : [])].join("\n");
   const done = [...facts.map((x) => `- ${x}`), ...(letter ? [`\n${letter}`] : [])].join("\n");
   const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `Someone's matter turns on this:\n\n${point}\n\nThis was done for them:\n\n"""\n${done}\n"""\n\nAlso at hand:\n${list}\n\n${BEYOND}` }], tools: [tool] as never, model: ENGINE_MODEL, effort: "high", timeout: 50_000, maxTokens: 5000 }).catch(() => null);
@@ -85,11 +85,8 @@ export async function beyondLetter({ point, facts, letter, zh, had, canRemind, t
     if (put?.shown) { taken.add(id); lines.push(line); }
   }
   const asks = [...lines];
-  const { on, about, from } = got.reminder ?? {};
-  // 信还没寄就按寄了设提醒（2026-12-27 线上）：只认他话里真给过日子的。寄出以后盯回复归寄信那条路。
-  const flat = (x: string) => x.replace(/\s+/g, " ").trim().toLowerCase();
-  const real = flat(String(from ?? "")).length > 3 && /\d|day|week|month|jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec|天|周|月|号|日/i.test(String(from)) && flat(said).includes(flat(String(from)));
-  if (canRemind && real && /^\d{4}-\d{2}-\d{2}$/.test(String(on ?? "")) && String(on) > today && oneLine(about)) {
+  const { on, about } = got.reminder ?? {};
+  if (canRemind && /^\d{4}-\d{2}-\d{2}$/.test(String(on ?? "")) && String(on) > today && oneLine(about)) {
     const set = (await use("set_reminder", { on, about: oneLine(about) }).catch(() => null)) as { set?: boolean } | null;
     // 真存下了才说。日子由代码写，免得话和存的对不上。
     if (set?.set) lines.push(zh ? `提醒已经设好，${on} 会来找您：${oneLine(got.reminder?.[why])}` : `Your reminder is set for ${on}: ${oneLine(got.reminder?.[why])}`);

@@ -63,12 +63,6 @@ export function lawFits(url: string, kind: unknown) {
   return hoa === condo || (kind === "condo" ? condo : hoa);
 }
 
-/** 查回来的法条：管他那种房子的和不分房型的排前，另一种挪到最后、不删（2026-12-27：佛州独栋的事，翻回来的多半是公寓法 718 章）。认不出房型就原样。 */
-export const theirKindFirst = <T extends { url: string }>(list: T[], said: string): T[] => {
-  const kind = homeKind(said);
-  return [...list].sort((a, b) => Number(lawFits(b.url, kind)) - Number(lawFits(a.url, kind)));
-};
-
 /**
  * 说话的自己就是董事（2026-12-24 读帖 uz6do5：“I'm currently on an NC HOA Condo Board”，车里却是叫业主逼董事会的那几样）。
  * 只认他明说现在在董事会里；“以前当过”“不在董事会”的不算。
