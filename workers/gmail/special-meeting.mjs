@@ -467,7 +467,7 @@ function nextAfterSilence(ref, p, rule) {
     'To do that, reply CALL with the date, time and place, like: CALL 2027-02-15, 7 PM, Clubhouse. We write the notice, you check it, and nothing goes out until you say so. We then collect proxies or ballots, count, and send the result.',
   ];
   if (rule.ifIgnored) return [rule.ifIgnored];
-  return [selfCallText(p.state, p.kind), '', `To prepare court papers, choose Injunctive relief on the homepage and give it FG-SM-${ref}, so your list and signatures carry over.`];
+  return [selfCallText(p.state, p.kind), '', `To prepare the papers, choose Injunctive relief on the homepage and give it FG-SM-${ref}. It carries over your signatures and delivery date and asks for the meeting to be held.`];
 }
 
 /** 董事会到期没开会：下一步 + 跟进信。 */
