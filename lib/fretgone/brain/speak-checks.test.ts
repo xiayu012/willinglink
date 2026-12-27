@@ -1,7 +1,7 @@
 // 开口前后那几道核对（2026-12-27 通读代码找出的四处）。
 import assert from "node:assert/strict";
 import { talk } from "./brain";
-import { caseTurn } from "./case-file";
+import { caseTurn, FIND_POINT } from "./case-file";
 import { judge } from "./judge";
 import { sealLetter } from "./own-letter";
 import { exitCheck, settler } from "./settle-letter";
@@ -20,7 +20,7 @@ const gate: typeof gateReply = (r, from, _judge, more) => gateReply(r, from, (as
   let given: unknown;
   const slots = { message: { role: "assistant", content: null, tool_calls: [{ id: "a", type: "function", function: { name: "put_in_file", arguments: JSON.stringify({ point: "P", facts: [], letter: letterWith("Please show me the books.") }) } }] }, usd: 0 };
   let n = 0;
-  await caseTurn(talk, undefined, "They refuse to show the books.", "They refuse to show the books.", { channel: "web", settle: async (letter: string, original?: () => string) => { given = original; return { letter, note: "", usd: 0 }; } } as never, (async () => (n++ ? { message: { role: "assistant", content: "Told." }, usd: 0 } : slots)) as never);
+  await caseTurn(talk, undefined, "They refuse to show the books.", "They refuse to show the books.", { channel: "web", settle: async (letter: string, original?: () => string) => { given = original; return { letter, note: "", usd: 0 }; } } as never, (async (a: { messages: { content?: string }[] }) => (a.messages.at(-1)?.content?.endsWith(FIND_POINT) ? null : n++ ? { message: { role: "assistant", content: "Told." }, usd: 0 } : slots)) as never);
   assert.equal(typeof given, "function");
 
   // 2. 信里向对方要的期限原样留着，话里照着讲也行；话里另外编的期限照旧拿掉。

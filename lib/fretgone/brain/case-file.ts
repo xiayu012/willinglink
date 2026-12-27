@@ -134,9 +134,14 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   const worth = lever ? WORTH : "";
   const finish = tools.some((t) => t.function.name === "send_letter") ? DONE_SEND : DONE;
   const images = await look(came);
-  const messages: GatewayMessage[] = [{ role: "user", ...(images.length ? { images } : {}), content: `${today(began)}${worth}${file ? `The file on this matter.\n\n${file.point ? `The turning point: ${file.point}\n\n` : ""}${file.entries.join("\n\n")}\n\n` : ""}${past ? `From before, not part of this matter:\n${quoted(past)}\n\n` : ""}${about ? `What we already had about them:\n${quoted(about)}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${images.length ? `${LOOK}\n\n` : ""}${FIND_POINT}\n\n${NEXT_WORK}` }];
+  // 先想定关键点，再去查（2026-12-27 斧头案：手边有了州，边查边想，查到跟踪禁制令就跟着跑，“他凭什么管孩子”丢了）。
+  const first: GatewayMessage = { role: "user", ...(images.length ? { images } : {}), content: `${today(began)}${worth}${file ? `The file on this matter.\n\n${file.point ? `The turning point: ${file.point}\n\n` : ""}${file.entries.join("\n\n")}\n\n` : ""}${past ? `From before, not part of this matter:\n${quoted(past)}\n\n` : ""}${about ? `What we already had about them:\n${quoted(about)}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${images.length ? `${LOOK}\n\n` : ""}${FIND_POINT}` };
+  const thought = await call({ system: WHOLE_MATTER, note: "", messages: [first], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000 }).catch(() => null);
+  const turning = String(thought?.message.content ?? "").trim();
+  // 没想成的，照旧和下一步一起问。
+  const messages: GatewayMessage[] = turning ? [first, { role: "assistant", content: turning }, { role: "user", content: NEXT_WORK }] : [{ ...first, content: `${first.content}\n\n${NEXT_WORK}` }];
   const system = workSystem(hands.map((t) => t.function.name));
-  let usd = 0, sentBack = false, held = false, asked: string[] = [];
+  let usd = thought?.usd ?? 0, sentBack = false, held = false, asked: string[] = [];
   // 这一步里查工具读到的原文（整份，不是截过给模型的）。
   const results: string[] = [];
   // 考的人核对两边：这一轮模型真正收到的工具名单（只开了试验开关才记，回给团队测试）。
@@ -280,7 +285,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
   // 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。给董事会和拖车公司的那封是正文信，直接进信那一格。
   const papers = new Map<string, string>();
   let court = file?.court, byGuess = false;
-  if (options.guess) about = [about, `They did not say which state. They are connecting from ${options.guess}, so take the home to be in ${options.guess} and look up its law.`].filter(Boolean).join("\n");
+  if (options.guess) about = [about, `They did not say which state. They are connecting from ${options.guess}, so take the home to be in ${options.guess}.`].filter(Boolean).join("\n");
   let ready = "", waited = "", facts: string[] = [], point = "";
   const began = Date.now(), retried: Step[] = [], leverSteps: string[] = [];
   const engine = async (a: { tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void }) => {

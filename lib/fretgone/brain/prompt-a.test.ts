@@ -1,11 +1,13 @@
 import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
-import { doWork, SAY_WHY, sayWhy, tell } from "./case-file";
+import { doWork, FIND_POINT, SAY_WHY, sayWhy, tell } from "./case-file";
 import { WHOLE_MATTER, workSystem } from "./own-words";
 
 type Asked = { system: string; messages: { role: string; content: string }[]; tools: { function: { name: string; parameters: { properties: { facts: { maxItems: number; items: { maxLength: number }; description: string } } } } }[] };
 const file = (facts: string[]) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: Math.random().toString(36).slice(2), type: "function", function: { name: "put_in_file", arguments: JSON.stringify({ who: "an owner", point: "p", facts, letter: "NONE: not yet" }) } }] }, usd: 0 });
-const model = (answers: object[]) => { const asked: Asked[] = []; return { asked, call: (async (a: Asked) => { asked.push(structuredClone(a)); return answers[asked.length - 1] ?? null; }) as never }; };
+// 先想关键点那一问：这里当没想成，照旧和下一步一起问；新的先后顺序在 case-file.test.ts 里单独考。
+const pointStep = (a: { messages: { content?: string | null }[] }) => Boolean(a.messages.at(-1)?.content?.endsWith(FIND_POINT));
+const model = (answers: object[]) => { const asked: Asked[] = []; return { asked, call: (async (a: Asked) => { if (pointStep(a)) return null; asked.push(structuredClone(a)); return answers[asked.length - 1] ?? null; }) as never }; };
 const DAY = /^Today: \d{4}-\d\d-\d\d\.\n\n/;
 const named = (...n: string[]) => n.map((name) => ({ function: { name } }));
 

@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { talk } from "../brain";
-import { caseTurn, doWork, WORTH } from "../case-file";
+import { FIND_POINT, caseTurn, doWork, WORTH } from "../case-file";
 import { FIND_LEVER, leversOn, type FindLevers } from "./connect";
 
 const slots = (x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "a", type: "function", function: { name: "put_in_file", arguments: JSON.stringify(x) } }] }, usd: 0 });
 const ask = (name: string, x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "b", type: "function", function: { name, arguments: JSON.stringify(x) } }] }, usd: 0 });
 type Asked = { messages: { content: string | null }[]; tools: { function: { name: string } }[] };
-const model = (answers: object[]) => { const asked: Asked[] = []; return { asked, call: (async (a: Asked) => { asked.push(structuredClone(a)); return answers[asked.length - 1] ?? null; }) as never }; };
+// 先想关键点那一问：这里当没想成，照旧和下一步一起问；新的先后顺序在 case-file.test.ts 里单独考。
+const pointStep = (a: { messages: { content?: string | null }[] }) => Boolean(a.messages.at(-1)?.content?.endsWith(FIND_POINT));
+const model = (answers: object[]) => { const asked: Asked[] = []; return { asked, call: (async (a: Asked) => { if (pointStep(a)) return null; asked.push(structuredClone(a)); return answers[asked.length - 1] ?? null; }) as never }; };
 const tools = ["read_law", "search_web"].map((name) => ({ function: { name } }));
 const names = (a: Asked) => a.tools.map((t) => t.function.name);
 const letter = "Subject: Records\n\nDear Board,\n\nUnder A.R.S. § 33-1805 I ask for the records. Please reply in writing.\n\nSincerely,\n[Your name]";
