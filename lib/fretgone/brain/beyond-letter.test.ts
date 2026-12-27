@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { BEYOND, beyondLetter, DOING, NEEDS } from "./beyond-letter";
+import { BEYOND, beyondLetter, DOING, NEEDS, wholeLine } from "./beyond-letter";
 import { talk } from "./brain";
 import { caseTurn } from "./case-file";
 
@@ -47,5 +47,9 @@ const base = { point: "Is the extension real?", facts: ["Fines need a hearing."]
   const turn = (await caseTurn(talk, undefined, post, post, { channel: "web", pick: async () => [], fill: async () => ({}) } as never, model)).reply!;
   assert.match(turn.text, /^It turns on the date\.\n\nDated photos show progress\.\n{2,}\u2063{3}\nSubject: Lawn/);
   assert.deepEqual([turn.offers?.map((o) => o.id), turn.state.cart], [["emergency"], ["emergency"]]);
-  console.log("ok: beyond-letter");
+  // 太长的推荐句不拦腰截断。
+assert.equal(wholeLine(`Keep a dated record. ${"x".repeat(400)}`), "Keep a dated record.");
+assert.equal(wholeLine("y".repeat(400)), "");
+assert.equal(wholeLine("Short and whole"), "Short and whole");
+console.log("ok: beyond-letter");
 })();
