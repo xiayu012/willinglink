@@ -21,6 +21,10 @@ const read2 = "Under Tex. Prop. Code § 209.006 the association must give notice
 const good2 = "Your letter is ready. Section 209.006 gives you a 30-day window to ask for a hearing, so send it today. It has been 70 days.\nPlease ask them to answer within 14 days.";
 assert.equal(onlyRead(good2, read2), good2);
 // 信里“自本信起 10 天内请回复”是我们定的日子；摘别的期限时 “of this letter” 一起带走。
+// 整句拿掉时，靠它才读得通的下一句一起走；下一句自己读得通的留着，横杠也还给它。
+const cutLine = (next: string) => onlyRead(`Two things\n- Under a the five days version of the statute the notice must come first. ${next}\n- Call the board.`, "");
+assert.ok(!/version/.test(cutLine("Confirm which version applies before you cite it.")) && cutLine("Confirm which version applies before you cite it.").includes("- Call the board."));
+assert.ok(cutLine("Owners can still call a meeting.").startsWith("Two things\n- Owners can still call a meeting.\n- Call the board."));
 const within = "Within 10 days of this letter, please send me the written notice.";
 assert.equal(onlyRead(within, ""), within);
 assert.equal(onlyRead("Within 10 days of the date of this letter, I request the written notice.", ""), "Within 10 days of the date of this letter, I request the written notice.");

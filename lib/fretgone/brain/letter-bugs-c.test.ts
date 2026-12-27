@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { gateLetters, renumber } from "./letter-gate";
 import { dropUnreadLaw } from "./letter-law";
-import { shorten } from "./letter-shorten";
+import { reword, shorten } from "./letter-shorten";
 
 const letter = (body: string) => `Here is the letter.\n\nDear Board,\n\n${body}\n\nSincerely,\n[Your name]`;
 const now = new Date("2026-12-27T20:00:00Z");
@@ -41,3 +41,8 @@ console.log("letter-bugs-c ok");
 
 // “I would like a written response by [date]” 也是请对方答复，代码填 14 天后（2026-12-27 路州车位帖留了个空，还叫他自己填）。
 assert.equal(shorten("Dear Board,\n\nI would like a written response by [date].\n\nSincerely,\n[Your name]", (days) => `in ${days} days`).includes("response by in 14 days."), true);
+
+// 记录起止日期不用他填；抬头栏名字后面不写 my home（2026-12-27 斧头案那封信）。
+const asked = shorten("To the Board:\n\nOwner: [Your full name], [Your address]\n\nPlease send the minutes, from [date] to the date of this request, and any notices.\n\nSincerely,\n[Your name]", (days) => `in ${days} days`);
+assert.ok(!asked.includes("my home"), asked);
+assert.ok(!reword(asked).includes("[date]") && reword(asked).includes("the minutes to date, and any notices"), reword(asked));
