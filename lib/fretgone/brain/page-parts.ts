@@ -1,4 +1,5 @@
 import { openPageFast } from "./pages";
+import { cutText, MOST } from "./fit";
 import { chunk, embed } from "./shelf";
 
 // 翻开的网页不整页交给主模型（jimmy 2026-12-26：“会不会塞太多东西了”）：佛州那一回合 12.8 美分里，整页的法条占 4.5。
@@ -19,9 +20,9 @@ export async function pageParts(url: string, questions: string[], { open = openP
   }
   const all = [...new Set(chunk(whole))];
   const asked = questions.map((q) => q.trim().slice(0, 800)).filter(Boolean).slice(-4);
-  if (all.length <= PARTS || !asked.length) return { whole, parts: whole.slice(0, 12_000) };
+  if (all.length <= PARTS || !asked.length) return { whole, parts: cutText(whole, MOST) };
   const v = await near([...asked, ...all]).catch(() => [] as number[][]);
-  if (v.length !== asked.length + all.length) return { whole, parts: whole.slice(0, 12_000) };
+  if (v.length !== asked.length + all.length) return { whole, parts: cutText(whole, MOST) };
   const dot = (a: number[], b: number[]) => a.reduce((n, x, i) => n + x * b[i], 0);
   const best = all.map((_, i) => [i, Math.max(...asked.map((_, k) => dot(v[k], v[asked.length + i])))] as const).sort((a, b) => b[1] - a[1]).slice(0, PARTS).map(([i]) => i).sort((a, b) => a - b);
   return { whole, parts: best.map((i) => all[i]).join("\n[...]\n") };

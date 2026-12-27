@@ -17,6 +17,8 @@ import { ENGINE_MODEL, plain } from "./engine";
 import { gateway, type GatewayMessage } from "./gateway";
 import { LETTER_STARTS, letterSpan, ownLetter, sealLetter } from "./own-letter";
 import { pageParts } from "./page-parts";
+import { fit } from "./fit";
+import { stateCode } from "./law-search";
 import type { Settle, Settled } from "./settle-letter";
 import { scrub } from "@/workers/gmail/brain.mjs";
 
@@ -172,7 +174,7 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
         if (wrong && !(sentBack && point)) { sentBack = true; out = { error: wrong }; }
         else { work = { who: (String(args.who ?? "").trim() || "").slice(0, 300), point, facts: facts.slice(0, 6).map((x) => x.slice(0, 600)), letter, ...(Array.isArray(args.send_to) && args.send_to.length ? { send: { to: args.send_to, their_name: args.their_name, their_email: args.their_email } } : {}) }; out = "ok"; }
       } else out = await (early[n] ?? run(one));
-      messages.push({ role: "tool", tool_call_id: c.id, content: (typeof out === "string" ? out : JSON.stringify(out) ?? "").slice(0, 12_000) });
+      messages.push({ role: "tool", tool_call_id: c.id, content: fit(out, stateCode(String(args.state ?? ""))) });
     }
     if (work) { lever?.record(work.letter); return { work, usd }; }
     // 查完了，接下来是想和写信，最久的一段。
