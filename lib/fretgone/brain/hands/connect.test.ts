@@ -40,7 +40,7 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   assert.match(turn.text, /^We filled in your court forms \(SC-100\); they are right below\./);
   assert.ok(seen.some((a) => a.messages[0].content.includes("Court forms SC-100 are already filled in")));
   // 董事会会议开好了：确认信在哪由代码说。
-  assert.match(turn.text, /The board meeting is ready for Saturday, March 6\. Open the email we sent to ana@example\.com/);
+  assert.match(turn.text, /The board meeting is ready for Saturday, March 6\. We emailed you at ana@example\.com: reply YES/);
   // 表里填的内容不给模型看，只给表名；说话那一步知道对面是谁。
   const all = JSON.stringify(seen);
   assert.ok(!all.includes("zzprivate") && all.includes("SC-100"));

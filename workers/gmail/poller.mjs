@@ -23,6 +23,7 @@ import { handlePublicRecordsMail, publicRecordsClock, publicRecordsReference } f
 import { handleHazardMail, hazardClock, hazardReference } from './report-hazard.mjs';
 import { courtDateClock, courtDateReference, handleCourtDateMail, storedBody } from './court-date.mjs';
 import { forwardHandReply, handLetterReference, handleHandLetterMail } from './hand-letter.mjs';
+import { handleMeetingYesMail, meetingYesReference } from './meeting-yes.mjs';
 import { handleBounce } from './bounce.mjs';
 import { autoReplyHeader, escalationClock, escalationReference, handleEscalationMail } from './escalation.mjs';
 import { signedBySender } from './binding.mjs';
@@ -481,6 +482,15 @@ async function meetingClock() {
 // 收信事务里记下的“让 AI 走一步”（对方回信到了）。网站要读到已提交的待办，所以等事务提交后再叫。
 const pendingSteps = [];
 const pendingHandMail = [];
+const pendingMeetingYes = [];
+/** 回 YES 确认开会：走网页那个确认接口。 */
+async function confirmMeetingByMail(id, key) {
+  const base = (process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '');
+  const res = await fetch(`${base}/api/fretgone/board-meeting/confirm`, { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id, key }), signal: AbortSignal.timeout(60_000) }).catch(() => null);
+  console.log(`Board meeting ${id} confirmed by reply: ${res?.status ?? 'no response'}`);
+  return Boolean(res?.ok);
+}
 async function saveMessage(db, id, enableReply = false) {
   let m;
   try { m = await api(`/messages/${encodeURIComponent(id)}?format=full`); } catch (e) { if (e.status === 404) { console.warn('Message no longer available', id); return; } throw e; }
@@ -699,6 +709,12 @@ async function saveMessage(db, id, enableReply = false) {
   if (handLetterReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
     pendingHandMail.push({ send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: autoReplyHeader(h), mailbox, today: fineToday() });
+    return null;
+  }
+  // 开董事会那只手 [FG-MY]：发起人回 YES 确认、回 STOP 取消（meeting-yes.mjs）。同样排队，事务提交以后处理。
+  if (meetingYesReference(h.get('subject'))) {
+    if (!enableReply || !inserted.length) return null;
+    pendingMeetingYes.push({ send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: autoReplyHeader(h), mailbox });
     return null;
   }
   // 升级接力 [FG-ES]：业主发出的信抄送我们 → 记个案，14 天后给他一封写好的第二封；业主回 DONE 就停。
@@ -1041,6 +1057,7 @@ async function tick() {
   const replies = [];
   pendingSteps.length = 0;
   pendingHandMail.length = 0;
+  pendingMeetingYes.length = 0;
   await sql.begin(async db => {
     const [{ locked }] = await db`select pg_try_advisory_xact_lock(hashtext('fretgone-gmail-poller'), hashtext(${mailbox})) as locked`;
     if (!locked) return;
@@ -1076,6 +1093,7 @@ async function tick() {
     if (ids.size) console.log(`Gmail processed ${ids.size} changed messages`);
   });
   for (const mail of pendingHandMail.splice(0)) await handleHandLetterMail({ db: sql, ...mail }).catch(e => console.error('Hand letter mail failed:', e.message));
+  for (const mail of pendingMeetingYes.splice(0)) await handleMeetingYesMail({ db: sql, confirm: confirmMeetingByMail, ...mail }).catch(e => console.error('Meeting yes mail failed:', e.message));
   // 不等它答完：收信别被一次长回答卡住。
   for (const due of pendingSteps.splice(0)) void askDueStep(due).catch(e => console.error('Reply step not run:', due.id, e.message));
   await confirmPendingMeetings();

@@ -1,5 +1,5 @@
 // 第五只手：开董事会定银行账户谁能签字、谁能查看（原来首页 bank-access 那封让他自己发的草稿）。
-// 底下是现成的网页开会接口（app/api/fretgone/board-meeting）：先只给本人发确认信，他点确认前不联系任何董事；
+// 底下是现成的网页开会接口（app/api/fretgone/board-meeting）：先只给本人发确认信，他回 YES 或点链接之前不联系任何董事；
 // 确认后按法定提前量通知各董事，AI 主持表决，秘书认证后出银行要的文件。页面和已有数据都留着。
 // 会议议程写死只办这一件事（lib/fretgone/board-meeting/compose.ts），别的事别用这只手。
 import { formatWhen, NOTICE_DAYS, validMeetingTime } from "@/lib/fretgone/board-meeting/rules";
@@ -87,6 +87,6 @@ export const run = (args: Args, ctx: Ctx) =>
 export function meetingLine(got: Record<string, unknown>[], zh: boolean): string {
   const m = got.find((x) => typeof x.sent_to === "string" && (x.sent === true || x.already_open === true));
   if (!m) return "";
-  if (zh) return `董事会会议准备好了，时间是 ${m.meeting}。请打开发到 ${m.sent_to} 的确认信点链接；您确认之前，不会联系任何董事（共 ${m.directors} 位）。没看到的话，看一下垃圾邮件箱。`;
-  return `The board meeting is ready for ${m.meeting}. Open the email we sent to ${m.sent_to} and confirm there; none of the ${m.directors} other director${m.directors === 1 ? " is" : "s are"} contacted before that. If you do not see it, check your spam folder.`;
+  if (zh) return `董事会会议准备好了，时间是 ${m.meeting}。请看发到 ${m.sent_to} 的确认信，回一个词 YES（或点信里的链接）；您确认之前，不会联系任何董事（共 ${m.directors} 位）。没看到的话，看一下垃圾邮件箱。`;
+  return `The board meeting is ready for ${m.meeting}. We emailed you at ${m.sent_to}: reply YES to that email, or use the link in it; none of the ${m.directors} other director${m.directors === 1 ? " is" : "s are"} contacted before that. If you do not see it, check your spam folder.`;
 }
