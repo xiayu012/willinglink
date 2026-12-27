@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { talk } from "../brain";
+import { caseTurn } from "../case-file";
+import { sealLetter } from "../own-letter";
+import { hands, type Hand, photoLine, sendAsk, sendFinal } from "./connect";
+
+const said = "I am Ana Ruiz, ana@example.com. The board is board@example.com.";
+const letter = "Dear Members of the Board,\n\nPlease tell me in writing the date by which the lawn must be compliant, and what the association counts as compliant. I will send you photos as the work goes on.\n\nSincerely,\n[Your name and unit]";
+type Asked = { messages: { content: string }[]; tools: { function: { name: string } }[] };
+const tool = (name: string, x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: name, type: "function", function: { name, arguments: JSON.stringify(x) } }] }, usd: 0.01 });
+
+(async () => {
+  // 地址只认他自己打过的；邮件渠道的寄件人就是他。
+  assert.deepEqual(sendAsk({ to: ["board@example.com"], their_name: "Ana Ruiz", their_email: "ana@example.com" }, said, "web:x").ready, { to: ["board@example.com"], name: "Ana Ruiz", email: "ana@example.com" });
+  assert.match(String(sendAsk({ to: ["made@up.com"], their_name: "Ana", their_email: "ana@example.com" }, said, "web:x").error), /made@up\.com/);
+  assert.deepEqual(sendAsk({}, "", "web:x").missing, ["to", "their_name", "their_email"]);
+  assert.equal((sendAsk({ to: ["board@example.com"], their_name: "Ana" }, "board@example.com", "email:ana@example.com").ready as { email: string }).email, "ana@example.com");
+  // 邮件渠道没有浏览器，不给填表。
+  assert.deepEqual([Object.keys(hands({ key: "web:x", ip: "", team: true, web: true })), Object.keys(hands({ key: "email:x", ip: "", team: true, web: false }))], [["send_letter", "photo_record", "fill_form"], ["send_letter", "photo_record"]]);
+
+  // 整条路：AI 叫寄信 → 信用格子里的那一封 → 改定以后才起草。
+  const slots = tool("put_in_file", { who: "Ana, the owner; she signs", point: "P", facts: ["F"], letter: `Subject: Lawn\n\n${letter}` });
+  let step = 0;
+  const seen: Asked[] = [];
+  const model = (async (a: Asked) => {
+    seen.push(structuredClone(a));
+    const names = a.tools.map((t) => t.function.name);
+    if (names.includes("put_in_file")) return [tool("send_letter", { to: ["board@example.com"], their_name: "Ana Ruiz", their_email: "ana@example.com" }), tool("fill_form", { form: "x", facts: {} }), slots][step++];
+    if (names.includes("answer")) return tool("answer", { features: [] });
+    return { message: { role: "assistant", content: "It turns on the date." }, usd: 0.01 };
+  }) as never;
+  const mine: Record<string, Hand> = { ...hands({ key: "web:x", ip: "", team: true, web: true }), fill_form: { tool: { type: "function", function: { name: "fill_form", description: "", parameters: {} } }, use: async () => ({ filled: true, forms: [{ file: "sc100.pdf", name: "SC100.pdf", title: "SC-100", values: { zzprivate: "x" }, todo: "Sign." }] }) } };
+  const post = `The board wants my lawn fixed and I do not know how long I have. ${said} ${"Please help me with it. ".repeat(6)}`;
+  const turn = (await caseTurn(talk, undefined, post, post, { channel: "web", pick: async () => [], fill: async () => ({}), hands: mine } as never, model)).reply!;
+  assert.deepEqual([turn.send, turn.forms?.length], [{ to: ["board@example.com"], name: "Ana Ruiz", email: "ana@example.com" }, 1]);
+  // 表里填的内容不给模型看，只给表名；说话那一步知道对面是谁。
+  const all = JSON.stringify(seen);
+  assert.ok(!all.includes("zzprivate") && all.includes("SC-100"));
+  assert.ok(seen.some((a) => a.messages[0].content.startsWith("Who you are talking to: Ana, the owner; she signs")));
+
+  const got: Record<string, unknown>[] = [];
+  const at = { key: "web:x", ip: "", team: true, said, notice: false, signing: false };
+  const sent = await sendFinal(turn, at, async (a) => { got.push(a); return { sent: false, sent_to: "ana@example.com" }; });
+  assert.ok(String(got[0].letter).includes("Sincerely,\nAna Ruiz") && !String(got[0].letter).includes("["));
+  assert.match(sent.text, /We emailed this letter to ana@example\.com .*YES and we send it to board@example\.com.*\n\n\u2063{3}/s);
+  assert.ok(sent.steps.includes("send:draft") && String(sent.state.messages.at(-1)!.content).includes("single word YES"));
+  // 信里还有空：告诉他差什么。
+  assert.match((await sendFinal(turn, at, async () => ({ sent: false, error: "the letter still has a blank: [date]" }))).text, /One thing is missing before we can send it for you: \[date\]/);
+  // 没叫寄：只问一次；等签名的、到期通知那种不问；不是卷宗那条路的不动。
+  const plain = { ...turn, send: undefined };
+  const asked = await sendFinal(plain, at);
+  assert.match(asked.text, /We can send this letter for you and watch for the answer\. Tell us the address/);
+  assert.equal((await sendFinal({ ...plain, state: asked.state }, at)).text, plain.text);
+  assert.equal((await sendFinal(plain, { ...at, signing: true })).text, plain.text);
+  assert.equal((await sendFinal(plain, { ...at, notice: true })).text, plain.text);
+  assert.equal((await sendFinal({ ...plain, steps: [] }, at)).text, plain.text);
+  assert.equal(photoLine([{ sent: false, missing: ["state"] }], false), "");
+  assert.match(photoLine([{ sent: true, sent_to: "a@b.co" }], true), /a@b\.co/);
+  assert.ok(sealLetter("x").startsWith("\u2063\u2063\u2063") || sealLetter("x").includes("\u2063\u2063\u2063"));
+  console.log("ok: connect");
+})();

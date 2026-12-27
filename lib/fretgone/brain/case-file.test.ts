@@ -21,7 +21,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.ok(first, "第一次说一件事就立卷宗");
   assert.ok(one.asked[0].messages[0].content!.includes(post) && one.asked[0].messages[0].content!.endsWith(`${FIND_POINT}\n\n${NEXT_WORK}`));
   // 转过身说话那一步，第一次不摆原帖。
-  assert.ok(!one.asked[1].messages[0].content!.includes("came out with an axe") && one.asked[1].messages[0].content!.endsWith(SAY_WHY) && one.asked[1].tools.length === 0);
+  assert.ok(!one.asked[1].messages[0].content!.includes("came out with an axe") && one.asked[1].messages[0].content!.includes(SAY_WHY) && !one.asked[1].messages[0].content!.includes("Begin with") && one.asked[1].tools.length === 0);
   assert.match(first.text, /^It turns on his authority\.\n{2,}\u2063{3}\nSubject: Authority/);
   assert.equal(first.state.messages[0].content, post);
   assert.deepEqual([first.state.matter?.point, first.state.matter?.entries.length, first.offers], ["Has he any authority?", 3, []]);
@@ -34,7 +34,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.ok(seen.includes("The turning point: Has he any authority?") && seen.includes("They wrote: private dispute.") && !seen.includes("It turns on his authority."));
   assert.equal(two.asked[0].messages.length, 1);
   assert.ok(second.text === "You have what you need." && !ownLetter(second.text), second.text);
-  assert.match(two.asked[1].messages[0].content!, /what this work does about it\.$/);
+  assert.match(two.asked[1].messages[0].content!, /what this work does about it\. Begin with what the thing that just came in means/);
   assert.equal(second.state.matter?.point, "They concede it.");
   assert.equal(second.state.messages.length, 4);
 
@@ -46,7 +46,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.equal(saidBefore(undefined), "");
   // 起好了要发给大家的东西：一定告诉他去邮箱点头。
   const ready = { sent: false, sent_to: "a@example.com", people: 2, signing: true };
-  assert.match(waitingLine([{ missing: ["list"] }, ready], false, true), /^We emailed it to a@example\.com\. .*YES and it goes to 2 people\. .*Hold the letter below/);
+  assert.match(waitingLine([{ missing: ["list"] }, ready], false, true), /^We emailed what they will get to a@example\.com, for you to check\. .*YES and it goes to 2 people\. .*Hold the letter below/);
   assert.match(waitingLine([ready], true, false), /a@example\.com.*YES.*2 个人.*结果会回到这里。$/);
   assert.equal(waitingLine([{ error: "x" }], false, true), "");
   // 没交成：退回，不留半截。
