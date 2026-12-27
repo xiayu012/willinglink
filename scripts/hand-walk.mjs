@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // 几只手的真邮件走查，一条命令（2026-12-27：原来在电脑上一步步手工走）。
-//   node scripts/hand-walk.mjs            四条全走
+//   node scripts/hand-walk.mjs            五条全走
 //   node scripts/hand-walk.mjs send photo forms bounce   只走点到的
 //     send   寄信（回一个 YES），对方回信后寄第二封（再回一个 YES）
+//     mailsend  同 send，但从头走邮件：发邮件请我们代寄，对方反驳，下一封再回一个 YES
 //     photo  开照片记录、传一张照片、回话寄回来
 //     forms  邮件要表格：附件打得开、里面的值对
 //     bounce 寄到不存在的地址，看退信
@@ -138,6 +139,13 @@ const has = (m, s) => String(m.subject || '').toLowerCase().includes(s.toLowerCa
 const confirm = (to) => (m) => fromUs(m) && has(m, 'Please check:') && has(m, '[FG-SL-') && textOf(m).toLowerCase().includes(to.toLowerCase());
 const draftSubject = (m) => String(m.subject).replace(/^.*?Please check:\s*/i, '').replace(/\s*\[FG-SL-[a-z0-9]+\]\s*$/i, '');
 
+/** 第一封到了对方那里以后：对方回信反驳，等下一封的确认信，再回一个 YES，第二封寄到。 */
+async function rebut(w, first) {
+  await w.io.reply(VENDOR, first.message_id, 'We received your letter. We will not repair the gate latch. It is not our responsibility and we are not scheduling anything.');
+  const next = await w.wait('下一封的确认信', OWNER, confirm(VENDOR), { seconds: 600, bad: (m) => (fromUs(m) && /: next step \[FG-ES-/i.test(m.subject) ? '没有给能回 YES 的下一封，只发了一封说明' : '') });
+  await yes(w, next, VENDOR, '对方收到第二封信');
+}
+
 /** 在网页那条路上请它写信并寄给 to，返回寄到业主邮箱的确认信。 */
 async function draftTo(w, to) {
   const r = await w.ask(`My name is Dana Testwell. I own Unit 4 at 418 Example Court in California (test ${w.tag}). The side gate latch outside my unit has been broken since last week and it will not close. The repair company is at ${to}. Please write a short letter asking them to fix it and to answer within 14 days, and send it for me. My email is ${OWNER}.`);
@@ -153,10 +161,13 @@ async function yes(w, mail, to, what) {
 
 export const WALKS = {
   async send(w) {
-    const first = await yes(w, await draftTo(w, VENDOR), VENDOR, '对方收到第一封信');
-    await w.io.reply(VENDOR, first.message_id, 'We received your letter. We will not repair the gate latch. It is not our responsibility and we are not scheduling anything.');
-    const next = await w.wait('下一封的确认信', OWNER, confirm(VENDOR), { seconds: 600, bad: (m) => (fromUs(m) && /: next step \[FG-ES-/i.test(m.subject) ? '没有给能回 YES 的下一封，只发了一封说明' : '') });
-    await yes(w, next, VENDOR, '对方收到第二封信');
+    await rebut(w, await yes(w, await draftTo(w, VENDOR), VENDOR, '对方收到第一封信'));
+  },
+
+  async mailsend(w) {
+    await w.io.send(OWNER, `Broken side gate latch ${w.tag}`, `My name is Dana Testwell. I own Unit 4 at 418 Example Court in California. The side gate latch outside my unit has been broken since last week and it will not close. The repair company is at ${VENDOR}. Please write a short letter asking them to fix it and to answer within 14 days, and send it for me. My email is ${OWNER}.`);
+    const mail = await w.wait('确认信', OWNER, confirm(VENDOR), { seconds: 600 });
+    await rebut(w, await yes(w, mail, VENDOR, '对方收到第一封信'));
   },
 
   async photo(w) {
