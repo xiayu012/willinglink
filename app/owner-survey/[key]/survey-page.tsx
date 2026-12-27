@@ -108,7 +108,7 @@ function Owner({ k, v, send }: { k: string; v: OwnerView; send: Send }) {
     <>
       <section className={styles.card}>
         <Question v={v} />
-        {v.how ? <Gather v={v} send={send} /> : isOpen(v) ? (
+        {v.how ? <Gather k={k} v={v} send={send} /> : isOpen(v) ? (
           <form className={styles.form} key={`${v.mine?.picks.join()}-${v.mine?.comment}`} onSubmit={(e) => send("answer", formData(e))}>
             {v.mine?.byBoard && <p>{v.who === "the board" ? "The board" : v.who} entered this answer for your home. If it is wrong, change it.</p>}
             {v.mine?.by && <p>{v.mine.by} answered for your home. A new answer replaces it.</p>}
@@ -127,14 +127,20 @@ function Owner({ k, v, send }: { k: string; v: OwnerView; send: Send }) {
 }
 
 /** 签名、写一段话：没有选项可选。签名要自己写全名。 */
-function Gather({ v, send }: { v: OwnerView; send: Send }) {
+function Gather({ k, v, send }: { k: string; v: OwnerView; send: Send }) {
   const sign = v.how === "sign";
+  if (!isOpen(v) && v.statement && v.mine?.picks[0]) return <p><a href={`/owner-survey/${encodeURIComponent(k)}/statement`}>Print your statement and sign it</a></p>;
   if (!isOpen(v)) return <p>{v.mine ? (sign ? (v.mine.picks[0] ? `Signed: ${v.mine.comment}` : "Not signed.") : v.mine.comment) : "No answer was given."}</p>;
   return (
     <form className={styles.form} key={`${v.mine?.picks.join()}-${v.mine?.comment}`} onSubmit={(e) => send("answer", { ...formData(e), choice: "1" })}>
       {v.mine?.by && <p>{v.mine.by} answered for your home. A new answer replaces it.</p>}
       {sign ? <label>Your full name<input name="name" required minLength={2} maxLength={100} autoComplete="name" defaultValue={v.mine?.picks[0] ? v.mine.comment : ""} /></label>
-        : <label>Your answer<textarea name="comment" rows={6} required maxLength={2000} defaultValue={v.mine?.comment} /></label>}
+        : v.statement ? <>
+          <label>Your full name<input name="name" required minLength={2} maxLength={100} autoComplete="name" /></label>
+          <label>What you saw or heard yourself, with dates and times<textarea name="comment" rows={10} required maxLength={6000} defaultValue={v.mine?.comment} /></label>
+          <label className={styles.check}><input type="checkbox" name="seen" value="1" required /><span>I saw or heard everything written here myself.</span></label>
+        </> : <label>Your answer<textarea name="comment" rows={6} required maxLength={2000} defaultValue={v.mine?.comment} /></label>}
+      {v.statement && v.mine?.picks[0] ? <p><a href={`/owner-survey/${encodeURIComponent(k)}/statement`}><strong>Print your statement and sign it</strong></a>. It is not signed until you do, on paper.</p> : null}
       <div className={styles.actions}>
         <button type="submit" className={styles.primary}>{sign ? "Sign" : v.mine ? "Change my answer" : "Send my answer"}</button>
         <button type="button" className={styles.secondary} onClick={() => send("answer", { choice: "0" })}>{sign ? "I do not sign" : "I would rather not answer"}</button>
@@ -177,6 +183,7 @@ function Board({ k, v, send }: { k: string; v: BoardView; send: Send }) {
           <div className={styles.actions}><a className={styles.secondary} href="/amendment">Change your HOA’s rules</a><a className={styles.secondary} href="/#special-assessment-vote-preview">Raise the money</a></div>
         </section>
       )}
+      {v.statement && comments.length > 0 && <section className={styles.card}><h2>Statements</h2><p>One page for each person who wrote. Each one signs their own printed copy before you file it.</p><a className={styles.primary} href={`/owner-survey/${encodeURIComponent(k)}/statement`}>Print the statements</a></section>}
       {comments.length > 0 && <section className={styles.card}><h2>{v.how === "sign" ? "Who signed" : v.how ? "What they wrote" : "Comments"}</h2><ul>{comments.map((h) => <li key={h.home}><strong>{h.unit}</strong>{v.how ? "" : ` (${nameOf(h.picks)})`}: <span className={styles.pre}>{h.comment}</span></li>)}</ul></section>}
       {v.how === "read" ? open && <section className={styles.card}><Contact v={v} send={send} /></section> : <section className={styles.card}>
         <h2>{v.named ? "One by one" : "Home by home"}</h2>

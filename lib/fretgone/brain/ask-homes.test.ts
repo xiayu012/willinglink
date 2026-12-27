@@ -35,3 +35,16 @@ import { askHomes } from "./ask-homes";
   assert.equal((await askHomes(ask, said, async () => { throw new Error("Two of the choices say the same thing."); }, now)).error, "Two of the choices say the same thing.");
   console.log("ok: ask-homes");
 })();
+
+// 证人陈述：州名认得才收，只跟着写一段话走。
+void (async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const keep = async (b: Record<string, unknown>) => (bodies.push(b), "r");
+  const write = { who: "named_people", answer: "write", title: "What you saw", association: "Oak HOA", their_name: "Ann", their_email: "ann@example.com", list: ["Bob, bob@example.com"] };
+  const said = "ann@example.com bob@example.com";
+  assert.match(String((await askHomes({ ...write, statement_state: "Narnia" }, said, keep)).error), /state/);
+  assert.ok((await askHomes({ ...write, statement_state: "california" }, said, keep)).statements);
+  assert.equal(bodies[0].statement, "California");
+  await askHomes({ ...write, answer: "choose", choices: ["a", "b"], statement_state: "California" }, said, keep);
+  assert.equal(bodies[1].statement, undefined);
+})();

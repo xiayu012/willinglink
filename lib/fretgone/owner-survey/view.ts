@@ -3,7 +3,7 @@ import "server-only";
 import { formatWhen } from "@/lib/fretgone/board-meeting/rules";
 import { withDb } from "@/lib/fretgone/violation/store";
 import { byLink, byOwner, canHold, countOf, HOLD, inviteMail, joinUrl, LINK_NOTE, manyOf, notYet, passOnText, seenBy, whoAsks, wrote } from "@/workers/gmail/owner-survey.mjs";
-import { costText, duesPick, homesOf, HOW, kindOf, NONE, pickLine, resultLine, tierCost } from "@/workers/gmail/owner-survey-count.mjs";
+import { costText, duesPick, homesOf, HOW, kindOf, NONE, pickLine, resultLine, statementOf, tierCost } from "@/workers/gmail/owner-survey-count.mjs";
 import { type Answer, load, loadJoin, type Person } from "./actions";
 import { adoptView, isDirector } from "./dues";
 import { filesFor } from "./files";
@@ -28,7 +28,7 @@ export async function loadSurvey(key: string) {
     const late = s.stage === "open" && new Date(s.close_at) <= new Date();
     const shared = Boolean(s.shared_at);
     const base = { hoa: s.hoa_name, question: s.question, background: s.background, stage: s.stage, late, closes: s.close_text, closeAt: new Date(s.close_at).toISOString(), choices, many, shared, note: s.share_note || "",
-      who: whoAsks(s), private: seenBy(s), notYet: notYet(s), ...kind, dues: s.dues ? { now: s.dues.now } : null, byOwner: byOwner(s), linkNote: byLink(s) ? LINK_NOTE : "", files: s.stage === "cancelled" ? [] : await filesFor(sql, key, s, people, me),
+      who: whoAsks(s), private: seenBy(s), notYet: notYet(s), ...kind, statement: statementOf(s), dues: s.dues ? { now: s.dues.now } : null, byOwner: byOwner(s), linkNote: byLink(s) ? LINK_NOTE : "", files: s.stage === "cancelled" ? [] : await filesFor(sql, key, s, people, me),
       // 业主之间互相拉：已经几户答了，大家都看得到。董事会发起的普通征询不给，免得跟风。
       turnout: !notice && (s.dues || byOwner(s)) ? { in: count.answered, of: count.homes } : null,
       // 能不能先不署名，以及几户写了才显示（owner-survey.mjs 开头第 11 条）。
@@ -77,6 +77,21 @@ export async function loadSurvey(key: string) {
 export type View = NonNullable<Awaited<ReturnType<typeof loadSurvey>>>;
 export type BoardView = Extract<View, { role: "board" }>;
 export type OwnerView = Extract<View, { role: "owner" }>;
+
+/** 要打印的证人陈述：本人只拿到自己那份，发起的一边拿到全部。只收本人自己在页面上写、勾了亲眼所见的，别人代记的不算。 */
+export async function loadStatements(key: string) {
+  return withDb(async (sql) => {
+    const x = await load(sql, key);
+    if (!x) return null;
+    const { s, me, people, answers } = x;
+    const state = statementOf(s);
+    if (!state || s.stage === "cancelled" || s.stage === "draft") return null;
+    const day = (d: Date) => new Intl.DateTimeFormat("en-US", { timeZone: s.tz, dateStyle: "long" }).format(new Date(d));
+    const list = answers.filter((a) => a.choice === 1 && !a.by_board && a.comment.trim() && (me.role === "board" || a.home === me.home))
+      .map((a) => ({ name: people.find((p) => p.id === a.person_id)?.name || "", words: a.comment, written: day(a.at) }));
+    return { hoa: s.hoa_name, state, mine: me.role !== "board", list };
+  });
+}
 
 /** 邻居从转发的链接进来看到的：和邀请信同样的内容，还没有自己的页面。 */
 export async function loadJoinPage(key: string) {
