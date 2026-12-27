@@ -231,9 +231,17 @@ export function saidBefore(file: CaseFile | undefined): string {
   while (later.length > 1 && later.join("").length > 8000) later.shift();
   return [post.slice(0, 8000), later.join("\n\n").slice(-8000)].filter(Boolean).join("\n\n");
 }
-/** 说话那一步看着整封信，常看得出判断模型漏掉的错（2026-12-27 特区公寓帖：信里写“以前的律师只被问了个笼统的问题”，他没说过；回话叫他签字前自己改）。
- *  给它一只笔：当场改掉，不推给用户。 */
-const FIX = { type: "function" as const, function: { name: "correct_letter", description: "Correct the letter before this person sees it, where it says something they did not say or the findings do not support. Give each sentence exactly as written and what it should say instead, or an empty string to take it out. Then there is nothing about it to tell them.", parameters: { type: "object", properties: { changes: { type: "array", maxItems: 6, items: { type: "object", properties: { sentence: { type: "string" }, instead: { type: "string" } }, required: ["sentence", "instead"] } } }, required: ["changes"] } } };
+/** 校信：和说话同时做，不多等。判断模型一句一句看，会漏（2026-12-27 特区公寓帖：信里写“以前的律师只被问了个笼统的问题”，他没说过；
+ *  回话叫他签字前自己改）。这支笔不给说话那一步：给过一次，它开口就成了校对员，“信可以直接寄，我没有改动”。 */
+const FIX = { type: "function" as const, function: { name: "correct_letter", description: "Give each sentence to correct exactly as written and what it should say instead, or an empty string to take it out.", parameters: { type: "object", properties: { changes: { type: "array", maxItems: 6, items: { type: "object", properties: { sentence: { type: "string" }, instead: { type: "string" } }, required: ["sentence", "instead"] } } }, required: ["changes"] } } };
+export const PROOF = "Does this letter say anything that they did not say and that was not found? Correct only that. If there is nothing, answer NOTHING.";
+export async function proofread(letter: string, facts: string[], words: string, call: typeof gateway): Promise<{ letter: string; usd: number }> {
+  const found = facts.map((x) => `- ${x}`).join("\n");
+  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${today()}What they wrote:\n\n${quoted(words)}\n\nWhat was found:\n\n${found}\n\nThe letter written for them:\n\n${quoted(letter)}\n\n${PROOF}` }], tools: [FIX] as never, model: ENGINE_MODEL, effort: "medium", timeout: 60_000, maxTokens: 5000 }).catch(() => null);
+  let out = letter;
+  for (const f of r?.message.tool_calls ?? []) { try { out = corrected(out, JSON.parse(f.function.arguments || "{}").changes, `${words}\n${facts.join("\n")}`); } catch {} }
+  return { letter: out, usd: r?.usd ?? 0 };
+}
 /** 照它说的改。只换信里真有的那句；换上的话里有谁都没说过的数字、条号的不换。source：他的话和查到的事实。 */
 export function corrected(letter: string, changes: unknown, source: string): string {
   const numbers = (t: string) => t.match(/\d[\d.,:\-]*\d|\d/g) ?? [], known = new Set(numbers(`${letter}\n${source}`));
@@ -248,7 +256,7 @@ export function corrected(letter: string, changes: unknown, source: string): str
   return renumber(lines.join("\n").replace(/\n{3,}/g, "\n\n"));
 }
 /** 转过身告诉他。他的原话整段摆着：2026-12-27 之前故意遮住（怕它跟着最吓人的那件事走），结果 12 个帖子有 7 个没答他真正想知道的。 */
-export async function tell(work: Work, letter: string, came: string, first: boolean, earlier: string, lang: string, call: typeof gateway, forms: CourtForm[] = [], onText?: (piece: string) => void, sms = false, /** 信能不能当场改（照表原样放的那种不能）。 */ fixable = true): Promise<{ said: string; usd: number; letter: string }> {
+export async function tell(work: Work, letter: string, came: string, first: boolean, earlier: string, lang: string, call: typeof gateway, forms: CourtForm[] = [], onText?: (piece: string) => void, sms = false) {
   const names = filledNames(forms);
   const done = [...(names ? [`- Court forms ${names} are already filled in and handed to them. Say how to file them first; do not push them to send another demand letter.`] : []), ...work.facts.map((x) => `- ${x}`), ...(letter ? [`\n${letter}`] : [])].join("\n");
   // 后面几句是 2026-12-27 加的：线上两回，回话把帮忙的业主当成董事、对着本人说“Olivia 和 Ned”；查到的要紧话（通知要提前几天、只有业主能罢免他）留在笔记里没告诉他。
@@ -256,18 +264,10 @@ export async function tell(work: Work, letter: string, came: string, first: bool
   const short = `This reaches them as a text message: one or two plain sentences, under 300 characters, ${/[\u4e00-\u9fff]/.test(lang) ? "in Chinese" : "in their language"}, no lists. Say the one thing that matters for them now and what to do next.${letter ? " A letter is written for them: say what it is for, not its words." : ""} Talk to them as "you".`;
   // 先答他问的，短到手机上一眼看完。
   // 有人身危险的先说一句，只一句：这一步看到的点、事实、信都是要记录的事，斧头被排到了寄信后面（2026-12-27）；说多了又会盖过整件事。
-  const why = sms ? short : `If someone is in danger, say what to do about that first, in one sentence. If they asked something, start with the answer itself: yes, no, probably, or what it depends on, in the first sentence. If they did not, start with what matters most for them now. Then: ${letter ? sayWhy(lang) : sayWhy(lang).replace("what this letter is for", "what this work is for")}${first ? "" : " Begin with what the thing that just came in means for them."} Pass on any finding that changes what they should do next. Short enough to read on a phone in one go. Talk to them as "you".`;
+  const why = sms ? short : `If someone is in danger, say what to do about that first, in one sentence. If they asked something, start with the answer itself: yes, no, probably, or what it depends on, in the first sentence. If they did not, start with what matters most for them now. Then: ${letter ? sayWhy(lang) : sayWhy(lang).replace("what this letter is for", "what this work is for")}${first ? "" : " Begin with what the thing that just came in means for them."} Pass on any finding that changes what they should do next. ${letter ? "The letter is proofread separately. " : ""}Short enough to read on a phone in one go. Talk to them as "you".`;
   const messages: GatewayMessage[] = [{ role: "user", content: `${today()}${work.who ? `Who you are talking to: ${work.who}\n\n` : ""}Someone's matter turns on this:\n\n${work.point}\n\n${earlier ? `${earlier}\n\n` : ""}${first ? "What they wrote" : "What just came in"}:\n\n${quoted(came.slice(0, 8000))}\n\nThis was done for them:\n\n${quoted(done)}\n\n${why}` }];
-  const ask = (tools: unknown[]) => call({ system: WHOLE_MATTER, note: "", messages, tools: tools as never, model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000, onText }).catch(() => null);
-  const pen = Boolean(letter) && !sms && fixable, r = await ask(pen ? [FIX] : []);
-  const say = (x: typeof r) => plain(String(x?.message.content ?? "")).trim(), fixes = r?.message.tool_calls?.filter((x) => x.function.name === FIX.function.name) ?? [];
-  let better = letter;
-  for (const f of fixes) { try { better = corrected(better, JSON.parse(f.function.arguments || "{}").changes, `${came}\n${earlier}\n${work.facts.join("\n")}`); } catch {} }
-  if (!r || say(r) || !r.message.tool_calls?.length) return { said: say(r), usd: r?.usd ?? 0, letter: better };
-  // 只改了信、还没说话：告诉它改好了，再说。
-  messages.push(r.message, ...r.message.tool_calls.map((x) => ({ role: "tool" as const, tool_call_id: x.id, content: "done" })));
-  const again = await ask([]);
-  return { said: say(again), usd: r.usd + (again?.usd ?? 0), letter: better };
+  const r = await call({ system: WHOLE_MATTER, note: "", messages, tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000, onText }).catch(() => null);
+  return { said: plain(String(r?.message.content ?? "")).trim(), usd: r?.usd ?? 0 };
 }
 
 /** 它替他起好了一份要发给大家的东西，等他点头：这句由代码写，每次都说。
@@ -384,26 +384,28 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       early(parts("")[0]);
       waited = waitingLine(waiting, zh, false);
       const papered = papers.size ? { ...got.work, facts: [...got.work.facts, "The papers they file are written out for them below your words."] } : got.work;
-      const say = (onText?: (piece: string) => void) => tell(papered, letter, came, !file, saidBefore(file), lang, call, forms, onText, options.channel === "sms", !ready);
+      const say = (onText?: (piece: string) => void) => tell(papered, letter, came, !file, saidBefore(file), lang, call, forms, onText, options.channel === "sms");
       const sayTwice = async () => {
         const t = await say(a.onText);
         if (t.said || Date.now() - began >= RETRY_BY_MS) return t;
         retried.push("tell");
         const u = await say();
-        return { ...u, usd: t.usd + u.usd };
+        return { said: u.said, usd: t.usd + u.usd };
       };
       // 他不在场的那几种（对方回信、到期通知）不挑。
-      const [t, more] = await Promise.all([
+      const [t, more, proof] = await Promise.all([
         timed(ms, "tell", sayTwice()).then((t) => {
           // 换行让扣着的最后一句也出来，再接代码写的那几句。
           if (t.said) { a.onText?.("\n\n"); parts("").slice(2).forEach(early); }
           return t;
         }),
         beyondOn() && !options.notice && !options.inbound && options.channel !== "sms" ? timed(ms, "beyond", beyondLetter({ ...got.work, letter, zh, wrote: said, earlier: (before?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), byMail: options.channel === "email", had: [...(before?.cart ?? []), ...(waiting.some((x) => x.sent_to) || askedFor("ask_people") ? ["ask_people"] : []), ...(photos.some((x) => x.sent_to) || askedFor("photo_record") ? ["photo_record"] : []), ...(meetings.some((x) => x.sent_to) || askedFor("call_board_meeting") ? ["call_board_meeting"] : []), ...(claims.some((x) => x.sent_to) || askedFor("open_claim") ? ["open_claim"] : []), ...(forms.length ? ["harassment-order", "court-records"] : []), ...[...papers.keys()].map((k) => k.replace("_", "-"))], canRemind: (!letter || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder"), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 },
+        // 照表原样放的信一个字不动。
+        letter && !ready ? timed(ms, "proof", proofread(letter, got.work.facts, [...ownCameIn(file), came].join("\n\n").slice(-16_000), call)).catch(() => ({ letter, usd: 0 })) : { letter, usd: 0 },
       ]);
-      usd += t.usd + more.usd;
-      // 说话时它自己改过信：用改过的那封，出口照常再核一遍（exitCheck 认得出信变了）。
-      if (t.letter !== letter) { leverSteps.push("letter-fixed"); letter = t.letter; }
+      usd += t.usd + more.usd + proof.usd;
+      // 校过、改了：用改过的那封，出口照常再核一遍（exitCheck 认得出信变了）。
+      if (proof.letter !== letter) { leverSteps.push("letter-fixed"); letter = proof.letter; }
       asks = more.asks ?? [];
       told = t.said && [...parts(t.said), ...more.lines, cut].filter(Boolean).join("\n\n");
       if (told) work = got.work;
