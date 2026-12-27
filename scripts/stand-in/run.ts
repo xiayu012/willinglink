@@ -1,0 +1,97 @@
+// 用真的网站代码跑一回合，问模型那一下不花网关的钱。用法见 README.md。
+//   npx tsx scripts/stand-in/run.ts --text-file case.txt --out /tmp/run1 [--answer mail|cli] [--state prev/state.json] [--region IA] [--levers true] [--law law.json]
+import { createRequire } from "node:module";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { byCli, byMail, requestPage, standIn, type Answer, type Asked } from "./model";
+
+const require_ = createRequire(__filename);
+const arg = (name: string) => { const at = process.argv.indexOf(`--${name}`); return at >= 0 ? process.argv[at + 1] : undefined; };
+
+/** 发信、短信、付款这些一律不许出去：相关钥匙从环境里拿掉。 */
+export function disarm(env: NodeJS.ProcessEnv) {
+  for (const k of Object.keys(env)) if (/GOOGLE|GMAIL|TWILIO|TELNYX|LOB_|STRIPE|BLOB|RESEND|FRETGONE_(?:ENGINE|BRAIN|CHAT)_MODEL/.test(k)) delete env[k];
+}
+
+export function fakeFetch({ real, answer, key, log }: { real: typeof fetch; answer: (q: Asked, kind: "chat" | "decide") => Promise<Answer>; key?: string; log: (x: string) => void }): typeof fetch {
+  const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { "content-type": "application/json" } });
+  return (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+    if (url.startsWith("https://ai-gateway.vercel.sh/")) {
+      const body = JSON.parse(String(init?.body ?? "{}")) as Asked & { stream?: boolean; input?: unknown };
+      if (url.endsWith("/embeddings")) {
+        const texts = ([] as string[]).concat(body.input as never);
+        if (key) return real(url, { ...init, headers: { ...(init?.headers as Record<string, string>), authorization: `Bearer ${key}` } });
+        return json({ data: texts.map((t) => ({ embedding: require_("./words.cjs").vector(t) })) });
+      }
+      if (url.endsWith("/decisions")) {
+        const got = await answer(body, "decide");
+        return json({ answers: (got.decisions ?? []).map((p, i) => ({ name: `s${i}`, probability: p })), provider_metadata: { gateway: { cost: "0" } } });
+      }
+      if (url.endsWith("/chat/completions")) {
+        const got = await answer(body, "chat");
+        const calls = (got.tool_calls ?? []).map((c, i) => ({ index: i, id: `call_${Math.random().toString(36).slice(2, 10)}`, type: "function", function: { name: c.name, arguments: typeof c.arguments === "string" ? c.arguments : JSON.stringify(c.arguments ?? {}) } }));
+        const finish = calls.length ? "tool_calls" : "stop", usage = { cost: 0, prompt_tokens: 0, completion_tokens: 0 };
+        if (!body.stream) return json({ choices: [{ message: { role: "assistant", content: got.content ?? null, ...(calls.length ? { tool_calls: calls } : {}) }, finish_reason: finish }], usage });
+        const chunk = (x: unknown) => `data: ${JSON.stringify(x)}\n\n`;
+        return new Response(chunk({ choices: [{ delta: { content: got.content ?? "", ...(calls.length ? { tool_calls: calls } : {}) }, finish_reason: finish }] }) + chunk({ choices: [], usage }) + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
+      }
+      log(`blocked gateway ${url}`);
+      return json({ error: "not in the stand-in" }, 503);
+    }
+    // 读网页照常；往外写的一律拦。
+    if (method !== "GET" && method !== "HEAD") { log(`blocked ${method} ${url}`); return json({ error: "blocked by the stand-in" }, 503); }
+    return real(input, init);
+  }) as typeof fetch;
+}
+
+/** 等回答的时间不算进网站代码看的钟，免得它以为查太久了提前收工。 */
+function stoppedClock() {
+  const real = Date.now.bind(Date);
+  let waiting = 0, since = 0, waited = 0;
+  Date.now = () => real() - waited - (waiting ? real() - since : 0);
+  return async <T>(work: Promise<T>): Promise<T> => {
+    if (!waiting++) since = real();
+    try { return await work; } finally { if (!--waiting) waited += real() - since; }
+  };
+}
+
+async function main() {
+  const out = resolve(arg("out") ?? "/tmp/stand-in");
+  const text = arg("text") ?? (arg("text-file") ? readFileSync(arg("text-file") as string, "utf8") : "");
+  if (!text.trim()) throw new Error("need --text or --text-file");
+  mkdirSync(out, { recursive: true });
+  const how = arg("answer") ?? "mail", began = performance.now(), asked: { model: string; as: string }[] = [], notes: string[] = [];
+  disarm(process.env);
+  const key = process.env.AI_GATEWAY_API_KEY?.trim();
+  if (key) {
+    const left = await fetch("https://ai-gateway.vercel.sh/v1/credits", { headers: { authorization: `Bearer ${key}` } }).then((r) => r.json() as Promise<{ balance?: string }>);
+    if (Number(left.balance ?? 0) < 0.2) throw new Error(`网关余额 ${left.balance}，低于 0.20，不跑`);
+  }
+  process.env.AI_GATEWAY_API_KEY = "stand-in";
+  if (!process.env.POSTGRES_URL) process.env.POSTGRES_URL = "stand-in:";
+  if (arg("law")) process.env.STAND_IN_LAW = resolve(arg("law") as string);
+  require_("./hooks.cjs");
+  const paused = stoppedClock();
+  globalThis.fetch = fakeFetch({ real: globalThis.fetch, key, log: (x) => notes.push(x), answer: (q, kind) => {
+    const model = standIn(q.model), page = requestPage(q, kind);
+    asked.push({ model: q.model, as: model });
+    return paused(how === "cli" ? byCli(page, model) : byMail(out, page, model));
+  } });
+  const { POST } = require_("../../app/api/open/brain/route") as { POST: (r: Request) => Promise<Response> };
+  const state = arg("state") ? JSON.parse(readFileSync(arg("state") as string, "utf8")) : undefined;
+  const levers = arg("levers") ?? "true";
+  const headers: Record<string, string> = { "content-type": "application/json", cookie: "fg_team=1", "x-forwarded-for": "203.0.113.7", "user-agent": "Mozilla/5.0 (Macintosh) stand-in" };
+  if (arg("region")) Object.assign(headers, { "x-vercel-ip-country": "US", "x-vercel-ip-country-region": arg("region") });
+  const response = await POST(new Request("https://fretgone.com/api/open/brain", { method: "POST", headers, body: JSON.stringify({ text, channel: "web", test: true, more: true, ...(levers === "false" ? {} : { levers: levers === "true" ? true : levers }), ...(state ? { state } : {}) }) }));
+  const lines = (await response.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l));
+  const done = [...lines].reverse().find((x) => x.t === "done");
+  writeFileSync(`${out}/result.json`, JSON.stringify({ status: response.status, seconds: Math.round((performance.now() - began) / 1000), asked, notes, lines: lines.filter((x) => x.t !== "text") }, null, 1));
+  if (done?.state) writeFileSync(`${out}/state.json`, JSON.stringify(done.state));
+  writeFileSync(`${out}/reply.txt`, done?.text ?? "");
+  writeFileSync(`${out}/finished`, done ? "ok" : "failed");
+  console.log(done ? `ok, ${asked.length} model requests, ${out}/reply.txt` : `failed: ${JSON.stringify(lines.slice(-3))}`);
+  process.exit(done ? 0 : 1);
+}
+if (process.argv[1]?.endsWith("run.ts")) void main().catch((e) => { console.error(e); const out = arg("out") ?? "/tmp/stand-in"; try { writeFileSync(`${out}/finished`, `failed: ${e instanceof Error ? e.message : e}`); } catch {} process.exit(1); });
