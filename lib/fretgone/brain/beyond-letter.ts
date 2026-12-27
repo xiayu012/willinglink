@@ -16,6 +16,9 @@ const COURT_PAPERS = new Set(["harassment-order", "urgent-stop", "tow-notice"]);
 /** 能办事的：有自己页面、不是一封信的那些（纯目录的 letters 不算），加上带法院文件的。 */
 export const DOING = ALL_FEATURES.filter((f) => !f.hidden && f.id !== "letters" && (COURT_PAPERS.has(f.id) || !manifestById(f.id)));
 
+/** 第一只手（ask-homes.ts）已经能办的几页：这一轮它自己拿起来用了，就不再递旧的那一页，免得同一件事办两遍。 */
+export const HAND_ONE = ["ask-owners", "set-monthly-dues", "petition", "amendment", "decide-without-meeting", "who-handles", "group-action"];
+
 type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 type Ask = { point: string; facts: string[]; letter: string; zh: boolean; /** 以前递过的，不再递。 */ had: string[]; canRemind: boolean; today: string; use: Use; call?: typeof gateway };
 const oneLine = (x: unknown) => plain(String(x ?? "")).replace(/\s+/g, " ").trim().slice(0, 300);

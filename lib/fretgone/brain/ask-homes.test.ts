@@ -13,7 +13,7 @@ import { askHomes } from "./ask-homes";
   assert.match(String((await askHomes({ ...ask, their_email: "me@example.com" }, said, start, now)).error), /me@example.com/);
   assert.equal(got.length, 0);
   const ok = await askHomes(ask, said, start, now);
-  assert.deepEqual(ok, { sent: false, waiting_for: "Ana's yes; the email we just sent to ana@example.com says how to give it", homes: 2, last_day: "2027-01-09" });
+  assert.deepEqual(ok, { sent: false, waiting_for: "Ana's yes; the email we just sent to ana@example.com says how to give it", sent_to: "ana@example.com", homes: 2, last_day: "2027-01-09" });
   assert.deepEqual([got[0].by, got[0].owners, got[0].closeAt, got[0].options, got[0].how], ["owner", "Unit 4, ana@example.com\nUnit 5, bob@example.com", "2027-01-09T20:00:00-08:00", [{ text: "Yes" }, { text: "No" }], undefined]);
   assert.equal((await askHomes({ ...ask, last_day: "2027-01-20", for_board: true }, said, start, now)).last_day, "2027-01-20");
   assert.equal(got[1].by, "board");

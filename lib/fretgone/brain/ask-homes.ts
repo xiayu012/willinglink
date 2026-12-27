@@ -30,5 +30,5 @@ export async function askHomes(ask: Ask, said: string, start: Start, now = new D
   } catch (e) {
     return { sent: false, error: e instanceof Error && e.name !== "PostgresError" ? e.message.slice(0, 200) : "could not save it just now" };
   }
-  return { sent: false, waiting_for: `${name}'s yes; the email we just sent to ${email} says how to give it`, [named ? "people" : "homes"]: people.length, last_day: day };
+  return { sent: false, waiting_for: `${name}'s yes; the email we just sent to ${email} says how to give it`, sent_to: email, ...(how === "sign" ? { signing: true } : {}), [named ? "people" : "homes"]: people.length, last_day: day };
 }
