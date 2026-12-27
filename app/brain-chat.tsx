@@ -36,6 +36,18 @@ const DOING: Record<string, [string, string]> = {
   search_web: ["Looking up the law and the options…", "正在查法律和可行的办法…"],
   open_page: ["Reading the source itself…", "正在读原文…"],
   draft_letter: ["Writing your letter…", "正在写您的信…"],
+  read_law: ["Reading the law…", "正在查法条…"],
+  read_sample_documents: ["Reading what other associations' rules say…", "正在看别家小区的章程怎么写…"],
+  set_reminder: ["Setting a reminder…", "正在记下提醒日子…"],
+  fill_form: ["Filling in your forms…", "正在填您的表…"],
+  photo_record: ["Setting up your photo record…", "正在开照片记录…"],
+  ask_people: ["Getting it ready for the others…", "正在备好发给大家的那一份…"],
+  invite_person: ["Preparing the invitation…", "正在备邀请…"],
+  hold_owner_vote: ["Preparing the vote…", "正在备投票…"],
+  call_board_meeting: ["Preparing the board meeting…", "正在备董事会会议…"],
+  open_claim: ["Opening the claim…", "正在开这件索赔…"],
+  writing: ["Putting it together and writing your letter…", "正在整理查到的、写您的信…"],
+  check_letter: ["Checking your letter…", "正在核对您的信…"],
 };
 const EMPTY: Saved = { lines: [], drafts: [] };
 const EXAMPLES = ["I got a fine I do not think is fair", "The HOA will not fix a leak", "Our dues went up a lot", "Nobody answers my emails"];

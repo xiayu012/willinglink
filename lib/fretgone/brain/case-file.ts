@@ -85,7 +85,7 @@ export async function timed<T>(ms: Ms, step: string, work: Promise<T>): Promise<
 }
 type Work = { who?: string; point: string; facts: string[]; letter: string; /** 他要我们寄的：收信地址、他的名字和邮箱，照格子里写的，还没核。 */ send?: Record<string, unknown> };
 /** 想、翻、做，直到把三格交回来。没交成返回空，由外面退回原来的走法。 */
-export async function doWork(file: CaseFile | undefined, came: string, { tools, use, known, about, call = gateway, pages = pageParts, now = Date.now, look = photosFor }: { /** 这件事以外我们手里已有的（邮件的往来、在办的事），不进卷宗。 */ about?: string; tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; known: string[]; call?: typeof gateway; pages?: typeof pageParts; now?: () => number; /** 来的是照片通知时取照片。 */ look?: typeof photosFor }): Promise<{ work?: Work; usd: number }> {
+export async function doWork(file: CaseFile | undefined, came: string, { tools, use, known, about, call = gateway, pages = pageParts, now = Date.now, look = photosFor, step }: { /** 页面上“正在做什么”那一行（brain-chat.tsx DOING）。 */ step?: (name: string) => void; /** 这件事以外我们手里已有的（邮件的往来、在办的事），不进卷宗。 */ about?: string; tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; known: string[]; call?: typeof gateway; pages?: typeof pageParts; now?: () => number; /** 来的是照片通知时取照片。 */ look?: typeof photosFor }): Promise<{ work?: Work; usd: number }> {
   const began = now();
   // 提醒放在写完信以后那一步设（beyond-letter.ts），免得两处各设一次。
   const hands = tools.filter((t) => t.function.name !== "write_letter" && t.function.name !== "send_letter" && !(beyondOn() && t.function.name === "set_reminder"));
@@ -109,6 +109,7 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
     });
     const run = async ({ c, args }: (typeof calls)[number]): Promise<unknown> => {
       if (c.function.name === "open_page") {
+        step?.("open_page");
         const url = String(args.url ?? "").replace(/\s+/g, " ").trim();
         // 个人信息不许塞进网址里带出去。
         const page = scrub(url) === url ? await pages(url, [...asked, came]).catch(() => undefined) : undefined;
@@ -133,6 +134,8 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
       messages.push({ role: "tool", tool_call_id: c.id, content: (typeof out === "string" ? out : JSON.stringify(out) ?? "").slice(0, 12_000) });
     }
     if (work) return { work, usd };
+    // 查完了，接下来是想和写信，最久的一段。
+    step?.("writing");
   }
   return { usd };
 }
@@ -202,7 +205,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       }
       return out;
     };
-    const got = await timed(ms, "work", doWork(file, came, { tools: a.tools, use: (name, args) => timed(ms, `tool:${name}`, use(name, args)), known, about: about || undefined, call }));
+    const got = await timed(ms, "work", doWork(file, came, { tools: a.tools, use: (name, args) => timed(ms, `tool:${name}`, use(name, args)), known, about: about || undefined, call, step: options.onStep }));
     usd += got.usd;
     if (got.work) {
       letter = ready || (/^\W*NONE\b/i.test(got.work.letter) ? "" : onlyTheLetter(got.work.letter) || plain(got.work.letter).trim());

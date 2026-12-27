@@ -37,6 +37,11 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   const shown = (await caseTurn(talk, undefined, post, post, { ...(quiet as object), onText: (p: string) => heard.push(p) } as never, early.call)).reply!;
   assert.equal(heard.join("").trim(), "Here is what this means for you.");
   assert.ok(shown.timing!.ms!.work >= 0 && shown.timing!.ms!.tell >= 0);
+  // 查完接着写的那一段，页面上说的是在写信。
+  const said: string[] = [];
+  const looked = model([tool("read_law", { question: "q" }), slots({ point: "P", facts: [], letter })]);
+  await doWork(undefined, "x", { tools: [{ function: { name: "read_law" } }], use: async () => ({}), known: [], call: looked.call, step: (x) => said.push(x) });
+  assert.deepEqual(said, ["writing"]);
   // 同一次要的几样查找一起跑。
   let running = 0, most = 0;
   const call = (id: string) => ({ id, type: "function", function: { name: "read_law", arguments: JSON.stringify({ question: id }) } });
