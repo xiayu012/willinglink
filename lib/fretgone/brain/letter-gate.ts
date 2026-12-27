@@ -1,7 +1,8 @@
 // AI 自己写的信出口把关（2026-12-24 电脑串派活，f20 读帖）：信会以他的名义寄出去，
 // 信里的具体事实只认他自己在对话里说过的话，AI 的话不算证据。
 // 说他手里有某样证据而他没提过的句子由代码整句删掉，删了什么告诉他（2026-12-27：只列清单，线上照样寄得出去）。
-// 判断模型认为他没说过、又是在说他做过、花过、有过、经历过什么的句子整句删掉（jimmy 2026-12-27：信里只写他说过的事）。
+// 判断模型说他没说过的句子只提醒他核对（check），不删：2026-12-27 删过半天，把“我没收到涨价通知”这种他明明说过、整封信就靠它的话也删了。
+// 代码认得准的才删：他没提过的照片、收据这类证据（unsaidEvidence）。
 // 别的判断模型认为他没说过的句子不删、不改，列出来请他自己核对（2026-12-24 同 10 帖：判中 11 句，真编的 3 句，
 // 其余是“附上通知”“已抄送房东”这类；删成空反倒要他重写。jimmy 12-18：拿不准就向本人确认）。
 // 日期、钱数、门牌这类核不上的仍只换那个词。
@@ -27,8 +28,6 @@ const NOT_A_NAME = new Set(("Under Fla Mobile Homes Timeshares Division Board Di
 
 const MINE = /\b(I|I'm|I've|I'd|me|my|we|we've|our|us)\b/i;
 
-// “I have filed”“I have not parked”“I paid”：替他讲他干过什么。请求、愿望、打算不算。
-const DID = /\b(?:I|we)(?:['’]ve| have| had| did)\b(?! to\b)|\b(?:I|we)(?: (?:already|also|then|never|personally|recently))* (?:\w{2,}(?<!ne)ed|paid|spent|sent|told|saw|heard|got|went|made|took|gave|bought|kept|found|wrote|left)\b/i;
 /** 句尾挂着的“有附上的收据为证”：只摘这半句，前面他说过的留下。 */
 const PROOF_TAIL = /,? (?:as )?(?:supported|documented|shown|evidenced|proven) (?:by|in) (?:the )?(?:enclosed|attached) [^,.;]+(?=[.;]?\s*$)/i;
 
@@ -126,9 +125,7 @@ function gateText(text: string, said: string, law: string, flagged: Set<string>,
       removed.push(tail.replace(/^,? /, ""));
       return x.replace(tail, "");
     }).filter((x) => {
-      // 带空的句子他填的时候自己会改，不删。
-      const did = flagged.has(x.trim()) && DID.test(x) && !/\[[^\]\n]*\]/.test(x) && !REQUEST.test(x);
-      gone = did || unsaidEvidence(x, own) || (gone && pointsBack(x));
+      gone = unsaidEvidence(x, own) || (gone && pointsBack(x));
       if (gone) removed.push(x.trim());
       return !gone && !unsaidDuesStop(x, said);
     });
