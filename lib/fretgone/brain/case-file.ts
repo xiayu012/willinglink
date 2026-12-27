@@ -3,6 +3,7 @@ import type { CourtForm } from "@/lib/fretgone/features/types";
 import { beyondLetter, beyondOn, NEEDS } from "./beyond-letter";
 import { formsOf, photoLine, type SendAsk } from "./hands/connect";
 import { lastLetter } from "./due-step";
+import { LOOK, photosFor } from "@/lib/fretgone/violation/photo-look";
 import { ENGINE_MODEL, plain } from "./engine";
 import { gateway, type GatewayMessage } from "./gateway";
 import { ownLetter, sealLetter } from "./own-letter";
@@ -73,12 +74,13 @@ export function fileOf(state: BrainState | undefined): CaseFile | undefined {
 type Tool = { function: { name: string } };
 type Work = { who?: string; point: string; facts: string[]; letter: string; /** 他要我们寄的：收信地址、他的名字和邮箱，照格子里写的，还没核。 */ send?: Record<string, unknown> };
 /** 想、翻、做，直到把三格交回来。没交成返回空，由外面退回原来的走法。 */
-export async function doWork(file: CaseFile | undefined, came: string, { tools, use, known, about, call = gateway, pages = pageParts, now = Date.now }: { /** 这件事以外我们手里已有的（邮件的往来、在办的事），不进卷宗。 */ about?: string; tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; known: string[]; call?: typeof gateway; pages?: typeof pageParts; now?: () => number }): Promise<{ work?: Work; usd: number }> {
+export async function doWork(file: CaseFile | undefined, came: string, { tools, use, known, about, call = gateway, pages = pageParts, now = Date.now, look = photosFor }: { /** 这件事以外我们手里已有的（邮件的往来、在办的事），不进卷宗。 */ about?: string; tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; known: string[]; call?: typeof gateway; pages?: typeof pageParts; now?: () => number; /** 来的是照片通知时取照片。 */ look?: typeof photosFor }): Promise<{ work?: Work; usd: number }> {
   const began = now();
   // 提醒放在写完信以后那一步设（beyond-letter.ts），免得两处各设一次。
   const hands = tools.filter((t) => t.function.name !== "write_letter" && t.function.name !== "send_letter" && !(beyondOn() && t.function.name === "set_reminder"));
   const finish = tools.some((t) => t.function.name === "send_letter") ? DONE_SEND : DONE;
-  const messages: GatewayMessage[] = [{ role: "user", content: `${file ? `The file on this matter.\n\nThe turning point: ${file.point}\n\n${file.entries.join("\n\n")}\n\n` : ""}${about ? `What we already had about them:\n${quoted(about)}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${FIND_POINT}\n\n${NEXT_WORK}` }];
+  const images = await look(came);
+  const messages: GatewayMessage[] = [{ role: "user", ...(images.length ? { images } : {}), content: `${file ? `The file on this matter.\n\nThe turning point: ${file.point}\n\n${file.entries.join("\n\n")}\n\n` : ""}${about ? `What we already had about them:\n${quoted(about)}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${images.length ? `${LOOK}\n\n` : ""}${FIND_POINT}\n\n${NEXT_WORK}` }];
   let usd = 0, sentBack = false, asked: string[] = [];
   for (let i = 0; i < STEPS; i++) {
     // 查得太久就只留“交回来”这一样。

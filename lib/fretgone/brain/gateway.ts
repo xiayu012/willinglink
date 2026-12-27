@@ -2,7 +2,7 @@ import { charge } from "@/lib/fretgone/open/meter";
 
 // 带工具的模型调用（Vercel AI Gateway，OpenAI 兼容格式）。系统提示逐字不变，打上缓存断点：目录很长，每一步都重付一遍太贵。
 export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
-export type GatewayMessage = { role: "user" | "assistant" | "tool"; content: string | null; tool_calls?: ToolCall[]; tool_call_id?: string; /** 模型的思考记录，带工具的下一步要原样交回。 */ reasoning_details?: unknown[] };
+export type GatewayMessage = { role: "user" | "assistant" | "tool"; content: string | null; /** 一起递给它看的图（data URL）。 */ images?: string[]; tool_calls?: ToolCall[]; tool_call_id?: string; /** 模型的思考记录，带工具的下一步要原样交回。 */ reasoning_details?: unknown[] };
 // 2026-12-19 jimmy：五到九美分太贵。Sonnet 5.5 约 5–9 美分一段，Haiku 5.5 和 GPT-6 Luna 单价一样，都约 0.2–0.4。
 // 八篇真实帖子对比：Luna 更老实（写完会自己校对、指出断句和不符的地方；过户前四天提醒找过户代理和律师；门弹簧崩了提醒先别开门），
 // Haiku 会描述自己没看到的信。所以用 Luna。
@@ -10,6 +10,11 @@ export const BRAIN_MODEL = process.env.FRETGONE_BRAIN_MODEL?.trim() || "openai/g
 
 type Usage = { cost?: number };
 type Chunk = { choices?: { delta?: { reasoning_details?: { index?: number; type?: string; text?: string; signature?: string; data?: string }[]; content?: string | null; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] } }[]; usage?: Usage; error?: { message?: string } };
+
+/** 带图的消息换成接口认的分段格式。 */
+export function withImages<M extends { content: string | null; images?: string[] }>({ images, ...m }: M) {
+  return images?.length ? { ...m, content: [{ type: "text", text: m.content ?? "" }, ...images.map((url) => ({ type: "image_url", image_url: { url } }))] } : m;
+}
 
 /** 逐字流回：onText 每收到一小段就叫一次，人不用对着空白等。 */
 export async function gateway({ system, note, messages, tools, model = BRAIN_MODEL, onText, urgent = false, json = false, timeout = 50_000, maxTokens = 4000, effort, toolChoice }: { /** 思考力度。 */ effort?: string; urgent?: boolean; json?: boolean; timeout?: number; maxTokens?: number; system: string; note: string; messages: GatewayMessage[]; tools: unknown[]; model?: string; onText?: (piece: string) => void; /** 指定必须调的那个工具。 */ toolChoice?: string }): Promise<{ message: GatewayMessage; usd: number } | null> {
@@ -26,7 +31,7 @@ export async function gateway({ system, note, messages, tools, model = BRAIN_MOD
         stream: true,
         stream_options: { include_usage: true },
         // 系统提示拆成两段时缓存不生效（2026-12-19 实测写入 0）：所以日期和渠道放进第一句用户消息，系统提示一字不变。
-        messages: [...(system ? [{ role: "system", content: system }] : []), ...messages.map((m, i) => (i === 0 && note ? { ...m, content: `[${note}]\n${m.content}` } : m))],
+        messages: [...(system ? [{ role: "system", content: system }] : []), ...messages.map((m, i) => (i === 0 && note ? { ...m, content: `[${note}]\n${m.content}` } : m)).map(withImages)],
         providerOptions: { gateway: { caching: "auto" } },
         ...(tools.length ? { tools } : {}),
         ...(toolChoice ? { tool_choice: { type: "function", function: { name: toolChoice } } } : {}),
