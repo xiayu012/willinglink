@@ -23,6 +23,7 @@ import { handlePublicRecordsMail, publicRecordsClock, publicRecordsReference } f
 import { handleHazardMail, hazardClock, hazardReference } from './report-hazard.mjs';
 import { courtDateClock, courtDateReference, handleCourtDateMail, storedBody } from './court-date.mjs';
 import { forwardHandReply, handLetterReference, handleHandLetterMail } from './hand-letter.mjs';
+import { handleBounce } from './bounce.mjs';
 import { autoReplyHeader, escalationClock, escalationReference, handleEscalationMail } from './escalation.mjs';
 import { signedBySender } from './binding.mjs';
 import { askDueStep, retryDueSteps } from './due-step-call.mjs';
@@ -483,6 +484,8 @@ async function saveMessage(db, id, enableReply = false) {
   const kept = cdRef ? storedBody(body) : body;
   const inserted = await db`insert into fretgone.gmail_inbound_email (gmail_message_id,gmail_thread_id,history_id,received_at,sender,recipients,subject,body,body_truncated,to_header,cc_header)
     values (${m.id},${m.threadId || null},${m.historyId || '0'},${m.internalDate ? new Date(Number(m.internalDate)) : null},${h.get('from') || null},${db.array([to,cc].filter(Boolean))}::text[],${h.get('subject') || ''},${kept},false,${to},${cc}) on conflict (gmail_message_id) do nothing returning gmail_message_id`;
+  // 代寄的信被退回（bounce.mjs）：退信标题通常不带编号，所以要排在各标签之前认。不是代寄信的退信照原样往下走。
+  if (enableReply && inserted.length && await handleBounce({ db, send: sendPlain, message: m, sender: parseMailboxAddress(h.get('from')), api }).catch(e => (console.error('Bounce not handled:', e.message), false))) return null;
   if (cdRef) {
     if (!enableReply || !inserted.length) return null;
     await handleCourtDateMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), mailbox, today: fineToday() }).catch(e => console.error('Court date mail failed:', e.message));
