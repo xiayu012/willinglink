@@ -11,7 +11,7 @@ import {
 } from "@/lib/stream/credit/prices";
 
 // 图片信息流自己的条款（老板 2026-12-20：直接上线）。HOA 和短信那一套在 /terms，是另一份，别合并。
-// 改限制时跟 lib/stream/produce/direct.ts 里的两条对上；说到的功能要真的有。
+// 改限制时跟 lib/stream/produce/limits.ts 里的两条对上；说到的功能要真的有。
 export const metadata: Metadata = {
   title: "Picture Terms – WillingLink",
   description: "The rules for using the WillingLink picture feed.",
