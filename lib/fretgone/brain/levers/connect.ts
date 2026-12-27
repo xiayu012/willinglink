@@ -28,7 +28,7 @@ export function leverHand(find: FindLevers, said: string, known: string[], steps
       const want = String(args.want ?? "").trim().slice(0, 400);
       if (!want) return { out: { error: "say what you want" }, usd: 0 };
       const got = await find(want, { state, said });
-      steps.push(`lever:ask:${want.slice(0, 200)}`, `lever:got:${got.levers.map((l) => l.id).join("+")}`);
+      steps.push(`lever:ask:${want.slice(0, 200)}`, `lever:got:${got.levers.map((l) => `${l.id}@${l.score}`).join("+")}`);
       for (const { id, law } of got.levers) {
         if (!law?.cite) continue;
         const ok = law.read && law.state.toLowerCase() === state;
