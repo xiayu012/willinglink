@@ -108,5 +108,14 @@ const script = (...replies: Partial<GatewayMessage>[]): typeof gateway => async 
   assert.ok(!JSON.stringify(sentBack).includes(bad));
   assert.equal(redone?.text, "Ask for written notice first.");
   assert.equal(redone?.redone, true);
-  console.log("redo ok");
+  // 信里自己定的答复日子不是法条期限（2026-12-26 草坪案）；说成法律的照旧查。
+{
+  const turn = "Your reminder is set: the three business days you gave the Board have passed since the notice.\n\nPlease reply by email within three business days, because the deadline is short.";
+  assert.deepEqual(unread(turn, "x"), []);
+  assert.equal(onlyRead(turn, "x"), turn);
+  assert.deepEqual(unread("Please confirm the law gives me 21 days of notice.", "x"), ["21 days"]);
+  assert.deepEqual(unread("Please follow § 720.399 within 9 days.", "x").length, 2);
+  assert.deepEqual(unread("The board must give 21 days of notice.", "x"), ["21 days"]);
+}
+console.log("redo ok");
 })();

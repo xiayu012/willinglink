@@ -69,12 +69,21 @@ const NOT_SENT = "[From our system] The reply you just wrote was not sent: these
 export const redoNote = (missing: string[]) => `${NOT_SENT}${missing.join(", ")}.`;
 export const isRedoNote = (note: string) => note.startsWith(NOT_SENT);
 
+// 信里请对方几天内答复，那是我们自己定的日子，不是法条的期限（2026-12-26 线上草坪案：“请三个工作日内回复，期限很短”里的天数被删了，提醒却还按那天设）。
+// 只认“请……”起头、没引条号、也没提法律的句子；“请确认会照法律给 14 天通知”照旧要查。
+const OUR_ASK = /^\s*(?:(?:\d+|\(?[a-z])[.)]\s*)?(?:Please\b|I (?:ask|request)\b|请)/i;
+const ours = (s: string) => OUR_ASK.test(s) && !LAWISH.test(s) && !citations(s).length;
+/** 信里自己定的那几个日子；回话里再说到，也不算没读到。 */
+const ourPeriods = (text: string) => sentences(text).filter(ours).flatMap((s) => durations(s).map((d) => d.said)).join("; ");
+
 /** 这段话里读到的材料对不上的条号和期限。 */
 export function unread(text: string, read: string): string[] {
+  const own = ourPeriods(text);
   return sentences(text).flatMap((s) => {
     const flat = read.replace(/–/g, "-");
-    const periods = new Set(durations(read).map((d) => d.key));
+    const periods = new Set(durations(`${read}\n${own}`).map((d) => d.key));
     const refs = citations(s);
+    if (ours(s)) return [];
     const late = refs.length || RULE.test(s) ? durations(s).filter((d) => !periods.has(d.key)) : [];
     return [...refs.filter((r) => !has(flat, r)).map((r) => r.said), ...late.map((d) => d.said)];
   });
@@ -118,7 +127,8 @@ export const footer = (zh: boolean, section: boolean, time: boolean) => zh
   : `I left out ${[section ? "the exact section number" : "", time ? "the exact time limit" : ""].filter(Boolean).join(" and ")} because I have not read the text for ${section && time ? "them" : "it"}. Ask me to look it up and I will.`;
 
 /** 只把没读到的条号和天数拿掉，意思留着（2026-12-23：整句换掉时，连“这可能是种族歧视”也一起没了，比多引一个条号害处大）。 */
-export function onlyRead(text: string, read: string): string {
+export function onlyRead(text: string, from: string): string {
+  const read = `${from}\n${ourPeriods(text)}`;
   let section = false;
   let time = false;
   const out = sentences(text).map((s) => {
