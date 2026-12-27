@@ -45,6 +45,13 @@ async function main() {
   assert.deepEqual(twins.levers.map((l) => l.id), ["towed", "other"]);
   assert.equal(twins.levers[0].law?.cite, "R.C. 1");
 
+  // 本州备注（条文实际说到哪一步）要跟着招给到网站 AI：直接给的、从重复那条挪过来的都要带上。
+  const noted = { Ohio: { cite: "R.C. 1", url: "u", read: true, note: "Condominiums only." } };
+  const own = await findLevers("tow", { state: "Ohio", said: "" }, { near, store, levers: [lever("sweep:towing", "A tow without signs, way 2.", noted)] });
+  assert.equal(own.levers[0].law?.note, "Condominiums only.");
+  const moved = await findLevers("tow", { state: "Ohio", said: "" }, { near, store, levers: [{ ...lever("towed", "Get the tow money back, way 2."), from: ["towing"] }, lever("sweep:towing", "A tow without signs, way 2.", noted)] });
+  assert.equal(moved.levers[0].law?.note, "Condominiums only.");
+
   assert.equal((await findLevers("something unrelated", { said: "" }, deps)).levers.length, 0);
 
   const unknown = await findLevers("solar", { said: "" }, deps);

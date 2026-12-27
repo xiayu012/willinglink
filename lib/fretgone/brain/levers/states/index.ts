@@ -15,11 +15,16 @@ import virginia from "./virginia";
 import newJersey from "./new-jersey";
 import newYork from "./new-york";
 import massachusetts from "./massachusetts";
+import indiana from "./indiana";
+import missouri from "./missouri";
+import wisconsin from "./wisconsin";
+import alabama from "./alabama";
+import louisiana from "./louisiana";
 
 export type Read = { cite: string; url: string; note?: string };
 export type StateRead = { state: State; table: Record<string, Read | null> };
 
-export const STATE_READS: StateRead[] = [florida, california, texas, illinois, northCarolina, washington, colorado, georgia, arizona, virginia, newJersey, newYork, massachusetts];
+export const STATE_READS: StateRead[] = [florida, california, texas, illinois, northCarolina, washington, colorado, georgia, arizona, virginia, newJersey, newYork, massachusetts, indiana, missouri, wisconsin, alabama, louisiana];
 
 export const withStates = (levers: Lever[], reads: StateRead[] = STATE_READS): Lever[] => {
   const done = reads.filter((r) => Object.keys(r.table).length);
