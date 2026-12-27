@@ -95,7 +95,8 @@ export async function beyondLetter({ point, facts, letter, zh, had, canRemind, t
   // 栏位名就是全部说明：每样一句话，用他的语言。叫 to_them 时，它把要问邻居的话写给了他（2026-12-27 亚利桑那物业经理帖）。
   const why = zh ? "one_sentence_to_this_person_in_chinese" : "one_sentence_to_this_person";
   const text = { type: "string", maxLength: 240 };
-  const tool = { type: "function" as const, function: { name: "answer", description: "", parameters: { type: "object", properties: { features: { type: "array", maxItems: MOST, items: { type: "object", properties: { id: { type: "string", enum: [...free, ...left].map((f) => f.id) }, [why]: text }, required: ["id", why] } }, ...(canRemind ? { reminder: { type: "object", properties: { on: { type: "string", format: "date" }, about: text, [why]: text }, required: ["on", "about", why] } } : {}) }, required: ["features"] } } };
+  const line = { ...text, description: "Said to the person who wrote to us, as \"you\": what this would do for them here. Not the message others would get." };
+  const tool = { type: "function" as const, function: { name: "answer", description: "", parameters: { type: "object", properties: { features: { type: "array", maxItems: MOST, items: { type: "object", properties: { id: { type: "string", enum: [...free, ...left].map((f) => f.id) }, [why]: line }, required: ["id", why] } }, ...(canRemind ? { reminder: { type: "object", properties: { on: { type: "string", format: "date" }, about: text, [why]: text }, required: ["on", "about", why] } } : {}) }, required: ["features"] } } };
   const list = [...free.map((h) => `- ${h.id}: ${h.what}`), ...left.map((f) => `- ${f.id}: ${f.title}. ${f.what}`), ...(canRemind ? [`- reminder: On that day we write to them here or by email. Today is ${today}.`] : [])].join("\n");
   const done = [...facts.map((x) => `- ${x}`), ...(letter ? [`\n${letter}`] : [])].join("\n");
   const theirs = wrote.trim().slice(0, 8000);
