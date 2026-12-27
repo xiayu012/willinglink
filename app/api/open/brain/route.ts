@@ -10,7 +10,7 @@ import { letterAt, letterWatch, ownLetter } from "@/lib/fretgone/brain/own-lette
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { noteSurveyTap, startSurvey } from "@/lib/fretgone/owner-survey/actions";
 import { askHomes } from "@/lib/fretgone/brain/ask-homes";
-import { REPLACED } from "@/lib/fretgone/brain/beyond-letter";
+import { HANDS, REPLACED } from "@/lib/fretgone/brain/beyond-letter";
 import { hands, sendFinal } from "@/lib/fretgone/brain/hands/connect";
 import { sendNext } from "@/lib/fretgone/brain/hands/send-next";
 import { startAssessment } from "@/lib/fretgone/assessment/actions";
@@ -384,7 +384,10 @@ export async function POST(request: Request) {
       send(reply ? { t: "done", text: mailed && own ? mailed.talk : reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, ...(reply.forms?.length ? { forms: reply.forms } : {}), build: channel === "email" ? reply.build : undefined, hotline: urgent || isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd } : {}), ...(own ? { own: { ...own, at: mail ? undefined : letterAt(reply.text) } } : {}) } : { t: "failed" });
       // 回话已经在他眼前了，再看一眼，有要紧的才补一句。只跟着他自己开口的轮次，别人来信引起的不走。
       if (reply && body.more === true && secondOn() && channel === "web" && !theirs && !letter && !claimed.words && !resumed && reply.steps.includes("case-file")) {
-        const look = await secondThought(reply).catch(() => ({ more: "", raw: "", usd: 0 }));
+        const can = Object.values(options.hands ?? {}).map((h) => h.tool.function.description);
+        if (options.askEvery) can.push(HANDS[0].what);
+        if (options.remind) can.push("Set a reminder and write to them on that day.");
+        const look = await secondThought(reply, can).catch(() => ({ more: "", raw: "", usd: 0 }));
         usd += look.usd;
         reply.state.cost = Math.round(((reply.state.cost ?? 0) + look.usd) * 1e6) / 1e6;
         added = look.more;
