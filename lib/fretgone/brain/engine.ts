@@ -1,11 +1,9 @@
-import { isRedoNote } from "./cited";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod/v4";
 import { BASICS } from "./basics";
 import type { GatewayMessage } from "./gateway";
 import { letterAt } from "./own-letter";
-import { isSelfLine } from "./own-words";
 
 // 个人版 AI 的引擎（jimmy 2026-12-20：“至少跟你自己一模一样”）：Claude Agent SDK，跑在网页接口里（Vercel 大函数）。
 // 每个人的“一盘菜”＝系统提示＋常识稿＋他自己的记录；工具就是老循环那几个（brain.ts 的 useTool），这里不重写。
@@ -25,7 +23,7 @@ export const priceOf = (model: string) => PRICES.find(([re]) => re.test(model))?
 
 type Spec = { function: { name: string; description?: string; parameters?: unknown } };
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
-type Args = { /** 一个字的说明都不给（见 brain.ts NATURAL_TOOLS）。 */ natural?: boolean; /** 见 record。 */ whole?: boolean; /** 开口前用多大力气想（SDK 的 effort）。不给就是默认。 */ effort?: Effort; system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; unfinished?: (text: string, again?: boolean) => string | undefined | Promise<string | undefined>; /** 我们自己测试时换模型（只由带 team 标记的测试请求设）。 */ model?: string; /** 瘦环境：连引擎自带的记事工具也不给。 */ bare?: boolean; notice?: boolean };
+type Args = { /** 一个字的说明都不给（见 brain.ts NATURAL_TOOLS）。 */ natural?: boolean; /** 开口前用多大力气想（SDK 的 effort）。不给就是默认。 */ effort?: Effort; system: string; note: string; history: GatewayMessage[]; message: string; tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; /** 我们自己测试时换模型（只由带 team 标记的测试请求设）。 */ model?: string; /** 瘦环境：连引擎自带的记事工具也不给。 */ bare?: boolean; notice?: boolean };
 
 const HANDS = "\n\nHow to see yourself: you are the AI in this person's hands, a tool they use. Do not call yourself an assistant, and do not speak as someone with a will or a stake of your own. Anything that goes to other people is written as the person in their role, not as you. Say each thing once: never repeat an answer you have already written.";
 
@@ -43,10 +41,8 @@ export const plain = (text: string) => text.replace(/\[[^\]\n]*\]\(\s*offer_feat
 export const gist = (said: string) => { const t = plain(said).replace(/\s+/g, " ").trim(); return t.length > 200 ? `${t.slice(0, 200)}…` : t; };
 
 /** 以前聊过的话拼成一段记录。工具查来的长内容不带。 */
-/** whole：说完再想那一步，这一轮自己说过的整段都给，不然它不知道自己说过什么，会再说一遍。 */
-export function record(history: GatewayMessage[], whole = false) {
-  const turn = whole ? history.findLastIndex((m) => m.role === "user" && !isSelfLine(m.content)) : history.length;
-  const lines = history.flatMap((m, i) => (m.content && (m.role === "user" || m.role === "assistant") ? [m.role === "user" ? `Them: ${m.content}` : i > turn ? `You: ${plain(String(m.content))}` : `You (shortened): ${gist(String(m.content))}`] : []));
+export function record(history: GatewayMessage[]) {
+  const lines = history.flatMap((m, i) => (m.content && (m.role === "user" || m.role === "assistant") ? [m.role === "user" ? `Them: ${m.content}` : `You (shortened): ${gist(String(m.content))}`] : []));
   return lines.join("\n\n").slice(-40_000);
 }
 
@@ -122,14 +118,10 @@ export const notAgain = (block: string, said: string) => {
   }).join("\n\n");
 };
 
-/** 收尾检查叫它“重写”：前面那版作废，换成新的。叫它“接着做”的（补信、补按钮）不算，前面的话照留。 */
-export const replacesReply = (reason: string) => reason.startsWith("Reviewer:") || isRedoNote(reason) || /\bRewrite the reply\b/.test(reason);
-
-export async function runEngine({ system, note, history, message, tools, use, onText, unfinished, model, bare, notice, effort, whole, natural }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
+export async function runEngine({ system, note, history, message, tools, use, onText, model, bare, notice, effort, natural }: Args): Promise<{ text: string; usd: number; timing: Timing }> {
   const began = Date.now();
   const timing: Timing = { tools: [] };
   let text = "";
-  let dropped = "";
   let quiet = false;
   const { createSdkMcpServer, query, tool } = await import("@anthropic-ai/claude-agent-sdk");
   const server = createSdkMcpServer({
@@ -159,7 +151,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
   };
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 240_000);
-  const past = record(history, whole);
+  const past = record(history);
   let usd = 0;
   const live = streamer(() => text, (piece) => {
     timing.firstTextMs ??= Date.now() - began;
@@ -174,14 +166,6 @@ export async function runEngine({ system, note, history, message, tools, use, on
         systemPrompt: natural ? system : system.includes(BASICS) ? system : `${system}${HANDS}\n\n${BASICS}`, includePartialMessages: true,
         mcpServers: { fg: server }, strictMcpConfig: true, settingSources: [],
         tools: bare ? [] : ["TodoWrite"], ...(effort ? { effort, thinking: { type: "adaptive" as const } } : {}), allowedTools: bare ? ["mcp__fg__*"] : ["mcp__fg__*", "TodoWrite"], permissionMode: "dontAsk", maxTurns: 24,
-        // 收尾前看一眼：该做的没做完，就让它接着做。每一种只叫一次（unfinished 自己记着），免得没完没了。
-        ...(unfinished ? { hooks: { Stop: [{ hooks: [async (h) => {
-          const reason = h.hook_event_name === "Stop" ? await unfinished(text || (h.last_assistant_message ?? ""), h.stop_hook_active) : undefined;
-          // 复核要求重写时：之前那版作废，只留重写后的，不叠在一起发给人。
-          // 2026-12-22 线上实测：信写好后叫它缩短，长短两版一起给了人，同一件事说了两遍。
-          if (reason && replacesReply(reason)) { dropped = text; text = ""; }
-          return reason ? { decision: "block" as const, reason } : {};
-        }] }] } } : {}),
       },
     })) {
       if (m.type === "stream_event") {
@@ -222,5 +206,5 @@ export async function runEngine({ system, note, history, message, tools, use, on
   }
   timing.totalMs = Date.now() - began;
   // 叫它重写却什么也没写：用原来那版，不让人看到空白。
-  return { text: plain(text || dropped), usd, timing };
+  return { text: plain(text), usd, timing };
 }

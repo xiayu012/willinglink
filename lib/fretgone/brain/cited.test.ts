@@ -2,7 +2,6 @@ import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
 import { citations, footer, onlyRead, readGate, sentences, unread, redoNote } from "./cited";
 import { FHA_COMPLAINT } from "./federal-law";
-import { replacesReply } from "./engine";
 import { talk } from "./brain";
 import type { gateway, GatewayMessage } from "./gateway";
 
@@ -86,7 +85,6 @@ const script = (...replies: Partial<GatewayMessage>[]): typeof gateway => async 
   const bad = "Florida law requires at least 12 hours notice (Fla. Stat. § 83.53).";
   const note = "[From our system] The reply you just wrote was not sent: these were not in anything you read in this turn: Fla. Stat. § 83.53, 12 hours.";
   const ask = "Can the adjuster bring a locksmith into my rental?";
-  assert.ok(replacesReply(redoNote(["12 hours"])));
   // 老循环：第二版干净就原样发，打回的那版和那句话都不记进会话。
   const seen: string[] = [];
   const fixed = await talk(undefined, ask, { call: (async (a: { messages: { content?: string | null }[] }) => { seen.push(String(a.messages.at(-1)?.content)); return { message: { role: "assistant", content: seen.length === 1 ? bad : "Ask for written notice first." }, usd: 0 }; }) as never });
@@ -101,7 +99,7 @@ const script = (...replies: Partial<GatewayMessage>[]): typeof gateway => async 
   assert.ok(!still!.text.includes("83.53") && still!.text.includes(footer(false, true, true)));
   // 引擎那一路：另叫一次重答，带着这一轮查到的东西和打回的那一句，不带被打回的那版。
   let sentBack: { content?: string | null }[] = [];
-  const engine = (async (a: { unfinished?: (t: string, again?: boolean) => Promise<string | undefined>; use: (n: string, x: object) => Promise<unknown> }) => { assert.equal(await a.unfinished?.(bad), undefined); await a.use("state_office", { state: "Florida" }); return { text: bad, usd: 0, timing: {} }; }) as never;
+  const engine = (async (a: { use: (n: string, x: object) => Promise<unknown> }) => { await a.use("state_office", { state: "Florida" }); return { text: bad, usd: 0, timing: {} }; }) as never;
   const redone = await talk(undefined, `I rent in Florida. ${ask}`, { engine, call: (async (a: { messages: { content?: string | null }[] }) => { sentBack = a.messages; return { message: { role: "assistant", content: "Ask for written notice first." }, usd: 0 }; }) as never });
   assert.equal(sentBack.at(-1)?.content, note);
   assert.equal(sentBack.length, 4);

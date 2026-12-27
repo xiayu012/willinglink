@@ -67,7 +67,6 @@ export function sentences(text: string): string[] {
 // 闸拦下时打回重答一次，对模型说的只有这一句（2026-12-24 jimmy 批了原句，一个字不许多；改动要再问他）。
 const NOT_SENT = "[From our system] The reply you just wrote was not sent: these were not in anything you read in this turn: ";
 export const redoNote = (missing: string[]) => `${NOT_SENT}${missing.join(", ")}.`;
-export const isRedoNote = (note: string) => note.startsWith(NOT_SENT);
 
 // 信里请对方几天内答复，那是我们自己定的日子，不是法条的期限（2026-12-26 线上草坪案：“请三个工作日内回复，期限很短”里的天数被删了，提醒却还按那天设）。
 // 只认“请……”起头、没引条号、也没提法律的句子；“请确认会照法律给 14 天通知”照旧要查。

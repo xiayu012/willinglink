@@ -10,7 +10,7 @@ assert.ok(!webBare("web", false, {}, "0"));
 assert.ok(!webBare("web", true, { old: true }, undefined));
 assert.ok(webBare("web", false, { old: true, test: true }, undefined), "访客带 old 没用");
 assert.ok(webBare("web", true, { test: true, bare: true }, "0"));
-assert.ok(!webBare("web", true, { test: true, lite: true }, undefined));
+assert.ok(!webBare("web", true, { test: true, slim: true }, undefined));
 assert.ok(!webBare("email", false, {}, undefined) && !webBare("sms", true, { test: true, bare: true }, undefined));
 
 assert.ok(mailBare("email", false, {}, undefined));

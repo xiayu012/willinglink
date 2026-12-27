@@ -12,10 +12,8 @@ export const SELF_LINE_EN = "Write out the message I should send, in English.";
 export const selfLineFor = (wrote: string) => (/[\u4e00-\u9fff]/.test(wrote) ? SELF_LINE_EN : SELF_LINE);
 export const isSelfLine = (x: unknown) => x === SELF_LINE || x === SELF_LINE_EN;
 export const withSelfLine = (wrote: string) => `${wrote}\n\n${selfLineFor(wrote)}`;
-/** 说完再想的那一句（afterthought.ts）。jimmy 2026-12-26 点赞批准的原句：一个字不改、不加。 */
 /** 第一次说一件事时，想的那一轮放在说明最前面（jimmy 2026-12-26 批准的原文，不改）：不加这段，斧头案 6 次都只盯着斧头；加了 5 次都看整个 HOA 怎么运转。 */
 export const WHOLE_MATTER = "You study how homeowners associations run: the owners, the board, the manager, and the rules and shared property that tie them together. Whatever someone writes to you is one whole matter about how their association is running, and every incident in it is a part of that matter.";
-export const THOUGHT_LINE = "Is there anything important you have not told me yet? If not, reply with nothing.";
 /** 他只讲遭遇、没有问时，代码替他补的那一句问话。jimmy 2026-12-26 点赞批准的原句：一个字不改、不加（什么时候补见 web-path.ts mayAsk）。 */
 export const ASK_LINE = { en: "What are my rights, and what should I do first?", zh: "我该怎么办？" };
 export const withAskLine = (wrote: string) => `${wrote}\n\n${/[\u4e00-\u9fff]/.test(wrote) ? ASK_LINE.zh : ASK_LINE.en}`;
@@ -46,6 +44,6 @@ export const eventFacts = (messages: Message[]): string[] =>
 export const isNotice = (content: unknown) => NOTICE.test(String(content ?? "").split("\nWhat they just wrote:\n").at(-1) ?? "");
 
 export const personTurns = <M extends Message>(messages: M[]): M[] =>
-  messages.filter((m) => m.role === "user" && !isSelfLine(m.content) && m.content !== THOUGHT_LINE && !isNotice(m.content)).map((m) => (typeof m.content === "string" && ownWords(m.content) !== m.content ? { ...m, content: ownWords(m.content) } : m));
+  messages.filter((m) => m.role === "user" && !isSelfLine(m.content) && !isNotice(m.content)).map((m) => (typeof m.content === "string" && ownWords(m.content) !== m.content ? { ...m, content: ownWords(m.content) } : m));
 
 export const personSaid = (messages: Message[]) => personTurns(messages).map((m) => String(m.content ?? "")).join("\n");
