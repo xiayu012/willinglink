@@ -134,7 +134,9 @@ const BARE_KEPT = new Set(["open_file", "read_letter", "search_web", "open_page"
 /* 对方回信到了的那一步：回信是第三方写的字，里面可能夹指令。只给查法条、查州办公室、读功能、起信，会对外产生动作的一样不给。 */
 /** 天然的 AI 加轮子（jimmy 2026-12-26：“让 AI 天然的回答问题，天然的有一个核心的思考。我们摆放轮子给他看看，他表现怎么样”）。
  * 说明书、常识稿、功能目录、走法一个字不给，只有他的话、今天几号和这几样轮子。现在只有团队测试带 natural 才走。 */
-const NATURAL_TOOLS = new Set(["read_law", "read_sample_documents", "state_office", "search_web", "open_page", "set_reminder", "ask_people", "write_letter", "invite_person", "hold_owner_vote"]);
+const NATURAL_TOOLS = new Set(["read_law", "read_sample_documents", "state_office", "search_web", "open_page", "set_reminder", "ask_people", "write_letter", "invite_person", "hold_owner_vote",
+  // 他对网站的意见和许愿要能传到我们手里、传到自动开发（jimmy 2026-12-20 同意）。给不给还看渠道（saveFeedback、mayBuild）。
+  "leave_feedback", "hand_to_dev"]);
 const INBOUND_TOOLS = new Set(["read_law", "state_office", "read_feature", "draft_letter"]);
 
 // 2026-12-21 jimmy 看过 8 题实答后定：用户是“一进一出”，回话只给结果和下一步，查到什么、怎么想的不说出来。
@@ -904,7 +906,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   const alreadyTold = told.length ? ` They already told us, so never ask for these again: ${told.map(([k, v]) => `${k === "hoaName" ? "association" : k} = ${v}`).join("; ")}.` : "";
   const tools = [
     ...(outsider ? [] : channel === "email" ? TOOLS.filter((t) => t.function.name !== "offer_feature") : channel === "sms" ? TOOLS.filter((t) => !/^(offer_|draft_|read_letter|open_page|recall_|save_|state_)/.test(t.function.name)) : TOOLS),
-    ...(saveFeedback ? [FEEDBACK_TOOL] : []),
+    ...(saveFeedback && !(natural && outsider) ? [FEEDBACK_TOOL] : []),
     ...(remind && !outsider ? [REMIND_TOOL] : []),
     ...(askEvery && !outsider ? [ASK_HOMES_TOOL] : []),
     // 几只手只在卷宗那条路上给（natural）。
