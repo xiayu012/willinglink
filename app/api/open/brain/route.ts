@@ -269,7 +269,7 @@ export async function POST(request: Request) {
       const relayed = inner.reply;
       if (relayed && !firstText) hear?.(relayed.text.split("\u2063")[0].trim());
       // 话已经在屏幕上了，后面还在核对信：让页面接着显示“在写信”。
-      if (turned.reply && ownLetter(turned.reply.text)) options.onStep?.("write_letter");
+      if (turned.reply && ownLetter(turned.reply.text)) options.onStep?.("check_letter");
       // 填处境卡（给 linkwheel 用）只看他自己说过的话，和把关互不相干：同时做。
       const carding = relayed && bare && process.env.FRETGONE_LINKWHEEL !== "0" && (signing || ownLetter(relayed.text)) ? timed(ms, "card", fillCard(theirLines(relayed.state.messages))).catch(() => undefined) : undefined;
       let reply: Awaited<ReturnType<typeof talk>> = relayed ?? await talk(start, said, { ...options, ...(natural ? { natural, nearTools: async () => [], routes: async () => [] } : {}), ...(thinkFirst ? { nearTools: async () => [], effort: "high" as const, ...(process.env.FRETGONE_WHOLE_MATTER !== "0" ? { frame: WHOLE_MATTER } : {}), ...(inner.point ? { point: inner.point } : {}) } : { letterTool: (bare || mail) && !notice }), ...(held ? { onText: held.write } : {}), askLine: ordered && !inner.point && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
