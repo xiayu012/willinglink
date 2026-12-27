@@ -3,6 +3,7 @@ import type { CourtForm } from "@/lib/fretgone/features/types";
 import { beyondLetter, beyondOn, NEEDS } from "./beyond-letter";
 import { beforeLetter, formsOf, photoLine, type SendAsk } from "./hands/connect";
 import { shownText } from "./hands/court-packet";
+import { courtBook, type Court } from "./hands/photo-record";
 import { meetingLine } from "./hands/call-board-meeting";
 import { claimLine } from "./hands/open-claim";
 import { lastLetter } from "./due-step";
@@ -38,7 +39,7 @@ const SEND_SLOTS = {
 };
 const DONE_SEND = { type: "function" as const, function: { ...DONE.function, parameters: { type: "object", properties: { ...SLOTS, ...SEND_SLOTS }, required: ["who", "point", "facts", "letter", "send_to"] } } };
 
-export type CaseFile = { point: string; entries: string[] };
+export type CaseFile = { point: string; entries: string[]; /** 这件事走哪种法院证据册（hands/photo-record.ts）。 */ court?: Court };
 export const caseFileOn = () => process.env.FRETGONE_CASE_FILE !== "0";
 const MOST = 24_000, STEPS = 8, STOP_LOOKING_MS = 110_000;
 const quoted = (t: string) => `"""\n${t.trim()}\n"""`;
@@ -49,7 +50,9 @@ const OLD_LETTER = "Letter written for them:\n";
 export function cleanCaseFile(raw: unknown): CaseFile | undefined {
   const r = raw as Partial<CaseFile> | null;
   if (!r || typeof r.point !== "string" || !r.point || !Array.isArray(r.entries)) return undefined;
-  return trimmed({ point: r.point.slice(0, 3000), entries: r.entries.filter((x): x is string => typeof x === "string").map((x) => (x.startsWith(OLD_LETTER) ? LETTER + x.slice(OLD_LETTER.length) : x)) });
+  const c = r.court;
+  const court: Court | undefined = c?.book === "harassment" || c?.book === "urgent-stop" ? { book: c.book, ...(typeof c.other === "string" && c.other ? { other: c.other.slice(0, 100) } : {}) } : undefined;
+  return trimmed({ ...(court ? { court } : {}), point: r.point.slice(0, 3000), entries: r.entries.filter((x): x is string => typeof x === "string").map((x) => (x.startsWith(OLD_LETTER) ? LETTER + x.slice(OLD_LETTER.length) : x)) });
 }
 const CAME = "Came in:\n";
 /** 太长时先丢最早的信和查到的事实，他自己说的话最后才丢，原帖永远留着。
@@ -186,10 +189,11 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
   const ms: Ms = {};
   // 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。给董事会和拖车公司的那封是正文信，直接进信那一格。
   const papers = new Map<string, string>();
-  let ready = "";
+  let ready = "", court = file?.court;
   const engine = async (a: { tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void }) => {
     const waiting: Record<string, unknown>[] = [], photos: Record<string, unknown>[] = [], meetings: Record<string, unknown>[] = [], claims: Record<string, unknown>[] = [];
     const use: typeof a.use = async (name, args) => { 
+      if (name === "fill_form") court = courtBook(args.form, args.facts, court);
       const out = await a.use(name, args);
       if (!out || typeof out !== "object") return out;
       const got = out as Record<string, unknown>;
@@ -242,7 +246,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
   const text = papers.size ? beforeLetter(reply.text, [...papers.values()].join("\n\n")) : reply.text;
   const last = reply.state.messages.at(-1);
   if (papers.size && last?.role === "assistant") reply.state.messages[reply.state.messages.length - 1] = { ...last, content: beforeLetter(String(last.content ?? ""), [...papers.values()].join("\n\n")) };
-  const matter = trimmed({ point: w.point, entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...(w.facts.length ? [`Found:\n${w.facts.map((x) => `- ${x}`).join("\n")}`] : []), ...(letter ? [`${LETTER}${quoted(letter)}`] : [])] });
+  const matter = trimmed({ ...(court ? { court } : {}), point: w.point, entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...(w.facts.length ? [`Found:\n${w.facts.map((x) => `- ${x}`).join("\n")}`] : []), ...(letter ? [`${LETTER}${quoted(letter)}`] : [])] });
   return { usd, reply: { ...reply, text, ...(send && letter ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...reply.state, point: w.point.slice(0, 1500), matter } } };
 }
 

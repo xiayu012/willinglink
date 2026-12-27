@@ -104,6 +104,8 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   const final = fileFinalLetter({ ...first, text: first.text.replace("in writing", "by email") });
   assert.ok(final.state.matter!.entries.at(-1)!.includes("answer by email"));
   assert.equal(cleanCaseFile({ point: "", entries: [] }), undefined);
+  assert.deepEqual(cleanCaseFile({ point: "P", entries: [], court: { book: "harassment", other: "Dan" } })!.court, { book: "harassment", other: "Dan" });
+  assert.equal(cleanCaseFile({ point: "P", entries: [], court: { book: "nope" } })!.court, undefined);
   // 旧卷宗里的信也换上新标签。
   assert.match(first.state.matter!.entries.at(-1)!, /^Letter written for them\. Whether and how it was sent is only what they say\.\n/);
   assert.match(cleanCaseFile({ point: "P", entries: ["Letter written for them:\nabc"] })!.entries[0], /only what they say\.\nabc$/);

@@ -22,6 +22,8 @@ export const REPLACED = ["ask-owners", "set-monthly-dues", "petition", "amendmen
   "neighbor-rules", "financial-obligations", "reverse-rule", "hold-meeting", "hold-election", "reject-budget", "hoa-audit",
   // 发给每一户的署名短说明（ask_people 的 none；要打印塞门，它的页面上有原文）。
   "every-home-note",
+  // 禁止骚扰令（fill_form 填表写陈述，photo_record 开证据册）。
+  "harassment-order",
   // 损坏索赔（open_claim 直接开案，页面只接着办）。
   "damage",
   // 对照他给的规则看照片（photo_record 的照片回到那件事时 AI 看得到，2026-12-27 线上走过）。
@@ -38,7 +40,7 @@ export const DOING = ALL_FEATURES.filter((f) => !f.hidden && f.id !== "letters" 
 /** 换成手的那几样，在单子上怎么说；挑中了缺什么，由代码问。 */
 export const HANDS = [
   { id: "ask_people", what: "Ask every home, or a few named people, something on a private link of their own. They choose, sign or write; we count, remind and bring the result back. Or send every home the same note to read: we count who opened it." },
-  { id: "photo_record", what: "Keep a dated photo record. Each photo they take is saved with its time and comes back here." },
+  { id: "photo_record", what: "Keep a dated photo record. Each photo they take is saved with its time and comes back here. Where they are asking a court for protection from someone or to stop work, it is the evidence book for the court, and neighbors can add what they saw." },
   MEETING,
 ] as const;
 export const NEEDS = {

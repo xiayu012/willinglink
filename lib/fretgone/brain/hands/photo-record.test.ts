@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { description, name, parameters, photoRecord, type Ctx, type Deps } from "./photo-record";
+import { courtBook, description, name, parameters, photoRecord, type Ctx, type Deps } from "./photo-record";
 
 (async () => {
   const started: unknown[][] = [];
@@ -31,5 +31,22 @@ import { description, name, parameters, photoRecord, type Ctx, type Deps } from 
   assert.deepEqual([byMail.sent, started[1][3]], [true, null]);
   // 底下拒绝（超了每天的次数等），原话退回去。
   assert.equal((await photoRecord({ ...ask, about: "Trash bins" }, ctx, { ...deps, start: async () => { throw new Error("Please try again tomorrow."); } })).error, "Please try again tomorrow.");
+  // 开哪种证据册看这件事用的哪张表。
+  assert.equal(courtBook("records_small_claims", {}), undefined);
+  const harass = courtBook("protection_order", { other: "my neighbor Dan Roe" })!;
+  assert.deepEqual(harass, { book: "harassment", other: "Dan Roe" });
+  assert.deepEqual(courtBook("records_small_claims", {}, harass), harass);
+  assert.deepEqual(courtBook("court_window", { kind: "harassment" }, harass), harass);
+  assert.deepEqual(courtBook("protection_order", {}, harass), harass);
+  assert.equal(courtBook("tow_report", {}, harass), undefined);
+  assert.deepEqual(courtBook("urgent_stop", {}, harass), { book: "urgent-stop" });
+  started.length = 0;
+  const h = await photoRecord({ ...ask, about: "Notes left on my door" }, { ...ctx, court: harass }, deps);
+  assert.deepEqual([h.court_book, h.photos_come_back_here], ["harassment", false]);
+  const body = started[0][0] as unknown as { kind: string; about: string; answers: { other: string } };
+  assert.deepEqual([body.kind, body.about, body.answers.other], ["harassment", "Notes left on my door", "Dan Roe"]);
+  const u = await photoRecord({ ...ask, about: "Cutting down the trees by the creek" }, { ...ctx, court: { book: "urgent-stop" } }, deps);
+  assert.equal(u.court_book, "urgent-stop");
+  assert.equal((started[1][0] as unknown as { kind: string }).kind, "urgent-stop");
   console.log("ok: photo-record");
 })();

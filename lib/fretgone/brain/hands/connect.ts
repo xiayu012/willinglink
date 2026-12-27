@@ -6,13 +6,13 @@ import type { BrainReply } from "../brain";
 import { ownLetter } from "../own-letter";
 import { fillFormTool, run as fillForm } from "./fill-form";
 import { openClaim, tool as claimTool } from "./open-claim";
-import { description as photoWords, name as photoName, parameters as photoArgs, run as photoRecord } from "./photo-record";
+import { description as photoWords, name as photoName, parameters as photoArgs, run as photoRecord, courtBook, type Court } from "./photo-record";
 import { run as sendLetter } from "./send-letter";
 import { name as meetingName, run as callMeeting, tool as meetingTool } from "./call-board-meeting";
 
 export type Hand = { tool: { type: "function"; function: { name: string; description: string; parameters: unknown } }; use: (args: Record<string, unknown>, said: string) => Promise<Record<string, unknown>> };
 export type SendAsk = { to: string[]; name: string; email: string };
-type Who = { key: string; ip: string; team: boolean };
+type Who = { key: string; ip: string; team: boolean; /** 卷宗里记着的：这件事走哪种法院证据册。 */ court?: Court };
 
 const line = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, most);
 const MAIL = /[\w.+%-]+@[\w-]+(?:\.[\w-]+)+/g;
@@ -33,13 +33,13 @@ export function sendAsk(args: Record<string, unknown>, said: string, key: string
 }
 
 /** 这一轮能用的几只手。填好的表：网页在他浏览器里画，邮件渠道由收信程序填成附件（workers/gmail/hand-forms.mjs）。 */
-export function hands({ key, ip, team }: Who): Record<string, Hand> {
+export function hands({ key, ip, team, court }: Who): Record<string, Hand> {
   const ctx = (said: string) => ({ key, said, ip, team });
   return {
     send_letter: { tool: SEND_TOOL, use: async (args, said) => sendAsk(args, said, key) },
-    [photoName]: { tool: { type: "function", function: { name: photoName, description: photoWords, parameters: photoArgs } }, use: (args, said) => photoRecord(args, ctx(said)) },
+    [photoName]: { tool: { type: "function", function: { name: photoName, description: photoWords, parameters: photoArgs } }, use: (args, said) => photoRecord(args, { ...ctx(said), court }) },
     [meetingName]: { tool: meetingTool, use: (args, said) => callMeeting(args, ctx(said)) },
-    fill_form: { tool: fillFormTool, use: (args, said) => fillForm(args, ctx(said)) },
+    fill_form: { tool: fillFormTool, use: (args, said) => { court = courtBook(args.form, args.facts, court); return fillForm(args, ctx(said)); } },
     open_claim: { tool: claimTool, use: (args, said) => openClaim(args, ctx(said)) },
   };
 }
@@ -48,6 +48,8 @@ export function hands({ key, ip, team }: Who): Record<string, Hand> {
 export function photoLine(got: Record<string, unknown>[], zh: boolean): string {
   const p = got.find((x) => typeof x.sent_to === "string" && (x.sent === true || x.already_open === true));
   if (!p) return "";
+  // 给法院的那两种：照片不回到对话，邻居写的也在他自己的页面上。
+  if (p.court_book) return zh ? `给法院用的证据册开好了，链接在 ${p.sent_to} 的邮箱里。用手机打开就能拍，每张自动带日期；在那一页还可以请邻居写下看到了什么，整本打印交上去。这些照片只留在您那一页。` : `Your evidence book for the court is open. The link is in your inbox at ${p.sent_to}. Open it on your phone to take photos; each one is saved with its time. On that page you can also ask neighbors what they saw and print it all for the court. These photos stay on that page.`;
   return zh ? `照片记录开好了，链接在 ${p.sent_to} 的邮箱里。用手机打开就能拍，每张自动带日期，新照片会回到这里。` : `Your photo record is open. The link is in your inbox at ${p.sent_to}. Open it on your phone to take photos; each one is saved with its time and comes back here.`;
 }
 /** AI 看到的结果里不带整张表的填写内容，只留名字。 */
