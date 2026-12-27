@@ -43,5 +43,8 @@ const fill = (async (r: Reply) => ({ ...r, text: r.text.replace(" by [date]", " 
   out = await turn();
   assert.equal(calls, 1);
   assert.ok(out.unchecked && out.reply.steps.includes("letter-unchecked") && /check|核对/i.test(out.reply.text), out.reply.text);
+  // “这条我没核实”没带条号，也在开口前拿掉。
+  const doubt = (await settler(undefined, "The fence is broken.", counted, noFill)(letter.replace("Please fix", "I have not confirmed the exact statute. Please fix"), () => "")) as Settled;
+  assert.ok(!doubt.letter.includes("not confirmed") && doubt.letter.includes("Please fix") && !doubt.note, doubt.letter);
   console.log("ok: settle-letter");
 })();
