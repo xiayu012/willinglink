@@ -22,6 +22,7 @@ export function fakeFetch({ real, answer, key, log }: { real: typeof fetch; answ
       const body = JSON.parse(String(init?.body ?? "{}")) as Asked & { stream?: boolean; input?: unknown };
       if (url.endsWith("/embeddings")) {
         const texts = ([] as string[]).concat(body.input as never);
+        if (key) log(`gateway embeddings ${texts.length}`);
         if (key) return real(url, { ...init, headers: { ...(init?.headers as Record<string, string>), authorization: `Bearer ${key}` } });
         return json({ data: texts.map((t) => ({ embedding: require_("./words.cjs").vector(t) })) });
       }
@@ -30,6 +31,8 @@ export function fakeFetch({ real, answer, key, log }: { real: typeof fetch; answ
         return json({ answers: (got.decisions ?? []).map((p, i) => ({ name: `s${i}`, probability: p })), provider_metadata: { gateway: { cost: "0" } } });
       }
       if (url.endsWith("/chat/completions")) {
+        // 排队跑法里 claude 的工具全关，联网搜索那种请求答不了：照实说搜不了，不让它凭记忆冒充搜到的。
+        if (process.env.STAND_IN_NO_WEB && /sonar|perplexity/.test(body.model)) return json({ error: "no web search in the stand-in" }, 503);
         const got = await answer(body, "chat");
         const calls = (got.tool_calls ?? []).map((c, i) => ({ index: i, id: `call_${Math.random().toString(36).slice(2, 10)}`, type: "function", function: { name: c.name, arguments: typeof c.arguments === "string" ? c.arguments : JSON.stringify(c.arguments ?? {}) } }));
         const finish = calls.length ? "tool_calls" : "stop", usage = { cost: 0, prompt_tokens: 0, completion_tokens: 0 };
@@ -45,6 +48,9 @@ export function fakeFetch({ real, answer, key, log }: { real: typeof fetch; answ
     return real(input, init);
   }) as typeof fetch;
 }
+
+/** 这几类错再跑下去也一样：停，别把排着的活一条条烧掉。 */
+export const fatal = (message: string) => /authenticat|not logged in|\/login|api key|oauth|usage limit|rate limit|limit reached|credit balance|余额/i.test(message);
 
 /** 等回答的时间不算进网站代码看的钟，免得它以为查太久了提前收工。 */
 function stoppedClock() {
@@ -62,7 +68,7 @@ async function main() {
   const text = arg("text") ?? (arg("text-file") ? readFileSync(arg("text-file") as string, "utf8") : "");
   if (!text.trim()) throw new Error("need --text or --text-file");
   mkdirSync(out, { recursive: true });
-  const how = arg("answer") ?? "mail", began = performance.now(), asked: { model: string; as: string }[] = [], notes: string[] = [];
+  const how = arg("answer") ?? "mail", began = performance.now(), asked: { model: string; as: string }[] = [], notes: string[] = [], errors: string[] = [], calls: { name: string; arguments: unknown }[] = [];
   disarm(process.env);
   const key = process.env.AI_GATEWAY_API_KEY?.trim();
   if (key) {
@@ -77,7 +83,7 @@ async function main() {
   globalThis.fetch = fakeFetch({ real: globalThis.fetch, key, log: (x) => notes.push(x), answer: (q, kind) => {
     const model = standIn(q.model), page = requestPage(q, kind);
     asked.push({ model: q.model, as: model });
-    return paused(how === "cli" ? byCli(page, model) : byMail(out, page, model));
+    return paused(how === "cli" ? byCli(page, model) : byMail(out, page, model)).then((got) => { calls.push(...(got.tool_calls ?? [])); return got; }, (e: Error) => { errors.push(e.message); throw e; });
   } });
   const { POST } = require_("../../app/api/open/brain/route") as { POST: (r: Request) => Promise<Response> };
   const state = arg("state") ? JSON.parse(readFileSync(arg("state") as string, "utf8")) : undefined;
@@ -87,11 +93,13 @@ async function main() {
   const response = await POST(new Request("https://fretgone.com/api/open/brain", { method: "POST", headers, body: JSON.stringify({ text, channel: "web", test: true, more: true, ...(levers === "false" ? {} : { levers: levers === "true" ? true : levers }), ...(state ? { state } : {}) }) }));
   const lines = (await response.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l));
   const done = [...lines].reverse().find((x) => x.t === "done");
-  writeFileSync(`${out}/result.json`, JSON.stringify({ status: response.status, seconds: Math.round((performance.now() - began) / 1000), asked, notes, lines: lines.filter((x) => x.t !== "text") }, null, 1));
+  writeFileSync(`${out}/result.json`, JSON.stringify({ status: response.status, seconds: Math.round((performance.now() - began) / 1000), asked, notes, errors, calls, lines: lines.filter((x) => x.t !== "text") }, null, 1));
   if (done?.state) writeFileSync(`${out}/state.json`, JSON.stringify(done.state));
   writeFileSync(`${out}/reply.txt`, done?.text ?? "");
-  writeFileSync(`${out}/finished`, done ? "ok" : "failed");
-  console.log(done ? `ok, ${asked.length} model requests, ${out}/reply.txt` : `failed: ${JSON.stringify(lines.slice(-3))}`);
-  process.exit(done ? 0 : 1);
+  // 有一次没答上，这回合就不算数（网站代码会自己吞掉错误、照样给出一个回复）。
+  const ok = !!done && !errors.length;
+  writeFileSync(`${out}/finished`, ok ? "ok" : `failed ${errors[0] ?? ""}`);
+  console.log(ok ? `ok, ${asked.length} model requests, ${out}/reply.txt` : `failed: ${errors[0] ?? JSON.stringify(lines.slice(-3))}`);
+  process.exit(ok ? 0 : errors.some(fatal) ? 3 : 1);
 }
-if (process.argv[1]?.endsWith("run.ts")) void main().catch((e) => { console.error(e); const out = arg("out") ?? "/tmp/stand-in"; try { writeFileSync(`${out}/finished`, `failed: ${e instanceof Error ? e.message : e}`); } catch {} process.exit(1); });
+if (process.argv[1]?.endsWith("run.ts")) void main().catch((e) => { console.error(e); const out = arg("out") ?? "/tmp/stand-in", why = e instanceof Error ? e.message : String(e); try { writeFileSync(`${out}/finished`, `failed: ${why}`); } catch {} process.exit(fatal(why) ? 3 : 1); });

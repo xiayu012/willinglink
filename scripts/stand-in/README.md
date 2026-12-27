@@ -16,7 +16,7 @@ NODE_USE_ENV_PROXY=1 npx tsx scripts/stand-in/run.ts --text-file case.txt --out 
 
 ## 谁来回答
 
-**claude 命令行已登录的电脑**：加 `--answer cli`，全自动。
+**claude 命令行已登录的电脑**：加 `--answer cli`，全自动（claude 在空文件夹里跑、工具全关）。
 
 **云端（默认 mail）**：后台起 `run.ts`，然后循环：
 
@@ -29,6 +29,26 @@ NODE_USE_ENV_PROXY=1 npx tsx scripts/stand-in/run.ts --text-file case.txt --out 
 3. 别让回答的代理看考题说明和判词，一个代理只答一个请求。
 
 同时跑几段对话就用几个 `--out` 目录。
+
+## 排队：云端点菜，电脑自动做
+
+电脑上起一条常驻命令（跑哪个版本就在哪个版本的目录里起）：
+
+```bash
+npx tsx scripts/stand-in/worker.ts --env D:\WillingLink\.env.local
+```
+
+`--env` 文件里要有 `POSTS_DB_URL`（研究库）；`POSTGRES_URL` 有就读线上法条（写全部吞掉）。一次一段对话，跑满 40 段或 6 小时停；在起命令的目录放 `stand-in.STOP` 也停。
+
+云端用 Neon 连接器写研究库（项目 weathered-salad-07733453）：
+
+```sql
+insert into standin_job (post_id, says, conversation, region) values ('1cgngz1', '["Two weeks have passed. They never answered."]', 'lawn1', 'FL') returning id;
+select status, result from standin_job where id = 1;
+```
+
+`post_id` 给了就先说那篇帖子的标题加正文，再依次说 `says`；同一个 `conversation` 接着上回。`result.turns[]` 每回合有回答、信、步骤、秒数、想要的招（find_lever 的话）和调过的工具。
+排队跑法里 claude 自己的工具全关，所以网站 AI 的联网搜索（search_web）答“搜不了”。
 
 ## 叠到旧版代码上
 
