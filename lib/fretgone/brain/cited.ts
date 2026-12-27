@@ -73,7 +73,9 @@ export const redoNote = (missing: string[]) => `${NOT_SENT}${missing.join(", ")}
 
 // 信里请对方几天内答复，那是我们自己定的日子，不是法条的期限（2026-12-26 线上草坪案：“请三个工作日内回复，期限很短”里的天数被删了，提醒却还按那天设）。
 // 只认“请……”起头、没引条号、也没提法律的句子；“请确认会照法律给 14 天通知”照旧要查。
-const OUR_ASK = /^\s*(?:(?:\d+|\(?[a-z])[.)]\s*)?(?:Please\b|I (?:ask|request|would (?:appreciate|like|be grateful))\b|I['’]d (?:appreciate|like)\b|请)/i;
+const THIS_LETTER = "(?:(?:the )?(?:date|receipt) of )?this (?:letter|notice|request)";
+// “Within 10 days of this letter, please …”也是我们自己定的日子。
+const OUR_ASK = new RegExp(`^\\s*(?:(?:\\d+|\\(?[a-z])[.)]\\s*)?(?:(?:within|by|no later than)\\b[^,.;:]{0,40}?\\b(?:of|from|after) ${THIS_LETTER},?\\s*)?(?:Please\\b|I (?:ask|request|would (?:appreciate|like|be grateful))\\b|I['’]d (?:appreciate|like)\\b|请)`, "i");
 const ours = (s: string) => OUR_ASK.test(s) && !LAWISH.test(s) && !citations(s).length;
 /** 信里自己定的那几个日子；回话里再说到，也不算没读到。 */
 const ourPeriods = (text: string) => sentences(text).filter(ours).flatMap((s) => durations(s).map((d) => d.said)).join("; ");
@@ -113,7 +115,7 @@ export function without(sentence: string, said: string): string {
   const zh = /[\u4e00-\u9fff]/.test(sentence);
   if (isDuration(said)) {
     out = out
-      .replace(new RegExp(`,?\\s*\\bwithin\\s+(?:the )?${x}(?:\\s+(?:of|after|from)\\s+(?:(?:the|a|an|your)\\s+)?(?:incident|notice|date|event|violation|decision|it happen(?:ed|s)))?`, "gi"), "")
+      .replace(new RegExp(`,?\\s*\\bwithin\\s+(?:the )?${x}(?:\\s+(?:of|after|from)\\s+${THIS_LETTER}|\\s+(?:of|after|from)\\s+(?:(?:the|a|an|your)\\s+)?(?:incident|notice|date|event|violation|decision|it happen(?:ed|s)))?`, "gi"), "")
       .replace(new RegExp(`(?:\\bat least\\s+)?${x}(?:['’]s?)?\\s+(?:(?:advance|prior|written)\\s+)*notice`, "gi"), "advance notice")
       .replace(new RegExp(`${x}[- ](?=(?:window|period|deadline|notice|wait|limit)\\b)`, "gi"), "")
       .replace(new RegExp(`(?:\\bat least\\s+)?${x}\\s+(before|in advance)\\b`, "gi"), "$1")

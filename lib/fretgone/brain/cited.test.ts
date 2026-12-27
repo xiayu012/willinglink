@@ -20,6 +20,11 @@ assert.equal(onlyRead("根据第 83.53 条，房东必须提前 24 小时通知�
 const read2 = "Under Tex. Prop. Code § 209.006 the association must give notice. You have 30 days to ask for a hearing. It has been 70 days since I applied.";
 const good2 = "Your letter is ready. Section 209.006 gives you a 30-day window to ask for a hearing, so send it today. It has been 70 days.\nPlease ask them to answer within 14 days.";
 assert.equal(onlyRead(good2, read2), good2);
+// 信里“自本信起 10 天内请回复”是我们定的日子；摘别的期限时 “of this letter” 一起带走。
+const within = "Within 10 days of this letter, please send me the written notice.";
+assert.equal(onlyRead(within, ""), within);
+assert.equal(onlyRead("Within 10 days of the date of this letter, I request the written notice.", ""), "Within 10 days of the date of this letter, I request the written notice.");
+assert.ok(onlyRead("The law requires them to answer within 10 days of the date of this letter.", "").startsWith("The law requires them to answer.\n"));
 for (const t of ["Section 8 tenants and zip code 33101 are fine.", "That is $83.53 on your ledger.", "I paid on March 3 and waited two weeks."]) assert.equal(onlyRead(t, ""), t);
 // 不许把相近的号当成读到了。
 for (const near of ["§ 183.53", "§ 83.535", "§ 83.5"]) assert.equal(unread("See § 83.53.", near).length, 1);

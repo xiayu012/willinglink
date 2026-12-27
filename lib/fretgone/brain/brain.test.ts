@@ -110,10 +110,10 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const fine = await talk(undefined, "Ohio HOA fined me $100 for a trash bin", { call: spy([{ tool_calls: [call("draft_letter", { id: "fine-dispute", facts: { state: "Ohio", fines: "$100, trash bin" } })] }, { content: "Ready." }]) });
   assert.match(sentToModel.join(""), /mustTellThem[^}]*10 days/);
   sentToModel.length = 0;
-  // 读过法条的案子，第一次搜索先递回我们读过的原文，不联网
+  // 读过法条的案子，第一次搜索照搜，我们读过的原文附在旁边
   sentToModel.length = 0;
   await talk(fine?.state, "They refused a hearing", { call: spy([{ tool_calls: [call("search_web", { query: "Ohio HOA fine hearing refused" })] }, { content: "The board may not levy the charge before the hearing." }]) });
-  assert.match(sentToModel.join(""), /notSearchedYet[^]*5312\.11/);
+  assert.match(sentToModel.join(""), /search is not available[^]*own_notes[^]*5312\.11/);
   // 邮件第二封：以前写过的信找得回来，法条和本人信息接得上；同一种信只留最近的；认不出的丢掉
   const turnOf = (l: unknown[]) => ({ detail: JSON.stringify({ c: "email", u: "q", a: "a", l }) });
   const mailed = lettersIn([turnOf([{ id: "fine-dispute", body: "", v: { state: "Ohio", name: "Alex Kim" } }]), { detail: "broken" }, turnOf([{ id: "fine-dispute", body: "", v: { state: "Texas" } }, { id: "nope", body: "", v: {} }])]);
@@ -140,7 +140,7 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.match(ourLaw("Virginia", "where can I complain about the board"), /Ombudsman/);
   sentToModel.length = 0;
   await talk(undefined, "In Ohio, how many days do I have to ask for a hearing after a fine notice?", { call: spy([{ tool_calls: [call("search_web", { query: "Ohio HOA fine hearing request deadline days" })] }, { content: "Ten days." }]) });
-  assert.match(sentToModel.join(""), /notSearchedYet[^]*5312\.11/);
+  assert.match(sentToModel.join(""), /search is not available[^]*own_notes[^]*5312\.11/);
   // 只管某个州的功能，别的州的人用不了
   const va = ["Virginia"];
   assert.match(wrongState(va, "My HOA in Arizona will not show me the contract", [], "Virginia"), /only for Virginia, and this person is in arizona/);

@@ -951,11 +951,10 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       else if (name === "state_office") out = stateOffice(String(args.state ?? ""));
       // 这个案子的法条我们已经读过原文：它第一次要搜时先把原文递给它，不真的去搜；上面没有的，再搜一次就放行。
       // 2026-12-21 实测：它拿着原文还去搜，搜到打不开的网页，就叫业主“自己核对”。顺带省一次搜索的钱和几秒钟。
-      else if (name === "search_web" && !outsider && !ownLawShown && ownLaw(String(args.query ?? ""))) {
-        ownLawShown = true;
-        out = { notSearchedYet: true, alreadyRead: ownLaw(String(args.query ?? "")), say: "Our own notes for this state, read from the statutes themselves, not from a web search. If they answer the question, answer from them and state it plainly, with the deadline, and say which kind of community each one covers when there are two. Do not say that it needs checking. If your question is about something it does not cover, call search_web again and it will run." };
-      }
       else if (name === "search_web" && !outsider) {
+        // 照搜。我们读过的本州笔记第一次附在旁边（原来顶替搜索结果，常常答非所问）。
+        const notes = ownLawShown ? "" : ownLaw(String(args.query ?? ""));
+        if (notes) ownLawShown = true;
         if (searches++ >= MAX_SEARCHES) out = { error: "no more searches in this reply" };
         else {
           const found = await searchWeb(String(args.query ?? ""));
@@ -963,6 +962,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
           out = found.out;
           seen += JSON.stringify(found.out);
         }
+        if (notes) out = { ...(out as object), own_notes: notes };
       }
       else if (name === "open_page" && !outsider) {
         const url = String(args.url ?? "");

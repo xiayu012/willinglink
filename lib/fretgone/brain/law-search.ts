@@ -7,7 +7,22 @@ const MODEL = "alibaba/qwen3-embedding-8b";
 const DIM = 512;
 const CODES: Record<string, string> = Object.fromEntries("alabama:AL alaska:AK american samoa:AS arizona:AZ arkansas:AR california:CA colorado:CO connecticut:CT delaware:DE district of columbia:DC florida:FL georgia:GA guam:GU hawaii:HI idaho:ID illinois:IL indiana:IN iowa:IA kansas:KS kentucky:KY louisiana:LA maine:ME maryland:MD massachusetts:MA michigan:MI minnesota:MN mississippi:MS missouri:MO montana:MT nebraska:NE nevada:NV new hampshire:NH new jersey:NJ new mexico:NM new york:NY north carolina:NC north dakota:ND northern mariana islands:MP ohio:OH oklahoma:OK oregon:OR pennsylvania:PA puerto rico:PR rhode island:RI south carolina:SC south dakota:SD tennessee:TN texas:TX us virgin islands:VI utah:UT vermont:VT virginia:VA washington:WA west virginia:WV wisconsin:WI wyoming:WY".match(/[a-z ]+:[A-Z]{2}/g)!.map((x) => x.trim().split(":")));
 
-export const stateCode = (state: string) => { const s = state.trim(); return /^[A-Z]{2}$/.test(s) ? s : CODES[s.toLowerCase()] ?? ""; };
+const KNOWN_CODES = new Set(Object.values(CODES));
+export const stateCode = (state: string): string => {
+  const s = state.trim();
+  if (/^[A-Z]{2}$/.test(s)) return s;
+  // “tx”“Washington, D.C.”“Texas (TX)”“State of Ohio”都认（原来悄悄当成没说州，只查联邦法）。
+  const plain = s.toLowerCase().replace(/\./g, "").replace(/\([^)]*\)/g, " ").replace(/^\s*(?:the )?(?:state|commonwealth|territory) of /, "").replace(/\s+/g, " ").trim().replace(/ state$/, "");
+  if (/^(?:washington,? )?dc$|^washington,? district of columbia$/.test(plain)) return "DC";
+  if (/^(?:united states )?virgin islands$/.test(plain)) return "VI";
+  if (CODES[plain]) return CODES[plain];
+  if (plain.length === 2 && KNOWN_CODES.has(plain.toUpperCase())) return plain.toUpperCase();
+  // “Austin, TX”“Columbus, Ohio”：认最后一个逗号后面那截。
+  const tail = plain.includes(",") ? plain.slice(plain.lastIndexOf(",") + 1).trim() : "";
+  return tail ? stateCode(tail.length === 2 ? tail.toUpperCase() : tail) : "";
+};
+/** 压根没说在哪个州（或说的就是联邦）。和“说了但认不出”分开。 */
+const NO_STATE = /^(?:|us|usa|u\.s\.a?\.?|united states|federal|unknown|not given|not stated|n\/a|none)$/i;
 
 /** 法条库里混进来的议案（没通过也在里面）：不能当现行法引（2026-12-23，1wu0ry6：南卡的信后面接了 1991 年一份议案的“空席可请法院派接管人”）。
  *  蒙大拿的现行法典网址里也带 bills，单独放行。 */
@@ -143,10 +158,12 @@ export const startsHere = (n: string) => `(§|&sect;|Sec\\.)\\s*${reText(n)}\\.?
 export const onlyContents = (text: string) => (text.match(/(?:^|\s)(?:§\s*)?\d{1,5}[A-Za-z]?(?:[\-.:]\d+)*\.?\s+[A-Z]/g)?.length ?? 0) >= 5 && !/\b(?:shall|may|must|means)\b/i.test(text);
 
 type Passage = { url: string; text: string; head?: boolean; old?: boolean };
-export type LawFound = { url: string; text: string; head?: boolean }[] & { /** 向量接口没通，只靠标题和词面找的。 */ wordsOnly?: boolean };
+export type LawFound = { url: string; text: string; head?: boolean }[] & { /** 向量接口没通，只靠标题和词面找的。 */ wordsOnly?: boolean; /** 说了州但认不出：什么都没查。 */ unknownState?: boolean };
 
 /** 找过、没找到返回空；没查成（哪一路出错而什么都没拿到）就抛错，让外面照实说“没查成”。 */
 export async function searchLaw(state: string, questions: string[], { sql, request = fetch }: { sql?: ReturnType<typeof postgres>; request?: typeof fetch } = {}): Promise<LawFound> {
+  if (!stateCode(state) && !NO_STATE.test(state.trim()))
+    return Object.assign([{ url: "", text: `No law was searched: "${state.trim().slice(0, 60)}" is not a state or territory we recognise. Call again with its full name or two-letter code.` }], { unknownState: true });
   const code = lawCode(state);
   const asked = questions.map((q) => q.trim().slice(0, 800)).filter(Boolean).slice(0, 3);
   const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
@@ -288,7 +305,10 @@ export function offTopic(note: string, about: string): boolean {
 }
 
 export async function legalBasis(state: string, about: string, ask: (system: string, user: string) => Promise<string>, search: typeof searchLaw = searchLaw, kind?: unknown): Promise<string | null> {
-  const passages = (await search(state, [about, `${about}. What the statute requires of the association or gives the owner, any deadline, and exceptions.`]).catch(() => [])).filter((p) => lawFits(p.url, kind));
+  const found: LawFound = await search(state, [about, `${about}. What the statute requires of the association or gives the owner, any deadline, and exceptions.`]).catch(() => []);
+  // 认不出州时那段是给模型的话，不是条文，不能引进信里。
+  if (found.unknownState) return null;
+  const passages = found.filter((p) => lawFits(p.url, kind));
   if (!passages.length) return null;
   const raw = await ask(
     'From the statute passages, pick the one sentence or clause that most directly gives this owner a right, or puts a duty or deadline on the association, for the matter described. Answer only JSON: {"cite":"the section number as written in the passage","quote":"that sentence copied exactly, at most 300 characters"}. If no passage says so plainly, answer {"cite":"","quote":""}. Skip passages that are summaries or commentary.',

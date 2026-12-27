@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { onlyContents, searchLaw, sectionNumbers, startsHere , named, source } from "./law-search";
+import { onlyContents, searchLaw, sectionNumbers, startsHere , named, source, stateCode, legalBasis } from "./law-search";
+
+for (const [s, code] of [["tx", "TX"], ["Washington, D.C.", "DC"], ["D.C.", "DC"], ["Texas (TX)", "TX"], ["State of Ohio", "OH"], ["Washington State", "WA"], ["West Virginia", "WV"], ["U.S. Virgin Islands", "VI"], ["Austin, TX", "TX"], ["Ontario", ""], ["", ""]]) assert.equal(stateCode(s), code, s);
 
 for (const [q, n] of [["Civil Code 5551 balcony inspection", "5551"], ["Property Code 2308.354", "2308.354"], ["765 ILCS 605/19 records", "605/19"], ["765 ILCS 605/14.5", "605/14.5"], ["D.C. 42-1903.10", "42-1903.10"], ["La. R.S. 9:1123.108", "9:1123.108"], ["A.R.S. 33-1803 fines", "33-1803"], ["what does 83.53 require", "83.53"], ["Section 14.5 of the act", "14.5"]] as const)
   assert.deepEqual(sectionNumbers([q]), [n], q);
@@ -9,6 +11,10 @@ assert.ok(onlyContents("5550. Intent 5551. Inspection 5552. Records 5553. Fees 5
 assert.ok(!onlyContents("5551. (a) The association shall inspect."));
 
 (async () => {
+  // 说了州但认不出：照实说，不去查联邦法，也不能引进信里。
+  const lost = await searchLaw("Ontario", ["fines"]);
+  assert.ok(lost.unknownState && /No law was searched/.test(lost[0].text));
+  assert.equal(await legalBasis("Ontario", "a fine", async () => { throw new Error("must not ask"); }), null);
   process.env.AI_GATEWAY_API_KEY = "test";
   const rows = { number: [{ id: "toc", url: "u0", body: "5550. A 5551. B 5552. C 5553. D 5554. E" }, { id: "n", url: "u1", body: "5551. The board shall inspect." }], head: [{ id: "h", url: "u2", body: "Sec. 1. Inspection." }], word: [{ id: "w", url: "u3", body: "balconies inspection rule" }] };
   const sql = (broken: string[] = [], empty = false) => ((strings: TemplateStringsArray) => {
