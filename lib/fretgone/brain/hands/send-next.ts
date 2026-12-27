@@ -25,13 +25,13 @@ export async function sendNext(reply: BrainReply, { caseRef, team, unchecked = f
   let add: string, step: string;
   if (got.sent_to) {
     step = "next:draft";
-    add = zh ? `下一封信已经发到 ${got.sent_to}。您回那封邮件一个词 YES，我们就寄给 ${last.to.join("、")}，并抄送您；点头之前什么都不寄。` : `We emailed this next letter to ${got.sent_to}. Reply to that email with the single word YES and we send it to ${last.to.join(", ")}, with a copy to you. Nothing goes out before that.`;
+    add = zh ? `下一封信已经发到 ${got.sent_to}。您回那封邮件一个词 YES，我们就寄给 ${last.to.join("、")}，并抄送您；点头之前什么都不寄。没看到的话，看一下垃圾邮件箱。` : `We emailed this next letter to ${got.sent_to}. Reply to that email with the single word YES and we send it to ${last.to.join(", ")}, with a copy to you. Nothing goes out before that. If you do not see it, check your spam folder.`;
   } else {
     const blank = /still has a blank: (.+)$/.exec(String(got.error ?? ""))?.[1];
     step = blank ? "next:blank" : own ? "next:note" : "next:words";
     add = blank ? (zh ? `这封信还差一处才能替您寄：${blank}。回到写第一封信的那段对话里告诉我们填什么，我们再发给您点头。` : `One thing is missing before we can send this letter for you: ${blank}. Tell us what goes there in the chat where you wrote the first letter, and we email it to you for your YES.`) : "";
-    const body = [words, own ? `----- ${zh ? "下一封信" : "the next letter"} -----\n\n${letter}` : "", add, zh ? "事情了结了就回一个词 DONE。" : "If this is settled, reply with the single word DONE."].filter(Boolean).join("\n\n");
-    if (!words || !(await deps.mail(last.email, { subject: `${zh ? "您那封信的下一步" : "Your next step on your letter"} ${escalationTag(caseRef)}`, body }).catch(() => false))) return { reply: clean, mailed: false };
+    const body = [words, own ? `----- ${zh ? "下一封信" : "the next letter"} -----\n\n${letter}` : "", add, zh ? "事情了结了就回一个词 done。" : "If this is settled, reply with the single word done."].filter(Boolean).join("\n\n");
+    if (!words || !(await deps.mail(last.email, { subject: `${last.subject}${zh ? "：下一步" : ": next step"} ${escalationTag(caseRef)}`, body }).catch(() => false))) return { reply: clean, mailed: false };
   }
   if (!add) return { reply: { ...clean, steps: [...clean.steps, step] }, mailed: true };
   const at = clean.state.messages.at(-1), messages = at?.role === "assistant" ? [...clean.state.messages.slice(0, -1), { ...at, content: beforeLetter(String(at.content ?? ""), add) }] : clean.state.messages;

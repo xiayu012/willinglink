@@ -11,7 +11,6 @@ import { HOTLINE } from './emergency-intake.mjs';
 import { collectAttachmentParts } from './mail-parts.mjs';
 import { MAX_FILE_BYTES, MAX_FILES, readFiles } from './read-files.mjs';
 import { buildsFor, requestBuild } from './feature-pipeline.mjs';
-import { formAttachments } from './hand-forms.mjs';
 
 const WAIT_SECONDS = 90; // 让固定流程先发完，像 HR：系统邮件先到，人再跟一句。
 const DAILY_PER_PERSON = 6; // 也防两个机器人对聊
@@ -141,7 +140,8 @@ export const COUNTED_BY_ITS_OWN_FEATURE = /\[FG-(?:OS|SA|BC|GA|SL)-[a-z0-9]{6,12
 const ALREADY_ACKNOWLEDGED = /^(?!\s*(?:re|fwd?)\s*:).*\[FG-ES-x0x[a-z0-9]{3,9}\]/i;
 
 async function answerOne(row, deps) {
-  const { sql, api, bodyOf, send, apiKey, mailbox, request } = deps;
+  // formAttachments 由收信程序递进来：这个文件网站构建也会打包到，直接 import hand-forms（用 pdfjs-dist，网站没装）构建就失败。
+  const { sql, api, bodyOf, send, apiKey, mailbox, request, formAttachments } = deps;
   const msg = await api(`/messages/${encodeURIComponent(row.source_ref)}?format=full`);
   const h = headersOf(msg);
   const email = addressOf(h.get('from'));
@@ -190,7 +190,7 @@ async function answerOne(row, deps) {
   const reply = guardReply(asked.reply, { said: message, history, outsider: !!vendor }) || (asked.letters.length ? 'Your letter is below.' : asked.forms?.length ? 'Your forms are below.' : '');
   if (!reply) return 'nothing to add';
   // 替他填好的表：在我们服务器上填进官方原件，只寄给他本人。
-  const made = await formAttachments(asked.forms);
+  const made = asked.forms?.length ? await formAttachments(asked.forms) : { attachments: [], note: '' };
   await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_email', 'replied', ${email})`;
   await send(email, { subject: `Re: ${String(h.get('subject') || 'your message').replace(/^re:\s*/i, '')}`, // 署名放在信的前面：跟在信后面会被当成信的落款一起抄给董事会（2026-12-19 真实往来里看到）。
     body: [`${reply}\n\n${vendor ? 'Automated assistant' : 'FretGone AI assistant'}`, made.note, ...asked.letters].filter(Boolean).join('\n\n') }, made.attachments);
