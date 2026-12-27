@@ -16,7 +16,10 @@ const WE_DID_NOT = /\b(?:I|we)\b[^.!?]{0,30}(?:\bnot\b|\bnever\b|n['’]t\b)[^.!
 /** 卷宗里能当原文的几段：打开过的网页、写过的信、别人发来的话。要点和“查到的事实”是 AI 的归纳，不算。 */
 export const originalEntries = (entries: string[]) => entries.filter((e) => /^(?:https?:\/\/|Letter written for them|Came in:)/.test(e));
 
-const doubtedIn = (talk: string) => new Set(sentences(talk).filter((s) => DOUBT.test(s)).flatMap((s) => [...citations(s).map((r) => r.num), ...(s.match(SECTION_NUMBER) ?? [])]));
+/** 没核实的是哪一条，连款一起记（“209.005(p)”）：只怀疑其中一款时，信里引这一条别的款照留
+ *  （2026-12-27 德州：话里说 209.005(p) 没确认，信里读过原文的查记录那一段全被拿掉）。 */
+const doubtedIn = (talk: string) => new Map(sentences(talk).filter((s) => DOUBT.test(s)).flatMap((s) => [...citations(s).map((r) => r.num), ...(s.match(SECTION_NUMBER) ?? [])].map((num) => [num, partOf(s, num)] as const)));
+const partOf = (s: string, num: string) => { const at = s.replace(/–/g, "-").indexOf(num); return at < 0 ? "" : /^(?:\s?\([\w-]{1,4}\))*/.exec(s.slice(at + num.length))![0].replace(/\s/g, ""); };
 
 /** original：只含原文的材料（要用到才备）。dropped：从信里拿掉的条号。 */
 export function dropUnreadLaw(reply: string, original: () => string): { text: string; dropped: string[] } {
@@ -30,7 +33,7 @@ export function dropUnreadLaw(reply: string, original: () => string): { text: st
   const bad = (s: string) => {
     const refs = citations(s).filter((r) => !(OWN_PAPERS.test(s) && /^(?:Section|Sec\.)/i.test(r.said)));
     const missing = new Set(unreadRefs(s, read).map((r) => r.num));
-    return refs.filter((r) => missing.has(r.num) || doubted.has(r.num));
+    return refs.filter((r) => { const part = doubted.get(r.num); return missing.has(r.num) || part === "" || (part !== undefined && partOf(s, r.num).startsWith(part)); });
   };
   const clean = (letter: string) => {
     let gone = false;

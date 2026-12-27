@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { markCases } from "./case-law";
+import { unread } from "./cited";
 import { dropUnreadLaw, originalEntries } from "./letter-law";
 
 // 线上第 4 个：密苏里的人问，回话把弗吉尼亚最高法院的 Foley v. Harris 当密苏里的引了两次。
@@ -30,6 +31,13 @@ assert.deepEqual(dropUnreadLaw(reply.replace(/^.*\n\n/, ""), () => "").dropped, 
 // 读到了原文、也没人怀疑：原样
 const clean = reply.replace(/^.*\n\n/, "");
 assert.equal(dropUnreadLaw(clean, () => "N.J.S.A. 46:8B-15 (e) ...").text, clean);
+// 只怀疑其中一款：引别的款的照留，引那一款的拿掉
+const records = "I could not confirm the notice rules in §209.005(p).\n\nDear Board,\n\nUnder §209.005(c), please send the records. Under §209.005(p), this is notice.\n\nSincerely,\nAlex";
+const partly = dropUnreadLaw(records, () => "Sec. 209.005. (c) records (p) notice").text;
+assert.ok(partly.includes("please send the records") && !partly.includes("this is notice"), partly);
+// 法条写第几个工作日，回话写几个工作日，是同一个期限
+assert.deepEqual(unread("The law requires them to answer within 15 business days.", "not later than the 15th business day after"), []);
+assert.deepEqual(unread("The law requires them to answer within 16 business days.", "not later than the 15th business day after"), ["16 business days"]);
 // 卷宗里“查到的事实”不算原文
 assert.deepEqual(originalEntries(["Found:\n- 46:8B-15(e)", "https://x.gov/a\ntext"]), ["https://x.gov/a\ntext"]);
 
