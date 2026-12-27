@@ -169,6 +169,9 @@ agent、不新增 tool schema**，经唯一的 `feature-llm.ts` 管道），命�
 
 ## 实现与验证
 
+- 测试和开发默认用自己的 Claude 用量顶替网站 AI：`node scripts/ask.mjs --own …` 或 `scripts/stand-in/run.ts`，用法见 `scripts/stand-in/README.md`（jimmy 2026-12-27：“我就是要烧用量”）。
+- 真访客仍走网关；`app/**` 不许引 `scripts/stand-in`。
+
 - 当前 Codex 会话直接负责调查、实现、复核与交付，并如实说明未验证的外部服务、密钥和真实设备环节。
 - 暂不跑 Twilio 发送链路测试；测试仅用隔离测试屋，不污染真人历史。
 - 控制额度：任务范围明确、先读必要文件，避免每一步携带整条长期会话或反复全仓检索。
