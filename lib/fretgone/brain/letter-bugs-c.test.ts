@@ -38,3 +38,6 @@ console.log("letter-bugs-c ok");
   const nested = "1. A\n   1. x\n   2. y\n   3. z\n2. B\n4. D";
   assert.equal(renumber(nested), "1. A\n   1. x\n   2. y\n   3. z\n2. B\n3. D");
 }
+
+// “I would like a written response by [date]” 也是请对方答复，代码填 14 天后（2026-12-27 路州车位帖留了个空，还叫他自己填）。
+assert.equal(shorten("Dear Board,\n\nI would like a written response by [date].\n\nSincerely,\n[Your name]", (days) => `in ${days} days`).includes("response by in 14 days."), true);

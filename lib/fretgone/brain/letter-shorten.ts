@@ -17,7 +17,7 @@ const PHRASE = new RegExp(`(?:,?[ \\t]+dated|(?<!\\b(?:will|shall)\\b[^.!?\\n]{0
 const MINE_OR_COURT = /\bI(?:['’]m| am| will|['’]ll| can| intend| plan| must| have to)\b|\b(?:court|summons|complaint|lawsuit|judge|hearing)\b/i;
 
 /** 要对方答复的期限没写天数，按 14 天。 */
-const ASKS = /\b(?:please|whether|will|must|need|respond|reply|answer|confirm|send|provide|pay|complete)\b/i;
+const ASKS = /\b(?:please|whether|will|must|need|respond|response|reply|answer|confirm|send|provide|pay|complete)\b/i;
 const BY_DATE = /\bby \[(?:(?:answer-by|response|reply|deadline) )?(?:date|deadline)\]/gi;
 /** 照抄对方文书上的日子：不用他填进信里。 */
 const FROM_PAPERS = /\bby \[[^\]\n]*\bfrom the (?:papers|summons|notice|letter)\]/gi;
