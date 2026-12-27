@@ -150,11 +150,7 @@ const INBOUND_TOOLS = new Set(["read_law", "state_office", "read_feature", "draf
 // 原来的提示词在教它分析和讲解，所以它把过程全摆出来。改这里先拿同样的问题看实答，别靠读提示词判断。
 // 走不上卷宗的少数几种才读它：短信、正在出事的第一句、卷宗没成时的兜底、开发好了的通知（jimmy 2026-12-27 同意扔掉一万多字的老说明书）。
 // 别往里加话：要改行为先想代码和卷宗那条路。
-const SHORT = `<priorities>
-(Reserved by the owner for the ranking of what matters most when rules pull against each other. It is empty for now; when it has content, it outranks everything below.)
-</priorities>
-
-You are FretGone's AI: you get things solved for owners, board members and managers around a homeowners association. Answer in their language in a few plain sentences: what to do now, or the one thing you need to know from them. If someone is unsafe or something is being damaged right now, say what to do first.
+const SHORT = `You are FretGone's AI: you get things solved for owners, board members and managers around a homeowners association. Answer in their language in a few plain sentences: what to do now, or the one thing you need to know from them. If someone is unsafe or something is being damaged right now, say what to do first.
 Take their facts as given and add none. Name a law, a section or a deadline only after reading it with your tools. Do not ask them to upload their rules. Say something is written or sent only after a tool says so. We are not a law firm.
 Price, if asked: ${PRICE}
 
@@ -175,14 +171,24 @@ const LAW_READER = `You read statute passages for one question about a homeowner
 // 章程样本的接法（2026-12-22 循环试了六种）：他一开口，就把意思贴近的几段放在它面前，不够贴近的一段不放；另外它还能自己去翻。
 // 只靠它自己去翻，特别摊款、改章程要几票这类题有时想不起来翻；放在面前后两题各问两遍都用上了。查法条时顺带给，没有更好。先让小模型读，只试过法条题。
 // 0.42：打招呼最近的是 0.54，说得上话的问题在 0.23 到 0.42。
+/** read_law 交回时说明这是什么。没给州时库里查的是联邦法，照实说。 */
+export function lawHow(stateKnown: boolean, kind: "reading" | "passages" | "none" | "lost"): string {
+  const how = {
+    reading: `A careful reading of ${stateKnown ? "this state's statute" : "federal law"} passages from our own library for this question. State it plainly: do not call it a web summary or say you could not open the text. Keep every condition and exception it names, and each case it splits into, even in a short reply. Add no rule it does not give. If it says the passages do not settle the question, search the web.`,
+    passages: `Passages from our copy of ${stateKnown ? "this state's" : "federal"} law; rely on the statute wording and give its section.`,
+    none: stateKnown ? "Nothing found in our library for this state; search the web." : "Nothing found in our library of federal law; search the web.",
+    lost: "The look-up failed, so this says nothing about whether the law is there. Call read_law once more.",
+  }[kind];
+  return stateKnown ? how : `${how} Their state is not known: for what states commonly require, search the web and name the states.`;
+}
 const SAMPLES_HOW = "Other communities' documents, for how such documents usually put it. Never call any of it this person's document, and keep it out of letters.";
 
 const TOOLS = [
   { name: "read_feature", description: "Read how features really work: steps, the letter with the law for the state, the facts each one needs, when it does not fit, internal notes.", parameters: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, maxItems: 4 }, state: { type: "string", description: "US state of the home, full name, if known" } }, required: ["ids"] } },
   { name: "search_project", description: "Search the whole project (code, comments, docs, law research, development log) by a few words. Returns places to open. Comments are mostly in Chinese, letters and law in English.", parameters: { type: "object", properties: { words: { type: "string" } }, required: ["words"] } },
   { name: "open_file", description: "Read a project file found by search_project, from a given line.", parameters: { type: "object", properties: { file: { type: "string" }, from: { type: "integer" } }, required: ["file"] } },
-  { name: "read_law", description: "Read the passages of this state's own statutes that are closest to a question, from our library. Use it before answering any point of law that read_feature and state_office do not settle, and before the web. Whenever you have no rule for their state yet, call this before you say it depends on their documents or ask anything back.", parameters: { type: "object", properties: { state: { type: "string" }, question: { type: "string", description: "what they want to know, in plain English" }, legal_wording: { type: "string", description: "the same question in the words a statute would use, including what an exception might say" } }, required: ["state", "question", "legal_wording"] } },
-  { name: "read_sample_documents", description: "Read passages from other communities' declarations, CC&Rs, bylaws and rules in our library that are closest to a question, from their state first and then elsewhere: how such documents usually put it. Whenever the answer turns on what a community's documents or rules say, call this before you say it depends on their documents or ask them anything. They belong to other communities, never to this person's.", parameters: { type: "object", properties: { state: { type: "string", description: "US state, if known" }, question: { type: "string", description: "what you want to know, in plain English" }, document_wording: { type: "string", description: "the same question worded the way a declaration or bylaws would put it" } }, required: ["question", "document_wording"] } },
+  { name: "read_law", description: "Read the statute passages closest to a question, from our own library of state and federal law. The first place to look for any point of law, before the web.", parameters: { type: "object", properties: { state: { type: "string", description: "US state, if known. Without it you get federal law only." }, question: { type: "string", description: "what they want to know, in plain English" }, legal_wording: { type: "string", description: "the same question in the words a statute would use, including what an exception might say" } }, required: ["question", "legal_wording"] } },
+  { name: "read_sample_documents", description: "Read passages from other communities' declarations, CC&Rs, bylaws and rules closest to a question, to see how such documents usually put it. They are never this person's own documents.", parameters: { type: "object", properties: { state: { type: "string", description: "US state, if known" }, question: { type: "string", description: "what you want to know, in plain English" }, document_wording: { type: "string", description: "the same question worded the way a declaration or bylaws would put it" } }, required: ["question", "document_wording"] } },
   { name: "search_web", description: "Search the web for law, agency rules, court options or how a kind of dispute is handled. One focused question in English, with the state. No personal details.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
   { name: "open_page", description: "Read a web page or statute text from an address you found. Long pages: call again with from_char.", parameters: { type: "object", properties: { url: { type: "string" }, from_char: { type: "integer" } }, required: ["url"] } },
   { name: "state_office", description: "The state office that takes an owner's complaint against an association, from statutes we read: what it covers, what it can do, what must come first, deadline and cost. Check it before the web when they were ignored or refused.", parameters: { type: "object", properties: { state: { type: "string", description: "full name" } }, required: ["state"] } },
@@ -1011,9 +1017,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         // 读法没提到、标题却对得上的条文原样附上：读短了也不至于说“没有这条法”。
         const aside = reading ? unmentioned(passages, reading) : [];
         if (aside.length) steps.push(`law-aside:${aside.map((t) => t.slice(0, 24).replace(/\s+/g, " ")).join("|")}`);
-        out = passages.unknownState ? { error: passages[0].text } : !passages.length ? { passages: [], how: lost ? "The look-up failed, so this says nothing about whether the law is there. Call read_law once more." : "Nothing found in our library for this state; search the web." }
-          : reading ? { ...(aside.length ? { passages: aside.map((t) => named(passages.find((p) => p.text.startsWith(t))?.url ?? "", t)) } : {}), reading, sources: [...new Set(passages.map((p) => p.url).filter(Boolean))].slice(0, 4), how: "A careful reading of this state's statute passages from our own library for this question. State it plainly: do not call it a web summary or say you could not open the text. Keep every condition and exception it names, and each case it splits into, even in a short reply. Add no rule it does not give. If it says the passages do not settle the question, search the web." }
-          : { passages: passages.slice(0, 12).map((p) => ({ ...p, text: named(p.url, p.text) })), how: "Passages from our copy of this state's law; rely on the statute wording and give its section." };
+        const code = stateCode(String(args.state ?? ""));
+        const how = lawHow(Boolean(code) && code !== "US", !passages.length ? (lost ? "lost" : "none") : reading ? "reading" : "passages");
+        out = passages.unknownState ? { error: passages[0].text } : !passages.length ? { passages: [], how }
+          : reading ? { ...(aside.length ? { passages: aside.map((t) => named(passages.find((p) => p.text.startsWith(t))?.url ?? "", t)) } : {}), reading, sources: [...new Set(passages.map((p) => p.url).filter(Boolean))].slice(0, 4), how }
+          : { passages: passages.slice(0, 12).map((p) => ({ ...p, text: named(p.url, p.text) })), how };
       }
       else if (name === "read_sample_documents" && !outsider) {
         let lost = false;

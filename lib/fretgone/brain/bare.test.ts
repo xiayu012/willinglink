@@ -1,8 +1,28 @@
 import assert from "node:assert/strict";
-import { talk } from "./brain";
+import { talk, lawHow } from "./brain";
 
 // “减到底”测试模式：只拿掉东西。引擎换成记录用的空壳。
 (async () => {
+  // 没给州：read_law 照实说是联邦法，末尾叫它上网查各州通常怎么定。
+  const tail = " Their state is not known: for what states commonly require, search the web and name the states.";
+  for (const kind of ["reading", "passages", "none"] as const) {
+    assert.ok(lawHow(false, kind).includes("federal") && !lawHow(false, kind).includes("this state") && lawHow(false, kind).endsWith(tail), kind);
+    assert.ok(lawHow(true, kind).includes("this state") && !lawHow(true, kind).includes("not known"), kind);
+  }
+  assert.ok(lawHow(false, "lost").endsWith(tail));
+  let tools: { function: { name: string; description: string; parameters: { required?: string[]; properties: Record<string, { description?: string }> } } }[] = [];
+  let found: unknown;
+  await talk(undefined, "My association fined me for a bin.", { channel: "web", engine: (async (a: { tools: typeof tools; use: (n: string, x: object) => Promise<unknown> }) => {
+    tools = a.tools;
+    found = await a.use("read_law", { question: "fines", legal_wording: "fines" });
+    return { text: "ok", usd: 0, timing: { tools: [] } };
+  }) as never });
+  const tool = (n: string) => tools.find((t) => t.function.name === n)!.function;
+  assert.deepEqual(tool("read_law").parameters.required, ["question", "legal_wording"]);
+  assert.equal(tool("read_law").parameters.properties.state.description, "US state, if known. Without it you get federal law only.");
+  assert.equal(tool("read_law").description, "Read the statute passages closest to a question, from our own library of state and federal law. The first place to look for any point of law, before the web.");
+  assert.equal(tool("read_sample_documents").description, "Read passages from other communities' declarations, CC&Rs, bylaws and rules closest to a question, to see how such documents usually put it. They are never this person's own documents.");
+  assert.ok(JSON.stringify(found).includes(tail.trim()), JSON.stringify(found));
   const seen: { system: string; note: string; tools: string[]; bare?: boolean }[] = [];
   const engine = (async (a: { system: string; note: string; tools: { function: { name: string } }[]; bare?: boolean; use: (n: string, x: object) => Promise<unknown> }) => {
     seen.push({ system: a.system, note: a.note, tools: a.tools.map((t) => t.function.name), bare: a.bare });
@@ -13,7 +33,7 @@ import { talk } from "./brain";
   const got = await talk(undefined, post, { channel: "web", engine });
   assert.ok(got);
   assert.deepEqual(seen[0].tools.sort(), ["offer_feature", "open_file", "open_page", "read_feature", "read_law", "read_letter", "read_sample_documents", "recall_moves", "search_project", "search_web", "state_office"]);
-  assert.ok(!seen[0].system.includes("<features>") && seen[0].system.includes("<priorities>") && seen[0].system.length < 12_000);
+  assert.ok(!seen[0].system.includes("<features>") && !seen[0].system.includes("<priorities>") && seen[0].system.startsWith("You are FretGone's AI") && seen[0].system.length < 12_000);
   assert.equal(seen[0].bare, true);
   assert.match(seen[0].note, /^Channel: [^.]*[\s\S]*Today: \d{4}-\d\d-\d\d\.$/);
   // 车里只有它自己放的；代码不追加查路那一句；没起草的信不许说写了。
