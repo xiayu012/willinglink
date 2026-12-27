@@ -5,6 +5,7 @@ import { beforeLetter, formsOf, photoLine, type SendAsk } from "./hands/connect"
 import { shownText } from "./hands/court-packet";
 import { courtBook, type Court } from "./hands/photo-record";
 import { meetingLine } from "./hands/call-board-meeting";
+import { phoneLine } from "./hands/phone-call";
 import { claimLine } from "./hands/open-claim";
 import { lastLetter } from "./due-step";
 import { LOOK, photosFor } from "@/lib/fretgone/violation/photo-look";
@@ -221,13 +222,14 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
   let ready = "", waited = "", facts: string[] = [], point = "";
   const began = Date.now(), retried: Step[] = [];
   const engine = async (a: { tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void }) => {
-    const waiting: Record<string, unknown>[] = [], photos: Record<string, unknown>[] = [], meetings: Record<string, unknown>[] = [], claims: Record<string, unknown>[] = [];
+    const waiting: Record<string, unknown>[] = [], photos: Record<string, unknown>[] = [], meetings: Record<string, unknown>[] = [], calls: Record<string, unknown>[] = [], claims: Record<string, unknown>[] = [];
     const handle: typeof a.use = async (name, args) => {
       if (name === "fill_form") court = courtBook(args.form, args.facts, court);
       const out = await a.use(name, args);
       if (!out || typeof out !== "object") return out;
       const got = out as Record<string, unknown>;
       if (name === "ask_people") waiting.push(got);
+      if (name === "phone_call") calls.push(got);
       if (name === "photo_record") photos.push(got);
       if (name === "call_board_meeting") meetings.push(got);
       if (name === "open_claim") claims.push(got);
@@ -267,7 +269,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       const askedFor = (id: keyof typeof NEEDS) => (before?.messages ?? []).some((m) => m.role === "assistant" && Object.values(NEEDS[id]).some((x) => String(m.content ?? "").includes(x)));
       const lang = `${before?.messages.find((m) => m.role === "user")?.content ?? ""}\n${came}`;
       const zh = /[\u4e00-\u9fff]/.test(lang);
-      const parts = (said: string) => [formsLine(forms, zh, options.channel === "email"), said, waitingLine(waiting, zh, Boolean(letter)), photoLine(photos, zh), meetingLine(meetings, zh), claimLine(claims, zh)];
+      const parts = (said: string) => [formsLine(forms, zh, options.channel === "email"), said, waitingLine(waiting, zh, Boolean(letter)), photoLine(photos, zh), meetingLine(meetings, zh), phoneLine(calls, zh), claimLine(claims, zh)];
       // 说话和挑功能同时做。话边生成边给他看（过同一道条号核对），信、挑功能、把关在后面接着做。
       const early = (line: string) => { if (line) a.onText?.(`${line}\n\n`); };
       early(parts("")[0]);
