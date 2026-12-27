@@ -52,7 +52,7 @@ import { talk } from "./brain";
   assert.equal(nat[0].system, "");
   assert.equal(nat[0].natural, true);
   assert.ok(!/<features>|<similar_matters>|Channel/.test(nat[0].note), nat[0].note);
-  assert.deepEqual(nat[0].tools.sort(), ["ask_people", "open_page", "read_law", "read_sample_documents", "search_web", "set_reminder", "state_office", "write_letter"]);
+  assert.deepEqual(nat[0].tools.sort(), ["ask_people", "open_page", "read_law", "read_our_way", "read_sample_documents", "search_web", "set_reminder", "state_office", "write_letter"]);
   assert.match(free!.text, /^Ask for the tow records first\.\n{2,}\u2063{3}\nSubject: Tow records\n\nDear Board,/);
   assert.ok(!seen[0].tools.includes("write_letter"));
   // 话里引了没读过的条号，被叫重答一次：话换新的，交上来的信还在。

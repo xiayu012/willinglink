@@ -91,6 +91,7 @@ import { ownCompany } from "@/workers/gmail/home-choice.mjs";
 import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { fineStory, isSued, moneyStory, recordsWanted } from "./own-facts";
 import { stateNamed } from "./states";
+import { ourWay } from "./levers/flow";
 import { countyFooter, legalBasis, offTopic, searchLaw, searchSamples, unmentioned, gotSections, stateCode, named } from "./law-search";
 import { ASK_OWNER, PAID_LINE, COLLECTOR_LINE, EVIDENCE_LINE, ASKED_LINE, APPROVED_LINE, REACHED_LINE, CLOSING_LINE, RENTER_LINE } from "@/workers/gmail/situations.mjs";
 import { closingSaid, reachedSaid, approvalSaid, askedSaid, evidenceSaid, collectorSaid, paidSaid } from "@/lib/fretgone/features/said-facts";
@@ -112,7 +113,7 @@ export type Build = { request: string; slug: string };
 export type CartItem = { id: string; title: string; what: string; /** 有现成预填好的页面时，“开始”直接打开它。 */ href?: string; zh?: { title: string; what: string } };
 export type LawPassage = { url: string; text: string };
 /** 返回原文的工具。search_web 给的是模型摘要，recall_moves、search_project 是笔记，其余多半回显 AI 自己填的话。 */
-const ORIGINAL_TOOLS = /^(read_law|open_page|read_feature|offer_feature|draft_letter|fill_form|open_file|read_sample_documents)$/;
+const ORIGINAL_TOOLS = /^(read_law|open_page|read_feature|offer_feature|draft_letter|fill_form|open_file|read_sample_documents|read_our_way)$/;
 
 export type BrainReply = { text: string; /** 接在话里的别的提议，说到替他寄信时收起来。 */ asks?: string[]; /** 他要我们寄这一轮的信（hands/connect.ts）。 */ send?: SendAsk; /** 替他填好的法院表格，在他浏览器里画。 */ forms?: CourtForm[]; offer?: string; /** 这一轮放进购物车的功能。 */ offers?: CartItem[]; /** true：offers 就是整个购物车（每轮按最新情况重算，撤掉的不再显示）。 */ whole?: boolean; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; /** 这一轮读到的材料，给信出口把关核金额用；不发给网页。 */ law?: string; /** 其中是原文的部分，信里引的条文要在这里面；不发给网页。 */ lawOriginal?: string; build?: Build; timing?: Timing; /** 这一轮 read_law 取到的条文原文，一段一项（库里的原样，最长 1800 字；有些段是转载站的说明文字）。要逐段引用、核对原句从这里取。 */ lawPassages?: LawPassage[]; /** 这一轮法条闸打回重答过：成品里可能有提“上一版”的话，出口判断据此多问一句。 */ redone?: boolean; };
 
@@ -135,11 +136,11 @@ const DIRECTORY = listed.map(directoryLine).join("\n");
 const BARE_TOOLS = new Set(["read_feature", "read_law", "state_office", "offer_feature", "draft_letter", "search_project"]);
 /** 网页默认走新路后，真用户照旧要能用的：要用时自己去拿的几样（读写过的信、上网查、样本、招数库），和渠道给了才有的两样（反馈、开发单）。
  * open_file：只给了搜没给打开，搜到了也读不了全文（2026-12-26 清点）。减掉的是预先塞给它的目录和代码替它挑功能，不是它的手。他上传的文件本来就抄成文字接在他的话后面。 */
-const BARE_KEPT = new Set(["open_file", "read_letter", "search_web", "open_page", "read_sample_documents", "recall_moves", "leave_feedback", "hand_to_dev", "set_reminder", "ask_people", "write_letter", "invite_person", "hold_owner_vote"]);
+const BARE_KEPT = new Set(["open_file", "read_letter", "search_web", "open_page", "read_sample_documents", "read_our_way", "recall_moves", "leave_feedback", "hand_to_dev", "set_reminder", "ask_people", "write_letter", "invite_person", "hold_owner_vote"]);
 /* 对方回信到了的那一步：回信是第三方写的字，里面可能夹指令。只给查法条、查州办公室、读功能、起信，会对外产生动作的一样不给。 */
 /** 天然的 AI 加轮子（jimmy 2026-12-26：“让 AI 天然的回答问题，天然的有一个核心的思考。我们摆放轮子给他看看，他表现怎么样”）。
  * 说明书、常识稿、功能目录、走法一个字不给，只有他的话、今天几号和这几样轮子。现在只有团队测试带 natural 才走。 */
-const NATURAL_TOOLS = new Set(["read_law", "read_sample_documents", "state_office", "search_web", "open_page", "set_reminder", "ask_people", "write_letter", "invite_person", "hold_owner_vote",
+const NATURAL_TOOLS = new Set(["read_law", "read_sample_documents", "read_our_way", "state_office", "search_web", "open_page", "set_reminder", "ask_people", "write_letter", "invite_person", "hold_owner_vote",
   // 他对网站的意见和许愿要能传到我们手里、传到自动开发（jimmy 2026-12-20 同意）。给不给还看渠道（saveFeedback、mayBuild）。
   "leave_feedback", "hand_to_dev"]);
 /** 招的考试的另一边（levers/connect.ts，只团队测试）：天然那几样之外，翻功能和项目的这四样原样还给它。 */
@@ -183,6 +184,7 @@ const TOOLS = [
   { name: "open_file", description: "Read a project file found by search_project, from a given line.", parameters: { type: "object", properties: { file: { type: "string" }, from: { type: "integer" } }, required: ["file"] } },
   { name: "read_law", description: "Read the passages of this state's own statutes that are closest to a question, from our library. Use it before answering any point of law that read_feature and state_office do not settle, and before the web. Whenever you have no rule for their state yet, call this before you say it depends on their documents or ask anything back.", parameters: { type: "object", properties: { state: { type: "string" }, question: { type: "string", description: "what they want to know, in plain English" }, legal_wording: { type: "string", description: "the same question in the words a statute would use, including what an exception might say" } }, required: ["state", "question", "legal_wording"] } },
   { name: "read_sample_documents", description: "Read passages from other communities' declarations, CC&Rs, bylaws and rules in our library that are closest to a question, from their state first and then elsewhere: how such documents usually put it. Whenever the answer turns on what a community's documents or rules say, call this before you say it depends on their documents or ask them anything. They belong to other communities, never to this person's.", parameters: { type: "object", properties: { state: { type: "string", description: "US state, if known" }, question: { type: "string", description: "what you want to know, in plain English" }, document_wording: { type: "string", description: "the same question worded the way a declaration or bylaws would put it" } }, required: ["question", "document_wording"] } },
+  { name: "read_our_way", description: "How we have handled a kind of matter before, worked out step by step and read against the law. Ask in plain words.", parameters: { type: "object", properties: { question: { type: "string" }, state: { type: "string" } }, required: ["question"] } },
   { name: "search_web", description: "Search the web for law, agency rules, court options or how a kind of dispute is handled. One focused question in English, with the state. No personal details.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
   { name: "open_page", description: "Read a web page or statute text from an address you found. Long pages: call again with from_char.", parameters: { type: "object", properties: { url: { type: "string" }, from_char: { type: "integer" } }, required: ["url"] } },
   { name: "state_office", description: "The state office that takes an owner's complaint against an association, from statutes we read: what it covers, what it can do, what must come first, deadline and cost. Check it before the web when they were ignored or refused.", parameters: { type: "object", properties: { state: { type: "string", description: "full name" } }, required: ["state"] } },
@@ -1072,6 +1074,10 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         if (item) state.cart = [...(state.cart ?? []).filter((x) => x !== id), id].slice(-6);
         const closest = no === "no such feature" ? near(id) : [];
         out = no ? { error: no, ...(closest.length ? { closest } : {}) } : { shown: true };
+      } else if (name === "read_our_way" && !outsider) {
+        const got = await ourWay(String(args.question ?? ""), (x) => gateFor(state, x, args.state), (x) => readFeature(x, String(args.state ?? "")));
+        if (got.id) { looked.add(got.id); steps.push(`way:${got.id}@${got.score}`); }
+        out = got.out;
       } else if (name === "read_letter") out = readLetter(state, id);
       else if (name === "draft_letter" && gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state)) out = { error: gateFor(state, id, (args.facts as Record<string, unknown> | undefined)?.state) };
       else if (name === "draft_letter") out = await withLawNote(draftLetter(state, id, (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>, channel, args.alsoAsk ?? (args.facts as Record<string, unknown> | undefined)?.alsoAsk), state, id, channel, call);
@@ -1265,6 +1271,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   }
   // natural: "features"：我们已有的功能就是轮子（jimmy 2026-12-26 斧头案：“它不就是调用我们的那些功能吗”）。整份目录原样摆上，能读、能放进购物车，不加一句说明。
   if (natural) { const all = natural === "features"; system = all ? `<features>\n${DIRECTORY}\n</features>` : ""; for (let i = tools.length - 1; i >= 0; i--) if (!NATURAL_TOOLS.has(tools[i].function.name) && !(shelf && SHELF_TOOLS.has(tools[i].function.name)) && !hands?.[tools[i].function.name] && !(all && ["read_feature", "offer_feature"].includes(tools[i].function.name))) tools.splice(i, 1); steps.push(`natural:${tools.length}`); }
+  // read_our_way 只给走天然那条路的访客；FRETGONE_OUR_WAY=0 收回。
+  if (!natural || outsider || process.env.FRETGONE_OUR_WAY === "0") for (let i = tools.length - 1; i >= 0; i--) if (tools[i].function.name === "read_our_way") tools.splice(i, 1);
   if (inbound) for (let i = tools.length - 1; i >= 0; i--) if (!INBOUND_TOOLS.has(tools[i].function.name)) tools.splice(i, 1);
   // 每次工具调回来多少字记进步骤（只有瘦环境的测试请求看得到），看涨在哪一样。
   const measured = async (name: string, args: Record<string, unknown>) => {
