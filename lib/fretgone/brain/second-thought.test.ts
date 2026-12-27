@@ -12,6 +12,10 @@ const answer = (t: string) => { const asked: string[] = []; return { asked, call
   const got = await secondThought(reply(), one.call);
   assert.deepEqual([got.more, got.usd], ["Send it by certified mail so you can prove the date.", 0.02]);
   assert.ok(one.asked[0].includes("No notice was given.") && one.asked[0].includes(shown) && one.asked[0].endsWith(LOOK_AGAIN));
+  // 代码接在后面的话（提醒、代寄）不给它看。
+  const own = answer("NOTHING");
+  await secondThought({ ...reply(), text: `${shown}\n\nYour reminder is set for 2027-01-07.`, speech: shown } as never, own.call);
+  assert.ok(own.asked[0].includes(shown) && !own.asked[0].includes("reminder is set"));
   // 没查到过的条号、期限不发；长篇和又一封信也不发。
   assert.equal(worthAdding("You only have 10 days under § 33-1805 to answer.", shown, "nothing read"), "");
   assert.equal(worthAdding("One. Two. Three. Four.", shown, ""), "");

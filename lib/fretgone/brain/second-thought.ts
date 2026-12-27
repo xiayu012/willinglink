@@ -9,7 +9,7 @@ import { WHOLE_MATTER } from "./own-words";
 import type { BrainState } from "./brain";
 
 export const secondOn = () => process.env.FRETGONE_SECOND_THOUGHT !== "0";
-export const LOOK_AGAIN = "You have just sent the reply above. Look once more at the turning point, what was found, the letter and your reply. Most of the time nothing needs adding: then answer NOTHING. Only if something that changes what this person should do was missed or is wrong, say it to them in one or two sentences, in their language.";
+export const LOOK_AGAIN = "You have just sent the reply above. Look once more at the turning point, what was found, the letter and your reply. Most of the time nothing needs adding: then answer NOTHING. Only if something that changes what this person should do was missed or is wrong, say it to them in one or two sentences, in their language. Reminders and sending letters are handled separately and really happen: do not speak of them.";
 
 /** 说“没有了”也算不出声：只认整条就是这么一句的。 */
 const NOTHING = /^[\s"'“”*().（）\[\]]*(?:nothing(?: (?:else|more|further|important))?(?: (?:to add|needs adding))?|none|no|n\/a|没有(?:了|别的了?|其他的?了?|要补充的了?)?|无)[\s"'“”*().。!！（）\[\]]*$/i;
@@ -26,10 +26,11 @@ export function worthAdding(more: string, shown: string, sources: string): strin
   return unread(text, sources).length ? "" : text;
 }
 
-export async function secondThought(reply: { text: string; state: BrainState }, call: typeof gateway = gateway): Promise<{ more: string; raw: string; usd: number }> {
+/** speech 是它自己说的那段。提醒设好了、信可以代寄这些是代码接在后面的，不给它看：2026-12-27 线上它看了以后说“这些我没有依据，请不要依赖”，把真办了的事收回了。 */
+export async function secondThought(reply: { text: string; speech?: string; state: BrainState }, call: typeof gateway = gateway): Promise<{ more: string; raw: string; usd: number }> {
   const file = reply.state.matter;
   if (!file) return { more: "", raw: "", usd: 0 };
-  const known = `The turning point: ${file.point}\n\n${file.entries.join("\n\n")}`, shown = talkOf(reply.text);
+  const known = `The turning point: ${file.point}\n\n${file.entries.join("\n\n")}`, shown = reply.speech || talkOf(reply.text);
   const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `The file on this matter.\n\n${known}\n\nYour reply to them just now:\n"""\n${shown}\n"""\n\n${LOOK_AGAIN}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000 }).catch(() => null);
   const raw = plain(String(r?.message.content ?? "")).trim();
   return { more: worthAdding(raw, reply.text, `${known}\n${shown}`), raw, usd: r?.usd ?? 0 };
