@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { findLevers, type Vectors } from "./find";
 import type { Lever } from "./types";
 
-// 假向量：几个词各占一维。只测挡州、条数、门槛、算一次；找得准不准用 scripts/levers-check.ts 量。
-const WORDS = ["fence", "fee", "record", "solar", "tow"];
+// 假向量：几个词各占一维。只测本州法条、重复只占一位、条数、门槛、算一次；找得准不准用 scripts/levers-check.ts 量。
+const WORDS = ["fence", "fee", "record", "solar", "tow", ...Array.from({ length: 7 }, (_, i) => `way ${i}`)];
 let computed = 0;
 const near = async (texts: string[]) => {
   computed += texts.length;
@@ -28,13 +28,24 @@ const deps = { levers, near, store };
 async function main() {
   const ca = await findLevers("my solar request is ignored", { state: "california", said: "I own a condo" }, deps);
   assert.equal(ca.levers[0].id, "solar-silence");
-  assert.deepEqual(ca.levers[0].law, { state: "California", cite: "Civ. Code 714", url: "u", read: false });
+  assert.deepEqual(ca.levers[0].law, { state: "California", cite: "Civ. Code 714", url: "u", read: false, warning: "statute text not read; do not cite it as law" });
   assert.deepEqual(ca.levers[0].unknown, ["the date you applied"]);
   assert.ok(ca.usd > 0);
 
   const tx = await findLevers("my solar request is ignored", { state: "Texas", said: "" }, deps);
-  assert.equal(tx.levers.length, 0);
-  assert.match(tx.none ?? "", /close enough/);
+  assert.equal(tx.levers[0].id, "solar-silence");
+  assert.equal(tx.levers[0].law, undefined);
+  assert.match(tx.levers[0].depends ?? "", /not found for Texas/);
+
+  const twins = await findLevers("tow", { state: "Ohio", said: "" }, { near, store, levers: [
+    { ...lever("towed", "Get the tow money back."), from: ["towing"] },
+    lever("sweep:towing", "A tow without signs.", { Ohio: { cite: "R.C. 1", url: "u", read: true } }),
+    lever("other", "Another tow idea about a fee."),
+  ] });
+  assert.deepEqual(twins.levers.map((l) => l.id), ["towed", "other"]);
+  assert.equal(twins.levers[0].law?.cite, "R.C. 1");
+
+  assert.equal((await findLevers("something unrelated", { said: "" }, deps)).levers.length, 0);
 
   const unknown = await findLevers("solar", { said: "" }, deps);
   assert.equal(unknown.levers[0].depends, "depends on the state");
