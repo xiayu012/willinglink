@@ -14,7 +14,7 @@ const require = createRequire(import.meta.url);
 const { routeText } = require('../lib/fretgone/brain/route-text.ts');
 const { parseCites, pickPassage } = require('../lib/fretgone/brain/route-law.ts');
 const { isBill } = require('../lib/fretgone/brain/law-search.ts');
-const { MODEL, unit } = require('../lib/fretgone/brain/similar-routes.ts');
+const { MODEL, unit } = require('../lib/fretgone/brain/near-notes.ts');
 
 const { RESEARCH_URL, ROUTE_ROWS, POSTGRES_URL, AI_GATEWAY_API_KEY, DRY, RECITE } = process.env;
 if (!(RESEARCH_URL || ROUTE_ROWS) || !POSTGRES_URL || (!DRY && !AI_GATEWAY_API_KEY)) throw new Error('need RESEARCH_URL, POSTGRES_URL and AI_GATEWAY_API_KEY');

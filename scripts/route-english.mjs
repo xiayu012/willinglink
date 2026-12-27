@@ -1,6 +1,6 @@
 // 把 fretgone.route_book 里还是中文的走法和提醒翻成英文（2026-12-26：中文的走法会让用中文的人偶尔收到英文回话，反过来也一样，所以库里统一英文）。
 // 装完新走法（route-load.mjs）以后跑一次；翻过的不再翻，断了可以接着跑。POSTGRES_URL、AI_GATEWAY_API_KEY 必填，PAID_DIR 是存答案的目录，DRY=1 只数。
-// 每条要行数一样、没有中文剩下才写回；不合格的换一个强一点的模型再翻一次，还不行就留着（similar-routes.ts 不会拿出含中文的行）。
+// 每条要行数一样、没有中文剩下才写回；不合格的换一个强一点的模型再翻一次，还不行就留着（near-notes.ts 不会拿出含中文的行）。
 import postgres from 'postgres';
 import { pathToFileURL } from 'node:url';
 import { paidBatch } from './paid-batch.mjs';

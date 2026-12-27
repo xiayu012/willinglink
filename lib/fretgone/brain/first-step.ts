@@ -30,8 +30,5 @@ export function workWasElsewhere(said: string): boolean {
   return DUG_ELSEWHERE.test(said) && !DUG_HERE.test(said);
 }
 
-// 他要罢免董事会：回话后递签名链接。只看他本人的话，宁漏不错。
-const RECALL_BOARD = /\brecall(?:ed|ing)?\b[^.?!]{0,40}\b(board|president|directors?|treasurer|officers?)\b|\b(board|president|directors?)\b[^.?!]{0,20}\brecall(?:ed)?\b|\b(remov(?:e|ing)|get rid of|kick(?:ed|ing)? out|vot(?:e|ed|ing) out|oust\w*)\b[^.?!]{0,30}\b(board|president|directors?)\b|\b(want|wants|wanted|get|getting)\b[^.?!]{0,20}\b(board|president|directors?)\b\s+(out|gone)\b|罢免/i;
 // 他直接要“能签名的链接”（2026-12-24 线上复问）：按钮由代码放上，不指望模型记得。
 export const asksSignLink = (words: string): boolean => /\b(link|page)\b[^.?!]{0,50}\b(sign|signatures?)\b|\b(sign(?:ature|ing|[- ]up)?|petition)[- ](link|page)\b|签名(链接|页面)|联名(链接|页面)|(链接|网页)[^。？！]{0,10}签名/i.test(words);
-export const needsRecall = (said: string): boolean => RECALL_BOARD.test(said) && petitionMode(said) !== "election";

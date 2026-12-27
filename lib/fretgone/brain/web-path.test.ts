@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
-import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL, ASK_LINE, ownWords, withAskLine, withSelfLine } from "./own-words";
+import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL, ASK_LINE, ownWords, SELF_LINE, withAskLine, withSelfLine } from "./own-words";
 import { gateLetters } from "./letter-gate";
-import { SELF_LINE } from "./selfstep";
-import { gateReply, hisWords, UNCHECKED, maySelfstep, newInMail, onlyThanks, mailLetter, mailWatch, wroteThemselves, mayAsk, mailCame, onlyHello, mailRelated, mailThread, fixedReply, pureThanks, recentTalk, takesCaseFile } from "./web-path";
+import { gateReply, hisWords, UNCHECKED, newInMail, mailLetter, mailWatch, wroteThemselves, mailCame, onlyHello, mailRelated, mailThread, fixedReply, pureThanks, recentTalk, takesCaseFile } from "./web-path";
 
 
 
@@ -13,8 +12,6 @@ const mine = wroteThemselves(mailed);
 assert.ok(mine.includes("May 3") && mine.includes("Still off") && !/fined|violation notice|\$500/.test(mine), mine);
 assert.equal(wroteThemselves("Water is leaking."), "Water is leaking.");
 assert.equal(newInMail("Re: your message about the gate fob that stopped working\n\nThanks!\n\n-- \nDana Reyes, 14 Elm Street\nOn Tue, Dec 22, FretGone wrote:\n> Here is your letter."), "Thanks!");
-assert.ok(onlyThanks("Thank you so much, that is very helpful, I will send it tonight!"));
-assert.ok(!onlyThanks("Thanks, but they still have not fixed it.") && !onlyThanks("Thanks. What do I do next?") && !onlyThanks("My gate fob was turned off and nobody answers."));
 assert.deepEqual(mailLetter("Send this.\n\nSubject: Gate fob\n\nDear Board,\nPlease turn it on.\n\nThank you,\n[Your name]\n\nKeep a copy."), { own: { subject: "Gate fob", body: "Dear Board,\nPlease turn it on.\n\nThank you,\n[Your name]" }, talk: "Send this.\n\nKeep a copy." });
 // 上线抽问的那种：只有主题行，没有称呼和落款，后面问他一句。
 assert.deepEqual(mailLetter("Send this to the manager:\n\nSubject: Gate fob for unit 12\n\nMy gate fob stopped working. Please restore it.\n\nWas it turned off over a fine?"), { own: { subject: "Gate fob for unit 12", body: "My gate fob stopped working. Please restore it." }, talk: "Send this to the manager:\n\nWas it turned off over a fine?" });
@@ -30,12 +27,6 @@ assert.equal(mailWatch("My fob stopped.", "Keep a copy."), "remind");
 assert.equal(mailWatch("Dear Neighbor,\nHi.", "Copy the board."), "remind");
 
 const post = "My HOA turned off my gate fob and nobody answers my emails.";
-assert.ok(maySelfstep(undefined, post, 5_000));
-assert.ok(!maySelfstep(undefined, "thanks!", 5_000));
-assert.ok(maySelfstep(undefined, "物业三个月不修屋顶漏水，帮我给董事会写封信", 5_000));
-assert.ok(!maySelfstep(undefined, "好的，谢谢你！", 5_000));
-assert.ok(!maySelfstep(undefined, post, 150_000));
-assert.ok(!maySelfstep({ drafts: [], messages: [{ role: "assistant", content: "Dear Board,\nPlease.\n\nThank you," }] }, post, 1));
 
 const state = { drafts: [], messages: [{ role: "user" as const, content: post }, { role: "user" as const, content: SELF_LINE }, { role: "assistant" as const, content: "Dear Board,\nYou sent me a violation notice.\n\nThank you," }] };
 assert.equal(hisWords(state), post);
@@ -58,10 +49,6 @@ const fail = async () => ({ flagged: new Set<string>(), usd: 0, ok: false });
   assert.ok(got.reply.text.includes("violation") && (got.reply.steps as string[]).includes("letter-check:1"));
   assert.deepEqual(got.check, ["You sent me a violation notice."]);
   assert.ok(!got.unchecked && Math.abs(got.reply.usd! - 0.011) < 1e-9);
-  // 只讲遭遇没有问：补一句问话；问了的、要东西的、正在出事的、说过话的都不补。
-for (const yes of ["I'm the new treasurer of our Washington HOA. The old one won't give me the bank login or the books.", "My Arizona HOA turned down my solar panels because they face the street.", "物业收了我两次滞纳金，我明明按时交了。加州。"]) assert.ok(mayAsk(undefined, yes), yes);
-for (const no of ["My HOA fined me $150 for a basketball hoop. Can they do that?", "My HOA fined me for a hoop and I want to fight it at the hearing next week.", "Write a letter to my board about the broken elevator in our building.", "Water is pouring through my ceiling and the manager does not answer the phone.", "They fined me.", "物业收了我两次滞纳金，我该怎么办", "帮我写一封信给董事会，电梯坏了六个星期。"]) assert.ok(!mayAsk(undefined, no), no);
-assert.ok(!mayAsk({ drafts: [], messages: [{ role: "user", content: post }] }, "The manager told me yesterday that the board already voted on this."));
 // 替他补的那句不算他说过的话，给模型的原句一个字不差。
 assert.deepEqual(ASK_LINE, { en: "What are my rights, and what should I do first?", zh: "我该怎么办？" });
 for (const said of [post, "物业收了我两次滞纳金。"]) assert.equal(ownWords(withAskLine(said)), said);

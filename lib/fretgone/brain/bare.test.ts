@@ -43,7 +43,7 @@ import { talk } from "./brain";
   assert.ok(polled!.steps.includes("ask_homes:draft") && !seen[0].tools.includes("ask_people"));
   // 天然的 AI 加轮子：说明一个字不给，只有他的话、日期和轮子；写的信接在回话后面。
   const nat: { system: string; note: string; tools: string[]; natural?: boolean }[] = [];
-  const free = await talk(undefined, post, { channel: "web", natural: true, routes: async () => ["x"], nearTools: async () => ["records"], remind: async () => ({}), askEvery: async () => ({}), engine: (async (a: { system: string; note: string; natural?: boolean; tools: { function: { name: string; description?: string } }[]; use: (n: string, x: object) => Promise<unknown> }) => {
+  const free = await talk(undefined, post, { channel: "web", natural: true, remind: async () => ({}), askEvery: async () => ({}), engine: (async (a: { system: string; note: string; natural?: boolean; tools: { function: { name: string; description?: string } }[]; use: (n: string, x: object) => Promise<unknown> }) => {
     nat.push({ system: a.system, note: a.note, natural: a.natural, tools: a.tools.map((t) => t.function.name) });
     assert.equal(a.tools.find((t) => t.function.name === "write_letter")?.function.description, "Write a letter for this person to check and send. Give who it goes to, the subject and the full text, in English.");
     await a.use("write_letter", { to: "the board", subject: "Tow records", text: "Dear Board,\n\nPlease send me the tow records.\n\nSincerely,\n[Your name]" });
@@ -55,10 +55,6 @@ import { talk } from "./brain";
   assert.deepEqual(nat[0].tools.sort(), ["ask_people", "open_page", "read_law", "read_sample_documents", "search_web", "set_reminder", "state_office", "write_letter"]);
   assert.match(free!.text, /^Ask for the tow records first\.\n{2,}\u2063{3}\nSubject: Tow records\n\nDear Board,/);
   assert.ok(!seen[0].tools.includes("write_letter"));
-  // 想的那一轮：批准的那段放在最前面，原来的说明一字不少。
-  const sys: string[] = [];
-  for (const frame of [undefined, "WHOLE"]) await talk(undefined, post, { channel: "web", frame, engine: (async (a: { system: string }) => { sys.push(a.system); return { text: "ok", usd: 0, timing: { tools: [] } }; }) as never });
-  assert.equal(sys[1], `WHOLE\n\n${sys[0]}`);
   // 话里引了没读过的条号，被叫重答一次：话换新的，交上来的信还在。
   const redone = await talk(undefined, post, { channel: "web", letterTool: true, call: (async () => ({ message: { role: "assistant", content: "Ask for the records in writing." }, usd: 0 })) as never, engine: (async (a: { use: (n: string, x: Record<string, unknown>) => Promise<unknown> }) => {
     await a.use("write_letter", { to: "the board", subject: "Tow records", text: "Dear Board,\n\nPlease send me the tow records.\n\nSincerely,\n[Your name]" });
@@ -66,11 +62,6 @@ import { talk } from "./brain";
   }) as never });
   assert.ok(redone!.steps.some((s) => s.startsWith("redo:")), redone!.steps.join());
   assert.match(redone!.text, /^Ask for the records in writing\.\n{2,}\u2063{3}\nSubject: Tow records\n\nDear Board,/);
-  // 写信那一轮翻开挑中的功能：原来只有一行名字，现在连那封信一起摆上；没翻开的照旧一行。
-  let laid = "";
-  await talk(undefined, post, { channel: "web", open: ["board-conduct"], nearTools: async () => ["records", "board-conduct"], engine: (async (a: { note: string }) => { laid = a.note; return { text: "ok", usd: 0, timing: { tools: [] } }; }) as never });
-  assert.match(laid, /<features>\nboard-conduct: [\s\S]*Its letter:\nTo the Board of Directors[\s\S]*\nrecords: [^\n]*\n<\/features>/);
-  assert.equal(laid.match(/board-conduct: /g)?.length, 1);
   // 请人进来：说明是批准的原句；没接上这个轮子的对话里没有它。
   await talk(undefined, post, { channel: "web", invite: async () => ({ sent: false }), engine: (async (a: { tools: { function: { name: string; description?: string } }[] }) => {
     assert.equal(a.tools.find((t) => t.function.name === "invite_person")?.function.description, "Invite someone into this matter. Give their name, their email and what they are asked to do. They can see what has happened so far and answer by email. Nothing goes out until this person says yes.");
@@ -84,7 +75,7 @@ import { talk } from "./brain";
   }) as never });
   assert.ok(!seen[0].tools.includes("hold_owner_vote"));
   // 我们的功能当轮子：整份目录原样摆上，能读、能放进购物车，别的一句不加。
-  await talk(undefined, post, { channel: "web", natural: "features", routes: async () => [], nearTools: async () => [], engine: (async (a: { system: string; note: string; natural?: boolean; tools: { function: { name: string } }[]; use: (n: string, x: object) => Promise<unknown> }) => {
+  await talk(undefined, post, { channel: "web", natural: "features", engine: (async (a: { system: string; note: string; natural?: boolean; tools: { function: { name: string } }[]; use: (n: string, x: object) => Promise<unknown> }) => {
     nat.push({ system: a.system, note: a.note, natural: a.natural, tools: a.tools.map((t) => t.function.name) });
     return { text: "ok", usd: 0, timing: { tools: [] } };
   }) as never });

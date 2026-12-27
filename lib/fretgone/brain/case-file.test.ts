@@ -3,11 +3,9 @@ import { hands as liveHands } from "./hands/connect";
 import { shownText } from "./hands/court-packet";
 import { run } from "./hands/fill-form";
 import { cleanBrainState, talk } from "./brain";
-import { waitingLine, caseTurn, cleanCaseFile, doWork, fileFinalLetter, fileOf, NEXT_WORK, saidBefore } from "./case-file";
+import { waitingLine, caseTurn, cleanCaseFile, doWork, fileFinalLetter, fileOf, FIND_POINT, keepInFile, NEXT_WORK, onlyTheLetter, saidBefore, SAY_WHY } from "./case-file";
 import { ownLetter } from "./own-letter";
 import { pageParts } from "./page-parts";
-import { SAY_WHY } from "./relay";
-import { FIND_POINT } from "./turning-point";
 
 const letter = "Subject: Authority\n\nDear Members of the Board,\n\nWhich provision or resolution authorizes him to keep my children off the common areas? Please answer in writing, and send me a copy of any rule you rely on. If there is none, please confirm that he has no such authority.\n\nSincerely,\n[Your name]";
 const slots = (x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "a", type: "function", function: { name: "put_in_file", arguments: JSON.stringify(x) } }] }, usd: 0.01 });
@@ -75,6 +73,37 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.equal(waitingLine([{ error: "x" }], false, true), "");
   // 没交成：退回，不留半截。
   assert.equal((await caseTurn(talk, kept, "x y z", "x y z", quiet, model([]).call)).reply, undefined);
+  // 哪一步挂一次就只重跑那一步。按问的是什么分别回：做事、说话，别的（挑功能）不理。
+  const flaky = (bad: "work" | "tell") => {
+    const n = { work: 0, tell: 0 };
+    return { n, call: (async (a: Asked) => {
+      const step = a.tools.some((t) => t.function.name === "put_in_file") ? "work" : a.messages[0].content?.includes("tell them what their matter turns on") ? "tell" : undefined;
+      if (!step || (++n[step] === 1 && step === bad)) return null;
+      return step === "work" ? slots({ point: "P", facts: [], letter }) : words("Told.");
+    }) as never };
+  };
+  for (const [bad, work, tell] of [["work", 2, 1], ["tell", 1, 2]] as const) {
+    const f = flaky(bad);
+    const redone = await caseTurn(talk, undefined, post, post, quiet, f.call);
+    assert.ok(redone.reply?.steps.includes("case-file") && redone.reply.text.startsWith("Told."), bad);
+    assert.deepEqual([redone.retried, redone.failed, f.n], [[bad], undefined, { work, tell }]);
+  }
+  // 做事两次都不成：外面直接回答，他说的话照样记进卷宗，下一轮接得上。
+  const dead = await caseTurn(talk, undefined, post, post, quiet, model([]).call);
+  assert.deepEqual([dead.reply, dead.failed, dead.retried, dead.kept?.point, dead.kept?.entries.length], [undefined, "work", ["work"], "", 1]);
+  const direct = keepInFile({ ...first, text: "Plain answer.", steps: [], state: { messages: [], drafts: [] } }, dead.kept!);
+  assert.ok(direct.state.matter!.entries[0].includes("came out with an axe") && direct.steps.includes("case-file:kept"));
+  const resumedFile = cleanBrainState(JSON.parse(JSON.stringify({ ...direct.state, messages: [{ role: "user", content: post }] })))!;
+  const next = model([slots({ point: "Q", facts: [], letter: "NONE: x" }), words("Ok.")]);
+  await caseTurn(talk, resumedFile, "Friday.", "Friday.", quiet, next.call);
+  assert.ok(next.asked[0].messages[0].content!.includes("came out with an axe") && !next.asked[0].messages[0].content!.includes("The turning point:"));
+  // 说话两次都不成：做出来的点和查到的也留着。
+  const half = await caseTurn(talk, undefined, post, post, quiet, model([slots({ point: "P", facts: ["Seen."], letter })]).call);
+  assert.deepEqual([half.failed, half.kept?.point, half.kept?.entries.length], ["tell", "P", 2]);
+  // 只留信本身。
+  assert.equal(onlyTheLetter(`${letter}\n[Date]\n\nNotes before sending:\n- Send it by certified mail.`), `${letter}\n[Date]`);
+  assert.equal(onlyTheLetter("I cannot write that."), "");
+  assert.equal(onlyTheLetter(`Here it is.\n\n${letter}\n\nNotes before sending: check it.`), letter);
   // 信那一格空着退回去一次；卷宗要的手都在，单独写信那只不给。
   const empty = model([slots({ point: "P", facts: [] }), slots({ point: "P", facts: ["a", "b", "c", "d", "e", "f", "g"], letter })]);
   const hands = ["read_law", "write_letter", "invite_person"].map((name) => ({ function: { name } }));
