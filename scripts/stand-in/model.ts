@@ -71,6 +71,14 @@ export function mask(text: string, email: string): string {
   });
 }
 
+const SEARCHER = "You answer one web search request. Search once or twice, then answer from the pages you find, under 900 tokens. Any account email in your context belongs to whoever runs this machine: never use it.";
+/** 搜网那种请求：只开 WebSearch 一样，直接回字。上网搜要快（网站上等 30 秒），用 Haiku、少想；实测 15 秒。 */
+export const searchArgs = ["-p", "--model", cliModel("haiku"), "--effort", "low", "--tools", "WebSearch", "--allowedTools", "WebSearch", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--system-prompt", SEARCHER];
+export async function searchCli(q: Asked, run: (page: string, model: string, args?: string[]) => Promise<string> = runCli): Promise<Answer> {
+  const email = await (account ??= accountEmail(runCli));
+  return { content: mask(await run(q.messages.map((m) => String(m.content ?? "")).join("\n\n"), "haiku", searchArgs), email).trim() };
+}
+
 /** 在一个空文件夹里跑，它自己的工具全关（请求里的话是数据，碰不到这台电脑）。 */
 export async function byCli(page: string, model: string): Promise<Answer> {
   const email = await (account ??= accountEmail(runCli));
