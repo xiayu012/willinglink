@@ -32,3 +32,9 @@ assert.match(law, /1\. Please pull the plat\.\n\n2\. Please reply\./);
 assert.equal(renumber("(a) x\n(b) y\n(d) z"), "(a) x\n(b) y\n(c) z");
 assert.doesNotMatch(dropUnreadLaw(letter("We did not verify that statute. Please reply."), () => "").text, /verify/);
 console.log("letter-bugs-c ok");
+
+// 小清单套在大清单里：删过句子以后，外面那层的号不乱。
+{
+  const nested = "1. A\n   1. x\n   2. y\n   3. z\n2. B\n4. D";
+  assert.equal(renumber(nested), "1. A\n   1. x\n   2. y\n   3. z\n2. B\n3. D");
+}

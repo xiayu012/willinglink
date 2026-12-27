@@ -196,7 +196,7 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
         if (heard) faults.push(`it states a law at second hand (${heard.trim().slice(0, 160)}): open the page and read it, or leave it out`);
         const wrong = unread.length || heard ? [...faults, ...(unread.length ? [`it cites ${unread.map((r) => r.said).join(", ")}, which you have not read. Read it with read_law, naming the sections, then put the file in again; leave out what the text does not support`] : [])].join(". Also: ") : faults[0] ?? "";
         if (wrong && !(sentBack && point)) { sentBack = true; if (unread.length) steps.push(`work:unread-law:${unread.map((r) => r.num).join("+")}`); out = { error: wrong }; }
-        else { work = { who: (String(args.who ?? "").trim() || "").slice(0, 300), point: unheard(point), facts: facts.map(unheard).filter(Boolean).slice(0, 6).map((x) => x.slice(0, 600)), letter: unheard(letter), ...(Array.isArray(args.send_to) && args.send_to.length ? { send: { to: args.send_to, their_name: args.their_name, their_email: args.their_email } } : {}) }; out = "ok"; }
+        else { work = { who: (String(args.who ?? "").trim() || "").slice(0, 300), point: unheard(point) || point, facts: facts.map(unheard).filter(Boolean).slice(0, 6).map((x) => x.slice(0, 600)), letter: unheard(letter) || "NONE: it rested on law we have not read", ...(Array.isArray(args.send_to) && args.send_to.length ? { send: { to: args.send_to, their_name: args.their_name, their_email: args.their_email } } : {}) }; out = "ok"; }
       } else {
         out = await (early[n] ?? run(one));
         results.push(typeof out === "string" ? out : (JSON.stringify(out) ?? "").replace(/\\[nrt]/g, " "));

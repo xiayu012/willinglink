@@ -46,3 +46,14 @@ const gate: typeof gateReply = (r, from, _judge, more) => gateReply(r, from, (as
   assert.deepEqual(await asks(() => ({ ok: false, status: 401, text: async () => "no" })), [1, null]);
   console.log("speak-checks.test: ok");
 })();
+
+// 换掉话里没读到的条号以后，信还认得出来（onlyRead 会把前后空行剪掉，头尾记号就不在行首了）。
+import { besideLetters } from "./brain";
+import { onlyRead } from "./cited";
+import { ownLetter } from "./own-letter";
+{
+  const letter = "Subject: Fence\n\nDear Board,\n\nWithin 10 days of this letter, tell me who repairs the fence.\n\nSincerely,\n[Your name]";
+  const reply = `You can ask for this under § 999.123 today.\n\n${sealLetter(letter)}`;
+  const { fix, letters } = besideLetters(reply), out = fix((x) => onlyRead(x, letters));
+  assert.ok(!out.includes("999.123") && ownLetter(out)?.body.includes("Within 10 days of this letter"), out);
+}

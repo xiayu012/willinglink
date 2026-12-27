@@ -91,7 +91,7 @@ const saidThat = (written: string, days: Day[]) => daysIn(written).some((w) => d
 export function renumber(text: string): string {
   let num = 0, letter = 96;
   return text.split("\n").map((line) => line
-    .replace(/^([ \t>*]*)(\d{1,2})([.)][ \t])/, (_, lead: string, n: string, tail: string) => { num = Number(n) > num && n !== "1" ? num + 1 : 1; return `${lead}${num}${tail}`; })
+    .replace(/^([ \t>*]*)(\d{1,2})([.)][ \t])/, (_, lead: string, n: string, tail: string) => { /* 比刚才小的是套在里面的小清单完了、回到外面那层：照原来的号。 */ num = n === "1" ? 1 : Number(n) > num ? num + 1 : Number(n); return `${lead}${num}${tail}`; })
     .replace(/^([ \t>*]*\(?)([a-h])(\)[ \t])/, (_, lead: string, c: string, tail: string) => { letter = c.charCodeAt(0) > letter && c !== "a" ? letter + 1 : 97; return `${lead}${String.fromCharCode(letter)}${tail}`; })).join("\n");
 }
 
