@@ -11,6 +11,7 @@ import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { approvalsNeeded, boardMail, ownerLetter, ownerMail, planOf, sendQueued, startMail, toStarter } from "@/workers/gmail/special-assessment.mjs";
 import { bindStarter } from "@/workers/gmail/starter-talk.mjs";
 import { countText, homeAccount, homesOf, loanOf, owed, raise, rowsOf, sharedBody, tally, usd, voteBrief, voteHomes } from "@/workers/gmail/special-assessment-letter.mjs";
+import { electionResult, MOTION_KINDS, motionTitle } from "@/workers/gmail/owner-motion.mjs";
 import { newCaseRef } from "@/workers/gmail/special-assessment-link.mjs";
 import { type Case, type CaseData, addPerson, type Letter, mail, type Meeting, moneyOf, newId, note, overLimit, patchCase, people, type Person, personOf, type Sql, today, votesOf, withDb } from "./store";
 
@@ -101,17 +102,21 @@ export async function startAssessment(body: Body, ip: string, team: boolean) {
   const f = (k: string, max = 200) => text(a[k], max);
   const state = f("state");
   if (!(MEETING_STATES as readonly string[]).includes(state)) throw new Refused("Choose your state first.");
-  const project = must(f("project", 300), "Say what the money is for.");
+  const project = body.motion ? "" : must(f("project", 300), "Say what the money is for.");
   // 每月会费也能直接从这里走到表决，不必先问一遍各户愿意出多少（2026-12-26：董事刚问过三户，又叫他重问一遍）。
   const asked = body.dues && typeof body.dues === "object" ? (body.dues as Body) : null;
   const monthly = asked ? amount(asked.monthly, "Write the new monthly dues as a number.") : 0;
   const lines = asked ? text(asked.lines, 6000) : "";
   if (asked && !monthly) throw new Refused("Enter the new monthly dues.");
   if (asked && !lines) throw new Refused("Add the yearly budget in short, so owners see what the amount rests on.");
-  const total = asked ? monthly : amount(a.total, "Write the total cost as a number.");
+  // 不涉钱的表决（owner-motion.mjs）。
+  const m = body.motion && typeof body.motion === "object" ? (body.motion as Body) : null;
+  const motion = m ? { kind: text(m.kind, 20), text: text(m.text, 6000), person: text(m.person, 100), candidates: (Array.isArray(m.candidates) ? m.candidates : []).map((x) => text(x, 100)).filter(Boolean).slice(0, 30), seats: Math.max(1, Math.round(Number(m.seats) || 1)) } : null;
+  if (motion && !MOTION_KINDS.includes(motion.kind)) throw new Refused("Say what the vote is on.");
+  const total = motion ? 0 : asked ? monthly : amount(a.total, "Write the total cost as a number.");
   const reserves = asked ? 0 : amount(a.reserves, "Write the reserve amount as a number.");
-  if (!total) throw new Refused("Enter the total cost.");
-  if (reserves >= total) throw new Refused("The reserves already cover the cost, so no assessment is needed.");
+  if (!motion && !total) throw new Refused("Enter the total cost.");
+  if (!motion && reserves >= total) throw new Refused("The reserves already cover the cost, so no assessment is needed.");
   const directors = [...new Set(text(body.directors, 3000).split(/[\s,;]+/).map((x) => x.toLowerCase()).filter(Boolean))];
   if (!directors.length || directors.length > 15 || !directors.every(okEmail)) throw new Refused("Enter the directors’ email addresses, yours first.");
   const owners = readOwners(text(body.owners, 60_000));
@@ -122,9 +127,10 @@ export async function startAssessment(body: Body, ip: string, team: boolean) {
   const data: CaseData = {
     project, reason: f("reason", 1500), ifNot: f("ifNot", 1000), total, reserves, other: amount(a.other, "Write other assessments as a number."), budget: amount(a.budget, "Write the yearly budget as a number."), improvement: a.improvement === true,
     docs, docsPct, docsBase: f("docsBase") === "voting" ? "voting" : "all", quorumPct: percent(f("quorum")), docsEmergency: a.docsEmergency === true, docsNotice: Math.min(60, Math.max(0, Math.round(Number(f("docsNotice").replace(/\s*days?$/i, "")) || 0))), structure: a.structure === true,
-    byShare: body.byShare === true && owners.some((o) => o.share > 0), online: body.online === true, dueOn: day(body.dueOn, "Pick the date of the first payment."), installments, howToPay: f("howToPay", 500), name: f("name", 100), role: f("role", 100),
+    byShare: body.byShare === true && owners.some((o) => o.share > 0), online: body.online === true, dueOn: motion ? "" : day(body.dueOn, "Pick the date of the first payment."), installments, howToPay: f("howToPay", 500), name: f("name", 100), role: f("role", 100),
   };
   const kind = a.condo === true ? "condo" : "hoa";
+  if (motion) Object.assign(data, { motion, project: motion.kind === "removal" ? `removing ${motion.person} from the board` : motion.kind === "election" ? "the board election" : motion.text.slice(0, 120) });
   if (f("pay") === "loan") {
     data.loan = readLoan(a.loanRate, a.loanYears, f("loanSpend", 3000));
     data.installments = data.loan.months;
@@ -154,7 +160,7 @@ export async function startAssessment(body: Body, ip: string, team: boolean) {
   } else {
     data.meeting = await room(body.at, body.tz);
     checkMeeting(plan, data.meeting);
-    if (data.dueOn <= data.meeting.at.slice(0, 10)) throw new Refused("The first payment has to come after the meeting.");
+    if (!motion && data.dueOn <= data.meeting.at.slice(0, 10)) throw new Refused("The first payment has to come after the meeting.");
     const first = addDays(data.meeting.at.slice(0, 10), Math.max(plan.dueMin, 10));
     if (data.dues && data.dueOn < first) throw new Refused(`Owners need time between the meeting and the new amount. Pick ${human(first)} or later.`);
   }
@@ -209,7 +215,7 @@ async function approve(sql: Sql, c: Case, me: Person, id: string, via: Via) {
   const now = today();
   // 先查日期再收点头，免得几位都点完了才说日子不够。
   if (open.kind === "notice") checkMeeting(plan, c.data.meeting);
-  if (open.kind === "levy" || open.kind === "emergency") checkDue(plan, c.data, now);
+  if (!c.data.motion && (open.kind === "levy" || open.kind === "emergency")) checkDue(plan, c.data, now);
   if (open.kind === "levy" && !c.data.result?.passed) throw new Refused("Close the vote first.");
   const [l] = await sql<Letter[]>`update fretgone.special_assessment_letter set approved = case when ${me.id} = any(approved) then approved else array_append(approved, ${me.id}) end where id=${id} and status='draft' returning id, kind, meta, edited, needs, approved`;
   if (!l) throw new Refused("This letter has already been handled.");
@@ -228,7 +234,7 @@ async function approve(sql: Sql, c: Case, me: Person, id: string, via: Via) {
   const set: Record<string, unknown> = l.kind === "notice" ? { noticedOn: now } : l.kind === "levy" || l.kind === "emergency" ? { leviedOn: now } : {};
   // 还有人欠着就先不结案，提醒接着走。
   const owing = l.kind === "final" && owed(c.data) - (await moneyOf(sql, c.ref)).reduce((x, m) => x + m.amount, 0) > 0.004;
-  const stage = owing ? null : { notice: "voting", levy: c.data.dues ? "closed" : "levied", emergency: "levied", failed: "failed", withdrawn: "closed", final: "closed" }[l.kind] ?? null;
+  const stage = owing ? null : { notice: "voting", levy: c.data.dues || c.data.motion ? "closed" : "levied", emergency: "levied", failed: "failed", withdrawn: "closed", final: "closed" }[l.kind] ?? null;
   await sql.begin(async (tx) => {
     const db = tx as unknown as Sql;
     const [won] = await db`update fretgone.special_assessment_letter set status='sent', sent_at=now() where id=${id} and status='draft' returning id`;
@@ -238,18 +244,18 @@ async function approve(sql: Sql, c: Case, me: Person, id: string, via: Via) {
       await db`insert into fretgone.special_assessment_mail (ref, letter_id, person_id, email, subject, body, status) values (${c.ref}, ${id}, ${p.id}, ${p.email}, ${m.subject}, ${m.body}, ${p.email ? "queued" : "paper"}) on conflict do nothing`;
     }
     await patchCase(db, c.ref, set, stage);
-    await note(db, c.ref, "sent", `${titleOf(l.kind, Boolean(c.data.dues))} approved for ${owners.length} owner${owners.length === 1 ? "" : "s"}`, me.id);
+    await note(db, c.ref, "sent", `${titleOf(l.kind, Boolean(c.data.dues), Boolean(c.data.motion))} approved for ${owners.length} owner${owners.length === 1 ? "" : "s"}`, me.id);
   });
   // 这里先寄 35 秒，剩下的由收信程序的时钟接着寄；先抢到再寄，不会寄两遍。
   await sendQueued({ db: sql, send: mail, ref: c.ref, until: Date.now() + 35_000 });
-  const taken = await tell(sql, c, me, `${nameOf(me)}: ${titleOf(l.kind, Boolean(c.data.dues))} approved for ${owners.length} owner${owners.length === 1 ? "" : "s"}`, via);
-  if (l.kind === "notice") for (const p of board) if (p.id !== me.id && p.id !== taken && p.email) await mail(p.email, boardMail(c, p.id, "The notice has gone to the owners", [`${nameOf(me)} sent it. This is your own page: the votes, ${c.data.dues ? "" : "the payments "}and the letters that need your approval.`]));
+  const taken = await tell(sql, c, me, `${nameOf(me)}: ${titleOf(l.kind, Boolean(c.data.dues), Boolean(c.data.motion))} approved for ${owners.length} owner${owners.length === 1 ? "" : "s"}`, via);
+  if (l.kind === "notice") for (const p of board) if (p.id !== me.id && p.id !== taken && p.email) await mail(p.email, boardMail(c, p.id, "The notice has gone to the owners", [`${nameOf(me)} sent it. This is your own page: the votes, ${c.data.dues || c.data.motion ? "" : "the payments "}and the letters that need your approval.`]));
   await recordStep("special_assessment", `sent_${l.kind}`, c.ref, c.state);
   return { sent: true, paper: owners.filter((p) => !p.email).length };
 }
 
 export const TITLE: Record<string, string> = { notice: "Notice to the owners", levy: "Payment letter", emergency: "Emergency notice", failed: "Letter: it did not pass", withdrawn: "Letter: withdrawn", final: "Closing letter" };
-export const titleOf = (kind: string, dues: boolean) => (dues && kind === "levy" ? "Letter: the new dues" : TITLE[kind]);
+export const titleOf = (kind: string, dues: boolean, motion = false) => (motion && kind === "levy" ? "Letter: the result" : dues && kind === "levy" ? "Letter: the new dues" : TITLE[kind]);
 
 async function boardAct(sql: Sql, c: Case, me: Person, b: Body, via: Via) {
   const id = text(b.id, 40);
@@ -259,6 +265,7 @@ async function boardAct(sql: Sql, c: Case, me: Person, b: Body, via: Via) {
   const home = () => { const h = homes.find((x) => x.home === text(b.home, 120)); if (!h) throw new Refused("Choose the home."); return h; };
   // 草稿里的日子、会议都是现写的；改了这些，已经点过的头不算。
   const reset = () => sql`update fretgone.special_assessment_letter set approved='{}' where ref=${c.ref} and status='draft'`;
+  if (d.motion && ["dates", "terms", "emergency", "final"].includes(String(b.action))) throw new Refused("There is no money in this vote.");
   switch (String(b.action)) {
     case "approve": return approve(sql, c, me, id, via);
     case "save": {
@@ -279,7 +286,7 @@ async function boardAct(sql: Sql, c: Case, me: Person, b: Body, via: Via) {
       if (d.emergency || d.result) throw new Refused("There is no open vote.");
       const meeting = await room(b.at, b.tz);
       checkMeeting(plan, meeting);
-      if (d.dueOn <= meeting.at.slice(0, 10)) throw new Refused("The first payment has to come after the meeting. Change that date first.");
+      if (!d.motion && d.dueOn <= meeting.at.slice(0, 10)) throw new Refused("The first payment has to come after the meeting. Change that date first.");
       await patchCase(sql, c.ref, { meeting });
       await draft(sql, { ...c, data: { ...d, meeting } }, "notice"); // 已经通知过的要重新通知
       return {};
@@ -373,7 +380,13 @@ async function boardAct(sql: Sql, c: Case, me: Person, b: Body, via: Via) {
       let passed: boolean;
       let count = "";
       let totals: { yes: number; no: number } | null = null;
-      if (plan.mode === "board") {
+      if (d.motion && plan.elect) {
+        const counts = d.motion.candidates!.map((_, i) => Math.round(Number(text(b[`c${i}`], 12) || "x")));
+        if (counts.some((n) => !(n >= 0 && n <= homes.length))) throw new Refused(`Enter each candidate’s votes, from 0 to ${homes.length}.`);
+        if (b.signed !== true) throw new Refused("Confirm the count.");
+        passed = true;
+        count = electionResult(d.motion, counts);
+      } else if (plan.mode === "board") {
         if (b.adopted !== "yes" && b.adopted !== "no") throw new Refused("Say whether the board adopted it.");
         passed = b.adopted === "yes";
       } else {
@@ -386,6 +399,10 @@ async function boardAct(sql: Sql, c: Case, me: Person, b: Body, via: Via) {
         const r = tally(plan, vh, (await votesOf(sql, c.ref)).filter((v) => v.counted), true, totals);
         passed = r.outcome === "passed";
         count = `${countText(vh, r)}${r.quorum ? "" : ", which is fewer than the number of votes needed for the result to count"}`;
+        if (plan.mode === "open") {
+          if (b.adopted !== "yes" && b.adopted !== "no") throw new Refused("Say whether it carried.");
+          passed = b.adopted === "yes" && r.quorum;
+        }
       }
       const result = { passed, on: today(), text: count };
       const [won] = await sql`update fretgone.special_assessment set updated_at=now() where ref=${c.ref} and stage='voting' and not (data ? 'result') returning ref`;
@@ -393,8 +410,8 @@ async function boardAct(sql: Sql, c: Case, me: Person, b: Body, via: Via) {
       await patchCase(sql, c.ref, { result, ...(totals ? { totals } : {}) });
       await draft(sql, { ...c, data: { ...d, result } }, passed ? "levy" : "failed");
       await note(sql, c.ref, "result", `${nameOf(me)} closed it: ${passed ? "it goes ahead" : "it does not go ahead"}${count ? ` (${count})` : ""}`, me.id);
-      const subject = passed ? `It goes ahead. The ${d.dues ? "letter to the owners" : "payment letter"} needs you` : "It did not pass";
-      const lines = [count ? `The count: ${count}.` : "", "", passed ? "The letter goes to the owners once more than half of the directors approve it." : "The letter that tells the owners is ready to read."];
+      const subject = passed ? `It goes ahead. The ${d.dues || d.motion ? "letter to the owners" : "payment letter"} needs you` : "It did not pass";
+      const lines = [count ? (plan.elect ? count : `The count: ${count}.`) : "", "", passed ? "The letter goes to the owners once more than half of the directors approve it." : "The letter that tells the owners is ready to read."];
       const taken = me.id === d.talk?.by ? null : await toStarter(sql, c, { mark: "closed", words: [subject, ...lines].filter(Boolean).join("\n") }, via.step);
       await tellBoard(sql, c, subject, lines, me.id, taken);
       return {};
@@ -462,7 +479,7 @@ async function boardAct(sql: Sql, c: Case, me: Person, b: Body, via: Via) {
       const p = await addPerson(sql, c.ref, { role: "board", email: e });
       // 董事多了一位，等着点头的那封要几位也跟着变。
       for (const l of await sql<{ id: string; kind: string }[]>`select id, kind from fretgone.special_assessment_letter where ref=${c.ref} and status='draft'`) await sql`update fretgone.special_assessment_letter set needs=${approvalsNeeded(l.kind, board.length + 1, plan.emergency?.needs)} where id=${l.id}`;
-      await mail(e, boardMail(c, p, d.dues ? "The monthly dues your board is settling" : "A special assessment your board is handling", [`${nameOf(me)} added you. This is your own page: the votes, ${d.dues ? "" : "the payments "}and the letters that need your approval.`]));
+      await mail(e, boardMail(c, p, d.motion ? "A vote your board is running" : d.dues ? "The monthly dues your board is settling" : "A special assessment your board is handling", [`${nameOf(me)} added you. This is your own page: the votes, ${d.dues || d.motion ? "" : "the payments "}and the letters that need your approval.`]));
       return {};
     }
     case "withdraw": at("voting"); await draft(sql, c, "withdrawn", { next: text(b.text, 1000) }); return {};

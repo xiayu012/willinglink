@@ -43,7 +43,7 @@ export function AssessmentPage({ k, v }: { k: string; v: View }) {
   }, [live, router]);
   return (
     <main className={styles.page}>
-      <h1>{v.dues ? `${v.hoa}: monthly dues` : v.board ? v.project : `${v.hoa}: ${v.emergency ? "emergency special assessment" : v.loan ? "association loan" : "special assessment"}`}</h1>
+      <h1>{v.motion ? `${v.hoa}: ${v.motion.title.toLowerCase()}` : v.dues ? `${v.hoa}: monthly dues` : v.board ? v.project : `${v.hoa}: ${v.emergency ? "emergency special assessment" : v.loan ? "association loan" : "special assessment"}`}</h1>
       <p className={styles.next}>{v.board ? v.board.next : v.owner ? ownerLine(v, v.owner) : ""}</p>
       <p role="status" aria-live="polite" className={styles.muted}>{said}</p>
       {error && <p role="alert" className={styles.error}>{error}</p>}
@@ -56,6 +56,7 @@ export function AssessmentPage({ k, v }: { k: string; v: View }) {
 }
 
 function ownerLine(v: View, o: OwnerView) {
+  if (v.motion) return v.result || !v.voting ? (v.stage === "voting" ? "The result is on its way." : "This is closed.") : v.secret ? `The meeting is on ${v.meeting?.when}.` : o.vote?.counted ? "Your home’s vote is in." : "Your home has not voted yet.";
   if (v.dues?.settled) return `Dues are ${o.share} a month for your home from ${v.dues.from}.`;
   if (v.dues && (v.stage === "failed" || v.stage === "closed" || (v.result && !v.result.passed))) return "Dues stay as they are.";
   if (v.dues && !v.voting) return "The result is on its way. Dues stay as they are until then.";
@@ -106,6 +107,22 @@ function print(texts: string[]) {
 }
 
 function About({ v }: { v: View }) {
+  if (v.motion) return (
+    <Card title={v.motion.title}>
+      {v.motion.text && <p className={styles.pre}>{v.motion.text}</p>}
+      {v.motion.candidates.length > 0 && <p>Candidates: {v.motion.candidates.join(", ")}.</p>}
+      {v.reason && <p>{v.reason}</p>}
+      {v.threshold.map((t) => <p key={t}>{t}</p>)}
+      {v.meeting && v.voting && (
+        <>
+          <p>Meeting: {v.meeting.when}{v.meeting.phone ? `. By phone: ${v.meeting.phone}` : ""}</p>
+          {v.meeting.url && <div className={styles.actions}><a className={styles.secondary} href={v.meeting.url} target="_blank" rel="noreferrer">Join the meeting</a></div>}
+        </>
+      )}
+      {v.count && (v.voting || v.result) && <p><strong>{v.result ? "The count" : "So far"}: {v.count.text}.</strong></p>}
+      {v.result && !v.count && v.result.text && <p><strong>{v.result.text}</strong></p>}
+    </Card>
+  );
   return (
     <Card title={v.dues ? "The proposal" : v.board ? "The numbers" : v.project}>
       {v.reason && <p>{v.reason}</p>}
@@ -152,7 +169,8 @@ function Owner({ v, o, send }: { v: View; o: OwnerView; send: Send }) {
         </Card>
       )}
       {v.voting && o.vote && !mayVote && <Card title="Your vote"><p>The board has recorded your home’s vote: {o.vote.yes ? said.yes.toLowerCase() : said.no.toLowerCase()}.</p></Card>}
-      {!dead && !v.dues && (
+      {v.motion && v.voting && o.ballot && !mayVote && <Card title="Your ballot"><button type="button" className={styles.secondary} onClick={() => print([o.ballot])}>Print the ballot to sign</button></Card>}
+      {!dead && !v.dues && !v.motion && (
         <Card title={o.levied ? "Your account" : "Your home’s share"}>
           {o.loan ? (
             <>
@@ -195,7 +213,7 @@ function Draft({ d, v, b, send }: { d: BoardView["drafts"][number]; v: View; b: 
   return (
     <section className={styles.card}>
       <h2>{d.title}</h2>
-      <p className={styles.muted}>Goes to {people} owner{people === 1 ? "" : "s"}. Under this text each one also gets {v.dues ? "their own amount and link" : "their own share, dates and link"}.{money ? ` It needs ${d.needs} of ${b.directors.length} director${b.directors.length === 1 ? "" : "s"}: ${d.approved} so far. Your approval is your vote as a director, ${v.dues ? "and with a majority the new dues are adopted." : "and it also approves the reminders before and after each payment date."}` : d.kind === "notice" && v.mode !== "board" && !v.secret ? " Approving also approves one reminder to homes that have not voted." : ""}</p>
+      <p className={styles.muted}>Goes to {people} owner{people === 1 ? "" : "s"}. Under this text each one also gets {v.motion ? "their own link" : v.dues ? "their own amount and link" : "their own share, dates and link"}.{money ? ` It needs ${d.needs} of ${b.directors.length} director${b.directors.length === 1 ? "" : "s"}: ${d.approved} so far. Your approval is your vote as a director, ${v.motion ? "and with a majority the result goes to every home." : v.dues ? "and with a majority the new dues are adopted." : "and it also approves the reminders before and after each payment date."}` : d.kind === "notice" && v.mode !== "board" && !v.secret ? " Approving also approves one reminder to homes that have not voted." : ""}</p>
       {edit === null ? <p className={styles.letter}>{d.body}</p> : <label>Edit the letter<textarea rows={18} value={edit} onChange={(e) => setEdit(e.target.value)} /></label>}
       <div className={styles.actions}>
         {edit === null ? (
@@ -219,6 +237,19 @@ const Pick = ({ b, only }: { b: BoardView; only?: (h: BoardView["homes"][number]
 
 function CloseVote({ v, b, send }: { v: View; b: BoardView; send: Send }) {
   if (!v.meeting?.over) return <p className={styles.muted}>You can close it after the meeting on {v.meeting?.when}.</p>;
+  if (v.motion?.elect) return (
+    <form className={styles.form} onSubmit={(e) => { e.preventDefault(); void send("close", values(e.currentTarget)); }}>
+      {v.motion.candidates.map((n, i) => <Money key={n} name={`c${i}`} label={`Votes for ${n}`} />)}
+      <Tick name="signed">{v.motion.secretLaw ? "Our independent inspector of elections counted these ballots." : "These are the signed ballots and the votes at the meeting."}</Tick>
+      <button type="submit" className={styles.primary}>Enter the result</button>
+    </form>
+  );
+  if (v.motion?.open && !v.secret) return (
+    <div className={styles.actions}>
+      <button type="button" className={styles.primary} onClick={() => void send("close", { adopted: "yes" })}>It carried: write the letter</button>
+      <button type="button" className={styles.secondary} onClick={() => void send("close", { adopted: "no" })}>It did not</button>
+    </div>
+  );
   if (v.mode === "board") return (
     <div className={styles.actions}>
       <button type="button" className={styles.primary} onClick={() => void send("close", { adopted: "yes" })}>The board adopted it</button>
@@ -228,6 +259,7 @@ function CloseVote({ v, b, send }: { v: View; b: BoardView; send: Send }) {
   if (v.secret) return (
     <form className={styles.form} onSubmit={(e) => { e.preventDefault(); void send("close", values(e.currentTarget)); }}>
       <Money name="yes" label="Ballots for" /><Money name="no" label="Ballots against" />
+      {v.motion?.open && <label>Did it carry<select name="adopted" required defaultValue=""><option value="" disabled>Choose</option><option value="yes">It carried</option><option value="no">It did not</option></select></label>}
       <Tick name="signed">Our independent inspector of elections counted these ballots.</Tick>
       <button type="submit" className={styles.primary}>Enter the result</button>
     </form>
@@ -321,7 +353,7 @@ function Board({ v, b, send }: { v: View; b: BoardView; send: Send }) {
               <label>Date and time, {b.noticeMin} to {b.noticeMax} days from now<input type="datetime-local" name="at" required /></label>
             </Ask>
           )}
-          {v.stage !== "levied" && <Ask title={v.dues ? "Change the start date" : "Change the payment dates"} button="Save" onSend={(d) => send("dates", d)}><DateIn name="dueOn" label={v.dues ? "New dues start" : "First payment due"} value={b.dueOn} min={v.today} />{!v.dues && !v.loan && <label>Monthly payments<input type="number" name="installments" min={1} max={60} defaultValue={b.installments} required /></label>}</Ask>}
+          {v.stage !== "levied" && !v.motion && <Ask title={v.dues ? "Change the start date" : "Change the payment dates"} button="Save" onSend={(d) => send("dates", d)}><DateIn name="dueOn" label={v.dues ? "New dues start" : "First payment due"} value={b.dueOn} min={v.today} />{!v.dues && !v.loan && <label>Monthly payments<input type="number" name="installments" min={1} max={60} defaultValue={b.installments} required /></label>}</Ask>}
           {b.mayTerms && <Ask title={v.stage === "draft" ? "Change the loan’s terms" : "Enter the lender’s final terms"} button="Save" onSend={(d) => send("terms", d)}><label>Interest rate, percent a year<input name="rate" inputMode="decimal" required autoComplete="off" defaultValue={b.rate} /></label><label>Years to repay<input name="years" inputMode="decimal" required autoComplete="off" defaultValue={b.years} /></label></Ask>}
           {["voting", "levied"].includes(v.stage) && <Ask title="A home has a new owner" button="Save" onSend={(d) => send("sold", d)}><Pick b={b} /><label>New owner’s name<input name="name" required maxLength={100} autoComplete="off" /></label><label>Email (optional)<input type="email" name="email" autoComplete="off" /></label><p>What the home owes stays with the home. The old owner’s link stops working.</p></Ask>}
           {b.mayEmergency && <Ask title="It cannot wait for the vote" button="Write the emergency notice" onSend={(d) => send("emergency", d)}><p>{b.emergencyRule}</p><Area name="text" label="Why it cannot wait, and why it was not foreseen. Name the professional who said so." required rows={5} /><Tick name="sure">This is true, and we will use the money only for this.</Tick></Ask>}
