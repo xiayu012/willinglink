@@ -76,6 +76,11 @@ for (const part of ['The board of the Oak Hill HOA', '1. The association keeps t
   const ask = { ...sign, asker: { by: 'owner', name: 'Ana Ruiz', how: 'write', named: true } };
   const w = inviteMail(ask, { ...people[1], unit: 'Bob' }, people[0], 1).body;
   assert.ok(w.includes('has a question for you:') && w.includes('in your own words') && w.includes('The others who were asked do not.') && !w.includes('every home'), w);
+  // 证人陈述：信里说清只写亲眼所见、在本人页面写、打印签字，并先说清可能附进法院材料。
+  const st = { ...ask, asker: { ...ask.asker, statement: 'California' } };
+  const q = inviteMail(st, { ...people[1], unit: 'Bob' }, people[0], 1).body;
+  assert.ok(q.includes('only what you saw or heard yourself') && q.includes('not by email') && q.includes('filed with a court') && !q.includes('just reply to this email'), q);
+  assert.ok(surveyStartMail(st, people[0], homes, 0).body.includes('their own witness statement for California'));
   // 选一个的那种一个字没变。
   assert.ok(inv.body.includes('This is a survey, not a vote'));
 }

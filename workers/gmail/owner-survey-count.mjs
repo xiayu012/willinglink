@@ -14,6 +14,8 @@ export const HOW = { sign: { yes: 'I sign this', no: 'I do not sign' }, write: {
 export const OPEN_NOTE = 'Someone who only read the email is not counted.';
 /** @param {{ asker?: any, dues?: any } | null | undefined} s @returns {{ how: 'sign' | 'write' | 'read' | '', named: boolean, enough: number }} */
 export const kindOf = (s) => ({ how: (!s?.dues && s?.asker?.how in HOW && s?.asker?.how) || '', named: Boolean(!s?.dues && s?.asker?.named), enough: (!s?.dues && Number(s?.asker?.enough)) || 0 });
+/** 写一段话里的一种：给法院或机关用的证人陈述，值是州名（statement-rules.mjs）。只在本人页面上写：要他自己的全名和“这是我亲眼所见”。 */
+export const statementOf = (s) => (kindOf(s).how === 'write' && s?.asker?.statement) || '';
 
 /** 发起页上给人看的几步，网站 AI 读的也是这一份（defs/ask-owners.ts）。改了董事页上能做的事（actions.ts 的 act），这里一起改：
  *  2026-12-23 真邮件里 AI 说“发出后不能改截止日”，其实可以延，就是因为它读不到。 */
