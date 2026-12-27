@@ -66,11 +66,11 @@ const hashOf = (text: string) => createHash("sha256").update(`qwen3-512\n${text}
 const kept = new Map<string, number[]>();
 
 /** 每条招一个向量：先看内存，再看库，都没有才算，算完存上。 */
-export async function leverVectors(levers: Lever[], { near = embed, store = saved }: Deps = {}): Promise<{ vectors: number[][]; chars: number }> {
-  const hashes = levers.map((l) => hashOf(searched(l)));
+export async function leverVectors<T = Lever>(levers: T[], { near = embed, store = saved }: Deps = {}, textOf = searched as unknown as (x: T) => string): Promise<{ vectors: number[][]; chars: number }> {
+  const hashes = levers.map((l) => hashOf(textOf(l)));
   const missing = () => hashes.filter((h) => !kept.has(h));
   if (missing().length) for (const [h, v] of await store.get(missing())) kept.set(h, v);
-  const fresh = levers.filter((_, i) => !kept.has(hashes[i])).map(searched);
+  const fresh = levers.filter((_, i) => !kept.has(hashes[i])).map(textOf);
   if (fresh.length) {
     const got = await near(fresh);
     const rows = fresh.map((text, i) => [hashOf(text), got[i]] as [string, number[]]);
