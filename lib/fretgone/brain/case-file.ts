@@ -18,7 +18,8 @@ import { gateway, type GatewayMessage } from "./gateway";
 import { LETTER_STARTS, letterSpan, ownLetter, sealLetter } from "./own-letter";
 import { pageParts } from "./page-parts";
 import { fit } from "./fit";
-import { unreadRefs } from "./cited";
+import { citations, unreadRefs } from "./cited";
+import { originalEntries } from "./letter-law";
 import { stateCode } from "./law-search";
 import type { Settle, Settled } from "./settle-letter";
 import { scrub } from "@/workers/gmail/brain.mjs";
@@ -110,6 +111,13 @@ export async function timed<T>(ms: Ms, step: string, work: Promise<T>): Promise<
 }
 type Work = { who?: string; point: string; facts: string[]; letter: string; /** 他要我们寄的：收信地址、他的名字和邮箱，照格子里写的，还没核。 */ send?: Record<string, unknown> };
 export const WORTH = "What is worth the most here: how communities' own documents read (read_sample_documents), then the law of their state (read_law), then what has worked before (find_lever). The web comes last.\n\n";
+// 听来的法条（“据说”“没核实”“网页摘要”“二手来源”）不当法条交：先退回去读，还在就由代码删掉那一句。老实写的未知（“Unknown: whether …”）留着。
+const HEARD = /\breportedly\b|\bunverified\b|\bweb summar(?:y|ies)\b|\bsecondary sources?\b/i;
+const OF_LAW = /§|\b(?:laws?|statutes?|acts?|code|section|chapter|requires?|required|must|shall|deadline|legal(?:ly)?)\b/i;
+const hearsay = (s: string) => HEARD.test(s) && (OF_LAW.test(s) || citations(s).length > 0) && !/^\W*unknown\b/i.test(s);
+const unheard = (text: string) => !text.split("\n").some((l) => sentences(l).some(hearsay)) ? text
+  : text.split("\n").flatMap((l) => { const all = sentences(l), kept = all.filter((s) => !hearsay(s)); return kept.length === all.length ? [l] : /^\s*(?:[-•]|\d+[.)])?\s*$/.test(kept.join("")) ? [] : [kept.join("").trimEnd()]; }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+
 /** 想、翻、做，直到把三格交回来。没交成返回空，由外面退回原来的走法。 */
 export async function doWork(file: CaseFile | undefined, came: string, { tools, use, known, about, call = gateway, pages = pageParts, now = Date.now, look = photosFor, step, patience = STOP_LOOKING_MS, past, levers, steps = [] }: { /** 招的药房（levers/connect.ts）。 */ levers?: Levers; /** 药房记的账：要了什么、翻回哪几招、信里用了哪个。 */ steps?: string[]; /** 查到这么久就只许交回来。 */ patience?: number; /** 页面上“正在做什么”那一行（brain-chat.tsx DOING）。 */ step?: (name: string) => void; /** 这件事以外我们手里已有的（邮件的往来、在办的事），不进卷宗。 */ about?: string; /** 这个人以前别的对话里说过的、替他开发的东西到哪了。不是这一件事，也不进卷宗。 */ past?: string; tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; known: string[]; call?: typeof gateway; pages?: typeof pageParts; now?: () => number; /** 来的是照片通知时取照片。 */ look?: typeof photosFor }): Promise<{ work?: Work; usd: number }> {
   const began = now();
@@ -125,7 +133,7 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   const finish = tools.some((t) => t.function.name === "send_letter") ? DONE_SEND : DONE;
   const images = await look(came);
   const messages: GatewayMessage[] = [{ role: "user", ...(images.length ? { images } : {}), content: `${worth}${file ? `The file on this matter.\n\n${file.point ? `The turning point: ${file.point}\n\n` : ""}${file.entries.join("\n\n")}\n\n` : ""}${past ? `From before, not part of this matter:\n${quoted(past)}\n\n` : ""}${about ? `What we already had about them:\n${quoted(about)}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${images.length ? `${LOOK}\n\n` : ""}${FIND_POINT}\n\n${NEXT_WORK}` }];
-  let usd = 0, sentBack = false, asked: string[] = [];
+  let usd = 0, sentBack = false, held = false, asked: string[] = [];
   // 这一步里查工具读到的原文（整份，不是截过给模型的）。
   const results: string[] = [];
   // 考的人核对两边：这一轮模型真正收到的工具名单（只开了试验开关才记，回给团队测试）。
@@ -140,9 +148,10 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
     if (!r.message.tool_calls?.length) { messages.push({ role: "user", content: "Put it in the file." }); continue; }
     let work: Work | undefined;
     const calls = r.message.tool_calls.map((c) => {
-      let args: Record<string, unknown> = {};
-      try { args = JSON.parse(c.function.arguments || "{}"); } catch {}
-      return { c, args };
+      let args: Record<string, unknown> = {}, cut = r.finish === "length" && (c.function.arguments || "{}") === "{}";
+      // 断在半截的参数原样带回去，下一次请求会被接口拒收：换成空的。
+      try { args = JSON.parse(c.function.arguments || "{}"); } catch { cut = true; c.function.arguments = "{}"; }
+      return { c, args, cut };
     });
     const run = async ({ c, args }: (typeof calls)[number]): Promise<unknown> => {
       if (c.function.name === "open_page") {
@@ -163,10 +172,14 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
       return use(c.function.name, args).catch(() => ({ error: "that did not work" }));
     };
     const early = calls.map((x) => (LOOKUPS.test(x.c.function.name) ? run(x) : undefined));
+    // 同一句里又查又交：查到的它还没看过。还能查就先把结果给它、让它再交，只这一回。
+    const unseen = !held && i + 1 < STEPS - 2 && now() - began <= patience && calls.some((x) => LOOKUPS.test(x.c.function.name) || x.c.function.name === "find_lever");
     for (const [n, one] of calls.entries()) {
-      const { c, args } = one;
+      const { c, args, cut } = one;
       let out: unknown;
-      if (c.function.name === "put_in_file") {
+      if (c.function.name === "put_in_file" && cut) out = { error: "the hand-in was cut off before it ended. Send it again, shorter" };
+      else if (c.function.name === "put_in_file" && unseen) { held = true; out = { error: "not filed yet: read what you just looked up, then put the file in again" }; }
+      else if (c.function.name === "put_in_file") {
         const facts = (Array.isArray(args.facts) ? args.facts : []).map((x) => String(x).trim()).filter(Boolean), letter = String(args.letter ?? "").trim(), point = String(args.point ?? "").trim();
         // 格子没填好就退回去，只退一次；第二次多的条不要，太长的截短。
         const choice = /\[(?=[^\[\]\n]*(?:\s\/\s|\bconfirm before\b))[^\[\]\n]{8,}\]/i.exec(letter)?.[0];
@@ -176,11 +189,14 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
         const faults = [!point ? "point is empty" : "", !letter ? "letter is empty: put the letter in, or NONE: and the reason" : "", choice ? `letter: it leaves a choice in brackets: ${choice.slice(0, 160)}. Settle it from what they said, or leave that sentence out` : "", facts.some((x) => x.length > 400) ? "facts: at most 6, each under 260 characters" : "", proof ? `letter: it says they have something they never said they have: ${proof.trim().slice(0, 160)}. Say they will gather it, or leave that out` : "", badLaw ? `letter: it relies on ${badLaw}, which we have not read for their state. Read it with read_law, or leave that sentence out` : ""].filter(Boolean);
         // 引了条号、这一步手里没有它原文的，也退回去叫它读（还能查的时候；总共仍只退一次）。
         const canRead = !sentBack && i + 1 < STEPS - 2 && now() - began <= patience && hands.some((t) => t.function.name === "read_law");
-        const read = canRead ? [...known, own, about ?? "", ...results].join("\n") : "";
+        // 手里的原文只认打开过的网页、写过的信、别人发来的话，AI 自己记的“Found:”不算。
+        const read = canRead ? [...originalEntries(known), own, about ?? "", ...results].join("\n") : "";
         const unread = canRead ? [...new Map([letter, ...facts, point].flatMap((x) => x.split("\n")).flatMap((l) => sentences(l)).flatMap((x) => unreadRefs(x, read)).map((r) => [r.num, r])).values()].slice(0, 4) : [];
-        const wrong = unread.length ? [...faults, `it cites ${unread.map((r) => r.said).join(", ")}, which you have not read. Read it with read_law, naming the sections, then put the file in again; leave out what the text does not support`].join(". Also: ") : faults[0] ?? "";
+        const heard = !sentBack && i + 1 < STEPS ? [letter, ...facts].flatMap((x) => x.split("\n")).flatMap((l) => sentences(l)).find(hearsay) : undefined;
+        if (heard) faults.push(`it states a law at second hand (${heard.trim().slice(0, 160)}): open the page and read it, or leave it out`);
+        const wrong = unread.length || heard ? [...faults, ...(unread.length ? [`it cites ${unread.map((r) => r.said).join(", ")}, which you have not read. Read it with read_law, naming the sections, then put the file in again; leave out what the text does not support`] : [])].join(". Also: ") : faults[0] ?? "";
         if (wrong && !(sentBack && point)) { sentBack = true; if (unread.length) steps.push(`work:unread-law:${unread.map((r) => r.num).join("+")}`); out = { error: wrong }; }
-        else { work = { who: (String(args.who ?? "").trim() || "").slice(0, 300), point, facts: facts.slice(0, 6).map((x) => x.slice(0, 600)), letter, ...(Array.isArray(args.send_to) && args.send_to.length ? { send: { to: args.send_to, their_name: args.their_name, their_email: args.their_email } } : {}) }; out = "ok"; }
+        else { work = { who: (String(args.who ?? "").trim() || "").slice(0, 300), point: unheard(point), facts: facts.map(unheard).filter(Boolean).slice(0, 6).map((x) => x.slice(0, 600)), letter: unheard(letter), ...(Array.isArray(args.send_to) && args.send_to.length ? { send: { to: args.send_to, their_name: args.their_name, their_email: args.their_email } } : {}) }; out = "ok"; }
       } else {
         out = await (early[n] ?? run(one));
         results.push(typeof out === "string" ? out : (JSON.stringify(out) ?? "").replace(/\\[nrt]/g, " "));

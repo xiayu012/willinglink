@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { gateway } from "./gateway";
 import { hands as liveHands } from "./hands/connect";
 import { shownText } from "./hands/court-packet";
 import { run } from "./hands/fill-form";
@@ -94,7 +95,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
     const got = await doWork(undefined, "x", { tools: law, use: async () => ({ reading: "§ 209.006 requires notice." }), known: [], call: back.call, steps });
     assert.ok(got.work && back.asked.length === 3 && steps.includes("work:unread-law:209.006"));
     assert.ok(back.asked[1].messages.at(-1)!.content!.includes("§ 209.006, which you have not read"));
-    for (const [known, one] of [[["Sec. 209.006. Notice."], cited], [[], { point: "P", facts: [], letter }]] as const) {
+    for (const [known, one] of [[["https://example.org/x\nSec. 209.006. Notice."], cited], [[], { point: "P", facts: [], letter }]] as const) {
       const ok = model([slots(one)]);
       await doWork(undefined, "x", { tools: law, use: async () => ({}), known: [...known], call: ok.call });
       assert.equal(ok.asked.length, 1);
@@ -102,6 +103,51 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
     const twice = model([slots(cited), slots(cited)]);
     assert.ok((await doWork(undefined, "x", { tools: law, use: async () => ({}), known: [], call: twice.call })).work);
     assert.equal(twice.asked.length, 2);
+  }
+  // 交卷被截断：告诉它断了、短一点再交；断掉的参数不带回下一次请求。
+  {
+    const broken = { finish: "length", usd: 0, message: { role: "assistant", content: null, tool_calls: [{ id: "a", type: "function", function: { name: "put_in_file", arguments: '{"point":"P","letter":"Dear' } }] } };
+    const m = model([broken, slots({ point: "P", facts: [], letter })]);
+    assert.ok((await doWork(undefined, "x", { tools: [], use: async () => ({}), known: [], call: m.call })).work);
+    assert.ok(m.asked[1].messages.at(-1)!.content!.includes("cut off"));
+    assert.equal((m.asked[1].messages.at(-2) as unknown as { tool_calls: { function: { arguments: string } }[] }).tool_calls[0].function.arguments, "{}");
+  }
+  // 参数一个字都没写出来就到了上限：接口层留下结束原因，这里认得出。
+  {
+    const real = globalThis.fetch, key = process.env.AI_GATEWAY_API_KEY;
+    process.env.AI_GATEWAY_API_KEY = "test";
+    globalThis.fetch = (async () => new Response(`data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: "a", function: { name: "put_in_file" } }] }, finish_reason: "length" }] })}\n`)) as never;
+    const got = await gateway({ system: "", note: "", messages: [], tools: [] });
+    globalThis.fetch = real;
+    if (key === undefined) delete process.env.AI_GATEWAY_API_KEY; else process.env.AI_GATEWAY_API_KEY = key;
+    assert.equal(got?.finish, "length");
+    const m = model([got!, slots({ point: "P", facts: [], letter })]);
+    await doWork(undefined, "x", { tools: [], use: async () => ({}), known: [], call: m.call });
+    assert.ok(m.asked[1].messages.at(-1)!.content!.includes("cut off"));
+  }
+  // 又查又交：先把查到的给它，让它再交，只这一回。
+  {
+    const both = () => { const b = slots({ point: "P", facts: [], letter }); b.message.tool_calls.push(tool("read_law", {}).message.tool_calls[0]); return b; };
+    const m = model([both(), both()]);
+    assert.ok((await doWork(undefined, "x", { tools: [{ function: { name: "read_law" } }], use: async () => ({ reading: "FOUND" }), known: [], call: m.call })).work);
+    assert.equal(m.asked.length, 2);
+    assert.ok(m.asked[1].messages.some((x) => x.content?.includes("FOUND")) && m.asked[1].messages.some((x) => x.content?.includes("not filed yet")));
+  }
+  // 自己记的 “Found:” 不算读过。
+  {
+    const cited = { point: "P", facts: [], letter: `${letter}\nUnder Property Code § 209.006 you must give notice.` };
+    const m = model([slots(cited), slots(cited)]);
+    await doWork(undefined, "x", { tools: [{ function: { name: "read_law" } }], use: async () => ({}), known: ["Found:\n§ 209.006 requires notice."], call: m.call });
+    assert.equal(m.asked.length, 2);
+  }
+  // 听来的法条：退回一次，还在就由代码删掉；老实写的未知留着。
+  {
+    const heard = { point: "P", facts: ["The law reportedly requires 30 days notice.", "Unknown: whether the law requires a hearing; a secondary source was not opened."], letter: `${letter}\n2. A web summary says the statute requires a hearing.` };
+    const m = model([slots(heard), slots(heard)]);
+    const got = await doWork(undefined, "x", { tools: [], use: async () => ({}), known: [], call: m.call });
+    assert.ok(m.asked[1].messages.at(-1)!.content!.includes("open the page and read it, or leave it out"));
+    assert.deepEqual(got.work!.facts, [heard.facts[1]]);
+    assert.ok(!got.work!.letter.includes("web summary") && !/^2\./m.test(got.work!.letter) && got.work!.letter.startsWith(letter.slice(0, 40)));
   }
   // 没交成：退回，不留半截。
   assert.equal((await caseTurn(talk, kept, "x y z", "x y z", quiet, model([]).call)).reply, undefined);
