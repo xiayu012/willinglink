@@ -18,17 +18,19 @@ export const handLetterTag = (ref) => `[FG-SL-${ref}]`;
 export const newHandRef = () => randomBytes(5).toString('hex');
 const longDate = (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
-/** 给本人的确认信：要寄的东西全写上，他知道回 YES 是在答应什么。 */
-export const confirmMail = (ref, d) => ({
-  subject: `Read your letter, then send it ${handLetterTag(ref)}`,
+/** 给本人的确认信：要寄的东西全写上，他知道回 YES 是在答应什么。above 是跟进那一步 AI 说的话，放在信上面。 */
+export const confirmMail = (ref, d, above = '') => ({
+  subject: `${above ? 'Your next letter is ready: read it, then reply YES' : 'Read your letter, then send it'} ${handLetterTag(ref)}`,
   body: [
     `Hello ${d.name},`, '',
-    'Your letter is ready. Nothing has been sent yet.', '',
+    ...(above ? [above, ''] : []),
+    `${above ? 'The next letter' : 'Your letter'} is ready. Nothing has been sent yet.`, '',
     `To: ${d.to.join(', ')}`,
     `Copy to you: ${d.email}`,
     `Subject: ${d.subject}`, '',
     '----- the letter -----', d.letter, '----- end -----', '',
     'To send it, reply to this email with the single word YES. To drop it, reply STOP. To change anything, say so in the chat where you wrote it, and you get a new email like this one.', '',
+    ...(above ? ['If the whole matter is settled, reply DONE and we close it.', ''] : []),
     'It goes out from contact@fretgone.com with your name on it, and you are copied. Their answer comes to you, and also shows in that chat. One YES sends this one letter only.', '',
     `This email is good for ${DRAFT_DAYS} days. If you did not ask for this, ignore it and nothing is sent.`,
   ].join('\n'),
@@ -61,6 +63,14 @@ export async function handleHandLetterMail({ db, send, subject, body, sender, si
   if (!d || sender !== d.email || auto || isAutoReply(body)) return true;
   const say = (title, lines) => send(sender, { subject: `${title} ${handLetterTag(ref)}`, body: lines.join('\n') }).catch((e) => console.error('Hand letter note failed:', e.message));
   if (!signed) { await say('Your letter has not gone out', ['We could not confirm that this email came from you, so nothing has been sent. Please send YES again from the address we wrote to.']); return true; }
+  // 跟进的那一封：案子已经有了。他说 DONE 就结案。
+  const [kase] = d.case ? await db`select stage from fretgone.escalation_case where reference = ${d.case} and owner_email = ${d.email}` : [];
+  if (kase && /^\s*done\b/i.test(ownWords(body))) {
+    await db`update fretgone.escalation_case set stage = 'closed', updated_at = now() where reference = ${d.case}`;
+    await db`update fretgone.funnel_event set step = 'dropped' where id = ${d.row} and step = 'draft'`;
+    await say('Closed', ['Closed. Nothing was sent, and we will not send anything else about this matter.']);
+    return true;
+  }
   const go = readGoAhead(body);
   if (go === 'stop') {
     const [off] = await db`update fretgone.funnel_event set step = 'dropped' where id = ${d.row} and step = 'draft' returning id`;
@@ -77,15 +87,22 @@ export async function handleHandLetterMail({ db, send, subject, body, sender, si
     await say(d.step === 'dropped' ? 'That letter was dropped' : 'Already sent', [d.step === 'dropped' ? 'It was dropped or replaced by a newer one, so it was not sent.' : 'That letter has already gone out. One YES sends it once.']);
     return true;
   }
-  const caseRef = d.outside ? newOutsideRef() : newEscalationRef();
+  if (d.case && (!kase || kase.stage === 'closed')) {
+    await db`update fretgone.funnel_event set step = 'dropped' where id = ${d.row}`;
+    await say('Not sent', ['You told us that matter is settled, so this letter was not sent. If it is open again, say so in the chat where you wrote it.']);
+    return true;
+  }
+  const caseRef = d.case || (d.outside ? newOutsideRef() : newEscalationRef());
   const due = replyBy(d.letter, today) || addDays(today, 14);
-  // 案子、对话、记号先写好再寄：对方回得再快也认得出。
-  await db`insert into fretgone.escalation_case (reference, owner_email, recipients, subject, letter, stage, sent_on, follow_due)
-    values (${caseRef}, ${d.email}, ${db.array(d.to)}::text[], ${d.subject}, ${d.letter}, 'waiting', ${today}, ${due})`;
-  await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('hand_letter_case', 'open', ${caseRef}, ${d.email})`;
-  if (d.key.startsWith('web:')) {
-    await db`insert into fretgone.funnel_event (flow, step, ref, vid) values ('letter_ref', 'tap', ${caseRef}, ${d.key.slice(4)})`;
-    await bindCaseMail(db, caseRef, d.email);
+  // 新案子：案子、对话、记号先写好再寄，对方回得再快也认得出。跟进的信用原来那个案子，寄出以后才换成新信。
+  if (!d.case) {
+    await db`insert into fretgone.escalation_case (reference, owner_email, recipients, subject, letter, stage, sent_on, follow_due)
+      values (${caseRef}, ${d.email}, ${db.array(d.to)}::text[], ${d.subject}, ${d.letter}, 'waiting', ${today}, ${due})`;
+    await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('hand_letter_case', 'open', ${caseRef}, ${d.email})`;
+    if (d.key.startsWith('web:')) {
+      await db`insert into fretgone.funnel_event (flow, step, ref, vid) values ('letter_ref', 'tap', ${caseRef}, ${d.key.slice(4)})`;
+      await bindCaseMail(db, caseRef, d.email);
+    }
   }
   const [first, ...rest] = d.to;
   const mail = outgoingMail(caseRef, d);
@@ -97,13 +114,14 @@ export async function handleHandLetterMail({ db, send, subject, body, sender, si
     console.error('Hand letter not sent:', ref, e.message);
     if (!unsure) {
       // 明确没寄出去的才撤案、放回去；结果不明的可能已经到了，不重寄。
-      await db`delete from fretgone.escalation_case where reference = ${caseRef}`;
+      if (!d.case) await db`delete from fretgone.escalation_case where reference = ${caseRef}`;
       await db`update fretgone.funnel_event set step = 'draft' where id = ${d.row}`;
       await say('Your letter did not go out', ['The send failed, so nothing went out. Reply YES again to retry.']);
       return true;
     }
   }
-  await db`update fretgone.funnel_event set step = 'sent', detail = ${JSON.stringify({ key: d.key, name: d.name, email: d.email, to: d.to, subject: d.subject, letter: d.letter, outside: d.outside, case: caseRef })} where id = ${d.row}`;
+  await db`update fretgone.funnel_event set step = 'sent', detail = ${JSON.stringify({ key: d.key, name: d.name, email: d.email, to: d.to, subject: d.subject, letter: d.letter, outside: d.outside, case: caseRef, ...(d.cid ? { cid: d.cid } : {}) })} where id = ${d.row}`;
+  if (d.case) await db`update fretgone.escalation_case set subject = ${d.subject}, letter = ${d.letter}, stage = 'waiting', sent_on = ${today}, follow_due = ${due}, updated_at = now() where reference = ${caseRef}`;
   await send(sender, {
     subject: `${unsure ? 'Check that your letter went out' : 'Your letter is on its way'} ${escalationTag(caseRef)}`,
     body: [

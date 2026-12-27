@@ -123,10 +123,10 @@ export const newerState = (key: string, mine: Told) =>
 
 /** 认领一条（只认这个浏览器自己的，同时只走一次），返回信的原文；回信那一步连回信一起。 */
 export const claimDue = (key: string, id: number) =>
-  withDb({ letter: "", reply: "", photos: "", answers: "", words: false, days: 14 }, async (sql) => {
+  withDb({ case: "", letter: "", reply: "", photos: "", answers: "", words: false, days: 14 }, async (sql) => {
     const [r] = await sql`update fretgone.funnel_event set ref = 'told' where flow = 'due_step' and step = ${key} and ref = 'waiting' and id = ${id} returning detail`;
-    const got = parse<{ letter: string; reply: string; photos: string; answers: string; words: boolean; days: number }>(r?.detail);
-    return { letter: String(got.letter ?? ""), reply: String(got.reply ?? ""), photos: String(got.photos ?? ""), answers: String(got.answers ?? ""), words: got.words === true, days: Number(got.days) || 14 };
+    const got = parse<{ case: string; letter: string; reply: string; photos: string; answers: string; words: boolean; days: number }>(r?.detail);
+    return { case: String(got.case ?? ""), letter: String(got.letter ?? ""), reply: String(got.reply ?? ""), photos: String(got.photos ?? ""), answers: String(got.answers ?? ""), words: got.words === true, days: Number(got.days) || 14 };
   });
 
 /** 给一段网页对话记一条待办（到期、回信以外的事件用；收信程序里的两条在 escalation.mjs，同一张表）。回待办号。 */
@@ -136,15 +136,15 @@ export const queueDue = (key: string, detail: { case: string; letter: string; ph
     return Number(r.id);
   });
 
-/** 话得出来了就记下；没答上来放回去。 */
-export const finishDue = (key: string, id: number, words: string) =>
+/** 话得出来了就记下；没答上来放回去。mailed：这句话已经随邮件寄给他了（hands/send-next.ts），不再进发件表。 */
+export const finishDue = (key: string, id: number, words: string, mailed = false) =>
   withDb<string | undefined>(undefined, async (sql) => {
     const [r] = await sql`select detail from fretgone.funnel_event where flow = 'due_step' and step = ${key} and id = ${id}`;
     if (!r) return undefined;
     const { case: about, reply, photos, answers } = parse<{ case: string; reply: string; photos: string; answers: string }>(r.detail);
     await sql`update fretgone.funnel_event set ref = ${words ? "said" : "waiting"}, detail = ${JSON.stringify({ ...parse(r.detail), ...(words ? { words } : {}) })} where id = ${id}`;
     // 交给送达层（fretgone.outbox：挑渠道、发、用户回了话才算送达）。这里只记要说的话，不发。同一件事对同一个人只记一条。
-    if (words) await sql`insert into fretgone.outbox (person_key, body, event) values (${key}, ${words}, ${answers ? `survey_done:${about ?? id}` : photos ? `photos_added:${about ?? id}:${id}` : reply ? `reply_received:${about ?? id}:${id}` : `follow_due:${about ?? id}`}) on conflict do nothing`;
+    if (words && !mailed) await sql`insert into fretgone.outbox (person_key, body, event) values (${key}, ${words}, ${answers ? `survey_done:${about ?? id}` : photos ? `photos_added:${about ?? id}:${id}` : reply ? `reply_received:${about ?? id}:${id}` : `follow_due:${about ?? id}`}) on conflict do nothing`;
     return about;
   });
 

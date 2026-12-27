@@ -19,6 +19,7 @@ import { noteSurveyTap, startSurvey } from "@/lib/fretgone/owner-survey/actions"
 import { askHomes } from "@/lib/fretgone/brain/ask-homes";
 import { REPLACED } from "@/lib/fretgone/brain/beyond-letter";
 import { hands, sendFinal } from "@/lib/fretgone/brain/hands/connect";
+import { sendNext } from "@/lib/fretgone/brain/hands/send-next";
 import { startAssessment } from "@/lib/fretgone/assessment/actions";
 import { inviteOn, sendInvited, withoutYesLine } from "@/lib/fretgone/brain/invite";
 import { handIn } from "@/lib/fretgone/brain/hand-in";
@@ -156,7 +157,7 @@ export async function POST(request: Request) {
       };
       // 到期那一步：认领待办，用服务器上存的那段对话底稿。没有底稿不调模型。
       const dueKey = due && vid && channel === "web" ? `web:${vid}` : "";
-      const claimed = dueKey ? await claimDue(dueKey, due) : { letter: "", reply: "", photos: "", answers: "", words: false, days: 14 };
+      const claimed = dueKey ? await claimDue(dueKey, due) : { case: "", letter: "", reply: "", photos: "", answers: "", words: false, days: 14 };
       // 回信那一步：关了开关就放回去、不叫模型。
       const off = Boolean(claimed.reply) && !replyLive();
       const letter = off ? "" : claimed.letter;
@@ -277,6 +278,11 @@ export async function POST(request: Request) {
         }
       }
       if (reply) reply = fileFinalLetter(reply);
+      // 这段对话的编号在存底稿、起草之前定好：到期那一步、换渠道回话、改过的信都接着记在同一件事上。
+      if (reply) reply.state.cid ??= crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+      // 我们代寄过信的案子走到这一步：话和下一封信由代码寄给他本人，回一个 YES 就寄出，地址只取存下的那封（hands/send-next.ts）。
+      let nextMailed = false;
+      if (reply && letter && claimed.case) ({ reply, mailed: nextMailed } = await sendNext(reply, { caseRef: claimed.case, team, unchecked }));
       // 信改定了：他要寄的，发确认信给他；没说的，问一次要不要替他寄（hands/connect.ts）。
       if (reply && key) reply = await sendFinal(reply, { key, ip, team, said: theirLines(reply.state.messages).join("\n"), notice, signing: reply.steps.includes("ask_homes:draft") });
       const mailed = reply && mail ? mailLetter(reply.text) : undefined;
@@ -309,9 +315,7 @@ export async function POST(request: Request) {
       if (reply && channel === "web" && !notice) ({ reply, urgent } = urgentHandoff(reply, theirLines(reply.state.messages)));
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + (filled?.usd ?? 0);
       down = !reply;
-      const dueCase = letter ? await finishDue(dueKey, due, reply?.text ?? "") : undefined;
-      // 这段对话的编号在存底稿之前定好：到期那一步、换渠道回话都接着记在同一行。
-      if (reply) reply.state.cid ??= crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+      const dueCase = letter ? await finishDue(dueKey, due, reply?.text ?? "", nextMailed) : undefined;
       // 团队测试的网页对话在服务器上留一份底稿，到期那一步要用。
       if (reply && vid && channel === "web" && team && body.test === true && body.bare === true) await saveTrialState(`web:${vid}`, reply.state);
       // 真用户的网页对话也留底稿（FRETGONE_DUE_LIVE=0 关）。
