@@ -12,6 +12,8 @@ import { tellAnswers, tellStarter } from './starter-talk.mjs';
 import { addDays, fineToday, parseDate } from './fine-dispute.mjs';
 import { electionClock, handleElectionMail, openElection } from './election-votes.mjs';
 import { aboutBudget, budgetTool, developerTool, meetingRule, petitionNeedLine, removalNeeded, ruleFor, signaturesNeeded } from './special-meeting-states.mjs';
+import { handleOwnerCall, isOwnerCall } from './owner-call.mjs';
+import { selfCallRule, selfCallText } from './self-call.mjs';
 
 const TAG = /\[FG-SM-([a-z0-9]{6,12})\]/i;
 export const CONTACT = 'contact@fretgone.com';
@@ -89,7 +91,7 @@ export function homeKey(home) {
   return String(home || '').toLowerCase().replace(/\b(unit|apt|apartment|suite|ste|lot|no|number)\b\.?/g, '').replace(/[^a-z0-9]/g, '');
 }
 
-/** 发起人回信第一行：STATUS / READY / SENT [日期] / MEETING 日期 / DONE。签名人回信：WITHDRAW。别的不猜。 */
+/** 发起人回信第一行：STATUS / READY / SENT [日期] / MEETING 日期 / CALL 日期, 时间, 地点 / NOTICED / DONE。签名人回信：WITHDRAW。别的不猜。 */
 export function parseOrganizerReply(text, today) {
   const first = String(text || '').split('\n').map(l => l.trim()).find(Boolean) || '';
   if (/^(done|closed|cancel|cancelled|canceled)\b/i.test(first)) return { kind: 'done' };
@@ -456,6 +458,18 @@ export function badDateReply(ref, what) {
   return { subject: subjectFor(ref, 'Which date?'), body: `We could not read that date. Reply ${what} with the date, like ${example}.\n\nFretGone` };
 }
 
+/** 董事会到期没开会，业主能做什么：自己召集；不行就请法院；连条文都没读到就照实说。罢免另有专门后果的（亚利桑那、内华达）先照那条。 */
+function nextAfterSilence(ref, p, rule) {
+  const self = selfCallRule(p.state, p.kind);
+  if (self) return [
+    selfCallText(p.state, p.kind),
+    '',
+    'To do that, reply CALL with the date, time and place, like: CALL 2027-02-15, 7 PM, Clubhouse. We write the notice, you check it, and nothing goes out until you say so. We then collect proxies or ballots, count, and send the result.',
+  ];
+  if (rule.ifIgnored) return [rule.ifIgnored];
+  return [selfCallText(p.state, p.kind), '', `To prepare court papers, choose Injunctive relief on the homepage and give it FG-SM-${ref}, so your list and signatures carry over.`];
+}
+
 /** 董事会到期没开会：下一步 + 跟进信。 */
 export function boardSilentEmail(ref, p, homesCount) {
   const rule = ruleFor(p.state, p.kind, p.items);
@@ -492,7 +506,7 @@ export function boardSilentEmail(ref, p, homesCount) {
     body: [
       `You delivered the petition on ${p.board_sent_on} and the board has not set a meeting. If it has, reply MEETING and the date.`,
       '',
-      rule.ifIgnored || 'Your bylaws or your state\'s nonprofit corporation law may let the owners who signed call the meeting themselves, or ask a court to order it. First, send the letter below.',
+      ...nextAfterSilence(ref, p, rule),
       '',
       'Send this to the board today, from your own email, and keep a copy:',
       '',
@@ -599,9 +613,12 @@ export async function handleSpecialMeetingMail({ ref, subject, body, sender }, {
       await send(sender, statusEmail(ref, fresh, homesOf(signers)));
       return;
     }
+    if (isOwnerCall(p, text)) return handleOwnerCall({ ref, p, text, sender, signers: await signersOf(db, ref) }, { db, send, event });
     const r = parseOrganizerReply(text, today);
     if (!r) return;
-    const rule = ruleFor(p.state, p.kind, p.items);
+    const base = ruleFor(p.state, p.kind, p.items);
+    // 协会法没写期限、但自召条文写了的州，按自召的天数盯。
+    const rule = { ...base, boardDays: base.boardDays ?? selfCallRule(p.state, p.kind)?.days ?? null };
     let mail;
     if (r.kind === 'done') {
       await db`update fretgone.special_meeting_petition set stage='closed', updated_at=now() where reference=${ref}`;

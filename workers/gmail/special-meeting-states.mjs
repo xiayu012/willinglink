@@ -58,6 +58,11 @@ Object.assign(MEETING_RULES, {
   Delaware: { hoa: selfNotice(20, '25 Del. C. §81-308', 30) },
   Vermont: { hoa: selfNotice(20, '27A V.S.A. §3-108', 30) },
   Washington: { hoa: selfNotice(20, 'RCW 64.90.445(1)(b)(i)', 30) },
+  // 2026-12-27 读原文（法条索引库）：业主自召的州顺带把联名比例补上。俄勒冈章程可定 10%–50%，没定就是 30%。
+  Kansas: { hoa: selfNotice(10, 'K.S.A. §58-4611(b)', 30) },
+  Oregon: { hoa: selfNotice(30, 'ORS §94.650', 30) },
+  'New Hampshire': { hoa: BYLAWS, condo: selfNotice(33, 'RSA §356-B:37', 30) },
+  Hawaii: { hoa: BYLAWS, condo: { pct: 25, cite: 'Haw. Rev. Stat. §514B-121(c)', boardDays: 14, ifIgnored: null, lower: false } },
   // MN：除非章程另有规定，董事会过半数或 20% 业主书面请求即须召开。
   Minnesota: { hoa: { pct: 20, cite: 'Minn. Stat. §515B.3-108', boardDays: null, ifIgnored: null, lower: false, docs: true } },
   // 只核对到公寓法的州：独栋 HOA 仍按章程。
