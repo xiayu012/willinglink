@@ -579,7 +579,7 @@ const drafted: Recipe = {
     ...work,
     genome: {
       ...work.genome,
-      flow: "lonecat-illu-v26.2-photo",
+      flow: "lonecat-illu-v26.1-photo",
       spots: [early(1), early(2, { light: true })],
     },
   };
@@ -601,7 +601,7 @@ const drafted: Recipe = {
   assert.deepEqual(dark.spots?.slice(3).map((s) => s.find), ["sky", "road"]);
   const flow = fillWorkflow(full, drafted, redone.genome, "x.png", "d.webp");
   assert.deepEqual(flow["spot2-crop"].inputs.image, ["draft-in", 0]);
-  assert.equal(redone.genome.flow, "lonecat-illu-v26.2-photo");
+  assert.equal(redone.genome.flow, "lonecat-illu-v26.1-photo");
   assert.equal(say(past, { again: true }).flow, COMFY_FLOWS.photo);
 }
 console.log("ok: comfy factory record, edit and fill");
