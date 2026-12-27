@@ -5,6 +5,7 @@
 // 全部确定性模板，不调模型、不替业主给 HOA 或法院发任何东西。FretGone 不能下命令，只帮业主去申请。
 import { addDays, fineToday } from './fine-dispute.mjs';
 import { INJUNCTIVE_TAG, OBLIGATION_STATES } from './financial-obligations.mjs';
+import { signatureLines, signedFor, signedTexts } from './signed-texts.mjs';
 
 export function injunctiveReference(subject) {
   return String(subject || '').match(INJUNCTIVE_TAG)?.[1]?.toLowerCase() || null;
@@ -78,10 +79,12 @@ export function mergeOrders(fromLetter = [], typed = []) {
 const numbered = (xs) => (xs.length ? xs.map((x, i) => `${i + 1}. ${x}`).join('\n') : '1. [what the HOA must do]');
 
 /** 之前联名信留下的事实：只写库里有的，不推断。 */
-export function letterRecordLines(letter) {
+export function letterRecordLines(letter, items = false) {
   if (!letter) return [];
   const out = [`From your joint letter (FG-SM-${letter.reference}):`];
   out.push(`- ${letter.homes_signed} ${letter.homes_signed === 1 ? 'home' : 'homes'} signed.`);
+  // 写清他们签的是哪几条：业主这次另写的不算他们签过。
+  if (items && letter.items?.length) out.push(`- What they signed: ${letter.items.map((x) => String(x).replace(/[\s.;]+$/, '')).join('; ')}.`);
   if (letter.board_sent_on) out.push(`- Delivered to the board on ${letter.board_sent_on}.`);
   else out.push('- Not delivered to the board yet. Deliver it first: the court will want to see that the board was asked.');
   if (letter.stage === 'followup_sent') out.push(`- No written answer by ${letter.board_due}. We sent you a follow-up letter.`);
@@ -89,8 +92,11 @@ export function letterRecordLines(letter) {
 }
 
 /** 回给业主的案卷。today 是 YYYY-MM-DD。 */
-export function buildCaseFile(ref, p, letter, today) {
+export function buildCaseFile(ref, p, letter, today, signed = []) {
   const orders = mergeOrders(letter?.items || [], p.orders);
+  // “这些户向董事会提过这个要求”只在每一条都在那封信里时才写。
+  const allSigned = Boolean(letter) && orders.every((x) => signedFor({ lines: letter.items || [] }, x));
+  const onFile = signatureLines(signed.filter((r) => r.ref !== letter?.reference), orders);
   const hoa = p.hoaName || letter?.community || '[HOA name]';
   const name = p.name || '[Your name]';
   const ca = p.state === 'California';
@@ -111,7 +117,7 @@ export function buildCaseFile(ref, p, letter, today) {
     `I ask the association to:`,
     numbered(orders),
     '',
-    ...(letter?.board_sent_on ? [`Owners of ${letter.homes_signed} homes asked the board for this in a joint letter delivered on ${letter.board_sent_on}.`, ''] : []),
+    ...(letter?.board_sent_on && allSigned ? [`Owners of ${letter.homes_signed} homes asked the board for this in a joint letter delivered on ${letter.board_sent_on}.`, ''] : []),
     'I propose to resolve this through alternative dispute resolution: mediation through FretGone, or another neutral mediator you prefer.',
     ca
       ? 'Please accept in writing within 30 days. If you do not, this request is deemed rejected (Civil Code §5935).'
@@ -159,7 +165,8 @@ export function buildCaseFile(ref, p, letter, today) {
       'What the court should order the HOA to do:',
       numbered(orders),
       '',
-      ...(letter ? [...letterRecordLines(letter), ''] : []),
+      ...(letter ? [...letterRecordLines(letter, !allSigned), ''] : []),
+      ...onFile,
       ...otherCase,
       ...(p.tried ? [`What you already tried: ${p.tried}`, ''] : []),
       'Keep together: the letter and signatures, every email to and from the board, the budget report and reserve study (if this is about reserves), and proof of each delivery date.',
@@ -186,6 +193,7 @@ export async function handleInjunctiveMail({ ref, subject, body, sender }, { db,
       from fretgone.special_meeting_petition p where reference=${p.earlier.ref} and organizer_email=${sender}`;
     letter = row || null;
   }
-  await sendPlain(sender, buildCaseFile(ref, p, letter, fineToday()));
+  const signed = await signedTexts(db, `email:${sender}`).catch((e) => (console.warn('signatures not read', ref, e.message), []));
+  await sendPlain(sender, buildCaseFile(ref, p, letter, fineToday(), signed));
   await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('injunctive_relief', 'case_file_emailed', ${ref}, ${`${p.state}${letter ? ' with letter' : ''}`})`.catch(() => {});
 }

@@ -63,7 +63,7 @@ assert.match(file.body, /§5950/);
 assert.match(file.body, /23 homes signed/);
 assert.match(file.body, /Delivered to the board on 2026-11-01/);
 assert.match(file.body, /No written answer by 2026-11-16/);
-assert.equal((file.body.match(/Adopt a reserve funding plan/g) || []).length, 2); // 去重后：信里一次、案卷里一次
+assert.equal((file.body.match(/Adopt a reserve funding plan/g) || []).length, 3); // 去重后：信里一次、案卷里一次；这次另写了一条没人签过的，所以再写明他们签的是哪条
 assert.match(file.body, /cannot order your HOA/);
 assert.doesNotMatch(file.body, /\[HOA name\]/);
 const other = buildCaseFile('zz9yy8xx', { state: 'Texas', ...blank, orders: ['Fix the pool gate'] }, null, '2026-12-12');
@@ -131,3 +131,18 @@ function fakeDb(rows) {
   assert.doesNotMatch(good.body, /could not read/);
 }
 console.log('injunctive-relief tests passed');
+
+// 签名只算在签过的那段字上（signed-texts.mjs）。
+{
+  const { sentences, signatureLines, signedFor, signedTexts } = await import('./signed-texts.mjs');
+  const rec = { lines: sentences('Do not repaint the fences. We ask the board to repair the gate.'), homes: 1, signed: [{ name: 'Ann', home: 'Unit 1' }], text: 't' };
+  assert.equal(signedFor(rec, 'repaint the fences'), false);
+  assert.equal(signedFor(rec, 'Repair the gate'), true);
+  assert.deepEqual(signatureLines([rec], ['Hold the election']), []);
+  assert.match(signatureLines([rec], ['Hold the election', 'repair the gate']).join('\n'), /item 2 above/);
+  assert.deepEqual(await signedTexts(() => { throw new Error('no query without identity'); }, ''), []);
+  // 业主另写了一条没人签过的：不能说这些户提过。
+  const more = buildCaseFile('r', { state: 'Ohio', orders: ['Something new'] }, row, '2026-12-27', []);
+  assert.doesNotMatch(more.body, /asked the board for this/);
+  assert.match(more.body, /What they signed: Adopt a reserve funding plan\./);
+}
