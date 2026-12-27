@@ -2,20 +2,10 @@ import assert from "node:assert/strict";
 import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL, ASK_LINE, ownWords, withAskLine, withSelfLine } from "./own-words";
 import { gateLetters } from "./letter-gate";
 import { SELF_LINE } from "./selfstep";
-import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, newInMail, onlyThanks, webBare, mailLetter, mailWatch, wroteThemselves, mayAsk, mailCame, onlyHello, mailRelated, mailThread, fixedReply, pureThanks, recentTalk, takesCaseFile } from "./web-path";
+import { gateReply, hisWords, UNCHECKED, maySelfstep, newInMail, onlyThanks, mailLetter, mailWatch, wroteThemselves, mayAsk, mailCame, onlyHello, mailRelated, mailThread, fixedReply, pureThanks, recentTalk, takesCaseFile } from "./web-path";
 
 
-// 真用户默认走新路；回退开关和 old 各管各的；邮件短信不动。
-assert.ok(webBare("web", false, {}, undefined));
-assert.ok(!webBare("web", false, {}, "0"));
-assert.ok(!webBare("web", true, { old: true }, undefined));
-assert.ok(webBare("web", false, { old: true, test: true }, undefined), "访客带 old 没用");
-assert.ok(webBare("web", true, { test: true, bare: true }, "0"));
-assert.ok(!webBare("email", false, {}, undefined) && !webBare("sms", true, { test: true, bare: true }, undefined));
 
-assert.ok(mailBare("email", false, {}, undefined));
-assert.ok(mailBare("email", false, { old: true }, undefined) && !mailBare("email", true, { old: true }, undefined), "访客带 old 没用");
-assert.ok(!mailBare("email", false, { outsider: true }, undefined) && !mailBare("email", false, {}, "0") && !mailBare("web", false, {}, undefined));
 
 // 邮件：背景里我们发过的信和查到的情况不算他说的；他以前写的和这次新写的才算。
 const mailed = "What we know about them:\nThe board fined unit 9.\n\nOur emails with them, oldest first:\nThey wrote (Gate):\nMy fob stopped on May 3.\n---\nWe sent (Re: Gate):\nYou were sent a violation notice.\n\nWhat they just wrote:\nRe: Gate\n\nStill off today.\n\nOn Tue, Dec 22, FretGone wrote:\n> You paid $500.";

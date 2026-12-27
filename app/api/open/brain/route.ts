@@ -9,7 +9,7 @@ import { answerFirst, heldStream } from "@/lib/fretgone/brain/answer-first";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
 import { noBlanks } from "@/lib/fretgone/brain/no-blanks";
 import { ownPlace } from "@/lib/fretgone/brain/own-place";
-import { hisWords, gateReply, mailBare, mayAsk, maySelfstep, webBare, newInMail, onlyThanks, mailLetter, mailWatch, mailCame, mailRelated, mailThread, fixedReply, recentTalk, takesCaseFile } from "@/lib/fretgone/brain/web-path";
+import { hisWords, gateReply, mayAsk, maySelfstep, newInMail, onlyThanks, mailLetter, mailWatch, mailCame, mailRelated, mailThread, fixedReply, recentTalk, takesCaseFile } from "@/lib/fretgone/brain/web-path";
 import { letterAt, letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { needsRecall } from "@/lib/fretgone/brain/first-step";
@@ -200,7 +200,7 @@ export async function POST(request: Request) {
       const asking = resumed?.origin ?? (channel === "web" && vid ? `web:${vid}` : "");
       const invited = asking && before && !due && !ready && !files.length ? await sendInvited(asking, words, before) : undefined;
       if (invited) {
-        await saveTrialState(asking, invited.state, keepsLive(channel, team, webBare(channel, team, body)));
+        await saveTrialState(asking, invited.state, keepsLive(channel, team, channel === "web"));
         send({ t: "done", text: invited.text, offers: [], drafts: invited.state.drafts, state: invited.state, ...(team && body.test === true ? { steps: ["invite:sent"], usd: 0 } : {}) });
         controller.close();
         return;
@@ -215,18 +215,17 @@ export async function POST(request: Request) {
       const notice = Boolean(done) || Boolean(letter) || (channel === "email" && text.includes("\nThis is an automatic notice, not typed by the person: they have added photos"));
       const said = letter ? (theirs ? replyWords(letter, theirs) : claimed.answers ? answersWords(lastLetter(before?.messages ?? []) || letter, claimed.answers) : claimed.photos ? photoWords(letter, claimed.photos) : dueWords(letter, claimed.days)) : words;
       const known = notice || resumed ? "" : await recall(key, where, channel, !before, on);
-      // 网页默认走新路（web-path.ts）。到期那一步的请求带团队标记（due-step-call.mjs）。
-      const bare = webBare(channel, team, body);
+      const bare = channel === "web";
       const inviting: string[] = [];
-      const options: Parameters<typeof talk>[2] = { ...(asking && !notice && body.outsider !== true ? { invite: inviteOn(asking, inviting) } : {}), /* 只给团队测试：这一次不给走法、不把功能放到手边，好拿来和给了的比。 */ ...(team && body.test === true && body.noRoutes === true ? { routes: async () => [] } : {}), ...(team && body.test === true && body.noHand === true ? { nearTools: async () => [] } : {}), ...(team && body.test === true && (body.effort === "medium" || body.effort === "high") ? { effort: body.effort } : {}), status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs && !mailDue ? startBuild : undefined, channel: mailDue ? "email" : channel, background: resumed ? "" : background, attached, notice: Boolean(letter), /* 带着别人写的话进来的（对方回信、大家写的回答）：这一轮只给查资料的工具。 */ inbound: Boolean(theirs) || claimed.words, testModel: stronger(body.model), outsider: channel === "email" && body.outsider === true, bare: bare || mailBare(channel, team, body), mayBuild: !theirs && !mailDue && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), ...(key && !notice && body.outsider !== true ? { remind: remindOn(key), hands: hands({ key, ip, team }), holdVote: (ask: Record<string, unknown>, said: string) => ownerVote(ask, key.startsWith("email:") ? `${said}\n${who}` : said, (b) => startAssessment(b, ip, team)), askEvery: (ask: Record<string, unknown>, said: string) => askHomes(ask, key.startsWith("email:") ? `${said}\n${who}` : said, async (b) => { const ref = await startSurvey(b, ip, team); if (vid) await noteSurveyTap(ref, vid); return ref; }) } : {}), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
+      const options: Parameters<typeof talk>[2] = { ...(asking && !notice && body.outsider !== true ? { invite: inviteOn(asking, inviting) } : {}), /* 只给团队测试：这一次不给走法、不把功能放到手边，好拿来和给了的比。 */ ...(team && body.test === true && body.noRoutes === true ? { routes: async () => [] } : {}), ...(team && body.test === true && body.noHand === true ? { nearTools: async () => [] } : {}), ...(team && body.test === true && (body.effort === "medium" || body.effort === "high") ? { effort: body.effort } : {}), status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs && !mailDue ? startBuild : undefined, channel: mailDue ? "email" : channel, background: resumed ? "" : background, attached, notice: Boolean(letter), /* 带着别人写的话进来的（对方回信、大家写的回答）：这一轮只给查资料的工具。 */ inbound: Boolean(theirs) || claimed.words, testModel: stronger(body.model), outsider: channel === "email" && body.outsider === true, mayBuild: !theirs && !mailDue && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), ...(key && !notice && body.outsider !== true ? { remind: remindOn(key), hands: hands({ key, ip, team }), holdVote: (ask: Record<string, unknown>, said: string) => ownerVote(ask, key.startsWith("email:") ? `${said}\n${who}` : said, (b) => startAssessment(b, ip, team)), askEvery: (ask: Record<string, unknown>, said: string) => askHomes(ask, key.startsWith("email:") ? `${said}\n${who}` : said, async (b) => { const ref = await startSurvey(b, ip, team); if (vid) await noteSurveyTap(ref, vid); return ref; }) } : {}), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
       const ownMail = channel === "email" && body.outsider !== true;
       const earlier = before ?? (ownMail && related ? stateFromLetters(await lettersBefore(key)) : undefined);
       const start = filed ? { ...(earlier ?? { messages: [], drafts: [] }), matter: filed } : earlier;
       const began = Date.now();
       // 罢免董事要的是签名链接（下面 linkwheel 递上），不替他追加那一句：写出来的常是没要的信。
-      // 邮件也追问、也起自写信（小区外的人不走，mailBare 已经排除）。邮件没有购物车，签名链接那条只管网页。
+      // 邮件也追问、也起自写信（小区外的人不走）。邮件没有购物车，签名链接那条只管网页。
       // 邮件不因以前出过信就不追加：旧事的信挡掉了新事的信，回信里补了新情况也要重出整封（2026-12-24 邮件实测两封都只说不写）。只有道谢不追加。
-      const mail = mailBare(channel, team, body);
+      const mail = channel === "email" && body.outsider !== true;
       const signing = !mail && process.env.FRETGONE_LINKWHEEL !== "0" && needsRecall(said);
       // 网页：先答他的话，没出信再另走一轮，只取信（selfstep.ts）。FRETGONE_SELF_ONCE=1 回到一轮答完（那一句跟他的话一起发，提问会被当成要信）。
       // 邮件只看这次新写的话；道谢不追问，这条线上已经给过信的也不追问。

@@ -9,7 +9,7 @@ import { oneOwnersIdea } from "@/workers/gmail/owner-idea.mjs";
 import { isRoad, takeoverSaid } from "@/workers/gmail/road-repair.mjs";
 import { saidAmounts } from "@/workers/gmail/dues-prefill.mjs";
 import { outsidersUse } from "@/workers/gmail/pool-keys.mjs";
-import { candidatesIn, electionFacts } from "@/workers/gmail/election-calendar.mjs";
+import { candidatesIn } from "@/workers/gmail/election-calendar.mjs";
 import { SERVICE_ITEM, servicePaidNotDone } from "@/workers/gmail/paid-service.mjs";
 import { finesWithoutPower } from "@/workers/gmail/fining-power.mjs";
 import { healing, mustClearSpace } from "@/workers/gmail/clear-space.mjs";
@@ -34,16 +34,12 @@ import { petAllowedWhenBought } from "@/workers/gmail/pet-bought.mjs";
 import { directorAsManager } from "@/workers/gmail/conflict-notice.mjs";
 import { keepAsks, withAlsoAsk } from "./also-ask";
 import { cardText } from "./card-text";
-import { pickFeatures } from "./picker";
-import { fillCard } from "@/lib/fretgone/card/fill";
-import { shelve } from "@/lib/fretgone/card/shelve";
-import { ADDS, splitCart } from "@/lib/fretgone/card/cart";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { earlierWorkSaid, isMissingPart } from "@/workers/gmail/missing-part.mjs";
 import { throughSaid } from "@/workers/gmail/through-home.mjs";
-import { asksSignLink, needsRecall, needsDuesChase, needsOverdueMeeting, asksForAll, HAZARD_ID, needsHazardReport, INQUIRY_ID, needsInquiry, needsPresuitOffer, needsRestart, STANDING_ID, needsDuesPlan, DUES_ALL_ID, needsWhoHandles, PRESUIT_ID, WHO_ID, petitionMode, lostPressure, needsOtherHome, needsPressureRepair, REPAIR_ID, workWasElsewhere } from "./first-step";
+import { asksSignLink, leftClosedSession, lostPressure, workWasElsewhere } from "./first-step";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { settledSaid } from "@/workers/gmail/confirm-agreement.mjs";
 import { longRentedThenBan } from "@/workers/gmail/rental-old-ban.mjs";
@@ -52,7 +48,6 @@ import { doorClosed, neighborCameIn, unprovenNotices } from "@/workers/gmail/unp
 import { earlierApproval, finedAmount } from "@/workers/gmail/violation-response.mjs";
 import { CARDS } from "@/lib/fretgone/open/guide-cards";
 import { flowText } from "@/lib/fretgone/open/guide-flows";
-import { directorTools, leftClosedSession } from "./first-step";
 import { needsAnswer } from "./ask-rule";
 import { needsEveryHome } from "./every-home";
 import { needsTheRule } from "./show-rule";
@@ -101,7 +96,7 @@ import { stateNamed } from "./states";
 import { countyFooter, legalBasis, offTopic, searchLaw, searchSamples, unmentioned, gotSections, stateCode } from "./law-search";
 import { ASK_OWNER, PAID_LINE, COLLECTOR_LINE, EVIDENCE_LINE, ASKED_LINE, APPROVED_LINE, REACHED_LINE, CLOSING_LINE, RENTER_LINE } from "@/workers/gmail/situations.mjs";
 import { closingSaid, reachedSaid, approvalSaid, askedSaid, evidenceSaid, collectorSaid, paidSaid } from "@/lib/fretgone/features/said-facts";
-import { homeKind, isBuyer, isRenter, onlyTheirKind, otherHasLawyer, quorumKept, worriedAboutMoney, notForDirector } from "@/lib/fretgone/features/home-kind";
+import { homeKind, isBuyer, isRenter, onlyTheirKind, quorumKept, worriedAboutMoney, notForDirector } from "@/lib/fretgone/features/home-kind";
 import { ourLaw } from "./our-law";
 import { FAIR_HOUSING_FEATURES, FHA_COMPLAINT } from "./federal-law";
 import { type BuildRef, signedBuild } from "./builds";
@@ -175,7 +170,6 @@ const LAW_READER = `You read statute passages for one question about a homeowner
 // 章程样本的接法（2026-12-22 循环试了六种）：他一开口，就把意思贴近的几段放在它面前，不够贴近的一段不放；另外它还能自己去翻。
 // 只靠它自己去翻，特别摊款、改章程要几票这类题有时想不起来翻；放在面前后两题各问两遍都用上了。查法条时顺带给，没有更好。先让小模型读，只试过法条题。
 // 0.42：打招呼最近的是 0.54，说得上话的问题在 0.23 到 0.42。
-const NEAR = 0.42;
 const SAMPLES_HOW = "Other communities' documents, for how such documents usually put it. Never call any of it this person's document, and keep it out of letters.";
 
 const TOOLS = [
@@ -372,26 +366,6 @@ export function hearingRefused(said: string): boolean {
 
 export function collectorWrote(said: string): boolean {
   return /\b(attorney|lawyer|law firm|law office|collection (agency|company|agent)|debt collector|collections)\b[^.]{0,80}\b(sent|send|wrote|letter|demand|notice|says|saying|claims?)\b|\b(demand|collection) (letter|notice)\b[^.]{0,60}\b(attorney|lawyer|law firm|collection)|律师函|催收(公司|函)/i.test(said);
-}
-
-/** 一轮里写好几封，它常只说其中一封（2026-12-23 加州公寓帖：查账信也写好了，话里只提储备金那封，罢免那页提都没提）。没提到的由代码补一句。
- * drafts 只传这一轮写的。标题或主题里有实词出现在话里，就算提过。 */
-export function alsoReady(text: string, drafts: Pick<Draft, "id" | "title" | "subject" | "body" | "missing">[]): string {
-  const said = text.toLowerCase();
-  const words = (x: string) => (x.toLowerCase().match(/[a-z]{5,}/g) ?? []).filter((w) => !/^(association|board|letter|request|ready|about|their|these|write|owner|owners|homeowner|homeowners|state|california|before|answer)$/.test(w));
-  const zh = /[\u4e00-\u9fff]/.test(text);
-  const title = (d: { id: string; title: string }) => (zh && cardText(d.id, d.title, "").zh?.title) || d.title;
-  const named = (d: (typeof drafts)[number]) => (zh ? said.includes(title(d)) : words(`${d.title} ${d.subject ?? ""}`).some((w) => said.includes(w)));
-  if (drafts.length < 2) return "";
-  const left = drafts.filter((d) => !named(d));
-  // 一封都对不上时它多半用了自己的说法，全列一遍会重复：只在至少认出一封、又漏了别的时候补。
-  if (!left.length || left.length === drafts.length) return "";
-  const ready = left.filter((d) => d.body).map(title);
-  const open = left.filter((d) => !d.body && !d.missing.length).map(title);
-  return [
-    ready.length ? (zh ? `下面还写好了：${ready.join("；")}。` : `Also ready below: ${ready.join("; ")}.`) : "",
-    open.length ? (zh ? `还有一页等您打开：${open.join("；")}。` : `Also below, to open when you are ready: ${open.join("; ")}.`) : "",
-  ].filter(Boolean).join(zh ? "" : " ");
 }
 
 /** 说的只是停车和街道，没有质疑自己该不该属于协会、该不该交会费（2026-12-23 宾州工作车帖：网站写了“请证明我的房子归协会、我该交会费”）。 */
@@ -895,9 +869,11 @@ const codeDrafts = (text: string) => {
   return Boolean(f && (!m || hasBlocks(m)));
 };
 
-export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, testModel, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, pick = pickFeatures, fill = fillCard, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "", bare = false, notice = false, inbound = false, selfLine = false, askLine = false, effort, remind, hands, askEvery, invite, holdVote, frame, point, known, letterTool = false, natural = false, open = [], nearTools = atHand, routes = similarRoutes }: { /** 最像的几条走法（测试换成假的）。 */ routes?: (said: string) => Promise<string[]>; /** 按意思找最近的功能（测试换成假的）。 */ nearTools?: (said: string, now?: string) => Promise<string[]>; /** 在他这一条话后面跟上代码替他说的那一句（own-words.ts SELF_LINE）；代码里认“他说过的话”时不算。 */ selfLine?: boolean; /** 他只讲遭遇时替他补的那句问话（web-path.ts mayAsk）。 */ askLine?: boolean; /** 开口前用多大力气想（engine.ts）。 */ effort?: Effort; /** 写信那一轮翻开给它看的功能（open-book.ts）。 */ open?: string[]; /** 见 NATURAL_TOOLS。 */ natural?: boolean | "features"; /** 信用 write_letter 单独交，不写在话里（hand-in.ts）。 */ letterTool?: boolean; /** 放在说明最前面的一段（own-words.ts WHOLE_MATTER）。 */ frame?: string; /** 第一次说一件事时，它先对自己说的那个点：他的话当材料，它接着这个点往下写（turning-point.ts）。 */ point?: string; /** 卷宗里记着、这一轮翻过的原文（case-file.ts）：核条号时算读过，也不叫它重答（重答是照聊天记录答的，会跑偏）。 */ known?: string[]; /** 替董事会办业主表决：只写好草稿、给董事本人发信（owner-vote.ts）。 */ holdVote?: (ask: Record<string, unknown>, said: string) => Promise<Record<string, unknown>>; /** 请一个人加入这件事：只记成等他点头。 */ invite?: (ask: Record<string, unknown>, said: string) => Promise<Record<string, unknown>>; /** 替这个人问每一户：建好草稿，只发给他自己等他点头。 */ /** 寄信、拍照、填表几只手（hands/connect.ts）。 */ hands?: Record<string, Hand>; askEvery?: (ask: Record<string, unknown>, said: string) => Promise<Record<string, unknown>>; /** 替这个人记一个提醒；认不出是谁时不给。 */ remind?: (ask: { on?: unknown; about?: unknown }) => Promise<Record<string, unknown>>; /** 这一轮的话是系统通知，不是他写的：原样进模型，不截断、不挂“他刚写的”标签。 */ notice?: boolean; /** 这一轮带着别人写来的字（对方回信）：只给 INBOUND_TOOLS。 */ inbound?: boolean; /** 只给测试：减到底（见 BARE_TOOLS），代码不挑功能、不放车、不在回话后追加话。 */ bare?: boolean; /** 只给带 team 标记的测试请求用：换引擎模型。 */ testModel?: string; /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 挑功能进购物车的那一个。 */ pick?: typeof pickFeatures; /** 填卡查路的那一个（card/fill.ts）。 */ fill?: typeof fillCard; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
+export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, testModel, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "", notice = false, inbound = false, selfLine = false, askLine = false, effort, remind, hands, askEvery, invite, holdVote, frame, point, known, letterTool = false, natural = false, open = [], nearTools = atHand, routes = similarRoutes }: { /** 最像的几条走法（测试换成假的）。 */ routes?: (said: string) => Promise<string[]>; /** 按意思找最近的功能（测试换成假的）。 */ nearTools?: (said: string, now?: string) => Promise<string[]>; /** 在他这一条话后面跟上代码替他说的那一句（own-words.ts SELF_LINE）；代码里认“他说过的话”时不算。 */ selfLine?: boolean; /** 他只讲遭遇时替他补的那句问话（web-path.ts mayAsk）。 */ askLine?: boolean; /** 开口前用多大力气想（engine.ts）。 */ effort?: Effort; /** 写信那一轮翻开给它看的功能（open-book.ts）。 */ open?: string[]; /** 见 NATURAL_TOOLS。 */ natural?: boolean | "features"; /** 信用 write_letter 单独交，不写在话里（hand-in.ts）。 */ letterTool?: boolean; /** 放在说明最前面的一段（own-words.ts WHOLE_MATTER）。 */ frame?: string; /** 第一次说一件事时，它先对自己说的那个点：他的话当材料，它接着这个点往下写（turning-point.ts）。 */ point?: string; /** 卷宗里记着、这一轮翻过的原文（case-file.ts）：核条号时算读过，也不叫它重答（重答是照聊天记录答的，会跑偏）。 */ known?: string[]; /** 替董事会办业主表决：只写好草稿、给董事本人发信（owner-vote.ts）。 */ holdVote?: (ask: Record<string, unknown>, said: string) => Promise<Record<string, unknown>>; /** 请一个人加入这件事：只记成等他点头。 */ invite?: (ask: Record<string, unknown>, said: string) => Promise<Record<string, unknown>>; /** 替这个人问每一户：建好草稿，只发给他自己等他点头。 */ /** 寄信、拍照、填表几只手（hands/connect.ts）。 */ hands?: Record<string, Hand>; askEvery?: (ask: Record<string, unknown>, said: string) => Promise<Record<string, unknown>>; /** 替这个人记一个提醒；认不出是谁时不给。 */ remind?: (ask: { on?: unknown; about?: unknown }) => Promise<Record<string, unknown>>; /** 这一轮的话是系统通知，不是他写的：原样进模型，不截断、不挂“他刚写的”标签。 */ notice?: boolean; /** 这一轮带着别人写来的字（对方回信）：只给 INBOUND_TOOLS。 */ inbound?: boolean; /** 只给测试：减到底（见 BARE_TOOLS），代码不挑功能、不放车、不在回话后追加话。 */ /** 只给带 team 标记的测试请求用：换引擎模型。 */ testModel?: string; /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
   const typed = [notice ? text : text.slice(0, 6000), attached.slice(0, 16_000)].filter(Boolean).join("\n\n");
   // 点“开始”而代码会起草稿的那一下，不再替他追加“写出来”那句，不然一轮两封。
+  /** 网页和自家人的来信走现在这条路（回话后的把关按它开）；小区外的人和短信不走。 */
+  const bare = channel === "web" || (channel === "email" && !outsider);
   const wrote = selfLine && !notice && !(bare && channel === "web" && codeDrafts(text)) ? withSelfLine(typed) : askLine && !notice && !codeDrafts(text) ? withAskLine(typed) : typed;
   const state: BrainState = { ...before, messages: [...(before?.messages ?? []), { role: "user", content: background ? `${background.slice(0, 9000)}\n\nWhat they just wrote:\n${wrote}` : wrote }], drafts: [...(before?.drafts ?? [])] };
   const steps: string[] = [];
@@ -918,16 +894,15 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let shown = "";
   const sampled = (args: Record<string, unknown>) => searchSamples(String(args.state ?? ""), [String(args.question ?? ""), String(args.document_wording ?? args.legal_wording ?? "")]).catch((e) => { console.warn("sample documents failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return [] as Awaited<ReturnType<typeof searchSamples>>; });
   // 和挑功能同时跑，不多等。
-  const stripped = bare && channel === "web" && !outsider;
+  const stripped = channel === "web" && !outsider;
   // 邮件第一步只换读入（目录拿掉、工具照新路）。邮件没有会话历史，写过的信和说过的事那两段附注照留；回话后的处理照旧。
-  const leanMail = bare && channel === "email" && !outsider;
+  const leanMail = channel === "email" && !outsider;
   // 点“开始”起好的信照旧告诉它一声（原句），不然它不知道信已经在屏幕上。
   const startNote = () => (steps.some((s) => s.startsWith("cartstart:")) ? cartNote : "");
   // 新路不给全目录，只把离他说的事最近的七个放到手边（at-hand.ts）；这个人用不上的不给。和别的准备同时跑。
   // 跟他这件事最像的几条走法（similar-routes.ts）：别人的同类事先找谁、要什么、怎样算完，给它当参考。FRETGONE_ROUTES=0 关掉。
   const alike = stripped && process.env.FRETGONE_ROUTES !== "0" ? routes(theirWords(state)).catch(() => []) : Promise.resolve([]);
   const nearest = stripped && process.env.FRETGONE_AT_HAND !== "0" ? /* 代码替他说的那一句不算他刚说的 */ nearTools(theirWords(state), notice || isSelfLine(text) ? "" : text) : Promise.resolve([]);
-  const close = engine && !outsider && !stripped && !leanMail && channel !== "sms" ? sampled({ state: stateNamed(theirWords(state))[0] ?? "", question: text }) : Promise.resolve([]);
   // 已写的信带着法条就用那封的；第一次提问还没有信，按他说的州去翻我们读过的。
   const ownLaw = (query: string) => {
     if (soFar.includes("§")) return soFar;
@@ -1066,9 +1041,9 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         // 邮箱必须是他自己打过的。
         const typed = personTurns(state.messages).some((m) => email && String(m.content).includes(email));
         out = message ? await saveFeedback({ message, contact: typed ? email : undefined }).then(() => ({ passedOn: true }), () => ({ error: "could not save it just now" })) : { error: "empty" };
-      } else if (name === "offer_feature" && !byCard) {
+      } else if (name === "offer_feature") {
         const no = listed.some((f) => f.id === id) ? gateFor(state, id) : "no such feature";
-        if (!no) { offer = id; asked.push(id); }
+        if (!no) { offer = id; }
         const item = no ? undefined : listed.find((f) => f.id === id);
         if (item && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, item.title, item.what) });
         if (item) state.cart = [...(state.cart ?? []).filter((x) => x !== id), id].slice(-6);
@@ -1082,46 +1057,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       return out;
   };
   // 聊天 AI 这一轮自己放进车里的（它的话里会提到，收口时不许挤掉）。
-  const asked: string[] = [];
-  /** 网页的车：最多三样、按直接程度排，多出来的记在 state.cart 里以后再递（card/shelve.ts）。 */
-  const fitCart = () => {
-    if (channel !== "web" || outsider) return;
-    // 对方已经请了律师：直接写给对方本人的信不进车（2026-12-24 二十帖 1kv5qlg）。
-    if (otherHasLawyer(theirWords(state))) offers.splice(0, offers.length, ...offers.filter((o) => o.id !== "neighbor-letter"));
-    // 董事不该拿到对付自己董事会的那几样（home-kind.ts）。
-    offers.splice(0, offers.length, ...offers.filter((o) => !notForDirector(o.id, theirWords(state))));
-    if (offer && !offers.some((o) => o.id === offer)) offer = offers[0]?.id;
-    const { shown: keep, held } = shelve(offers.map((o) => o.id), before?.shown, state.drafts.map((d) => d.id), added, asked);
-    state.shown = keep;
-    const byId = new Map(offers.map((o) => [o.id, o]));
-    offers.splice(0, offers.length, ...keep.map((id) => byId.get(id)!));
-    if (held.length) state.cart = [...(state.cart ?? []).filter((x) => !held.includes(x)), ...held].slice(-6);
-    if (offer) offer = offers[0]?.id; // 本来没点亮按钮的，收口不替它点亮
-  };
-  // 这一轮真起草了的那一样一定算在车里、排最前（2026-12-24 线上：太阳能那题信写了、车是空的）。页面上它显示成写好的信，不重复画卡。
-  const keepDrafted = () => {
-    if (channel !== "web" || outsider) return;
-    const wrote = steps.filter((x) => x.startsWith("draft_letter:")).map((x) => x.slice(13)).filter((id) => state.drafts.some((d) => d.id === id));
-    const items = [...new Set(wrote)].flatMap((id) => { const f = listed.find((x) => x.id === id); return f ? [{ id, ...cardText(id, f.title, f.what) }] : []; });
-    if (items.length) offers.splice(0, offers.length, ...[...items, ...offers.filter((o) => !items.some((i) => i.id === o.id))].slice(0, 3));
-  };
-  /** 车里已经有什么、回话怎么配合它：挑功能的老办法和开表两条路说的是同一段。 */
-  const cartSays = () => {
-    const zh = /[\u4e00-\u9fff]/.test(text);
-    // 2026-12-21 挑刺第一轮：它把卡片又念一遍、中文问话回英文、一次问两件。
-    const held = offers.length ? ` Their cart, shown under your reply, already holds: ${offers.map((o) => (zh && o.zh?.title) || o.title).join("; ")}. Each card says what it does and has a Start button, so do not list, describe or announce the cards, do not call offer_feature for them, and do not suggest they write these themselves.` : "";
-    return held + " Reply in the language of their latest message (a letter to their association stays in English). Ask one question at most: a single fact, never two joined by and or or. Do not open by restating their situation. Never say how many things are in the cart, and do not repeat what a letter on screen or your earlier reply already says. Advice you already gave in this conversation (such as taking photos) is not given again. A question they left unanswered is not asked a second time: say what you can do without it and move on.";
-  };
   // 网页上先由 Jev 挑功能放进购物车，再让聊天的 AI 照着车里的讲（2026-12-21 jimmy）。
   let cartNote = "";
-  let whole = false;
   // 卡做默认（2026-12-24 电脑串按对比数据定）：卡认出东西的这一轮，车只由 cartFor 和代码里点名必放的几样决定，
   // 不问挑功能那一步，聊天 AI 也不往车里加。同日线上抽问四题挑错了主要那封信，默认退回两套掺着的旧办法；
   // 只有 FRETGONE_CARD_FIRST=1 才走卡优先。
-  let byCard = false;
-  let added: string[] = [];
-  /** 这一轮挑功能和填卡认出来的几样（瘦环境的目录用）。 */
-  let likely: string[] = [];
   // 点了购物车的“开始”：页面发来的是“好，加上：标题 / Yes, please: 标题”。代码当场按已知的事实把那封信起草好（缺什么就报缺什么），
   // 不再让聊天的 AI 回一句“请点开始”绕回来（2026-12-21 挑刺：点开始后循环）。
   if (channel === "web" && !outsider) {
@@ -1151,139 +1091,6 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         ? ` They pressed Start on "${f.title}". Its letter cannot be written yet: still missing ${d.missing.join(", ")}. Ask for the single most needed one, nothing else, and do not tell them to press Start again.`
         : ` They pressed Start on "${f.title}" and the letter is already on their screen. Say only that it is ready and anything that changes what they do.`;
     }
-  }
-  if (channel === "web" && !outsider && !stripped) {
-    const done = new Set(state.drafts.map((d) => d.id));
-    // 只看最近几句他说的话，后说的算数。
-    const askPick = () => pick(personTurns(state.messages).slice(-4).map((m) => String(m.content ?? "")).join("\n\nThen they said:\n"), listed.filter((f) => f.id !== "letters"));
-    const askFill = () => fill(personTurns(state.messages).slice(-6).map((m) => String(m.content ?? "")));
-    const cardFirst = process.env.FRETGONE_CARD_FIRST === "1";
-    const usable = (id: string) => listed.some((x) => x.id === id) && !done.has(id) && !gateFor(state, id) && !notForDirector(id, theirWords(state));
-    // 旧办法两个同时跑；卡做默认时先填卡，卡什么都没给才去挑。
-    let picked: Awaited<ReturnType<typeof pickFeatures>>;
-    let card: Awaited<ReturnType<typeof fillCard>>;
-    if (cardFirst) {
-      card = await askFill();
-      byCard = card.now.some(usable);
-      picked = byCard ? { ok: true, ids: [], top: "", usd: 0 } : await askPick();
-    } else [picked, card] = await Promise.all([askPick(), askFill()]);
-    whole = !!picked.ok;
-    if (picked.ok) likely = [...picked.ids.slice(0, 5), ...card.now];
-    usd += picked.usd + card.usd;
-    steps.push(`route:${byCard ? "card" : "fallback"}`);
-    if (card.cards) steps.push(`card:${JSON.stringify(card.cards)}`, `cardcart:${card.now.join("+")}`);
-    if (card.ms) steps.push(`cardcost:${card.usd.toFixed(5)}|${card.ms}`);
-    // 分工（2026-12-24 电脑串定）：主要那一样听挑功能的第一名，卡和路只往上加信以外的步，空位用挑功能的第二、三名补（cart.ts splitCart）。
-    // 他没提法院时，紧急叫停和禁令这两样不靠挑功能放进车（2026-12-24 线上屋顶漏水：写完维修信后车里摆着请法院下禁令）。
-    const courtAsked = /\bcourt\b|\bsu(e|ing)\b|lawsuit|\bjudge\b|injunction|restraining|法院|起诉|禁令/i.test(theirWords(state));
-    const calm = picked.ids.filter((id) => courtAsked || (id !== "injunctive-relief" && id !== "urgent-stop"));
-    const main = calm.length ? calm : picked.ids;
-    // 董事催一户欠费：卡怎么填都不放征求每户意见。
-    const duesChase = needsDuesChase(theirWords(state));
-    if (duesChase) card = { ...card, now: card.now.filter((id) => id !== "ask-owners") };
-    added = card.now.filter((id) => usable(id) && ADDS.has(id));
-    for (const id of [...new Set([...splitCart(main.filter(usable), card.now.filter(usable)), ...main.slice(1)])]) {
-      const f = listed.find((x) => x.id === id);
-      if (!f || !usable(id)) continue;
-      offers.push({ id, ...cardText(id, f.title, f.what) });
-    }
-    // 聊天 AI 不再自己往车里加：这一轮不给它这个工具。
-    if (byCard) { const at = tools.findIndex((t) => t.function.name === "offer_feature"); if (at >= 0) tools.splice(at, 1); }
-    // 想告协会、所在州又规定先发书面要约的：代码直接放进车里最前面，不靠模型想起来。
-    // 停水、污水、消防、建筑危险而协会不管的，同样由代码放上去。
-    // 租客夹在房东和协会中间的，也由代码放上去。
-    // 买家担心协会的钱：只有业主能用的几样从车里拿掉，放“买房前先问清”。
-    const buyer = isBuyer(theirWords(state)) && worriedAboutMoney(theirWords(state));
-    if (buyer) offers.splice(0, offers.length, ...offers.filter((o) => !OWNERS_ONLY.has(o.id)));
-    const newGroup = hoaStartedLater(theirWords(state));
-    if (newGroup) offers.splice(0, offers.length, ...offers.filter((o) => !["vehicle-rule", "violation-response", "change-request", "exception-request"].includes(o.id)));
-    // 有人一再向县里投诉：那一样放上去；协会已经不在的，写给董事会的几样拿掉，没人威胁也没人闯进来的，不劝他去法院要禁止令。
-    const county = reportedToCounty(theirWords(state));
-    if (county) offers.splice(0, offers.length, ...offers.filter((o) => !(hoaGone(theirWords(state)) && ["vehicle-rule", "violation-response", "change-request", "exception-request", "fine-dispute", "equal-enforcement"].includes(o.id)) && !(o.id === "harassment-order" && !/\b(threat\w*|assault\w*|stalk\w*|weapon|gun|trespass\w*|follow(?:s|ed|ing) me|(?:came|comes|coming) (?:on|onto|into) my)\b/i.test(theirWords(state)))));
-    const wanted: [string, boolean][] = [
-      ["county-complaints", county],
-      ["authority-request", newGroup],
-      [BUY_ID, buyer],
-      [WHO_ID, needsWhoHandles(theirWords(state))],
-      [REPAIR_ID, needsPressureRepair(theirWords(state))],
-      [PRESUIT_ID, needsPresuitOffer(theirWords(state), state.drafts.map((d) => d.values?.state))],
-      // 写给全体董事的那封在这些州本身就是挂号的书面询问，写过它就不再放第二封。
-      [STANDING_ID, needsRestart(theirWords(state))],
-      [DUES_ALL_ID, needsDuesPlan(theirWords(state))],
-      [INQUIRY_ID, needsInquiry(theirWords(state)) && !done.has("board-conduct") && !offers.some((o) => o.id === "board-conduct")],
-      [HAZARD_ID, needsHazardReport(theirWords(state), state.drafts.map((d) => d.values?.state))],
-      // 下面三样是线上二十题看到的：主要那封信没被挑中或排在后面（first-step.ts）。
-      ["petition", needsRecall(theirWords(state)) && !done.has("petition") && !gateFor(state, "petition")],
-      ["board-dues-notice", needsDuesChase(theirWords(state)) && !gateFor(state, "board-dues-notice")],
-      ["hold-meeting", needsOverdueMeeting(theirWords(state)) && !gateFor(state, "hold-meeting")],
-      // 协会还没收到过一封说清“请你们去约那一户”的信，先写它，举报排在后面。
-      [REPAIR_ID, needsOtherHome(theirWords(state))],
-    ];
-    for (const [id, yes] of wanted) {
-      const first = listed.find((x) => x.id === id);
-      if (!first || !yes || done.has(id)) continue;
-      const at = offers.findIndex((o) => o.id === id);
-      if (at >= 0) offers.unshift(...offers.splice(at, 1));
-      else offers.unshift({ id, ...cardText(id, first.title, first.what) });
-    }
-    // 对方找上他、车里却没有回这一下的信：放在最前面；上面代码点名放的几样仍排它前头（show-rule.ts）。
-    const rule = buyer || newGroup ? null : needsTheRule(theirWords(state));
-    if (rule && !rule.has.some((id) => done.has(id) || offers.some((o) => o.id === id)) && !(county && hoaGone(theirWords(state)))) {
-      // 罚款那一封只认写进功能里的州，没说州或不在里面就用回违规通知那一封。
-      const f = listed.find((x) => x.id === (gateFor(state, rule.add) ? "violation-response" : rule.add));
-      if (f) {
-        const named = wanted.some(([id, yes]) => yes && offers[0]?.id === id);
-        offers.splice(named ? 1 : 0, 0, { id: f.id, ...cardText(f.id, f.title, f.what) });
-        steps.push(`fork:${rule.fork}`);
-      }
-    }
-    // 该到每一户的事，车里却没有那一步：补在他自己那封信后面（every-home.ts）。
-    const every = buyer ? null : needsEveryHome(theirWords(state));
-    if (every && !every.has.some((id) => done.has(id) || offers.some((o) => o.id === id)) && !gateFor(state, every.add)) {
-      const f = listed.find((x) => x.id === every.add);
-      if (f) {
-        offers.splice(Math.min(1, offers.length), 0, { id: f.id, ...cardText(f.id, f.title, f.what) });
-        steps.push(`fork:${every.fork}`);
-      }
-    }
-    // 写过信没人回：下一步补在他自己那封后面（no-answer.ts）。
-    const chase = buyer || county ? null : needsChase(theirWords(state));
-    if (chase && !chase.has.some((id) => done.has(id) || offers.some((o) => o.id === id))) {
-      const f = chase.add.map((id) => listed.find((x) => x.id === id)).find((x) => x && !gateFor(state, x.id));
-      if (f) {
-        offers.splice(Math.min(1, offers.length), 0, { id: f.id, ...cardText(f.id, f.title, f.what) });
-        steps.push(`fork:${chase.fork}`);
-      }
-    }
-    // 问能不能、凭哪条，车里却是空的：放请协会书面答复那一样（ask-rule.ts）。
-    const ask = buyer || county || newGroup || offers.length || done.size || state.cart?.length ? null : needsAnswer(theirWords(state));
-    if (ask) {
-      const f = listed.find((x) => x.id === ask.add);
-      if (f && !gateFor(state, f.id)) {
-        offers.push({ id: f.id, ...cardText(f.id, f.title, f.what) });
-        steps.push(`fork:${ask.fork}`);
-      }
-    }
-    // 要罢免董事会的人不是在等接管：没提接管就不放接管通知（2026-12-24 线上）。
-    const noReceiver = !/receiver|接管/i.test(theirWords(state));
-    if (noReceiver) offers.splice(0, offers.length, ...offers.filter((o) => o.id !== "receiver-notice"));
-    // 排在信后面的：董事账乱缺人时的那几样（缺口清单第 26 条）。
-    for (const id of directorTools(theirWords(state))) {
-      const f = listed.find((x) => x.id === id);
-      if (f && !done.has(id) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
-    }
-    offer = offers[0]?.id;
-    // AI 上一轮说“放进购物车了”的，没写成信就一直留着：每轮重挑时会把它冲掉（2026-12-23 读帖 1e6l498，“全办”那一轮，
-    // 开会通知和公共部分维护两样从车里没了，信也没写）。
-    // 上一轮摆在车里的也一样留着：只有办完、或上面的规则撤掉的才离开。
-    // 卡做主的这一轮不带旧东西回来：车以这一次的卡为准（卡读的是他最近几句话，本身是连续的）。
-    for (const id of byCard ? [] : [...(state.shown ?? []), ...(state.cart ?? [])]) {
-      const f = listed.find((x) => x.id === id);
-      if (f && !done.has(id) && !(noReceiver && id === "receiver-notice") && !(newGroup && ["vehicle-rule", "violation-response", "change-request", "exception-request"].includes(id)) && !(county && hoaGone(theirWords(state)) && ["violation-response", "vehicle-rule"].includes(id)) && !(buyer && OWNERS_ONLY.has(id)) && !gateFor(state, id) && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, f.title, f.what) });
-    }
-    if (picked.top) steps.push(`pick:${picked.top}`);
-    fitCart();
-    cartNote += cartSays();
   }
   // 这一轮碰到的功能（读过的、写过的、放进车里的），它们在本州的信和提醒也算读到：里面的条号和期限是写代码时读过原文的。
   // 2026-12-23 线上：德州罚款题，我们自己罚款功能里的“30 天内要听证”被当成没读过拿掉了。
@@ -1364,7 +1171,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const { text: cut, ids } = typedOffers(said);
     for (const id of ids) {
       steps.push(`typed-offer:${id}`);
-      if (!byCard) await useTool("offer_feature", { id });
+      await useTool("offer_feature", { id });
     }
     return cut;
   };
@@ -1385,7 +1192,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     return countyFooter(onlyRead(reply, read));
   };
   /** 回话里反问他一样自己拿得到的东西时，把拿它的那一步递出来并放进车（obtain.ts）。返回要接在回话后面的话。 */
-  const handOver = (reply: string, fit: () => void) => {
+  const handOver = (reply: string) => {
     if (outsider || channel === "sms" || !reply) return "";
     const seen = { theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) };
     return [recordsHandoff(reply, { ...seen, drafted: state.drafts.map((d) => d.id) }), roadHandoff(reply, seen)].flatMap((got) => {
@@ -1394,13 +1201,6 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       // 查记录那一步没有功能可放就整句不说；查路的办法不靠功能也成立。
       if (got.id === "records" && !f) return [];
       steps.push(`handoff:${f?.id ?? "road"}`);
-      if (f && channel === "web") {
-        if (!offers.some((o) => o.id === f.id)) offers.push({ id: f.id, ...cardText(f.id, f.title, f.what) });
-        asked.push(f.id);
-        state.cart = [...(state.cart ?? []).filter((x) => x !== f.id), f.id].slice(-6);
-        offer ??= f.id;
-        fit();
-      }
       return [f && offers.some((o) => o.id === f.id) ? `${got.line} ${got.inCart}` : got.line];
     }).join("\n\n");
   };
@@ -1435,9 +1235,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   };
   // 引擎（Claude Agent SDK）自己跑“想、调工具、再想”；出错就落回下面的老循环，人不会看到空白。
   if (engine) {
-    const near = (await close).filter((x) => x.d < NEAR).slice(0, 5);
-    const nearNote = near.length ? ` Passages close to what they wrote, from our library. ${SAMPLES_HOW}\n${near.map((x) => `[${x.name}, ${x.state}] ${x.text.slice(0, 900)}`).join("\n---\n")}\n` : "";
-    shown = `${nearNote}\n${cartNote}`;
+    shown = `\n${cartNote}`;
     const gate = onText && channel === "web" ? readGate(onText, material, wrongSentence) : undefined;
     // 重答不带上一版（2026-12-24 线上罢免：收尾时打回，它开口就是“上次回复里的数字核实过了，再给您一遍完整答案”，用户没见过上一版）。
     // 不在引擎的会话里打回，另叫一次：他的话、这一轮查到的东西、打回的那一句；被打回的那版不放进去，也不用重查。
@@ -1449,7 +1247,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const hand = [...open.map(openPage).filter(Boolean), ...seven.filter((id) => !open.includes(id)).map((id) => directoryLine(listed.find((f) => f.id === id)!))];
     if (open.length) steps.push(`open:${open.join("+")}`);
     const handNote = hand.length ? `\n<features>\n${hand.join("\n")}\n</features>` : "";
-    const engineNote = natural ? `Today: ${new Date().toISOString().slice(0, 10)}.` : `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${stripped ? `${state.point && !point ? ` The turning point of this matter: ${state.point}` : ""}${startNote()}${handNote}${wayNote}` : `${soFar ? ` ${soFar}` : ""}${alreadyTold}${nearNote}${cartNote}`}`;
+    const engineNote = natural ? `Today: ${new Date().toISOString().slice(0, 10)}.` : `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${stripped ? `${state.point && !point ? ` The turning point of this matter: ${state.point}` : ""}${startNote()}${handNote}${wayNote}` : `${soFar ? ` ${soFar}` : ""}${alreadyTold}${cartNote}`}`;
     const turns: GatewayMessage[] = [];
     const run = stripped || leanMail ? measured : useTool;
     const recorded = async (name: string, args: Record<string, unknown>) => {
@@ -1498,32 +1296,13 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         steps.push(`redo-ms:${Date.now() - from}`);
       }
       got.text = checked(await runTyped(got.text));
-      // “全部帮我办”，排在最前的却是联名、罢免、开会那一页，而它没动：代码备好并点名，不留在购物车里等他发现。
-      const mode = !stripped && channel === "web" && !outsider && offers[0]?.id === "petition" && asksForAll(text) ? petitionMode(theirWords(state)) : null;
-      const home = MEETING_STATES.find((x) => x === knownFacts(state.drafts).state || stateNamed(theirWords(state)).includes(x.toLowerCase()));
-      if (mode && home && !state.drafts.some((d) => d.id === "petition") && !(draftLetter(state, "petition", { mode, state: home, ...(mode === "election" ? electionFacts(theirWords(state)) : {}) }, channel) as { error?: string }).error) {
-        const main = offers.shift();
-        offer = offers[0]?.id;
-        steps.push("start:petition");
-        const zhTitle = /[\u4e00-\u9fff]/.test(got.text) && main?.zh?.title;
-        const line = zhTitle ? `最要紧的一步也备好了，在下面打开：${zhTitle}。` : `The step that decides this is also below, to open when you are ready: ${main?.title}.`;
-        got.text += `\n\n${line}`;
-        onText?.(`\n\n${line}`);
-      }
-      const wroteNow = new Set(steps.filter((x) => x.startsWith("draft_letter:")).map((x) => x.slice(13)));
-      const rest = outsider || stripped || channel !== "web" ? "" : alsoReady(got.text, state.drafts.filter((d) => wroteNow.has(d.id)));
-      if (rest) { got.text += `\n\n${rest}`; onText?.(`\n\n${rest}`); }
       const more = outsider || stripped ? "" : nuisanceAsk(got.text, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
-      if (more) { got.text += `\n\n${more}`; if (channel === "web") onText?.(`\n\n${more}`); }
-      const hand = more || stripped ? "" : handOver(got.text, fitCart);
-      if (hand) { got.text += `\n\n${hand}`; if (channel === "web") onText?.(`\n\n${hand}`); }
-      if (!stripped) {
-        fitCart();
-        keepDrafted();
-      }
+      if (more) got.text += `\n\n${more}`;
+      const hand = more || stripped ? "" : handOver(got.text);
+      if (hand) got.text += `\n\n${hand}`;
       got.text = trueToDrafts(got.text);
       state.messages.push({ role: "assistant", content: got.text });
-      return { text: got.text, offer, offers, whole, drafts: state.drafts, state, steps, usd: usd + got.usd, law: material(), timing: got.timing, ...(redone ? { redone } : {}), ...(lawPassages.size ? { lawPassages: [...lawPassages.values()] } : {}), ...(build ? { build } : {}) };
+      return { text: got.text, offer, offers, drafts: state.drafts, state, steps, usd: usd + got.usd, law: material(), timing: got.timing, ...(redone ? { redone } : {}), ...(lawPassages.size ? { lawPassages: [...lawPassages.values()] } : {}), ...(build ? { build } : {}) };
     }
     usd += got?.usd ?? 0;
   }
@@ -1599,19 +1378,15 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   if (more) {
     spoken += `\n\n${more}`;
     state.messages.push({ role: "assistant", content: more });
-    if (channel === "web") onText?.(`\n\n${more}`);
   }
-  const hand = more || stripped ? "" : handOver(spoken, fitCart);
+  const hand = more || stripped ? "" : handOver(spoken);
   if (hand) {
     spoken += `\n\n${hand}`;
     state.messages.push({ role: "assistant", content: hand });
-    if (channel === "web") onText?.(`\n\n${hand}`);
   }
-  if (!stripped) fitCart();
-  if (!stripped) keepDrafted();
   spoken = trueToDrafts(spoken);
   state.messages = state.messages.map((m, i) => (i >= first && m.role === "assistant" && m.content ? { ...m, content: trueToDrafts(m.content) } : m));
-  return { text: spoken, offer, offers, whole, drafts: state.drafts, state, steps, usd, law: material(), ...(redone ? { redone } : {}), ...(lawPassages.size ? { lawPassages: [...lawPassages.values()] } : {}), ...(build ? { build } : {}) };
+  return { text: spoken, offer, offers, drafts: state.drafts, state, steps, usd, law: material(), ...(redone ? { redone } : {}), ...(lawPassages.size ? { lawPassages: [...lawPassages.values()] } : {}), ...(build ? { build } : {}) };
 }
 
 const cleanDrafts = (raw: unknown): Draft[] =>

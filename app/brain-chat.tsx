@@ -18,11 +18,11 @@ import { readAloud, useMic } from "./use-mic";
 // 唯一的 AI 在网页上的样子：一段看得见来回的对话，它推荐时亮出按钮，写好的信出现在对话下面。
 // 页面只管显示，说什么、推荐什么、问什么全由 AI 定（lib/fretgone/brain）。
 type Line = { who: "you" | "ai"; text: string; /** 这段话里信的起止位置：下面有信框，气泡里不再整封重复。 */ fold?: [number, number] };
-// 团队自己比两条路用：?old=1 走原来的路，?bare=1 强制走新路（现在是默认）。服务器只认团队 cookie，普通访客带了也无效。
+// 团队自己抽查用：?bare=1 带上测试标记。服务器只认团队 cookie，普通访客带了也无效。
 const trial = () => {
   if (typeof window === "undefined") return {};
   const q = new URLSearchParams(window.location.search);
-  return q.get("old") === "1" ? { old: true } : q.get("bare") === "1" ? { test: true, bare: true } : {};
+  return q.get("bare") === "1" ? { test: true, bare: true } : {};
 };
 
 type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; href?: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写在回话里的信。 */ own?: { subject: string; body: string; blanks?: number; check?: string[]; unchecked?: boolean; watch?: true | "remind" }; hotline?: string; /** 替他填好的法院表格。 */ forms?: CourtForm[]; /** 这一轮给了信或递了功能、他话里又认不出州：回话下面摆选州框。 */ askState?: boolean };

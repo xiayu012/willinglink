@@ -25,14 +25,14 @@ import { talk } from "./brain";
   // 进到引擎那一轮的附注里，只有原来目录的那几行；关掉就没有。
   let note = "";
   const engine = (async (x: { note: string }) => { note = x.note; return { text: "Ok.", usd: 0, steps: [], messages: [] }; }) as never;
-  await talk(undefined, "They fined me for my dog.", { bare: true, engine, nearTools: async () => ["pet-rule", "no-such-thing"] }).catch(() => null);
+  await talk(undefined, "They fined me for my dog.", { engine, nearTools: async () => ["pet-rule", "no-such-thing"] }).catch(() => null);
   assert.ok(note.includes("<features>\npet-rule: ") && !note.includes("no-such-thing"), note);
-  await talk(undefined, "They fined me for my dog.", { bare: true, engine, nearTools: async () => [] }).catch(() => null);
+  await talk(undefined, "They fined me for my dog.", { engine, nearTools: async () => [] }).catch(() => null);
   assert.ok(!note.includes("<features>"));
   // 最像的走法也进附注；没有就不提。
-  await talk(undefined, "They fined me for my dog.", { bare: true, engine, nearTools: async () => [], routes: async () => ["业主→董事会：要听证\n走到头：罚款撤销"] }).catch(() => null);
+  await talk(undefined, "They fined me for my dog.", { engine, nearTools: async () => [], routes: async () => ["业主→董事会：要听证\n走到头：罚款撤销"] }).catch(() => null);
   assert.ok(note.includes("<similar_matters>\n业主→董事会：要听证"), note);
-  await talk(undefined, "They fined me for my dog.", { bare: true, engine, nearTools: async () => [], routes: async () => [] }).catch(() => null);
+  await talk(undefined, "They fined me for my dog.", { engine, nearTools: async () => [], routes: async () => [] }).catch(() => null);
   assert.ok(!note.includes("similar_matters"));
   console.log("at-hand ok");
   process.exit(0);

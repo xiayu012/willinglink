@@ -223,7 +223,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
     // 没成也交一个字，免得 talk 再走一遍它的老循环。
     return { text: work ? [told, letter ? sealLetter(letter) : ""].filter(Boolean).join("\n\n") : "-", usd: 0, timing: { tools: [] } };
   };
-  const reply = await run(before, said, { ...options, attached: "", bare: true, natural: true, known, nearTools: async () => [], routes: async () => [], engine: engine as never }).catch(() => null);
+  const reply = await run(before, said, { ...options, attached: "", natural: true, known, nearTools: async () => [], routes: async () => [], engine: engine as never }).catch(() => null);
   if (!reply || !work) return { usd };
   const w = work as Work;
   const matter = trimmed({ point: w.point, entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...(w.facts.length ? [`Found:\n${w.facts.map((x) => `- ${x}`).join("\n")}`] : []), ...(letter ? [`${LETTER}${quoted(letter)}`] : [])] });
