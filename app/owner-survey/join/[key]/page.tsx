@@ -15,18 +15,18 @@ export default async function Page({ params }: { params: Promise<{ key: string }
   return (
     <main className={styles.page}>
       <h1>{v.hoa}</h1>
-      <p className={styles.next}>{v.open ? `${v.who}, an owner, wants to hear from every home by ${v.closes}.` : "This question has closed."}</p>
+      <p className={styles.next}>{v.open ? `${v.who}, an owner, ${v.how === "sign" ? "asks every home to read and sign this" : "wants to hear from every home"} by ${v.closes}.` : "This question has closed."}</p>
       <section className={styles.card}>
         <h2>{v.question}</h2>
         {v.background && <p className={styles.pre}>{v.background}</p>}
-        <h3>The choices</h3>
-        <ul>{v.choices.map((c) => <li key={c.text}>{c.text}{c.cost && <span className={styles.muted}> {c.cost}</span>}</li>)}</ul>
+        {!v.how && <h3>The choices</h3>}
+        {!v.how && <ul>{v.choices.map((c) => <li key={c.text}>{c.text}{c.cost && <span className={styles.muted}> {c.cost}</span>}</li>)}</ul>}
         {v.files > 0 && <p className={styles.muted}>{v.files === 1 ? "One file opens" : `${v.files} files open`} from your own page. Add your home below to get it.</p>}
         {v.pictures && <p className={styles.muted}>There are pictures on your own page.</p>}
       </section>
       {v.open && (
         <section className={styles.card}>
-          <h2>Answer for your home</h2>
+          <h2>{v.how === "sign" ? "Sign for your home" : "Answer for your home"}</h2>
           <JoinForm k={key} />
           <p className={styles.muted}>One answer counts per home. {v.private}</p>
         </section>

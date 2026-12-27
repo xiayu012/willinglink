@@ -39,13 +39,13 @@ import { talk } from "./brain";
   assert.ok(!seen[0].tools.includes("set_reminder"));
   // 问每一户：说明是批准的原句；AI 叫它时把他自己说过的话一起交过去核对邮箱。
   const homes: unknown[] = [];
-  const polled = await talk(undefined, "Ask everyone about the fence. I am ana@example.com.", { channel: "web", bare: true, pick: never, fill: never, askEvery: async (x, said) => { homes.push([x.question, said]); return { sent: false, waiting_for: "yes" }; }, engine: (async (a: { tools: { function: { name: string; description?: string } }[]; use: (n: string, x: object) => Promise<unknown> }) => {
-    assert.equal(a.tools.find((t) => t.function.name === "ask_every_home")?.function.description, "Ask every home one question and count the answers. Give the question and the choices. Nothing goes out until this person says yes.");
-    await a.use("ask_every_home", { question: "Fence?", choices: ["Yes", "No"] });
+  const polled = await talk(undefined, "Ask everyone about the fence. I am ana@example.com.", { channel: "web", bare: true, pick: never, fill: never, askEvery: async (x, said) => { homes.push([x.title, said]); return { sent: false, waiting_for: "yes" }; }, engine: (async (a: { tools: { function: { name: string; description?: string } }[]; use: (n: string, x: object) => Promise<unknown> }) => {
+    assert.equal(a.tools.find((t) => t.function.name === "ask_people")?.function.description, "Ask people something and collect each one's answer on their own private link. Say who, what they read, and whether they choose, sign or write. We count, remind, and bring the result back to this matter. Nothing goes out until this person says yes.");
+    await a.use("ask_people", { who: "every_home", answer: "choose", title: "Fence?", choices: ["Yes", "No"] });
     return { text: "Check your email and say yes there.", usd: 0, timing: { tools: [] } };
   }) as never });
   assert.deepEqual(homes, [["Fence?", "Ask everyone about the fence. I am ana@example.com."]]);
-  assert.ok(polled!.steps.includes("ask_homes:draft") && !seen[0].tools.includes("ask_every_home"));
+  assert.ok(polled!.steps.includes("ask_homes:draft") && !seen[0].tools.includes("ask_people"));
   // 天然的 AI 加轮子：说明一个字不给，只有他的话、日期和轮子；写的信接在回话后面。
   const nat: { system: string; note: string; tools: string[]; natural?: boolean }[] = [];
   const free = await talk(undefined, post, { channel: "web", bare: true, natural: true, pick: never, fill: never, routes: async () => ["x"], nearTools: async () => ["records"], remind: async () => ({}), askEvery: async () => ({}), engine: (async (a: { system: string; note: string; natural?: boolean; tools: { function: { name: string; description?: string } }[]; use: (n: string, x: object) => Promise<unknown> }) => {
@@ -57,7 +57,7 @@ import { talk } from "./brain";
   assert.equal(nat[0].system, "");
   assert.equal(nat[0].natural, true);
   assert.ok(!/<features>|<similar_matters>|Channel/.test(nat[0].note), nat[0].note);
-  assert.deepEqual(nat[0].tools.sort(), ["ask_every_home", "open_page", "read_law", "read_sample_documents", "search_web", "set_reminder", "state_office", "write_letter"]);
+  assert.deepEqual(nat[0].tools.sort(), ["ask_people", "open_page", "read_law", "read_sample_documents", "search_web", "set_reminder", "state_office", "write_letter"]);
   assert.match(free!.text, /^Ask for the tow records first\.\n{2,}\u2063{3}\nSubject: Tow records\n\nDear Board,/);
   assert.ok(!seen[0].tools.includes("write_letter"));
   // 想的那一轮：批准的那段放在最前面，原来的说明一字不少。

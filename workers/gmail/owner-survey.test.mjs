@@ -53,6 +53,32 @@ const now = new Date('2027-01-10T12:00:00Z');
 const base = { ref: '0123456789', hoa_name: 'The Oak Hill HOA', question: 'Who should take care of the wall?', background: 'The plat gives each owner a part.', options, stage: 'open', close_at: '2027-01-15T05:00:00Z', close_text: 'Thursday, January 14, 2027 at 9:00 PM PST', sent_at: '2027-01-05T05:00:00Z', closed_at: null, shared_at: null, share_note: null, marks: [], created_at: '2027-01-04T05:00:00Z' };
 const inv = inviteMail(base, people[1], people[0], 4);
 for (const part of ['The board of the Oak Hill HOA', '1. The association keeps the wall. $60 per home, each year.', '2. Each owner keeps their part.', '0. None of these.', 'reply to this email with the number', 'This is a survey, not a vote.', 'One answer counts per home', 'only ever see the totals', 'Pat Lee, for the board']) assert.ok(inv.body.includes(part), part);
+// 签名、写一段话、只问点名的人（2026-12-27）
+{
+  const { isEnough, kindOf } = await import('./owner-survey-count.mjs');
+  const { readSign, readWords } = await import('./owner-survey-reply.mjs');
+  assert.deepEqual(readSign('I sign, Maria Lopez\n\nOn Monday Pat wrote:\n> x'), { picked: [1], extra: false, comment: 'Maria Lopez' });
+  assert.equal(readSign('I SIGN\nMaria Lopez').comment, 'Maria Lopez');
+  assert.equal(readSign('我签，王小明').comment, '王小明');
+  assert.deepEqual(readSign('Yes'), { need: 'name' });
+  assert.deepEqual(readSign('No\nThanks').picked, [0]);
+  for (const x of ['I sign if the board pays', 'What is this?', 'I sign? not sure', 'I will not']) assert.ok(!readSign(x)?.picked?.[0], x);
+  assert.equal(readWords('It leaked in March.\nTwice.').comment, 'It leaked in March.\nTwice.');
+  const sign = { ...base, question: 'Call a special meeting', background: 'We ask the board to call a special meeting.', options: [{ text: 'I sign this', cost: null, per: 'once' }], dues: null, asker: { by: 'owner', name: 'Ana Ruiz', how: 'sign', enough: 2 } };
+  const yes = (list) => countHomes(sign.options, homes, list.map(([home, choice]) => ({ home, choice })), false, kindOf(sign));
+  assert.equal(resultLine(yes([['1', 1], ['2', 0]])), '1 home signed, out of 4 asked. 2 were needed, so 1 more is missing.');
+  assert.ok(!isEnough(yes([['1', 1]])) && isEnough(yes([['1', 1], ['2', 1]])));
+  assert.equal(resultLine(yes([['1', 1], ['2', 1]])), '2 homes signed, out of 4 asked. 2 were needed, so that is enough.');
+  const m = inviteMail(sign, people[1], people[0], 4);
+  for (const part of ['Ana Ruiz, an owner in the Oak Hill HOA, asks every home to sign this:', 'We ask the board to call a special meeting.', 'I SIGN and your full name', 'your name and home go with the request']) assert.ok(m.body.includes(part), part);
+  assert.ok(!/survey|None of these|number/i.test(m.body.replace(/https:.*/, '')), m.body);
+  assert.ok(surveyStartMail(sign, people[0], homes, 1).body.includes('2 signatures are set as enough.'));
+  const ask = { ...sign, asker: { by: 'owner', name: 'Ana Ruiz', how: 'write', named: true } };
+  const w = inviteMail(ask, { ...people[1], unit: 'Bob' }, people[0], 1).body;
+  assert.ok(w.includes('has a question for you:') && w.includes('in your own words') && w.includes('The others who were asked do not.') && !w.includes('every home'), w);
+  // 选一个的那种一个字没变。
+  assert.ok(inv.body.includes('This is a survey, not a vote'));
+}
 { // 董事发起、可以选多个、带图：邀请信说清楚，署名仍是董事会
   const s = await withDues(async () => [{ data: { many: true } }], { ...base, options: [{ ...options[0], pic: 'x' }, options[1]] });
   const m = inviteMail(s, people[1], people[0], 4).body;
