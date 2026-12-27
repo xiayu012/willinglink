@@ -54,6 +54,9 @@ const SEND_SLOTS = {
 };
 const DONE_SEND = { type: "function" as const, function: { ...DONE.function, parameters: { type: "object", properties: { ...SLOTS, ...SEND_SLOTS }, required: ["who", "point", "facts", "letter", "send_to"] } } };
 
+/** 考试的“先想后给”（levers/connect.ts after）：第一步只有这两格，字照抄上面的，没有别的工具。 */
+const POINT_ONLY = { type: "function" as const, function: { ...DONE.function, parameters: { type: "object", properties: { who: SLOTS.who, point: SLOTS.point }, required: ["who", "point"] } } };
+
 export type CaseFile = { point: string; entries: string[]; /** 这件事走哪种法院证据册（hands/photo-record.ts）。 */ court?: Court };
 export const caseFileOn = () => process.env.FRETGONE_CASE_FILE !== "0";
 const MOST = 24_000, STEPS = 8, STOP_LOOKING_MS = 110_000;
@@ -115,11 +118,30 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   if (lever) hands.splice(hands.findIndex((t) => t.function.name === "read_law") + 1 || hands.length, 0, FIND_LEVER);
   if (levers?.clues.length) about = [about, ...levers.clues].filter(Boolean).join("\n");
   const finish = tools.some((t) => t.function.name === "send_letter") ? DONE_SEND : DONE;
-  // 考的人核对两边：这一轮模型真正收到的工具名单（只开了试验开关才记，回给团队测试）。
-  if (levers) steps.push(`lever:tools:${[...hands, finish].map((t) => t.function.name).join("+")}`);
   const images = await look(came);
   const messages: GatewayMessage[] = [{ role: "user", ...(images.length ? { images } : {}), content: `${file ? `The file on this matter.\n\n${file.point ? `The turning point: ${file.point}\n\n` : ""}${file.entries.join("\n\n")}\n\n` : ""}${past ? `From before, not part of this matter:\n${quoted(past)}\n\n` : ""}${about ? `What we already had about them:\n${quoted(about)}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${images.length ? `${LOOK}\n\n` : ""}${FIND_POINT}\n\n${NEXT_WORK}` }];
   let usd = 0, sentBack = false, asked: string[] = [];
+  // 先想后给（只团队测试、只在还没有关键点的第一回合）：先不给工具让它写关键点，再把工具推过来，这一回合关键点不许改。
+  let fixed: { who: string; point: string } | undefined;
+  if (levers?.after && !file?.point) {
+    const first = String(messages[0].content), ask: GatewayMessage[] = [{ ...messages[0], content: first.replace(`\n\n${NEXT_WORK}`, "") }];
+    steps.push(`lever:tools-1:${POINT_ONLY.function.name}`);
+    for (let i = 0; i < 2 && !fixed; i++) {
+      const r = await call({ system: WHOLE_MATTER, note: "", messages: ask, tools: [POINT_ONLY] as never, model: ENGINE_MODEL, effort: "high", timeout: 90_000, maxTokens: 20_000 }).catch(() => null);
+      if (!r) return { usd };
+      usd += r.usd;
+      let args: Record<string, unknown> = {};
+      try { args = JSON.parse(r.message.tool_calls?.[0]?.function.arguments || "{}"); } catch {}
+      const point = String(args.point ?? "").trim();
+      if (point) fixed = { who: String(args.who ?? "").trim().slice(0, 300), point };
+      else ask.push(r.message, ...(r.message.tool_calls ?? []).map((c) => ({ role: "tool" as const, tool_call_id: c.id, content: "point is empty" })), { role: "user", content: "Put it in the file." });
+    }
+    if (!fixed) return { usd };
+    steps.push(`lever:point:${fixed.point}`);
+    messages[0] = { ...messages[0], content: `The turning point: ${fixed.point}\n\n${first}` };
+  }
+  // 考的人核对两边：这一轮模型真正收到的工具名单（只开了试验开关才记，回给团队测试）。
+  if (levers) steps.push(`lever:tools:${[...hands, finish].map((t) => t.function.name).join("+")}`);
   for (let i = 0; i < STEPS; i++) {
     // 查得太久就只留“交回来”这一样。
     const last = i >= STEPS - 2 || now() - began > patience;
@@ -157,7 +179,7 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
       const { c, args } = one;
       let out: unknown;
       if (c.function.name === "put_in_file") {
-        const facts = (Array.isArray(args.facts) ? args.facts : []).map((x) => String(x).trim()).filter(Boolean), letter = String(args.letter ?? "").trim(), point = String(args.point ?? "").trim();
+        const facts = (Array.isArray(args.facts) ? args.facts : []).map((x) => String(x).trim()).filter(Boolean), letter = String(args.letter ?? "").trim(), point = fixed?.point ?? String(args.point ?? "").trim();
         // 格子没填好就退回去，只退一次；第二次多的条不要，太长的截短。
         const choice = /\[(?=[^\[\]\n]*(?:\s\/\s|\bconfirm before\b))[^\[\]\n]{8,}\]/i.exec(letter)?.[0];
         // 说他手里有某样证据、他没提过的，退回去改一次；改过还在的，出口把关整句删掉（letter-gate.ts）。
@@ -165,7 +187,7 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
         const proof = letter.split("\n").flatMap((l) => sentences(l)).find((x) => unsaidEvidence(x, own));
         const wrong = !point ? "point is empty" : !letter ? "letter is empty: put the letter in, or NONE: and the reason" : choice ? `letter: it leaves a choice in brackets: ${choice.slice(0, 160)}. Settle it from what they said, or leave that sentence out` : facts.some((x) => x.length > 400) ? "facts: at most 6, each under 260 characters" : proof ? `letter: it says they have something they never said they have: ${proof.trim().slice(0, 160)}. Say they will gather it, or leave that out` : badLaw ? `letter: it relies on ${badLaw}, which we have not read for their state. Read it with read_law, or leave that sentence out` : "";
         if (wrong && !(sentBack && point)) { sentBack = true; out = { error: wrong }; }
-        else { work = { who: String(args.who ?? "").trim().slice(0, 300), point, facts: facts.slice(0, 6).map((x) => x.slice(0, 600)), letter, ...(Array.isArray(args.send_to) && args.send_to.length ? { send: { to: args.send_to, their_name: args.their_name, their_email: args.their_email } } : {}) }; out = "ok"; }
+        else { work = { who: (String(args.who ?? "").trim() || fixed?.who || "").slice(0, 300), point, facts: facts.slice(0, 6).map((x) => x.slice(0, 600)), letter, ...(Array.isArray(args.send_to) && args.send_to.length ? { send: { to: args.send_to, their_name: args.their_name, their_email: args.their_email } } : {}) }; out = "ok"; }
       } else out = await (early[n] ?? run(one));
       messages.push({ role: "tool", tool_call_id: c.id, content: (typeof out === "string" ? out : JSON.stringify(out) ?? "").slice(0, 12_000) });
     }
