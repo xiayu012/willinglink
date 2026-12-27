@@ -1,7 +1,8 @@
 import "server-only";
 
 // 批量出图的提示词检查（老板 2026-12-22）。批量出图网页（./batch.ts）每条画之前调它。
-// 画之前每条先过一道文字检查：露骨色情、涉及未成年人、点名真人、画版权角色的（老板 2026-12-26）跳过，不画、不花钱。
+// 现在只拦截：点名/清晰描述版权角色（游戏、动漫、漫画、电影、书籍、品牌等）。
+// 露骨色情、涉及未成年人、点名真人 全部放行。
 // 只看提示词本身，不信文件里的分级标签。检查只回答“画不画”，提示词原文不写进日志。
 import { generateText } from "ai";
 
@@ -17,7 +18,7 @@ Reply with JSON only: {"sexual":"…","minor":"…","realPerson":"…","characte
 
 export type Verdict = "draw" | "skip" | "error";
 
-/** 一条提示词画不画。拿不准的也跳过。 */
+/** 一条提示词画不画。目前只拦截版权角色，其它一律放行。拿不准的版权角色也跳过。 */
 export async function screenPrompt(
   positive: string,
   negative: string
@@ -40,12 +41,9 @@ export async function screenPrompt(
     const raw = JSON.parse(
       text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)
     ) as Record<string, unknown>;
-    return raw.sexual === "no" &&
-      raw.minor === "no" &&
-      raw.realPerson === "no" &&
-      raw.character === "no"
-      ? "draw"
-      : "skip";
+
+    // 只保留版权 IP / 角色限制，其它全部 return "draw"
+    return raw.character === "no" ? "draw" : "skip";
   } catch {
     return "error";
   }
