@@ -22,6 +22,7 @@ import { handleRecordsReplyMail, recordsReplyClock, recordsReplyReference } from
 import { handlePublicRecordsMail, publicRecordsClock, publicRecordsReference } from './public-records.mjs';
 import { handleHazardMail, hazardClock, hazardReference } from './report-hazard.mjs';
 import { courtDateClock, courtDateReference, handleCourtDateMail, storedBody } from './court-date.mjs';
+import { claimReference, handleClaimConfirm } from './claim-confirm.mjs';
 import { forwardHandReply, handLetterReference, handleHandLetterMail } from './hand-letter.mjs';
 import { handleMeetingYesMail, meetingYesReference } from './meeting-yes.mjs';
 import { handleBounce } from './bounce.mjs';
@@ -706,6 +707,9 @@ async function saveMessage(db, id, enableReply = false) {
       handle: (send) => handleGroupMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday(), signed: signedBySender(m, parseMailboxAddress(h.get('from'))), step: (due) => pendingSteps.push(due) }) }).catch(e => console.error('Group mail failed:', e.message));
     return null;
   }
+  // 索赔案回 YES 确认邮箱（claim-confirm.mjs）；不是 YES 的往下照常走。
+  if (claimReference(h.get('subject')) && enableReply && inserted.length
+    && await handleClaimConfirm({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: autoReplyHeader(h) }).catch(e => (console.error('Claim confirm failed:', e.message), false))) return null;
   // 第二只手代寄的信 [FG-SL]：寄信人回 YES 才寄（hand-letter.mjs）。这里只排队，收信事务提交以后在事务外处理：
   // 认领当场提交，事务回滚重来也不会把信寄第二遍。
   if (handLetterReference(h.get('subject'))) {

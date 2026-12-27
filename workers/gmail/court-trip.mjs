@@ -151,7 +151,7 @@ const HEAD = {
   window: () => 'Go to the court yourself for this one.',
   ask: () => 'The court\'s pages do not say clearly how to file this. Call first, then go.',
 };
-const bare = (v) => { const s = v.replace(/^(yes|no)\b[,.:;]?\s*/i, ''); return s.charAt(0).toUpperCase() + s.slice(1); };
+const bare = (v) => { const s = v.replace(/^(yes|no)\b[\s,.:;—–-]*/i, ''); return s.charAt(0).toUpperCase() + s.slice(1); };
 
 /** 能打印的清单。 */
 export function tripSheet({ state, place, items, checked, kind = 'harassment' }) {
