@@ -9,7 +9,7 @@ export async function POST(request: Request) {
   const sql = db();
   try {
     const [m] = await sql<{ meet_phone: string; meet_pin: string }[]>`
-      update fretgone.board_meeting set voice_call_sid='dialing' where id=${id} and voice_call_sid is null
+      update fretgone.board_meeting set voice_call_sid='dialing' where id=${id} and voice_call_sid is null and status='scheduled'
         and voice_started_at > now() - interval '5 minutes' and meet_phone is not null returning meet_phone, meet_pin`;
     if (!m) return Response.json({ ok: true, skipped: true });
     try {

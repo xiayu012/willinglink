@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // 几只手的真邮件走查，一条命令（2026-12-27：原来在电脑上一步步手工走）。
-//   node scripts/hand-walk.mjs            五条全走
+//   node scripts/hand-walk.mjs            六条全走
 //   node scripts/hand-walk.mjs send photo forms bounce   只走点到的
 //     send   寄信（回一个 YES），对方回信后寄第二封（再回一个 YES）
 //     mailsend  同 send，但从头走邮件：发邮件请我们代寄，对方反驳，下一封再回一个 YES
 //     photo  开照片记录、传一张照片、回话寄回来
 //     forms  邮件要表格：附件打得开、里面的值对
 //     bounce 寄到不存在的地址，看退信
+//     meeting 网页上提开董事会，回 YES，董事收到邀请，然后一定回 STOP 取消（出错也先取消），不会有电话打出去。
+//             同一邮箱一天只能开两场。
 // 只用两个测试邮箱 fg-owner1（业主）和 fg-vendor1（对方），人物和小区都是编的。
 // 钥匙：AgentMail 的同 e2e-mail.mjs，网站 AI 的同 ask.mjs（lab 那把）。
 // 垃圾邮件箱和回收站也读，每封信都说明落在哪；第一个错误就停；最后打印秒数和网站报出来的花费。
@@ -159,7 +161,36 @@ async function yes(w, mail, to, what) {
   return w.wait(what, to, (m) => fromUs(m) && has(m, subject) && has(m, '[FG-ES-'), { seconds: 420 });
 }
 
+/** 回 STOP 取消这场会，等到取消的回信才算数。取消不掉就大声说，让人手动处理。 */
+async function cancelMeeting(w, mail, invited) {
+  try {
+    await w.io.reply(OWNER, mail.message_id, 'stop');
+    await w.wait('会议取消的回信', OWNER, (m) => fromUs(m) && has(m, 'board meeting') && /cancell?ed/i.test(m.subject), { seconds: 420 });
+    if (invited) await w.wait('董事收到取消通知', VENDOR, (m) => fromUs(m) && has(m, 'Board meeting cancelled'), { seconds: 180 });
+  } catch (e) {
+    throw new Error(`！！会议没有确认取消掉：请在 ${OWNER} 里对这封信回 STOP：“${mail.subject}”（开会时间在 30 天以后，到那之前不会打电话）。\n${e.message}`);
+  }
+}
+
 export const WALKS = {
+  async meeting(w) {
+    // 开会时间定在 30 天以后：就算取消这一步整个没跑成，也有一个月可以手动取消，到点之前不会打电话。
+    const day = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+    const isConfirm = (m) => fromUs(m) && has(m, 'Confirm your HOA board meeting') && has(m, '[FG-MY-');
+    let mail, invited = false;
+    try {
+      const r = await w.ask(`My name is Dana Testwell. I am a director of Example Court Owners Association in California (test ${w.tag}). Our treasurer moved away and we need to change who can sign on the association's bank account. Please set up the board meeting for it on ${day} at 7:00 PM America/Los_Angeles. My email is ${OWNER}. The other director is ${VENDOR}.`);
+      mail = await w.wait('开会的确认信', OWNER, isConfirm, { seconds: 180 }).catch((e) => { throw new Error(`${e.message}\n回话：${r.reply}`); });
+      await w.io.reply(OWNER, mail.message_id, 'yes');
+      await w.wait('董事收到邀请', VENDOR, (m) => fromUs(m) && has(m, 'Board meeting:') && has(m, '[FG-BM-'), { seconds: 420 });
+      invited = true;
+    } finally {
+      // 停在半路也先取消：确认信可能在等超时以后才到，再找一遍。
+      mail ??= await w.wait('补找确认信', OWNER, isConfirm, { seconds: 30 }).catch(() => undefined);
+      if (mail) await cancelMeeting(w, mail, invited);
+    }
+  },
+
   async send(w) {
     await rebut(w, await yes(w, await draftTo(w, VENDOR), VENDOR, '对方收到第一封信'));
   },

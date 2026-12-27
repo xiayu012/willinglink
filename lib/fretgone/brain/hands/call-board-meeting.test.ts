@@ -13,7 +13,7 @@ const args = { their_email: "ana@example.com", directors: ["bo@example.com", "cy
   const got = await callBoardMeeting(args, ctx, deps);
   assert.equal(got.sent, true);
   assert.deepEqual(made[0], { emails: "ana@example.com bo@example.com cy@example.com", meetingAt: "2027-03-07T00:00:00.000Z", tz: "America/New_York" });
-  assert.match(meetingLine([got], false), /March 6, 2027.*ana@example\.com.*2 other directors are contacted before that/);
+  assert.match(meetingLine([got], false), /March 6, 2027.*ana@example\.com: reply YES.*2 other directors are contacted before that/);
   // 说了时间照他的；太近的退回，带着今天的日期。
   await callBoardMeeting({ ...args, meeting_at: "2027-03-10 18:30" }, ctx, deps);
   assert.equal(made[1].meetingAt, "2027-03-10T23:30:00.000Z");

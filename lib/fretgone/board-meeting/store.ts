@@ -56,10 +56,13 @@ export async function claimMeeting(id: string, verifyToken: string) {
   const sql = db();
   try {
     return await sql.begin(async (tx) => {
+      // 钥匙两种：确认信链接里的那把，或发起人回 YES 时收信程序记下的那把（workers/gmail/meeting-yes.mjs）。
+      const hash = digest(verifyToken);
+      const [byReply] = await tx`select 1 from fretgone.funnel_event where flow='meeting_yes' and step='key' and ref=${id} and detail=${hash} limit 1`;
       const [row] = await tx<{ id: string; meeting_at: Date; tz: string }[]>`update fretgone.board_meeting set status='sending'
-        where id=${id} and verify_hash=${digest(verifyToken)} and status='pending' returning id, meeting_at, tz`;
+        where id=${id} and (verify_hash=${hash} or ${Boolean(byReply)}) and status='pending' returning id, meeting_at, tz`;
       if (!row) {
-        const [known] = await tx<{ status: string }[]>`select status from fretgone.board_meeting where id=${id} and verify_hash=${digest(verifyToken)}`;
+        const [known] = await tx<{ status: string }[]>`select status from fretgone.board_meeting where id=${id} and (verify_hash=${hash} or ${Boolean(byReply)})`;
         return known ? { kind: "already" as const, status: known.status } : null;
       }
       const members = await tx<{ email: string }[]>`select email from fretgone.board_meeting_member where meeting_id=${id} order by email`;
@@ -79,7 +82,7 @@ export async function claimMeeting(id: string, verifyToken: string) {
 export async function finishScheduling(id: string, status: "scheduled" | "failed", meetUrl: string | null, viewKey: string | null = null, dial?: { phone?: string; pin?: string }) {
   const sql = db();
   try {
-    await sql`update fretgone.board_meeting set status=${status}, meet_url=${meetUrl}, view_key=coalesce(${viewKey}, view_key), meet_phone=${dial?.phone ?? null}, meet_pin=${dial?.pin ?? null} where id=${id}`;
+    await sql`update fretgone.board_meeting set status=${status}, meet_url=${meetUrl}, view_key=coalesce(${viewKey}, view_key), meet_phone=${dial?.phone ?? null}, meet_pin=${dial?.pin ?? null} where id=${id} and status='sending'`;
   } finally {
     await sql.end();
   }

@@ -14,13 +14,14 @@ assert.equal(png().subarray(1, 4).toString(), 'PNG');
 assert.equal(landedIn({ labels: ['SPAM'] }), '垃圾邮件箱');
 
 // 假的世界：发给网站的信和回的 YES，立刻换来该来的那封。
-function world({ forms = made.attachments, silent = false } = {}) {
+function world({ forms = made.attachments, silent = false, noInvite = false } = {}) {
   const boxes = { [OWNER]: [], [VENDOR]: [] };
   const files = new Map();
   const out = [];
   let id = 0, clock = 0, drafts = 0, photo;
   const put = (inbox, subject, text, more = {}) => boxes[inbox].push({ message_id: `m${++id}`, from: 'FretGone <contact@fretgone.com>', subject, text, labels: ['received', ...(drafts % 2 ? ['spam'] : [])], ...more });
   const asked = new Map();
+  const replies = [];
   const confirm = (to, subject) => { drafts++; put(OWNER, `Please check: ${subject} [FG-SL-abc${drafts}]`, `Here is your letter to ${to}.`); };
   const io = {
     list: async (inbox) => [...boxes[inbox]].map(({ text, attachments, ...head }) => head),
@@ -41,6 +42,12 @@ function world({ forms = made.attachments, silent = false } = {}) {
     },
     reply: async (inbox, mid, text) => {
       const m = boxes[inbox].find((x) => x.message_id === mid);
+      if (m.subject.includes('[FG-MY-')) {
+        replies.push(text);
+        if (text === 'yes' && !noInvite) put(VENDOR, 'Board meeting: Tuesday [FG-BM-11111111]', 'Join');
+        if (text === 'stop') { put(OWNER, 'Your HOA board meeting: cancelled [FG-MY-x]', 'Cancelled'); put(VENDOR, 'Board meeting cancelled', 'Nothing to join'); }
+        return;
+      }
       if (inbox === VENDOR) return confirm(VENDOR, 'Gate latch, second letter');
       const to = asked.get(m.subject.includes('second') ? 'vendor' : 'last');
       if (text !== 'yes') return;
@@ -49,6 +56,7 @@ function world({ forms = made.attachments, silent = false } = {}) {
     },
     attachment: async (inbox, mid, aid) => files.get(aid),
     ask: async (text) => {
+      if (text.includes('board meeting')) { put(OWNER, 'Confirm your HOA board meeting [FG-MY-x]', 'Reply YES'); return { cost_usd: 0, reply: 'ok' }; }
       const to = /repair company is at (\S+?)\./.exec(text.replace(/agentmail\.to/g, 'agentmail_to'))[1].replace('agentmail_to', 'agentmail.to');
       asked.set('last', to); asked.set('vendor', VENDOR);
       confirm(to, 'Gate latch');
@@ -61,7 +69,7 @@ function world({ forms = made.attachments, silent = false } = {}) {
     sleep: async (ms) => { clock += ms; },
     log: (l) => out.push(l),
   };
-  return { io, out, now: () => clock };
+  return { io, out, replies, now: () => clock };
 }
 
 const good = world();
@@ -78,4 +86,11 @@ const quiet = world({ silent: true });
 assert.equal((await walk(['photo'], quiet.io, { now: quiet.now })).failed, 'photo');
 assert.match(quiet.out.join('\n'), /没有来/);
 await assert.rejects(walk(['nope'], good.io), /没有这条走法/);
+// 开会：回过 YES，最后一定回 STOP。董事没收到邀请、中途停下时也一样。
+const met = world();
+assert.equal((await walk(['meeting'], met.io, { now: met.now })).failed, '', met.out.join('\n'));
+assert.deepEqual(met.replies, ['yes', 'stop']);
+const stuck = world({ noInvite: true });
+assert.equal((await walk(['meeting'], stuck.io, { now: stuck.now })).failed, 'meeting');
+assert.deepEqual(stuck.replies, ['yes', 'stop']);
 console.log('hand walk test passed');
