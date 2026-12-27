@@ -12,7 +12,7 @@ import { WHOLE_MATTER } from "./own-words";
 export const BEYOND = "Which of these, if any, does something for this matter that the letter cannot?";
 export const beyondOn = () => process.env.FRETGONE_BEYOND_LETTER !== "0";
 /** 一次最多留两样。 */
-const MOST = 2;
+const MOST = 1;
 /** 带法院文件的几样，也算能办事的。 */
 const COURT_PAPERS = new Set(["harassment-order", "urgent-stop", "tow-notice"]);
 /** 几只手已经能办的旧页面：不再摆到 AI 眼前（jimmy 2026-12-27）。页面和里面的案子都还在。 */
@@ -59,6 +59,8 @@ export const NEEDS = {
 type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 type Ask = { point: string; facts: string[]; letter: string; zh: boolean; /** 以前递过的，不再递。 */ had: string[]; canRemind: boolean; today: string; use: Use; call?: typeof gateway };
 const oneLine = (x: unknown) => plain(String(x ?? "")).replace(/\s+/g, " ").trim().slice(0, 300);
+/** 太长的一句不拦腰截断：退到最后一个说完的句子，一句都没说完就不递（2026-12-27 草坪案：“failed to satisfy a To start it”）。 */
+export const wholeLine = (x: unknown) => { const t = plain(String(x ?? "")).replace(/\s+/g, " ").trim(); return t.length <= 300 ? t : (/^.*[.!?。！？]/.exec(t.slice(0, 300))?.[0] ?? ""); };
 
 /** 挑好、放好、提醒设好，返回要接在回话后面的几句。什么都没挑就是空的；出错也当没挑，不影响回话。 */
 export async function beyondLetter({ point, facts, letter, zh, had, canRemind, today, use, call = gateway }: Ask): Promise<{ lines: string[]; /** 其中还要他开口的几句（提醒是已经设好的，不算）。 */ asks?: string[]; usd: number }> {
@@ -76,7 +78,7 @@ export async function beyondLetter({ point, facts, letter, zh, had, canRemind, t
   try { got = JSON.parse(asked.function.arguments || "{}"); } catch { return { lines: [], usd }; }
   const lines: string[] = [], taken = new Set<string>();
   for (const f of (Array.isArray(got.features) ? got.features : []).slice(0, MOST)) {
-    const id = String(f?.id ?? ""), line = oneLine(f?.[why]);
+    const id = String(f?.id ?? ""), line = wholeLine(f?.[why]);
     const hand = free.find((h) => h.id === id);
     if (hand && line && !taken.has(id)) { taken.add(id); lines.push(`${line} ${NEEDS[hand.id][zh ? "zh" : "en"]}`); continue; }
     if (!line || taken.has(id) || !left.some((x) => x.id === id)) continue;
