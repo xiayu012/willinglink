@@ -39,7 +39,7 @@ import { followUpCallResultClock, followUpClock, followUpReference, handleFollow
 import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
 import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
 import { sendOwnerText } from './ai-call.mjs';
-import { emailAiClock } from './email-ai.mjs';
+import { emailAiClock, releaseEmailAi } from './email-ai.mjs';
 import { formAttachments } from './hand-forms.mjs';
 import { correctionClock } from './corrections.mjs';
 import { filingWatchClock } from './filing-watch.mjs';
@@ -138,7 +138,15 @@ try {
   boardReviewEnabled = false;
   console.warn('Board review storage unavailable; existing mail processing continues');
 }
-for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => { stopping = true; });
+// 每次上线主机发 SIGTERM，等 vercel.json 的 terminationGracePeriodSeconds 那么久才强杀：正在写的邮件回答让它写完寄出；
+// 快到点还没写完，放回去让新实例马上接。
+const GRACE_SECONDS = 600;
+let emailAiRun = Promise.resolve();
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {
+  if (stopping) return;
+  stopping = true;
+  setTimeout(() => void releaseEmailAi(sql).catch(e => console.error('email answers not released:', e.message)).finally(() => process.exit(0)), (GRACE_SECONDS - 30) * 1000).unref();
+});
 
 const dialIn = (e164, pin) => {
   if (!e164 || !pin) return null;
@@ -1126,7 +1134,7 @@ while (!stopping) {
   // 邮件渠道上的 AI：和固定流程分开跑，不挡收信。
   if (!emailAiBusy) {
     emailAiBusy = true;
-    void emailAiClock({ sql, api, bodyOf, send: sendPlain, formAttachments, apiKey: process.env.AI_GATEWAY_API_KEY?.trim(), mailbox })
+    emailAiRun = emailAiClock({ sql, api, bodyOf, send: sendPlain, formAttachments, stopping: () => stopping, apiKey: process.env.AI_GATEWAY_API_KEY?.trim(), mailbox })
       .catch(e => console.error('Email AI failed:', e.message)).finally(() => { emailAiBusy = false; });
   }
   // 读收回来的材料：几十页扫描件要一两分钟，和收信分开跑。
@@ -1164,4 +1172,5 @@ while (!stopping) {
   await redditFeatureClocks().catch(e => console.error('Case clocks failed:', e.message));
   if (!stopping) await new Promise(resolve => setTimeout(resolve, failures ? Math.min(300000, 15000 * 2 ** Math.min(failures - 1, 5)) : 15000));
 }
+await emailAiRun;
 await sql.end({ timeout: 10 });

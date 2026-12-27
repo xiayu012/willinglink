@@ -19,6 +19,7 @@
     "gmail-poller": {
       "root": "workers/gmail",
       "entrypoint": "Dockerfile",
+      "terminationGracePeriodSeconds": 600,
       "instances": {
         "iad1": 1
       },

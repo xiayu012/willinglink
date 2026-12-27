@@ -139,43 +139,49 @@ export const COUNTED_BY_ITS_OWN_FEATURE = /\[FG-(?:OS|SA|BC|GA|SL)-[a-z0-9]{6,12
 // 只认第一封；他在这条线上回信问话（Re:）照常接。
 const ALREADY_ACKNOWLEDGED = /^(?!\s*(?:re|fwd?)\s*:).*\[FG-ES-x0x[a-z0-9]{3,9}\]/i;
 
-async function answerOne(row, deps) {
-  // formAttachments 由收信程序递进来：这个文件网站构建也会打包到，直接 import hand-forms（用 pdfjs-dist，网站没装）构建就失败。
-  const { sql, api, bodyOf, send, apiKey, mailbox, request, formAttachments } = deps;
-  const msg = await api(`/messages/${encodeURIComponent(row.source_ref)}?format=full`);
+/** 这封信邮件 AI 接不接：不接的回原因。answerOne 之前问它；判断“这个人后来又写过信没有”也问它（2026-12-27）。 */
+async function lookAt(sourceRef, { sql, api, bodyOf, mailbox }) {
+  const msg = await api(`/messages/${encodeURIComponent(sourceRef)}?format=full`);
   const h = headersOf(msg);
   const email = addressOf(h.get('from'));
-  if (!email || email === mailbox.toLowerCase() || NOT_A_PERSON.test(email) || (msg.labelIds || []).includes('SENT')) return 'not a person';
-  if ((h.get('auto-submitted') || 'no') !== 'no' || h.has('list-id') || /bulk|list|junk/i.test(h.get('precedence') || '')) return 'automated';
+  const no = (skip) => ({ skip });
+  if (!email || email === mailbox.toLowerCase() || NOT_A_PERSON.test(email) || (msg.labelIds || []).includes('SENT')) return no('not a person');
+  if ((h.get('auto-submitted') || 'no') !== 'no' || h.has('list-id') || /bulk|list|junk/i.test(h.get('precedence') || '')) return no('automated');
   // 计票类的来信（征询、摊派表决、董事同意书、凑票）各功能自己处理：让 AI 另外回会说出“已记下您的票”这种假话（2026-12-23 真邮件测出）。
-  if (COUNTED_BY_ITS_OWN_FEATURE.test(String(h.get('subject') || ''))) return 'handled by the feature';
-  if (ALREADY_ACKNOWLEDGED.test(String(h.get('subject') || ''))) return 'handled by the feature';
+  if (COUNTED_BY_ITS_OWN_FEATURE.test(String(h.get('subject') || ''))) return no('handled by the feature');
+  if (ALREADY_ACKNOWLEDGED.test(String(h.get('subject') || ''))) return no('handled by the feature');
   // 我们代寄的信（hand-letter.mjs），收信人回给我们：他是对方，不能回他话。寄信人本人来问照常接。
   const sentForThem = /\[FG-ES-([a-z0-9]{6,12})\]/i.exec(String(h.get('subject') || ''))?.[1]?.toLowerCase();
   if (sentForThem) {
     const sender = await handLetterOwner(sql, sentForThem);
-    if (sender && sender !== email) return 'handled by the feature';
+    if (sender && sender !== email) return no('handled by the feature');
   }
   // 广告看 Gmail 自己分的类。原来看“退订”标记，经群发服务发出的正常来信也带，被当广告丢了（2026-12-21 真发一封才发现）。
-  if ((msg.labelIds || []).includes('CATEGORY_PROMOTIONS')) return 'advertising';
-  if (!String(h.get('to') || '').toLowerCase().includes(mailbox.toLowerCase())) return 'not addressed to us';
+  if ((msg.labelIds || []).includes('CATEGORY_PROMOTIONS')) return no('advertising');
+  if (!String(h.get('to') || '').toLowerCase().includes(mailbox.toLowerCase())) return no('not addressed to us');
+  const message = `${h.get('subject') || ''}\n\n${await bodyOf(msg.payload, sourceRef)}`;
+  const hasFiles = collectAttachmentParts(msg.payload).length > 0;
+  if (!hasFiles && onlyCommand(message)) return no('nothing to add');
+  // 转来的是收回来的材料：另有一封专门的阅读结果，这里再读一遍就成了两封说同一件事。他自己问了话才接。
+  if (hasFiles && !/[?？]/.test(message.split(/\n[- ]*(?:Forwarded message|Begin forwarded message|From:\s)/i)[0])
+    && (await sql`select 1 from fretgone.received_file where gmail_message_id=${sourceRef} limit 1`.catch(() => [])).length) return no('being read for them');
+  return { msg, h, email, message, hasFiles };
+}
+
+async function answerOne(row, { msg, h, email, message, hasFiles }, deps) {
+  // formAttachments 由收信程序递进来（deliver 用）：这个文件网站构建也会打包到，直接 import hand-forms（用 pdfjs-dist，网站没装）构建就失败。
+  const { sql, api, bodyOf, overLimitSend, apiKey, request } = deps;
   const [{ n }] = await sql`select count(*)::int as n from fretgone.funnel_event where flow = 'ai_email' and step = 'replied' and ref = ${email} and created_at > now() - interval '1 day'`;
   if (n >= DAILY_PER_PERSON && !UNLIMITED.has(email)) {
     const [told] = await sql`select 1 from fretgone.funnel_event where flow = 'ai_email' and step = 'over_limit' and ref = ${email} and created_at > now() - interval '1 day' limit 1`;
     if (told) return 'daily limit';
     const own = `${h.get('subject') || ''}\n${String(await bodyOf(msg.payload, row.source_ref)).split(/\n\s*On .{5,80}wrote:|\n>/)[0]}`;
-    await send(email, { subject: `Re: ${String(h.get('subject') || 'your message').replace(/^re:\s*/i, '')}`, body: /[\u4e00-\u9fff]/.test(own) ? OVER_LIMIT.zh : OVER_LIMIT.en });
+    await overLimitSend(email, { subject: `Re: ${String(h.get('subject') || 'your message').replace(/^re:\s*/i, '')}`, body: /[\u4e00-\u9fff]/.test(own) ? OVER_LIMIT.zh : OVER_LIMIT.en });
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_email', 'over_limit', ${email})`;
     return 'daily limit: told them';
   }
   // 修理公司是小区以外的人：对外不报 FretGone 名字。
   const [vendor] = await sql`select 1 from fretgone.emergency_plan where lower(array_to_string(vendors, ' ')) like ${'%' + email + '%'} limit 1`;
-  const message = `${h.get('subject') || ''}\n\n${await bodyOf(msg.payload, row.source_ref)}`;
-  const hasFiles = collectAttachmentParts(msg.payload).length > 0;
-  if (!hasFiles && onlyCommand(message)) return 'nothing to add';
-  // 转来的是收回来的材料：另有一封专门的阅读结果，这里再读一遍就成了两封说同一件事。他自己问了话才接。
-  if (hasFiles && !/[?？]/.test(message.split(/\n[- ]*(?:Forwarded message|Begin forwarded message|From:\s)/i)[0])
-    && (await sql`select 1 from fretgone.received_file where gmail_message_id=${row.source_ref} limit 1`.catch(() => [])).length) return 'being read for them';
   const attached = hasFiles ? await attachmentsOf(msg, row.source_ref, deps).catch(e => { console.error('attachments not read:', e.message); return ''; }) : '';
   const { history, prior } = await historyWith(email, row.source_ref, msg.threadId, deps);
   const context = vendor ? 'They are a repair company an HOA board uses, outside the association.'
@@ -189,12 +195,36 @@ async function answerOne(row, deps) {
   if (community && asked.build?.request) await requestBuild(sql, { community, requester: email, ...asked.build });
   const reply = guardReply(asked.reply, { said: message, history, outsider: !!vendor }) || (asked.letters.length ? 'Your letter is below.' : asked.forms?.length ? 'Your forms are below.' : '');
   if (!reply) return 'nothing to add';
-  // 替他填好的表：在我们服务器上填进官方原件，只寄给他本人。
-  const made = asked.forms?.length ? await formAttachments(asked.forms) : { attachments: [], note: '' };
-  await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_email', 'replied', ${email})`;
-  await send(email, { subject: `Re: ${String(h.get('subject') || 'your message').replace(/^re:\s*/i, '')}`, // 署名放在信的前面：跟在信后面会被当成信的落款一起抄给董事会（2026-12-19 真实往来里看到）。
-    body: [`${reply}\n\n${vendor ? 'Automated assistant' : 'FretGone AI assistant'}`, made.note, ...asked.letters].filter(Boolean).join('\n\n') }, made.attachments);
+  // 写好的回答先存下：寄出之前重启了、寄失败了，下一轮照这份寄，不再问一次。
+  await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values (${ANSWER}, 'ready', ${String(row.id)}, ${JSON.stringify({
+    to: email, subject: `Re: ${String(h.get('subject') || 'your message').replace(/^re:\s*/i, '')}`,
+    // 署名放在信的前面：跟在信后面会被当成信的落款一起抄给董事会（2026-12-19 真实往来里看到）。
+    head: `${reply}\n\n${vendor ? 'Automated assistant' : 'FretGone AI assistant'}`, letters: asked.letters, forms: asked.forms,
+  })})`;
+  await finishRun(sql, row.id);
+  await deliver(row.id, deps);
   return 'replied';
+}
+
+const ANSWER = 'ai_email_answer';
+const MOST_TRIES = 3;
+
+/** 寄存好的那一份。认领（ready → sending）当场提交，两个实例同时看到也只寄一次；寄没寄到说不准的不重寄。 */
+async function deliver(id, { sql, send, formAttachments }) {
+  const [mine] = await sql`update fretgone.funnel_event set step = 'sending' where flow = ${ANSWER} and ref = ${String(id)} and step = 'ready' returning id, detail`;
+  if (!mine) return;
+  const a = JSON.parse(mine.detail);
+  try {
+    // 替他填好的表：在我们服务器上填进官方原件，只寄给他本人。
+    const made = a.forms?.length ? await formAttachments(a.forms) : { attachments: [], note: '' };
+    await send(a.to, { subject: a.subject, body: [a.head, made.note, ...a.letters].filter(Boolean).join('\n\n') }, made.attachments);
+  } catch (e) {
+    const tries = (a.tries ?? 0) + 1;
+    if (e.outcome === 'rejected') await sql`update fretgone.funnel_event set step = ${tries < MOST_TRIES ? 'ready' : 'failed'}, detail = ${JSON.stringify({ ...a, tries })} where id = ${mine.id}`;
+    throw e;
+  }
+  await sql`update fretgone.funnel_event set step = 'sent' where id = ${mine.id}`;
+  await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_email', 'replied', ${a.to})`;
 }
 
 // 网站每次上线都会重启收信程序，正在写的那封回答就没了，也没人补（2026-12-26：业主把董事会的私下回信转来问怎么办，AI 写好了，信没寄出）。
@@ -203,36 +233,77 @@ async function answerOne(row, deps) {
 const RUN = 'ai_email_run';
 const startRun = (sql, id) => sql`insert into fretgone.funnel_event (flow, step, ref) values (${RUN}, 'started', ${String(id)})`;
 const finishRun = (sql, id) => sql`update fretgone.funnel_event set step = 'finished' where flow = ${RUN} and ref = ${String(id)} and step = 'started'`;
-async function pickUpLost(sql) {
+async function pickUpLost(deps) {
+  const { sql } = deps;
   const lost = await sql`update fretgone.funnel_event e set step = 'retried' where e.flow = ${RUN} and e.step = 'started' and e.created_at < now() - interval '12 minutes'
     and not exists (select 1 from fretgone.funnel_event o where o.flow = ${RUN} and o.step = 'retried' and o.ref = e.ref) returning e.ref`;
   for (const { ref } of lost) {
+    // 这个人后来又写的信里，有邮件 AI 会接的，就由那一封答（读得到前面的）；不接的那些（回 YES、计票、自动回复）不算。
+    const newer = await sql`select n.source_ref from fretgone.intake_message i join fretgone.intake_message n
+      on n.channel = 'email' and n.sender = i.sender and n.created_at > i.created_at where i.id::text = ${ref}`;
+    let answered = false;
+    for (const n of newer) answered ||= !(await lookAt(n.source_ref, deps).catch(() => ({ skip: 'unreadable' }))).skip;
+    if (answered) continue;
     console.log('email ai: picking up an answer lost in a restart', ref);
-    await sql`update fretgone.intake_message i set ai_checked_at = null where i.id::text = ${ref}
-      and not exists (select 1 from fretgone.intake_message n where n.channel = 'email' and n.sender = i.sender and n.created_at > i.created_at)`;
+    await sql`update fretgone.intake_message set ai_checked_at = null where id::text = ${ref}`;
+  }
+}
+
+/** 手上正在问、还没存下回答的那几封。 */
+const asking = new Set();
+/** 认领了、还没轮到的那几封。 */
+const queued = new Set();
+
+/** 主机不再给时间了：手上没写完的放回去，新实例马上接，不等 12 分钟。放完就要退出进程。 */
+export async function releaseEmailAi(sql) {
+  for (const id of queued) { await sql`update fretgone.intake_message set ai_checked_at = null where id = ${id}`; queued.delete(id); }
+  for (const id of asking) {
+    const [was] = await sql`update fretgone.funnel_event set step = 'released' where flow = ${RUN} and ref = ${String(id)} and step = 'started' returning id`;
+    if (was) await sql`update fretgone.intake_message set ai_checked_at = null where id = ${id}`;
+    asking.delete(id);
   }
 }
 
 export async function emailAiClock(deps) {
-  const { sql, apiKey } = deps;
+  const { sql, apiKey, stopping = () => false } = deps;
   if (!apiKey) return;
-  await pickUpLost(sql).catch(e => console.error('lost answers not picked up:', e.message));
+  // 存好没寄出的先寄（上一个实例被重启打断，或明确没寄出去）。
+  const ready = await sql`select ref from fretgone.funnel_event where flow = ${ANSWER} and step = 'ready' and created_at > now() - interval '1 day' order by id limit 5`;
+  for (const { ref } of ready) await deliver(ref, deps).catch(e => console.error('saved answer not sent:', ref, e.message));
+  if (stopping()) return;
+  await pickUpLost(deps).catch(e => console.error('lost answers not picked up:', e.message));
   const rows = await sql`update fretgone.intake_message set ai_checked_at = now()
     where id in (select id from fretgone.intake_message where channel = 'email' and ai_checked_at is null
       and created_at > now() - interval '1 day' and created_at < now() - ${WAIT_SECONDS} * interval '1 second' order by created_at limit 5)
     returning id, sender, source_ref, created_at`;
-  // 同一个人连发几封：只看最新那封（之前的都在往来记录里）。
-  const latest = new Map();
-  for (const r of rows.sort((a, b) => new Date(a.created_at) - new Date(b.created_at))) latest.set(addressOf(r.sender), r);
-  for (const r of latest.values()) {
-    try {
-      await startRun(sql, r.id);
-      // 先记完成再寄：宁可少一封，不寄两遍。
-      const send = async (...mail) => { await finishRun(sql, r.id); return deps.send(...mail); };
-      console.log('email ai:', await answerOne(r, { ...deps, send }));
-    } catch (e) {
-      console.error('email ai failed:', r.id, e.message);
+  // 同一个人连发几封：只答最新一封邮件 AI 会接的（之前的都在往来记录里）；最新那封不归它（回 YES、计票）就往前找。
+  const bySender = new Map();
+  for (const r of rows.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))) bySender.set(addressOf(r.sender), [...(bySender.get(addressOf(r.sender)) ?? []), r]);
+  for (const r of rows) queued.add(r.id);
+  for (const list of bySender.values()) {
+    for (const r of list) {
+      // 到点放回去过的不再碰。
+      if (!queued.delete(r.id)) continue;
+      // 要停了就不开新的，放回去给新实例。
+      if (stopping()) { await sql`update fretgone.intake_message set ai_checked_at = null where id = ${r.id}`; continue; }
+      try {
+        const got = await lookAt(r.source_ref, deps);
+        if (got.skip) { console.log('email ai:', got.skip); continue; }
+        // 回答已经存过的（存完还没来得及记完成就重启了），上面那一步寄，不再问。
+        const [had] = await sql`select 1 as had from fretgone.funnel_event where flow = ${ANSWER} and ref = ${String(r.id)} limit 1`;
+        if (had) { await finishRun(sql, r.id); break; }
+        asking.add(r.id);
+        await startRun(sql, r.id);
+        // 超过上限那句固定话：先记完成再寄，宁可少一封，不寄两遍。
+        const send = async (...mail) => { await finishRun(sql, r.id); return deps.send(...mail); };
+        console.log('email ai:', await answerOne(r, got, { ...deps, overLimitSend: send }));
+      } catch (e) {
+        console.error('email ai failed:', r.id, e.message);
+      }
+      asking.delete(r.id);
+      await finishRun(sql, r.id).catch(() => {});
+      break;
     }
-    await finishRun(sql, r.id).catch(() => {});
+    for (const r of list) queued.delete(r.id);
   }
 }
