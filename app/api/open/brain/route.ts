@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import postgres from "postgres";
 import { cleanCaseFile, caseFileOn, caseTurn, fileFinalLetter, fileOf, keepInFile, timed, type CaseTurn } from "@/lib/fretgone/brain/case-file";
+import { ANSWERED } from "@/lib/fretgone/brain/own-words";
 import { keepAdded, secondOn, secondThought } from "@/lib/fretgone/brain/second-thought";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { noBlanks } from "@/lib/fretgone/brain/no-blanks";
@@ -248,7 +249,7 @@ export async function POST(request: Request) {
       const road = caseFileOn() && (bare || mail) && !natural && takesCaseFile({ said, fresh, filed: filedAlready, talked, done: Boolean(done) });
       // 没有卷宗的旧对话转过来：带上最近几句，和邮件往来一起只给这一轮看。
       const about = [background, !filedAlready && start ? recentTalk(start.messages) : ""].filter(Boolean).join("\n\n");
-      const came = theirs ? `The answer that came back to the letter:\n${theirs.slice(0, 4000)}` : [mail ? mailCame(said, filedAlready) : said, options.attached].filter(Boolean).join("\n\n");
+      const came = theirs ? `${ANSWERED}\n${theirs.slice(0, 4000)}` : [mail ? mailCame(said, filedAlready) : said, options.attached].filter(Boolean).join("\n\n");
       // 每一步花多久（毫秒）：团队测试回给页面，也打进服务器日志。
       const ms: Record<string, number> = {};
       let firstText = false;
@@ -269,14 +270,18 @@ export async function POST(request: Request) {
       // 信没用工具单独交、还写在话里的：把头尾标死，后面每一步照它认（hand-in.ts）。
       if (reply && (bare || mail) && !notice) reply = await handIn(reply, start?.messages.length ?? 0).catch(() => reply);
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
-      let blanks = 0, unchecked = false, check: string[] = [];
+      let blanks = 0, unchecked = false, check: string[] = [], removed: string[] = [];
       // 只有回话里真有信才会问判断模型。
-      if (reply && (bare || mail)) ({ reply, blanks, unchecked, check } = await timed(ms, "gate", gateReply(reply, start?.messages.length ?? 0)));
+      if (reply && (bare || mail)) ({ reply, blanks, unchecked, check, removed } = await timed(ms, "gate", gateReply(reply, start?.messages.length ?? 0)));
       // 把关会把核不上的日期、钱数挖成空，所以去填空（no-blanks.ts）放在它后面；改过的信再过一次把关，它改出来的话也要核。
       if (reply && (bare || mail) && !unchecked) {
         const before = reply.text, next = await timed(ms, "noBlanks", noBlanks(reply, start?.messages.length ?? 0, hisWords(reply.state)));
         if (next.text === before) reply = next;
-        else ({ reply, blanks, unchecked, check } = await timed(ms, "gate", gateReply(next, start?.messages.length ?? 0)));
+        else {
+          const again = await timed(ms, "gate", gateReply(next, start?.messages.length ?? 0));
+          ({ reply, blanks, unchecked, check } = again);
+          removed = [...removed, ...again.removed];
+        }
       }
       // 回话里讲信的话和信对齐（lib/fretgone/brain/talk-letter.ts）。
       if (reply && (bare || mail)) reply = talkMatchesLetter(reply, start?.messages.length ?? 0);
@@ -296,7 +301,7 @@ export async function POST(request: Request) {
       let nextMailed = false;
       if (reply && letter && claimed.case) ({ reply, mailed: nextMailed } = await sendNext(reply, { caseRef: claimed.case, team, unchecked, check }));
       // 信改定了：他要寄的，发确认信给他；没说的，问一次要不要替他寄（hands/connect.ts）。
-      if (reply && key) reply = await sendFinal(reply, { key, ip, team, said: theirLines(reply.state.messages).join("\n"), notice, signing: reply.steps.includes("ask_homes:draft"), check, unchecked });
+      if (reply && key) reply = await sendFinal(reply, { key, ip, team, said: theirLines(reply.state.messages).join("\n"), notice, signing: reply.steps.includes("ask_homes:draft"), check, removed, unchecked });
       const mailed = reply && mail ? mailLetter(reply.text) : undefined;
       const ownFound = mailed ? mailed.own : reply && bare ? ownLetter(reply.text) : undefined;
       // 只给团队测试：回话定稿后代码把第一样的信起好（lib/fretgone/brain/autodraft.ts）。出错不影响回话。

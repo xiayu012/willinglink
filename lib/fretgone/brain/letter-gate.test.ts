@@ -11,7 +11,7 @@ const run = (body: string, said: string, law = "", flagged: string[] = []) => ga
 // 判断模型说他没说过的句子留在信里，一个字不动，列出来请他核对。
 const made = "I sent the board a certified letter in October.";
 const half = run(`${made} Please reply.`, "My fence.", "", [made]);
-assert.deepEqual(half, { text: wrap(`${made} Please reply.`), blanks: 0, check: [made] });
+assert.deepEqual(half, { text: wrap(`${made} Please reply.`), blanks: 0, check: [made], removed: [] });
 const two = run(`${made} Please reply.\n\nI have always paid on time.\n\n${made}`, "My fence.", "", ["I have always paid on time.", made]);
 assert.deepEqual(two.check, [made, "I have always paid on time."], "按信里的先后，不重复");
 // 信外面的话不动、不问。
@@ -30,7 +30,7 @@ assert.deepEqual(letterSentences("To the board this would be a surprise. Send it
 
 // 主题行和机构名里连着的大写词不是人名（同 10 帖误伤 10 处）；他说的 $10k 就是 $10,000。
 const caps = "Subject: Request for Reasonable Accommodation\n\nDear Board,\nI will write to the Department of Business and Professional Regulation about the $10,000.\n\nThank you,\n[Your name]";
-assert.deepEqual(gateLetters(caps, "They want roughly $10k from me.", ""), { text: caps, blanks: 0, check: [] });
+assert.deepEqual(gateLetters(caps, "They want roughly $10k from me.", ""), { text: caps, blanks: 0, check: [], removed: [] });
 assert.equal(run("Please answer within [14/30] days.", "x").blanks, 0, "方括号里的空不动");
 
 // 日期、钱、带头衔的名字仍由代码核对，只换那个词。
@@ -39,7 +39,7 @@ assert.ok(!/Smith|1,000|January/.test(three.text.replace(/\[[^\]]*\]/g, "")) && 
 // 带空的句子里说事实的照样列，只是请对方办事的不列（2026-12-26“逐句确认是不是每一句都进了核对清单”）。
 assert.deepEqual(run("I paid on [date]. Please reply by [date].", "x", "", ["I paid on [date].", "Please reply by [date]."]).check, ["I paid on [date]."]);
 const paid = "I paid the $250 fine on March 3.\nPlease send me a receipt for Unit 12.";
-assert.deepEqual(run(paid, "I paid a $250 fine on March 3. I am in unit 12."), { text: wrap(paid), blanks: 0, check: [] });
+assert.deepEqual(run(paid, "I paid a $250 fine on March 3. I am in unit 12."), { text: wrap(paid), blanks: 0, check: [], removed: [] });
 const law = run("Please follow Fla. Stat. §720.303(4).\nPlease follow Section 4.2 of the CC&Rs.", "Florida HOA.");
 assert.ok(law.text.includes("§720.303(4)") && law.text.includes("Section [number] of the CC&Rs"), law.text);
 // 法定上限：读到的材料里有这个数才留。
