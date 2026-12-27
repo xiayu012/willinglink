@@ -13,7 +13,7 @@ const at = (h: Record<string, string>) => new Headers({ "x-forwarded-for": "203.
   assert.equal(stateGuess(at({ "x-vercel-ip-country-region": "VA", "x-vercel-waf-source": "vpn" }), "Help."), "");
   assert.equal(stateGuess(at({}), "Help."), "");
 
-  const run = async (state: string | undefined, before?: Parameters<typeof caseTurn>[1]) => {
+  const run = async (state: string | undefined, before?: Parameters<typeof caseTurn>[1], said = "Our board ignores us.") => {
     const asked: string[] = [];
     let n = 0;
     const call = (async (a: { messages: { content?: string }[]; tools: unknown[] }) => {
@@ -23,7 +23,6 @@ const at = (h: Record<string, string>) => new Headers({ "x-forwarded-for": "203.
       if (++n === 1 && state) return use("read_law", { state, question: "q", legal_wording: "w" });
       return n < 6 ? use("put_in_file", { who: "an owner", point: "p", facts: ["f"], letter: "NONE: not yet" }) : null;
     }) as never;
-    const said = "Our board ignores us.";
     const got = await caseTurn(talk, before, said, said, { channel: "web", bare: true, guess: "Texas" } as never, call);
     return { asked, text: got.reply?.text ?? "", state: got.reply?.state };
   };
@@ -33,6 +32,9 @@ const at = (h: Record<string, string>) => new Headers({ "x-forwarded-for": "203.
   // 没按它查法的不说；说过一次的不再说。
   assert.ok(!(await run(undefined)).text.includes(line));
   assert.ok(!(await run("Texas", looked.state)).text.includes(line));
+  // 他写了州：照他写的告诉它，不猜。
+  const maine = await run("Maine", undefined, "[ME] [Condo] They fined us for a window A/C.");
+  assert.ok(maine.asked[0].includes("The state they named: Maine.") && !maine.asked[0].includes("connecting from") && !maine.text.includes("where you are connecting from"), maine.asked[0]);
   assert.ok(guessLine("Texas", true).includes("德克萨斯") || guessLine("Texas", true).includes("得克萨斯") || guessLine("Texas", true).includes("德"));
   console.log("ok: state-guess");
   process.exit(0);

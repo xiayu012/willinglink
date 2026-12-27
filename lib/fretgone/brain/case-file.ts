@@ -22,6 +22,7 @@ import { citations, unreadRefs } from "./cited";
 import { originalEntries } from "./letter-law";
 import { stateCode } from "./law-search";
 import { stateZh } from "./case-law";
+import { stateNamed } from "./states";
 import type { Settle, Settled } from "./settle-letter";
 import { scrub } from "@/workers/gmail/brain.mjs";
 
@@ -288,7 +289,10 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
   // 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。给董事会和拖车公司的那封是正文信，直接进信那一格。
   const papers = new Map<string, string>();
   let court = file?.court, byGuess = false;
-  if (options.guess) about = [about, `They did not say which state. They are connecting from ${options.guess}, so take the home to be in ${options.guess}.`].filter(Boolean).join("\n");
+  // 他写的州，代码认得出就告诉它：开头的“[ME]”它当成了别的意思，回话说“还不知道您在哪个州”（2026-12-27 缅因空调帖）。
+  const named = stateNamed([...ownCameIn(file), came.startsWith(ANSWERED) ? "" : came].join("\n"));
+  if (named.length === 1) about = [about, `The state they named: ${named[0].replace(/\b[a-z]/g, (x) => x.toUpperCase()).replace(" Of ", " of ")}.`].filter(Boolean).join("\n");
+  else if (options.guess) about = [about, `They did not say which state. They are connecting from ${options.guess}, so take the home to be in ${options.guess}.`].filter(Boolean).join("\n");
   let ready = "", waited = "", facts: string[] = [], point = "";
   const began = Date.now(), retried: Step[] = [], leverSteps: string[] = [];
   const engine = async (a: { tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void }) => {
