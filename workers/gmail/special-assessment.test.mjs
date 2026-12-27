@@ -293,3 +293,23 @@ console.log('special assessment ok');
   assert.match(make({ state: 'California', budget: 10000 }).counts, /inspector/);
   assert.match(make({ state: 'Texas', docs: 'silent' }).counts, /not an owners/);
 }
+
+// 不涉钱的表决：门槛、秘密投票、选举计票和信。
+{
+  const { motionPlan, motionBody, motionBallot, electionResult } = await import('./owner-motion.mjs');
+  const { thresholdLines, voteBrief } = await import('./special-assessment-letter.mjs');
+  const homes = [1, 2, 3, 4, 5, 6].map((n) => ({ home: String(n), weight: 1 }));
+  const make = (state, motion, extra = {}) => { const data = { motion, docs: 'silent', ...extra }; const plan = motionPlan({ ...data, state, kind: 'condo', homes: 6 }); return { data, plan, c: { hoa_name: 'Oak', data } }; };
+  const am = make('Arizona', { kind: 'amendment', text: 'No short rentals.' });
+  assert.match(thresholdLines(am.plan, homes)[0], /5 of 6 \(A\.R\.S\. §33-1227\(A\)\)/);
+  assert.match(motionBody('levy', am.c, am.plan, homes), /recorded/);
+  const ca = make('California', { kind: 'election', text: '', candidates: ['A', 'B'], seats: 1 });
+  assert.equal(ca.plan.secret, true);
+  assert.match(voteBrief(ca.plan, ca.data, homes).counts, /inspector/);
+  const tx = make('Texas', { kind: 'removal', text: '', person: 'Dan' });
+  assert.equal(tx.plan.mode, 'open');
+  assert.match(voteBrief(tx.plan, tx.data, homes).unclear.join(' '), /notice period/);
+  assert.match(motionBody('notice', tx.c, tx.plan, homes), /removing Dan/);
+  assert.match(motionBallot(ca.c, ca.plan, { unit: '2' }), /Vote for up to 1/);
+  assert.match(electionResult({ candidates: ['A', 'B', 'C'], seats: 2 }, [4, 2, 2]), /Elected: A\.[^]*tie/);
+}

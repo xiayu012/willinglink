@@ -15,6 +15,7 @@ import { addDays } from './fine-dispute.mjs';
 import { bare, greet, homeAccount, countText, homesOf, loanHome, payLine, rowsOf, schedule, sharedBody, signOff, split1, t, tally, thresholdLines, topicOf, usd, voteHomes, workShare } from './special-assessment-letter.mjs';
 import { assessmentUrl } from './special-assessment-link.mjs';
 import { assessmentPlan } from './special-assessment-rules.mjs';
+import { motionPlan, motionTitle } from './owner-motion.mjs';
 import { tellAnswers, tellStarter } from './starter-talk.mjs';
 
 const TAG = /\[FG-SA-([a-z0-9]{10})\]/i;
@@ -23,7 +24,8 @@ export const assessmentTag = (ref) => `[FG-SA-${ref}]`;
 
 export const majority = (n) => Math.floor(n / 2) + 1;
 /** 这个案子适用的走法；案子里存的是董事答的几项，规则每次现算。 */
-export const planOf = (c, homes) => assessmentPlan({ ...c.data, state: c.state, kind: c.kind, homes });
+/** @param {any} c @param {number} homes @returns {Omit<import('./special-assessment-rules.mjs').Plan, 'mode'> & { mode: string, motion?: any, elect?: boolean, secretLaw?: string, unclear?: string[] }} */
+export const planOf = (c, homes) => (c.data.motion ? motionPlan : assessmentPlan)({ ...c.data, state: c.state, kind: c.kind, homes });
 
 /** 一封信要几位董事点头。 */
 export const approvalsNeeded = (kind, directors, needs = 'majority') => {
@@ -42,6 +44,7 @@ const DUES_SUBJECT = { notice: 'Proposed monthly dues', levy: 'New monthly dues'
 export function personal(kind, c, plan, p, rows, share = 0) {
   const d = c.data;
   const url = assessmentUrl(p.id);
+  if (d.motion) return ['Your page:', url];
   if (['final', 'failed', 'withdrawn'].includes(kind)) return ['Your page:', url];
   const total = rows.reduce((a, r) => a + r.amount, 0);
   const head = d.dues ? [`Your home${p.unit ? ` (${bare(p.unit)})` : ''}: ${usd(total)} a month from ${human(d.dueOn)}`, ...payLine(d)] : d.loan ? [`Your home${p.unit ? ` (${bare(p.unit)})` : ''}: ${loanHome(d, rows, share)[0]}`, loanHome(d, rows, share)[1], ...payLine(d)] : [`Your home${p.unit ? ` (${bare(p.unit)})` : ''}: ${usd(total)}`, ...(rows.length > 1 ? ['Payments:'] : []), ...(rows.length === 1 ? [`Due ${human(rows[0].due)}`] : split1(rows)), ...payLine(d)];
@@ -53,7 +56,7 @@ export function personal(kind, c, plan, p, rows, share = 0) {
 /** @param {any} m @param {string | null} edited */
 export function ownerLetter(kind, c, plan, homes, p, rows, m = {}, edited = null) {
   return {
-    subject: `${c.data.dues ? `${DUES_SUBJECT[kind]}${kind === 'notice' || kind === 'levy' ? `: ${usd(c.data.dues.monthly)}` : ''}` : `${(c.data.loan ? LOAN_SUBJECT : SUBJECT)[kind]}: ${bare(c.data.project).slice(0, 80)}`} ${assessmentTag(c.ref)}`,
+    subject: `${c.data.motion ? `${kind === 'notice' ? '' : kind === 'levy' ? 'Result: ' : kind === 'failed' ? 'Did not pass: ' : 'Withdrawn: '}${motionTitle(c.data.motion)}` : c.data.dues ? `${DUES_SUBJECT[kind]}${kind === 'notice' || kind === 'levy' ? `: ${usd(c.data.dues.monthly)}` : ''}` : `${(c.data.loan ? LOAN_SUBJECT : SUBJECT)[kind]}: ${bare(c.data.project).slice(0, 80)}`} ${assessmentTag(c.ref)}`,
     body: [greet(p), '', edited ?? sharedBody(kind, c, plan, voteHomes(c, homes), m), '', ...personal(kind, c, plan, p, rows, c.data.loan ? workShare(c, homes, p.home) : 0), ...signOff(c)].join('\n'),
   };
 }
@@ -62,7 +65,7 @@ export function ownerLetter(kind, c, plan, homes, p, rows, m = {}, edited = null
 export const boardMail = (c, id, subject, lines) => ({ subject: `${subject} ${assessmentTag(c.ref)}`, body: [...lines, '', assessmentUrl(id)].join('\n') });
 /** @param {any} c @param {string} id @param {{ threshold: string[], counts: string, unclear: string[] } | null} [brief] 见 voteBrief */
 export const startMail = (c, id, brief = null) => boardMail(c, id, 'Read the notice, then send it to the owners', [
-  'Your notice is ready. No owner has been contacted yet.', '', `For: ${bare(c.data.project)}`, '', 'Open this page, read the letter, change anything you like and approve it. ' + (c.data.dues ? 'Every home then hears about the meeting, and we follow the votes with you until the dues are settled.' : 'Each owner then gets their own share, and we follow the votes, the dates and the payments with you to the end.'), '', ...(brief ? ['What it takes to pass:', ...brief.threshold, '', brief.counts, ...(brief.unclear.length ? ['', 'Not settled yet:', ...brief.unclear.map((u) => `- ${u}`)] : []), ''] : []), 'If you did not ask for this, ignore this email and nothing happens. This link is yours alone, so please do not forward it.']);
+  'Your notice is ready. No owner has been contacted yet.', '', `For: ${bare(c.data.project)}`, '', 'Open this page, read the letter, change anything you like and approve it. ' + (c.data.motion ? 'Every home then hears about the meeting, and we follow the vote with you until the result is sent.' : c.data.dues ? 'Every home then hears about the meeting, and we follow the votes with you until the dues are settled.' : 'Each owner then gets their own share, and we follow the votes, the dates and the payments with you to the end.'), '', ...(brief ? ['What it takes to pass:', ...brief.threshold, '', brief.counts, ...(brief.unclear.length ? ['', 'Not settled yet:', ...brief.unclear.map((u) => `- ${u}`)] : []), ''] : []), 'If you did not ask for this, ignore this email and nothing happens. This link is yours alone, so please do not forward it.']);
 const ownerMail = (c, p, subject, lines, say = 'Your page:') => ({ subject: `${subject} ${assessmentTag(c.ref)}`, body: [greet(p), '', ...lines, '', say, assessmentUrl(p.id), ...signOff(c)].join('\n') });
 export { ownerMail };
 
@@ -73,12 +76,13 @@ export function nextStep(c, plan, r, today) {
     case 'draft': return d.emergency ? 'Read the emergency notice and approve it.' : 'Read the notice and send it to the owners.';
     case 'voting':
       if (d.result) return d.result.passed ? d.loan ? 'It goes ahead. Get the lender’s final terms first. If they are better than the vote allowed, enter them below. Then approve the letter with the payments.' : `The result is in. Approve the letter ${d.dues ? 'that tells every home the new dues' : 'with the payments'} below.` : 'It did not pass. Tell the owners below.';
+      if (plan.elect) return `Owners have the notice. After the meeting on ${d.meeting?.when}, enter each candidate’s votes below.`;
       if (plan.mode === 'board') return `Owners have the notice. The board votes at the meeting on ${d.meeting?.when}. Close the meeting below afterwards.`;
       if (r.outcome === 'passed' && plan.mode === 'approve') return 'Enough homes have approved. Close the vote after the meeting.';
       return plan.secret ? 'Your inspector counts the ballots. Enter the totals below when the count is done.' : `${r.cast} of ${r.homes} homes have voted. ${plan.mode === 'approve' && plan.base === 'all' ? 'A home that does not vote counts against it, so follow up with the rest.' : 'Close the vote after the meeting.'}`;
     case 'levied': return today ? d.loan ? 'Record payments as they come in. We write to a home only when it falls behind.' : 'Record payments as they come in. We remind owners before each date.' : '';
-    case 'failed': return d.dues ? 'It did not pass, so dues stay as they are. Read what owners said below, then ask them again with other amounts.' : 'It did not pass and nothing is charged. Lower the cost, add installments, have the association borrow and repay it monthly, or answer the objections, then start a new one.';
-    default: return d.dues && d.leviedOn ? `The dues are settled: ${usd(d.dues.monthly)} a month from ${human(d.dueOn)}. Every home was told.` : 'This is closed.';
+    case 'failed': return d.motion ? 'It did not pass, and nothing changes.' : d.dues ? 'It did not pass, so dues stay as they are. Read what owners said below, then ask them again with other amounts.' : 'It did not pass and nothing is charged. Lower the cost, add installments, have the association borrow and repay it monthly, or answer the objections, then start a new one.';
+    default: return d.motion ? 'The result was sent to every home. This is closed.' : d.dues && d.leviedOn ? `The dues are settled: ${usd(d.dues.monthly)} a month from ${human(d.dueOn)}. Every home was told.` : 'This is closed.';
   }
 }
 
@@ -187,7 +191,7 @@ export async function assessmentClock({ db, send, today, now = new Date(), step 
       // 每户的票都到了：没有固定邮件，只叫发起人的对话接着走。
       if (count && homes.length && homes.every((h) => inYet.has(h.home))) await toStarter(db, c, { mark: `all:${key}`, words: count }, later);
       if (mins < -180) {
-        const say = plan.mode === 'board' ? 'The meeting is over. Say on your page whether the board adopted it, and the letter to the owners is written for you.' : plan.secret ? 'When your inspector has counted the ballots, enter the totals on your page.' : 'The meeting is over. Enter any paper ballots and votes from the meeting, then close the vote. The letter to the owners is written for you.';
+        const say = plan.mode === 'board' ? 'The meeting is over. Say on your page whether the board adopted it, and the letter to the owners is written for you.' : plan.elect ? 'The meeting is over. Enter each candidate’s votes on your page.' : plan.secret ? 'When your inspector has counted the ballots, enter the totals on your page.' : 'The meeting is over. Enter any paper ballots and votes from the meeting, then close the vote. The letter to the owners is written for you.';
         await tellBoard(`m2:${key}`, 'Close the vote', [say], [count, say].filter(Boolean).join('\n'));
       }
     }

@@ -2,6 +2,7 @@
 // 规矩见 special-assessment.mjs 开头。
 import { human } from './dates.mjs';
 import { loanCost, termText } from './loan-rules.mjs';
+import { motionBallot, motionBody, motionThreshold, motionTopic } from './owner-motion.mjs';
 import { homesNeeded, meets, pctText } from './special-assessment-rules.mjs';
 
 export const t = (x) => String(x ?? '').trim();
@@ -78,6 +79,7 @@ export function countText(homes, r) {
 
 /** 门槛那几句：要多少、按谁算、不投票算什么。董事页、业主页、信都用这一份。 */
 export function thresholdLines(plan, homes) {
+  if (plan.motion) return motionThreshold(plan, homes);
   const n = homes.length;
   const k = homesNeeded(n, plan.pct);
   const same = n > 0 && equal(homes);
@@ -100,6 +102,11 @@ export function thresholdLines(plan, homes) {
  */
 export function voteBrief(plan, data, homes, said = false) {
   const threshold = thresholdLines(plan, homes);
+  if (plan.motion) return { threshold, unclear: plan.unclear, counts: plan.secretLaw
+    ? `Nothing owners click here is a vote. ${plan.secretLaw} requires a secret ballot: the association has to run it with its own independent inspector and envelopes, and we only record the totals.`
+    : plan.elect ? 'Nobody votes for candidates on this web page: owners sign a paper ballot or vote at the meeting, and you enter each candidate’s count.'
+      : data.online ? 'Clicks on each home’s page are counted as votes, because you told us your documents or state law allow online voting. We have not checked that ourselves.'
+        : 'A click on the web page is only what an owner intends, not a vote, because we have not been told that your documents or state law allow online voting. What counts is a signed ballot returned to you, or a vote at the meeting, and you record it.' };
   const counts = plan.mode === 'board'
     ? 'This is not an owners’ vote: the board decides at the meeting, and anything owners click or sign is only their view.'
     : plan.secret
@@ -155,7 +162,7 @@ export const split1 = (rows) => (rows.length === 1 ? [`${usd(rows[0].amount)}, d
 const LATE = 'If a payment is missed, the board may add the late charges, collection costs and lien that our governing documents and state law allow, and the unpaid part falls on the other homes until it is paid. A written payment plan before the date avoids that.';
 
 /** 每月会费（d.dues = { now, monthly, lines }，2026-12-23）：信里怎么叫这件事。 */
-export const topicOf = (d) => (d.dues ? 'the monthly dues' : d.loan ? `the association loan for ${bare(d.project)}` : `the special assessment for ${bare(d.project)}`);
+export const topicOf = (d) => (d.motion ? motionTopic(d.motion) : d.dues ? 'the monthly dues' : d.loan ? `the association loan for ${bare(d.project)}` : `the special assessment for ${bare(d.project)}`);
 const meetingLines = (mt) => (mt ? [`Meeting: ${mt.when}`, ...(mt.url ? [`Join: ${mt.url}`] : []), ...(mt.phone ? [`By phone: ${mt.phone}`] : []), ''] : []);
 const DUES_LATE = 'These dues apply to every home, whether or not it agreed with the amount. If a home does not pay, the board follows the same steps as for any unpaid dues, with the late charges, collection costs and lien that our governing documents and state law allow. Anyone who has trouble paying should write to the board before the due date.';
 
@@ -200,6 +207,7 @@ const ifNotText = (x, vote) => (!t(x) ? '' : vote || /^(if|without|unless)\b/i.t
 /** 信的正文（全体一样，董事能改）。每户自己那几行由 personal() 接在后面。 */
 export function sharedBody(kind, c, plan, homes, m = {}) {
   const d = c.data;
+  if (d.motion) return motionBody(kind, c, plan, homes, m);
   if (d.dues) return duesBody(kind, c, plan, homes, m);
   const what = bare(d.project);
   const loan = loanLines(d);
@@ -249,6 +257,7 @@ export function sharedBody(kind, c, plan, homes, m = {}) {
 
 /** 能打印、签名、交回的票。 */
 export function ballotText(c, plan, p, share) {
+  if (c.data.motion) return motionBallot(c, plan, p);
   const reject = plan.mode === 'reject';
   return [
     bare(c.hoa_name) || 'The association', ...(c.data.dues
@@ -274,7 +283,7 @@ const part = (sum, homes, home) => split(sum, homes.map((h) => h.weight))[homes.
 export const workShare = (c, homes, home) => part(raise(c.data), homes, home);
 export const shareOf = (c, homes, home) => { const l = loanOf(c.data); return l ? Math.round(part(l.monthly, homes, home) * 100 * l.months) / 100 : workShare(c, homes, home); };
 /** @returns {{ due: string, amount: number }[]} */
-export const rowsOf = (c, homes, home) => schedule(shareOf(c, homes, home), c.data.loan?.months || c.data.installments || 1, c.data.dueOn);
+export const rowsOf = (c, homes, home) => c.data.motion ? [] : schedule(shareOf(c, homes, home), c.data.loan?.months || c.data.installments || 1, c.data.dueOn);
 
 /** 功能页上的那封信：还没有名单和会议，先按每户一样多写给所有业主看。 */
 export function assessmentNoticeLetter(a, plan) {
