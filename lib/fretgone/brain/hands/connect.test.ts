@@ -25,7 +25,8 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   const model = (async (a: Asked) => {
     seen.push(structuredClone(a));
     const names = a.tools.map((t) => t.function.name);
-    return names.includes("put_in_file") ? [tool("fill_form", { form: "x", facts: {} }), tool("call_board_meeting", {}), slots][step++] : { message: { role: "assistant", content: "" }, usd: 0 };
+    const back = String(a.messages.at(-1)?.content ?? "").includes("Nothing has been looked up");
+    return names.includes("put_in_file") ? back ? slots : [tool("fill_form", { form: "x", facts: {} }), tool("call_board_meeting", {}), slots][step++] : { message: { role: "assistant", content: "" }, usd: 0 };
   }) as never;
   const mine: Record<string, Hand> = { ...hands({ key: "web:x", ip: "", team: true }), fill_form: { tool: { type: "function", function: { name: "fill_form", description: "", parameters: {} } }, use: async () => ({ filled: true, forms: [{ file: "sc100.pdf", name: "SC100.pdf", title: "SC-100", values: { zzprivate: "x" }, todo: "Sign." }] }) }, call_board_meeting: { tool: { type: "function", function: { name: "call_board_meeting", description: "", parameters: {} } }, use: async () => ({ sent: true, sent_to: "ana@example.com", directors: 2, meeting: "Saturday, March 6" }) } };
   const post = `The board wants my lawn fixed and I do not know how long I have. ${said} ${"Please help me with it. ".repeat(6)}`;

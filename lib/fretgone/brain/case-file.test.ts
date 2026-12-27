@@ -11,7 +11,9 @@ const letter = "Subject: Authority\n\nDear Members of the Board,\n\nWhich provis
 const slots = (x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "a", type: "function", function: { name: "put_in_file", arguments: JSON.stringify({ reply: "Ok.", ...x }) } }] }, usd: 0.01 });
 const tool = (name: string, x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "b", type: "function", function: { name, arguments: JSON.stringify(x) } }] }, usd: 0.01 });
 type Asked = { messages: { role: string; content: string | null }[]; tools: { function: { name: string } }[] };
-const model = (answers: object[]) => { const asked: Asked[] = []; return { asked, call: (async (a: Asked) => { asked.push(structuredClone(a)); return answers[asked.length - 1] ?? null; }) as never }; };
+/** “还没查过”退回的那一下：原样再交一次，不算进问过的次数（另有专门的考题）。 */
+const bounced = (a: { messages: { content?: unknown }[] }) => String(a.messages.at(-1)?.content ?? "").includes("Nothing has been looked up");
+const model = (answers: object[]) => { const asked: Asked[] = []; return { asked, call: (async (a: Asked) => { if (bounced(a)) return answers[asked.length - 1] ?? null; asked.push(structuredClone(a)); return answers[asked.length - 1] ?? null; }) as never }; };
 const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } as never;
 
 (async () => {
@@ -34,7 +36,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.ok(shown.timing!.ms!.work >= 0);
   // 查完接着写的那一段，页面上说的是在写信。
   const said: string[] = [];
-  const looked = model([tool("read_law", { question: "q" }), slots({ point: "P", facts: [], letter })]);
+  const looked = model([tool("read_law", { question: "q" }), slots({ point: "P", facts: [], letter: "NONE: x" })]);
   await doWork(undefined, "x", { tools: [{ function: { name: "read_law" } }], use: async () => ({}), known: [], call: looked.call, step: (x) => said.push(x) });
   assert.deepEqual(said, ["writing"]);
   // 同一次要的几样查找一起跑。
@@ -123,7 +125,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   const got = await doWork(undefined, "x", { tools: hands, use: async () => ({}), known: [], call: empty.call });
   assert.equal(got.work?.facts.length, 6);
   assert.match(empty.asked[1].messages.at(-1)!.content!, /letter is empty/);
-  assert.deepEqual(empty.asked[0].tools.map((t) => t.function.name), ["read_law", "invite_person", "put_in_file"]);
+  assert.deepEqual(empty.asked[0].tools.map((t) => t.function.name), ["look_up", "invite_person", "put_in_file"]);
   // 查太久就只留“交回来”。
   let clock = 0;
   const slow = model([tool("read_law", { question: "q" }), slots({ point: "P", facts: [], letter })]);
@@ -171,6 +173,27 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
     const packet = await run(form, { key: "vid:t", said });
     assert.ok(got.text.includes(String(shownText(packet))), got.text);
     assert.ok(got.steps.includes("papers"));
+  }
+  // 信写好了、这件事还没查过：退回去一次；查过记进卷宗，以后不退；没有信的直接过。
+  {
+    const seen: Asked[] = [];
+    const fake = (answers: object[]) => (async (a: Asked) => { seen.push(structuredClone(a)); return answers.shift() ?? null; }) as never;
+    const full = slots({ point: "P", facts: [], letter });
+    const once = (await caseTurn(talk, undefined, post, post, quiet, fake([full, full]))).reply!;
+    assert.equal(seen.length, 2);
+    assert.ok(seen[1].messages.at(-1)!.content!.includes("Nothing has been looked up") && !once.state.matter!.looked);
+    seen.length = 0;
+    const tools = [{ function: { name: "read_law" } }, { function: { name: "search_web" } }, { function: { name: "open_page" } }];
+    const used: string[] = [];
+    const done = await doWork(undefined, "My Ohio HOA fined me.", { tools, use: async (n) => { used.push(n); if (n === "read_law") throw new Error("down"); return {}; }, known: [], call: fake([tool("look_up", { question: "fine notice" }), full]), levers: { find: async () => ({ levers: [], usd: 0 }), clues: [] } });
+    assert.deepEqual(seen[0].tools.map((t) => t.function.name), ["look_up", "open_page", "put_in_file"]);
+    assert.ok(done.work!.looked && seen.length === 2 && used.includes("read_law") && used.includes("search_web"), used.join());
+    assert.match(seen[1].messages.at(-1)!.content!, /## The law in Ohio\nNothing found\./);
+    seen.length = 0;
+    await doWork({ point: "P", entries: [], looked: true }, "Again.", { tools, use: async () => ({}), known: [], call: fake([full]) });
+    await doWork(undefined, "x", { tools, use: async () => ({}), known: [], call: fake([slots({ point: "P", facts: [], letter: "NONE: no" })]) });
+    assert.equal(seen.length, 2);
+    assert.equal(cleanCaseFile({ point: "P", entries: [], looked: true })!.looked, true);
   }
   console.log("ok: case-file");
 })();

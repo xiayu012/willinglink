@@ -10,7 +10,9 @@ import { sentences } from "./cited";
 import { lastLetter } from "./due-step";
 import { ANSWERED, CAME, ownCameIn, WHOLE_MATTER } from "./own-words";
 import { unsaidEvidence } from "./letter-promises";
-import { FIND_LEVER, leverHand, type Levers } from "./levers/connect";
+import { leverHand, type Levers } from "./levers/connect";
+import { findLevers } from "./levers/find";
+import { FOLDED, LOOK_UP, lookUp } from "./look-up";
 import { LOOK, photosFor } from "@/lib/fretgone/violation/photo-look";
 import { ENGINE_MODEL, plain } from "./engine";
 import { gateway, type GatewayMessage } from "./gateway";
@@ -56,7 +58,7 @@ function finishTool(send: boolean, sms: boolean) {
   return { type: "function" as const, function: { name: "put_in_file", description: "Put the finished work in the file.", parameters: { type: "object", properties, required: ["who", "point", "facts", "letter", ...(send ? ["send_to"] : []), "reply"] } } };
 }
 
-export type CaseFile = { point: string; entries: string[]; /** 这件事走哪种法院证据册（hands/photo-record.ts）。 */ court?: Court };
+export type CaseFile = { point: string; entries: string[]; /** 这件事查过资料了（look_up）。 */ looked?: boolean; /** 这件事走哪种法院证据册（hands/photo-record.ts）。 */ court?: Court };
 export const caseFileOn = () => process.env.FRETGONE_CASE_FILE !== "0";
 const MOST = 24_000, STEPS = 8, STOP_LOOKING_MS = 110_000;
 /** 过了这么久还没成就不重跑了，直接回答：整个请求只有 300 秒。 */
@@ -72,7 +74,7 @@ export function cleanCaseFile(raw: unknown): CaseFile | undefined {
   if (!r || typeof r.point !== "string" || !Array.isArray(r.entries) || !(r.point || r.entries.length)) return undefined;
   const c = r.court;
   const court: Court | undefined = c?.book === "harassment" || c?.book === "urgent-stop" ? { book: c.book, ...(typeof c.other === "string" && c.other ? { other: c.other.slice(0, 100) } : {}) } : undefined;
-  return trimmed({ ...(court ? { court } : {}), point: r.point.slice(0, 3000), entries: r.entries.filter((x): x is string => typeof x === "string").map((x) => (x.startsWith(OLD_LETTER) ? LETTER + x.slice(OLD_LETTER.length) : x)) });
+  return trimmed({ ...(court ? { court } : {}), ...(r.looked === true ? { looked: true } : {}), point: r.point.slice(0, 3000), entries: r.entries.filter((x): x is string => typeof x === "string").map((x) => (x.startsWith(OLD_LETTER) ? LETTER + x.slice(OLD_LETTER.length) : x)) });
 }
 /** 太长时先丢最早的信和查到的事实，他自己说的话最后才丢，原帖永远留着。
  *  2026-12-27 北卡案：第四回合存完，最先被丢掉的正是原帖，再聊下去就真的忘了。 */
@@ -98,23 +100,27 @@ export function fileOf(state: BrainState | undefined): CaseFile | undefined {
 
 type Tool = { function: { name: string } };
 /** 只查不改的那几样：同一次要了好几样就一起查，别一样等一样。 */
-const LOOKUPS = /^(read_|search_|open_|recall_|state_)/;
+const LOOKUPS = /^(read_|search_|open_|recall_|state_|look_)/;
 export type Ms = Record<string, number>;
 /** 记这一步花了多久（同名的累加）。 */
 export async function timed<T>(ms: Ms, step: string, work: Promise<T>): Promise<T> {
   const from = Date.now();
   try { return await work; } finally { ms[step] = (ms[step] ?? 0) + Date.now() - from; }
 }
-type Work = { who?: string; point: string; facts: string[]; letter: string; /** 要对他说的话。 */ reply: string; /** 他要我们寄的：收信地址、他的名字和邮箱，照格子里写的，还没核。 */ send?: Record<string, unknown> };
+type Work = { who?: string; point: string; facts: string[]; letter: string; /** 要对他说的话。 */ reply: string; looked?: boolean; /** 他要我们寄的：收信地址、他的名字和邮箱，照格子里写的，还没核。 */ send?: Record<string, unknown> };
 /** 想、翻、做，直到把格子交回来。没交成返回空，由外面退回原来的走法。 */
 export async function doWork(file: CaseFile | undefined, came: string, { tools, use, known, about, call = gateway, pages = pageParts, now = Date.now, look = photosFor, step, patience = STOP_LOOKING_MS, past, levers, steps = [], sms = false }: { sms?: boolean; /** 招的药房（只团队测试）。 */ levers?: Levers; /** 药房记的账：要了什么、翻回哪几招、信里用了哪个。 */ steps?: string[]; /** 查到这么久就只许交回来。 */ patience?: number; /** 页面上“正在做什么”那一行（brain-chat.tsx DOING）。 */ step?: (name: string) => void; /** 这件事以外我们手里已有的（邮件的往来、在办的事），不进卷宗。 */ about?: string; /** 这个人以前别的对话里说过的、替他开发的东西到哪了。不是这一件事，也不进卷宗。 */ past?: string; tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; known: string[]; call?: typeof gateway; pages?: typeof pageParts; now?: () => number; /** 来的是照片通知时取照片。 */ look?: typeof photosFor }): Promise<{ work?: Work; usd: number }> {
   const began = now();
   // 写信、寄信走格子，不给单独的工具。
   const hands = tools.filter((t) => t.function.name !== "write_letter" && t.function.name !== "send_letter");
-  // 招的工具摆在 read_law 旁边，别的顺序不动。
   const own = [...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came]), past ?? ""].join("\n");
-  const lever = levers?.find && leverHand(levers.find, [...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came])].join("\n"), known, steps);
-  if (lever) hands.splice(hands.findIndex((t) => t.function.name === "read_law") + 1 || hands.length, 0, FIND_LEVER);
+  const said = [...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came])].join("\n");
+  // 查资料的几样收成一只 look_up（look-up.ts），摆在原来 read_law 的位置。
+  const at = hands.findIndex((t) => t.function.name === "read_law");
+  const lever = at >= 0 ? leverHand(levers?.find ?? findLevers, said, known, steps) : undefined;
+  if (lever) hands.splice(0, hands.length, ...hands.slice(0, at).filter((t) => !FOLDED.test(t.function.name)), LOOK_UP, ...hands.slice(at).filter((t) => !FOLDED.test(t.function.name)));
+  const ways = async (want: string) => { const got = await lever!.use({ want }); usd += got.usd; return got.out as Record<string, unknown>; };
+  let looked = Boolean(file?.looked), bounced = false;
   if (levers?.clues.length) about = [about, ...levers.clues].filter(Boolean).join("\n");
   const finish = finishTool(tools.some((t) => t.function.name === "send_letter"), sms);
   const images = await look(came);
@@ -145,11 +151,13 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
         if (page) known.push(`${url}\n${page.whole}`);
         return page?.parts || { error: "could not open that page" };
       }
-      if (lever && c.function.name === "find_lever") {
+      if (lever && c.function.name === "look_up") {
         step?.("read_law");
-        const got = await lever.use(args).catch(() => ({ out: { error: "that did not work" }, usd: 0 }));
-        usd += got.usd;
-        return got.out;
+        const question = String(args.question ?? "");
+        looked = true;
+        steps.push(`look_up:${question.slice(0, 200)}`);
+        asked = [...asked, question].slice(-3);
+        return lookUp(question, { said, use, ways }).catch(() => "The search did not work just now.");
       }
       asked = [...asked, ...[args.question, args.legal_wording, args.query].filter((x): x is string => typeof x === "string" && x.length > 0)].slice(-3);
       return use(c.function.name, args).catch(() => ({ error: "that did not work" }));
@@ -165,9 +173,11 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
         // 说他手里有某样证据、他没提过的，退回去改一次；改过还在的，出口把关整句删掉（letter-gate.ts）。
         const badLaw = lever?.wrong(letter);
         const proof = letter.split("\n").flatMap((l) => sentences(l)).find((x) => unsaidEvidence(x, own));
-        const wrong = !point ? "point is empty" : !reply ? "reply is empty" : !letter ? "letter is empty: put the letter in, or NONE: and the reason" : choice ? `letter: it leaves a choice in brackets: ${choice.slice(0, 160)}. Settle it from what they said, or leave that sentence out` : facts.some((x) => x.length > 400) ? "facts: at most 6, each under 260 characters" : proof ? `letter: it says they have something they never said they have: ${proof.trim().slice(0, 160)}. Say they will gather it, or leave that out` : badLaw ? `letter: it relies on ${badLaw}, which we have not read for their state. Read it with read_law, or leave that sentence out` : "";
-        if (wrong && !(sentBack && point)) { sentBack = true; out = { error: wrong }; }
-        else { work = { who: String(args.who ?? "").trim().slice(0, 300), point, facts: facts.slice(0, 6).map((x) => x.slice(0, 600)), letter, reply, ...(Array.isArray(args.send_to) && args.send_to.length ? { send: { to: args.send_to, their_name: args.their_name, their_email: args.their_email } } : {}) }; out = "ok"; }
+        const wrong = !point ? "point is empty" : !reply ? "reply is empty" : !letter ? "letter is empty: put the letter in, or NONE: and the reason" : choice ? `letter: it leaves a choice in brackets: ${choice.slice(0, 160)}. Settle it from what they said, or leave that sentence out` : facts.some((x) => x.length > 400) ? "facts: at most 6, each under 260 characters" : proof ? `letter: it says they have something they never said they have: ${proof.trim().slice(0, 160)}. Say they will gather it, or leave that out` : badLaw ? `letter: it relies on ${badLaw}, which we have not read for their state. Look it up with look_up, or leave that sentence out` : "";
+        // 像编辑器不让改没读过的文件：信写好了、这件事还没查过，退回去一次。指定交卷时查不了，不退。
+        if (lever && !looked && !bounced && !last && letter && !/^\W*NONE\b/i.test(letter)) { bounced = true; out = { error: "Nothing has been looked up on this matter yet." }; }
+        else if (wrong && !(sentBack && point)) { sentBack = true; out = { error: wrong }; }
+        else { work = { who: String(args.who ?? "").trim().slice(0, 300), point, facts: facts.slice(0, 6).map((x) => x.slice(0, 600)), letter, reply, ...(looked ? { looked: true } : {}), ...(Array.isArray(args.send_to) && args.send_to.length ? { send: { to: args.send_to, their_name: args.their_name, their_email: args.their_email } } : {}) }; out = "ok"; }
       } else out = await (early[n] ?? run(one));
       messages.push({ role: "tool", tool_call_id: c.id, content: (typeof out === "string" ? out : JSON.stringify(out) ?? "").slice(0, 12_000) });
     }
@@ -279,7 +289,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
   const reply = await run(before, said, { ...options, attached: "", natural: true, ...(options.levers && !options.levers.find ? { shelf: true } : {}), known, engine: engine as never }).catch(() => null);
   const more = retried.length ? { retried } : {};
   if (!reply || !work) {
-    const kept = trimmed({ ...(court ? { court } : {}), point: point || (file?.point ?? ""), entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...found(facts)] });
+    const kept = trimmed({ ...(court ? { court } : {}), ...(file?.looked ? { looked: true } : {}), point: point || (file?.point ?? ""), entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...found(facts)] });
     return { usd, ...more, failed: "work", kept, ...(waited ? { line: waited } : {}) };
   }
   const w = work as Work;
@@ -287,7 +297,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
   const text = papers.size ? beforeLetter(reply.text, [...papers.values()].join("\n\n")) : reply.text;
   const last = reply.state.messages.at(-1);
   if (papers.size && last?.role === "assistant") reply.state.messages[reply.state.messages.length - 1] = { ...last, content: beforeLetter(String(last.content ?? ""), [...papers.values()].join("\n\n")) };
-  const matter = trimmed({ ...(court ? { court } : {}), point: w.point, entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...found(w.facts), ...(letter ? [`${LETTER}${quoted(letter)}`] : [])] });
+  const matter = trimmed({ ...(court ? { court } : {}), ...(w.looked || file?.looked ? { looked: true } : {}), point: w.point, entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...found(w.facts), ...(letter ? [`${LETTER}${quoted(letter)}`] : [])] });
   return { usd, ...more, reply: { ...reply, text, ...(send && letter ? { send } : {}), ...(forms.length ? { forms } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", ...leverSteps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...reply.state, point: w.point.slice(0, 1500), matter } } };
 }
 
