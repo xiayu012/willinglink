@@ -48,6 +48,15 @@ const now = new Date("2026-12-27T18:00:00Z");
   const sheet = tripSheet({ state: "Texas", place: "Travis County", items: { fee: { value: "The fee is $54.", url: "https://x.gov" }, serve: { value: "A constable serves it.", url: "https://x.gov" } }, checked: "2026-12-27", kind: "small-claims" });
   assert.ok(sheet.rows.some((r) => r.label === "Serving the other side"));
   assert.doesNotMatch(sheet.head, /not family or partners/);
+  const nc = "I am Dana Whitfield at 12 Elm Way in Raleigh, North Carolina. 8 of our 40 homes signed a request for a special meeting of the Elm Way HOA to remove the president. We delivered it to the secretary on September 1. The board has sent no notice.";
+  const meet = { state: "North Carolina", name: "Dana Whitfield", home: "12 Elm Way", other: "Elm Way HOA", delivered: "September 1", signed: 8, homes: 40, items: ["Remove the president"], events: ["The board has sent no notice."] };
+  const order = await call("meeting_order", meet, nc);
+  assert.match(String(order.document), /55A-7-03[\s\S]*September 1, 2026|55A-7-03[\s\S]*09\/01\/2026/);
+  assert.match(String(order.document), /signed by owners of 8 of 40 homes/);
+  assert.match(String((await call("meeting_order", { ...meet, delivered: "August 3" }, nc)).error), /never gave/);
+  assert.match(String((await call("meeting_order", { ...meet, state: "Colorado" }, nc.replace("North Carolina", "Colorado"))).error), /do not need a court/);
+  assert.match(String((await call("meeting_order", { ...meet, state: "Oklahoma" }, nc.replace("North Carolina", "Oklahoma"))).error), /1062/);
+  assert.match(String((await call("meeting_order", { ...meet, state: "Maryland" }, nc.replace("North Carolina", "Maryland"))).error), /have read no Maryland law/);
   console.log("filing ok");
 })().catch((e) => {
   console.error(e);

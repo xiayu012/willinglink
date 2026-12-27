@@ -55,3 +55,17 @@ await handleInjunctiveMail({ ref: 'zzzz1111', subject, body: 'Earlier FretGone r
 assert.match(out[0], /hold the special meeting the owners requested, to consider: Recall two directors/);
 assert.match(out[0], /From your meeting petition \(FG-SM-abcd1234\)/);
 console.log('court carry ok');
+
+// 没有自召条文的州：特别会议走哪条法院路。
+const { courtPetition, courtPetitionProblem, specialCourtRule } = await import('./meeting-court.mjs');
+const { boardSilentEmail } = await import('./special-meeting.mjs');
+assert.match(selfCallText('New Jersey'), /15A:5-3/);
+for (const s of ['Oklahoma', 'Virginia']) assert.match(selfCallText(s), /or has a court order this meeting/);
+const nc = specialCourtRule('North Carolina');
+assert.match(courtPetitionProblem(nc, { delivered: '2027-01-01', signed: 8, homes: 40 }, '2027-01-31'), /after 2027-01-31/);
+assert.match(courtPetitionProblem(nc, { delivered: '2027-01-01', signed: 3, homes: 40 }, '2027-03-01'), /10%/);
+assert.equal(courtPetitionProblem(nc, { delivered: '2027-01-01', signed: 4, homes: 40 }, '2027-02-01'), null);
+assert.match(courtPetition(nc, 'North Carolina', { items: ['Recall the president'] }), /55A-7-03[\s\S]*\[date delivered\][\s\S]*1\. Recall the president[\s\S]*attorneys' fees/);
+const silent = boardSilentEmail('abcd1234', { state: 'Arizona', kind: 'hoa', mode: 'meeting', community: 'Oak HOA', organizer_name: 'Pat', board_sent_on: '2027-01-01', homes: 40, items: ['Repair the gate'] }, 12).body;
+assert.match(silent, /File it only after 2027-01-31[\s\S]*APPLICATION TO ORDER A SPECIAL MEETING[\s\S]*12 of 40 homes/);
+console.log('court petition ok');

@@ -120,7 +120,7 @@ export function buildCaseFile(ref, p, letter, today, signed = []) {
     ...(letter?.board_sent_on && allSigned ? [`Owners of ${letter.homes_signed} homes asked the board for this in a ${letter.mode === 'meeting' ? 'petition' : 'joint letter'} delivered on ${letter.board_sent_on}.`, ''] : []),
     'I propose to resolve this through alternative dispute resolution: mediation through FretGone, or another neutral mediator you prefer.',
     ca
-      ? 'Please accept in writing within 30 days. If you do not, this request is deemed rejected (Civil Code §5935).'
+      ? 'Please accept in writing within 30 days of receipt. If you do not, this request is deemed rejected (Civil Code §5935).'
       : 'Please answer in writing within 30 days.',
     '',
     name,
