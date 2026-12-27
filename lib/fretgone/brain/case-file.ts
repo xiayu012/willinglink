@@ -25,7 +25,8 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 // 斧头案本机走了四回合到了结，没有跑偏。FRETGONE_CASE_FILE=0 可关，每一轮都用短说明直接回答。
 /** 答之前它先对自己说一句：整件事的扭转点在哪（jimmy 2026-12-26：“不是去问用户，而是一个提醒 AI 的动作”）。只有方向，不教规矩。 */
 export const FIND_POINT = "What is the turning point of this whole matter: the one point that, if it flipped, the way one fact proven the other way can flip a court case, would change everything?";
-export const SAY_WHY = "In a few sentences, tell them what their matter turns on and why, and what this letter does about it.";
+// 2026-12-27：原来叫它讲“这事取决于什么、为什么”，三个没见过的帖子回话都从内部的关键点讲起。
+export const SAY_WHY = "In a few sentences, tell them what they can do or check themselves now and, in one sentence, what this letter is for.";
 /** 他用中文写的点明用中文；别的语言跟着点走（点是用他的语言写的）。 */
 export const sayWhy = (post: string) => (/[\u4e00-\u9fff]/.test(post) ? SAY_WHY.replace("In a few sentences,", "In a few sentences, in Chinese,") : SAY_WHY);
 /** 只留信本身：主题行（或称呼）之前的话、分隔线之后的交代、落款之后的交代都不要。
@@ -222,10 +223,10 @@ export async function tell(work: Work, letter: string, came: string, first: bool
   // 后面几句是 2026-12-27 加的：线上两回，回话把帮忙的业主当成董事、对着本人说“Olivia 和 Ned”；查到的要紧话（通知要提前几天、只有业主能罢免他）留在笔记里没告诉他。
   // 短信：只说得下一两句；整封信另走邮件（sms-case.ts）。
   const short = `This reaches them as a text message: one or two plain sentences, under 300 characters, ${/[\u4e00-\u9fff]/.test(lang) ? "in Chinese" : "in their language"}, no lists. Say the one thing that matters for them now and what to do next.${letter ? " A letter is written for them: say what it is for, not its words." : ""} Talk to them as "you".`;
-  // 第一回合他问了什么（askedNow）：直接答，别等事后补。
-  const asked = first ? askedNow(came) : "";
+  // 他问了什么（askedNow）：直接答，别等事后补。
+  const asked = askedNow(came);
   // 2026-12-27：想的那一步原样不动（线上版斧头案 7 次对 6 次，动过的 9 次对 3 次），只改说话：先答他问的，短到手机上一眼看完。
-  const why = sms ? short : `${asked ? "Answer what they asked first, in a sentence or two. Then: " : ""}${letter ? sayWhy(lang) : sayWhy(lang).replace("what this letter does", "what this work does")}${first ? "" : " Begin with what the thing that just came in means for them."} Pass on any finding that changes what they should do next. Short enough to read on a phone in one go. Talk to them as "you".`;
+  const why = sms ? short : `${asked ? "Answer what they asked first, in a sentence or two. Then: " : ""}${letter ? sayWhy(lang) : sayWhy(lang).replace("what this letter is for", "what this work is for")}${first ? "" : " Begin with what the thing that just came in means for them."} Pass on any finding that changes what they should do next. Short enough to read on a phone in one go. Talk to them as "you".`;
   const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${work.who ? `Who you are talking to: ${work.who}\n\n` : ""}Someone's matter turns on this:\n\n${work.point}\n\n${earlier ? `${earlier}\n\n` : ""}${!first ? `What just came in:\n\n${quoted(came)}\n\n` : asked ? `What they just wrote or asked:\n\n${quoted(asked)}\n\n` : ""}This was done for them:\n\n${quoted(done)}\n\n${why}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000, onText }).catch(() => null);
   return { said: plain(String(r?.message.content ?? "")).trim(), usd: r?.usd ?? 0 };
 }
