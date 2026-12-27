@@ -4,6 +4,7 @@ import { escalationTag, newEscalationRef } from './thread-tags.mjs';
 // 固定代码照常发它的模板；这里独立看每一封来信，读得到双方往来（包括刚发的模板），决定要不要再补一句。
 // 往来记录就是 Gmail 本身，功能代码一行不用改。
 import { guardReply, onlyCommand, spendDay } from './brain.mjs';
+import { handLetterOwner } from './hand-letter.mjs';
 import { factsFor, findingsFor, profileLink } from './memory.mjs';
 import { communityFor } from './intake.mjs';
 import { HOTLINE } from './emergency-intake.mjs';
@@ -132,7 +133,7 @@ async function attachmentsOf(msg, id, { sql, api, apiKey, request }) {
   return read.attached;
 }
 
-export const COUNTED_BY_ITS_OWN_FEATURE = /\[FG-(?:OS|SA|BC|GA)-[a-z0-9]{6,12}\]/i;
+export const COUNTED_BY_ITS_OWN_FEATURE = /\[FG-(?:OS|SA|BC|GA|SL)-[a-z0-9]{6,12}\]/i;
 
 // 业主点“告诉我们一声”寄来的那封（编号以 x0x 起，见 thread-tags.mjs）：escalation.mjs 已经回了一句并开始计时。
 // 只认第一封；他在这条线上回信问话（Re:）照常接。
@@ -148,6 +149,12 @@ async function answerOne(row, deps) {
   // 计票类的来信（征询、摊派表决、董事同意书、凑票）各功能自己处理：让 AI 另外回会说出“已记下您的票”这种假话（2026-12-23 真邮件测出）。
   if (COUNTED_BY_ITS_OWN_FEATURE.test(String(h.get('subject') || ''))) return 'handled by the feature';
   if (ALREADY_ACKNOWLEDGED.test(String(h.get('subject') || ''))) return 'handled by the feature';
+  // 我们代寄的信（hand-letter.mjs），收信人回给我们：他是对方，不能回他话。寄信人本人来问照常接。
+  const sentForThem = /\[FG-ES-([a-z0-9]{6,12})\]/i.exec(String(h.get('subject') || ''))?.[1]?.toLowerCase();
+  if (sentForThem) {
+    const sender = await handLetterOwner(sql, sentForThem);
+    if (sender && sender !== email) return 'handled by the feature';
+  }
   // 广告看 Gmail 自己分的类。原来看“退订”标记，经群发服务发出的正常来信也带，被当广告丢了（2026-12-21 真发一封才发现）。
   if ((msg.labelIds || []).includes('CATEGORY_PROMOTIONS')) return 'advertising';
   if (!String(h.get('to') || '').toLowerCase().includes(mailbox.toLowerCase())) return 'not addressed to us';

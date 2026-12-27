@@ -97,7 +97,7 @@ export function composeIdrReplyMime(reply) {
   return Buffer.from(mime, 'utf8').toString('base64url');
 }
 
-/** Builds a private, new-message report. Deliberately emits no Cc or thread headers. */
+/** Builds a new message. No thread headers. Cc and extra To only when the caller passes them (hand-letter.mjs). */
 export function composeFinancialReportMime(report) {
   if (!report || typeof report !== 'object') throw rejected('Invalid financial report payload');
   const mailbox = typeof report.mailbox === 'string' ? report.mailbox.trim() : '';
@@ -108,7 +108,9 @@ export function composeFinancialReportMime(report) {
   const body = typeof report.body === 'string' ? report.body : '';
   // 对 HOA 以外的人（供应商）不报 FretGone（jimmy 2026-12-10）：可选的显示名，只收安全字符，否则仍用 FretGone。
   const name = typeof report.senderName === 'string' && /^[A-Za-z0-9 .,'&()-]{2,60}$/.test(report.senderName.trim()) ? `"${report.senderName.trim()}"` : 'FretGone';
-  const head = [`From: ${name} <${mailbox}>`, `To: ${recipient}`, `Subject: ${encodedSubject(subject)}`, 'MIME-Version: 1.0'];
+  const also = report.alsoTo ?? [], cc = report.cc ?? [];
+  if (![also, cc].every((list) => Array.isArray(list) && list.length <= 10 && list.every((x) => typeof x === 'string' && ADDRESS.test(x) && x.length <= 254 && !/[\r\n]/.test(x)))) throw rejected('Invalid copy address');
+  const head = [`From: ${name} <${mailbox}>`, `To: ${[recipient, ...also].join(', ')}`, ...(cc.length ? [`Cc: ${cc.join(', ')}`] : []), `Subject: ${encodedSubject(subject)}`, 'MIME-Version: 1.0'];
   const text = ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', encodedBody(body)];
   const attachments = report.attachments ?? [];
   if (!Array.isArray(attachments) || attachments.length > 10) throw rejected('Invalid attachments');
