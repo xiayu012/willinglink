@@ -63,7 +63,8 @@ const lever = (read: boolean): FindLevers => async () => ({ usd: 0.001, levers: 
   }
   // 考试两边：模型真正收到的工具名单，除了找招和那四样，一样不差。
   const received = async (levers?: object) => {
-    const m = model([slots({ point: "P", facts: [], letter }), { message: { role: "assistant", content: "Here is why." }, usd: 0 }]);
+    // 信里不引条号：引了没读过的会被退回去读（case-file.ts），这里只看工具名单。
+    const m = model([slots({ point: "P", facts: [], letter: letter.replace("Under A.R.S. § 33-1805 I ask", "I ask") }), { message: { role: "assistant", content: "Here is why." }, usd: 0 }]);
     const turn = await caseTurn(talk, undefined, came, came, { channel: "web", pick: async () => [], fill: async () => ({}), letterTool: true, mayBuild: false, ...(levers ? { levers } : {}) } as never, m.call);
     const got = names(m.asked[0]), noted = turn.reply!.steps.find((x) => x.startsWith("lever:tools:"));
     assert.equal(noted, levers ? `lever:tools:${got.join("+")}` : undefined);

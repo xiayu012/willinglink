@@ -86,6 +86,23 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   const has = model([slots(proof)]);
   assert.ok((await doWork(undefined, "The gate is broken, I took pictures.", { tools: [], use: async () => ({}), known: [], call: has.call })).work?.letter.includes("dated photographs"));
   assert.equal(has.asked.length, 1);
+  // 引了没读过的条号：退回去一次叫它读；读到了、没引的不退；第二次照收。
+  {
+    const cited = { point: "P", facts: [], letter: `${letter}\nUnder Property Code § 209.006 you must give notice.` };
+    const law = [{ function: { name: "read_law" } }], steps: string[] = [];
+    const back = model([slots(cited), tool("read_law", {}), slots(cited)]);
+    const got = await doWork(undefined, "x", { tools: law, use: async () => ({ reading: "§ 209.006 requires notice." }), known: [], call: back.call, steps });
+    assert.ok(got.work && back.asked.length === 3 && steps.includes("work:unread-law:209.006"));
+    assert.ok(back.asked[1].messages.at(-1)!.content!.includes("§ 209.006, which you have not read"));
+    for (const [known, one] of [[["Sec. 209.006. Notice."], cited], [[], { point: "P", facts: [], letter }]] as const) {
+      const ok = model([slots(one)]);
+      await doWork(undefined, "x", { tools: law, use: async () => ({}), known: [...known], call: ok.call });
+      assert.equal(ok.asked.length, 1);
+    }
+    const twice = model([slots(cited), slots(cited)]);
+    assert.ok((await doWork(undefined, "x", { tools: law, use: async () => ({}), known: [], call: twice.call })).work);
+    assert.equal(twice.asked.length, 2);
+  }
   // 没交成：退回，不留半截。
   assert.equal((await caseTurn(talk, kept, "x y z", "x y z", quiet, model([]).call)).reply, undefined);
   // 哪一步挂一次就只重跑那一步。按问的是什么分别回：做事、说话，别的（挑功能）不理。

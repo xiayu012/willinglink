@@ -141,6 +141,9 @@ export const footer = (zh: boolean, section: boolean, time: boolean) => zh
   ? `（${[section ? "具体条号" : "", time ? "具体期限" : ""].filter(Boolean).join("和")}我没读到原文，上面就没写。您让我查，我读到再告诉您。）`
   : `I left out ${[section ? "the exact section number" : "", time ? "the exact time limit" : ""].filter(Boolean).join(" and ")} because I have not read the text for ${section && time ? "them" : "it"}. Ask me to look it up and I will.`;
 
+/** 挨着的几个都换掉了，只说一次（原来读成 “the statute and the statute”“the statute and 209 citations”）。 */
+const oneStatute = (s: string) => s.replace(/\b(the statute)(?:(?:\s*,)?\s*(?:and|or|&)?\s*(?:the statute\b|\d+(?:[.:\-]\d+)*\s+citations?\b))+/gi, "$1");
+
 /** 只把没读到的条号和天数拿掉，意思留着（2026-12-23：整句换掉时，连“这可能是种族歧视”也一起没了，比多引一个条号害处大）。 */
 export function onlyRead(text: string, from: string): string {
   const read = `${from}\n${ourPeriods(text)}`;
@@ -164,7 +167,7 @@ export function onlyRead(text: string, from: string): string {
     if (unread(kept, read).length) return tail.includes("\n") ? tail : "";
     // 换不出通顺的句子就整句不要；全文只有这一句时留着换过的。
     if (GARBLED.test(kept) && !GARBLED.test(s) && all.filter((x) => x.trim()).length > 1) return tail.includes("\n") ? tail : "";
-    return kept + tail;
+    return oneStatute(kept) + tail;
   }).join("").trim();
   if (!section && !time) return text;
   return `${out}\n\n${footer(/[\u4e00-\u9fff]/.test(text), section, time)}`;
