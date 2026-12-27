@@ -10,6 +10,7 @@ import { buildBindingPacket } from "@/workers/gmail/binding-order.mjs";
 import { californiaToday } from "@/workers/gmail/court-records.mjs";
 import { TOW_DAYS } from "@/workers/gmail/tow-notice.mjs";
 import { buildCaseFile } from "@/workers/gmail/injunctive-relief.mjs";
+import { signedFor, signedTexts } from "@/workers/gmail/signed-texts.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { stateNamed } from "../states";
 
@@ -18,7 +19,7 @@ export type PacketForm = (typeof PACKET_FORMS)[number];
 export const isPacket = (form: unknown): form is PacketForm => (PACKET_FORMS as readonly unknown[]).includes(form);
 
 /** 接线时拼在 fill_form 的 facts 说明后面（给模型读的）。 */
-export const PACKET_FACTS = "Papers: lists are arrays, one item each; write dates as they said them and ask for any you lack. urgent_stop (only when something that cannot be undone happens within days): state, act, facts (as I, with dates), next, harm, asked, reasons, proof, witnesses, place (county), hoaName, name, home. binding_order (the HOA still breaks the law after written requests): state, hoaName, issues (list), fix, name, home, tried, discovered. injunctive_relief (written requests or mediation already failed): state, hoaName, orders (list), name, home, tried. tow_report, tow_card_dispute, tow_court, tow_letter: state, when, where, company, amount, whose, name, home, phone, and true only if they said it: noSign, noNotice, noAuth, nobodyThere, notReleased. court_window (where to file): state, county, kind (harassment or urgent-stop).";
+export const PACKET_FACTS = "Papers: lists are arrays, one item each; write dates as they said them and ask for any you lack. urgent_stop (only when something that cannot be undone happens within days): state, act, facts (as I, with dates), next (day or time only), harm, asked, reasons (only what the board said, never their own aim), proof, witnesses, place (county), hoaName, name, home; with place it already gives the court window, so do not also call court_window. binding_order (the HOA still breaks the law after written requests): state, hoaName, issues (list), fix, name, home, tried, discovered. injunctive_relief (written requests or mediation already failed): state, hoaName, orders (list), name, home, tried. tow_report, tow_card_dispute, tow_court, tow_letter: state, when, where, company, amount, whose, name, home, phone, and true only if they said it: noSign, noNotice, noAuth, nobodyThere, notReleased. court_window (where to file): state, county, kind (harassment or urgent-stop).";
 
 /** fill-form 里的那一个：这一格能不能照填，不能就说为什么。 */
 export type Wrong = (said: string, key: string, value: string, exact: boolean) => string | undefined;
@@ -129,28 +130,40 @@ async function towPapers(form: PacketForm, facts: Record<string, unknown>, said:
   });
 }
 
+export type Signed = { ref: string; text: string; lines: string[]; signed: { name: string; home: string }[]; homes: number };
+export type Signatures = (key: string) => Promise<Signed[]>;
+// 他以前收到的签名（workers/gmail/signed-texts.mjs）。查不到就照常出材料。
+const onFile: Signatures = async (key) => {
+  const { withDb } = await import("@/lib/fretgone/violation/store");
+  return (await withDb((sql) => signedTexts(sql, key))) as Signed[];
+};
+
 /** binding-order 和 injunctive-relief：页面是邮件收进来再回一份材料，这里直接拿同一个函数出材料。 */
-function hoaPapers(form: "binding_order" | "injunctive_relief", facts: Record<string, unknown>, said: string, wrong: Wrong, now: Date): Result {
+async function hoaPapers(form: "binding_order" | "injunctive_relief", facts: Record<string, unknown>, said: string, wrong: Wrong, now: Date, key: string, signatures: Signatures): Promise<Result> {
   const s = stateOf(facts, said);
   if (s.error) return { sent: false, error: s.error };
   const binding = form === "binding_order";
-  const key = binding ? "issues" : "orders";
-  if (facts[key] && !Array.isArray(facts[key])) return { sent: false, error: `${key} has to be a list, one item each` };
-  const items = list(facts[key]);
+  const field = binding ? "issues" : "orders";
+  if (facts[field] && !Array.isArray(facts[field])) return { sent: false, error: `${field} has to be a list, one item each` };
+  const items = list(facts[field]);
   const one = (k: string, most = 600) => text(facts[k], most);
   const p = { state: s.state ?? "", hoaName: one("hoaName", 200), name: one("name", 100), home: one("home", 150), tried: one("tried"), fix: one("fix"), discovered: one("discovered", 100) };
-  const required = { state: p.state, hoaName: p.hoaName, [key]: items.length, name: p.name, ...(binding ? { fix: p.fix } : {}) };
+  const required = { state: p.state, hoaName: p.hoaName, [field]: items.length, name: p.name, ...(binding ? { fix: p.fix } : {}) };
   const missing = Object.entries(required).filter(([, v]) => !v).map(([k]) => k);
   if (missing.length) return { sent: false, missing };
+  const signed = binding || !key ? [] : await signatures(key).catch((e) => (console.warn("signatures not read", e instanceof Error ? e.message.slice(0, 120) : "unknown"), [] as Signed[]));
   const problems = [
     ...["hoaName", "name", "home"].map((k) => p[k as "name"] && wrong(said, k, p[k as "name"], true)),
     ...["tried", "fix", "discovered"].map((k) => p[k as "fix"] && wrong(said, k, p[k as "fix"], false)),
-    ...items.map((x) => wrong(said, key, x, false)),
+    // 照抄签过的那一句，不算编的。
+    ...items.map((x) => (signed.some((r) => signedFor(r, x)) ? undefined : wrong(said, field, x, false))),
   ].filter(Boolean);
   if (problems.length) return { sent: false, error: [...new Set(problems)].join("; ") };
   if (binding) return done(inChat(buildBindingPacket("", { ...p, issues: items }).body));
-  const file = buildCaseFile("", { ...p, orders: items, earlier: null, earlierText: "" }, null, californiaToday(now)).body;
-  return done(inChat(file), { court: { not_looked_up: NOT_LOOKED } });
+  const file = buildCaseFile("", { ...p, orders: items, earlier: null, earlierText: "" }, null, californiaToday(now), signed).body;
+  // 签过的是别的字：不算进材料，只告诉 AI 有这么一段。
+  const other = signed.filter((r) => !items.some((x) => signedFor(r, x))).map((r) => ({ homes_signed: r.homes, signed_text: r.text.slice(0, 1500) }));
+  return done(inChat(file), { court: { not_looked_up: NOT_LOOKED }, ...(other.length ? { other_signatures: other, about_other_signatures: "Not counted: they signed other words. Only if one asks for the same thing, call again with its sentence as an order, word for word." } : {}) });
 }
 
 type Sheet = { title?: string; head?: string; rows?: { label: string; text: string }[]; ask?: string[]; sources?: string[]; checked?: string; not_looked_up?: string };
@@ -170,11 +183,11 @@ async function windowOf(state: string, county: string, kind: "harassment" | "urg
   return sheet ?? { not_looked_up: NO_WINDOW };
 }
 
-export async function run(form: PacketForm, facts: Record<string, unknown>, ctx: { said: string; ip?: string }, wrong: Wrong, { now = new Date(), lookup = live }: { now?: Date; lookup?: Lookup } = {}): Promise<Result> {
+export async function run(form: PacketForm, facts: Record<string, unknown>, ctx: { said: string; ip?: string; key?: string }, wrong: Wrong, { now = new Date(), lookup = live, signatures = onFile }: { now?: Date; lookup?: Lookup; signatures?: Signatures } = {}): Promise<Result> {
   const { said } = ctx;
   const ip = ctx.ip || "unknown";
   if (form === "urgent_stop") return urgentPapers(facts, said, ip, wrong, lookup);
-  if (form === "binding_order" || form === "injunctive_relief") return hoaPapers(form, facts, said, wrong, now);
+  if (form === "binding_order" || form === "injunctive_relief") return hoaPapers(form, facts, said, wrong, now, ctx.key || "", signatures);
   if (form !== "court_window") return towPapers(form, facts, said, wrong);
   const s = stateOf(facts, said);
   if (s.error) return { sent: false, error: s.error };

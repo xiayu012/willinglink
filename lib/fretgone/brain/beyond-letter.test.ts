@@ -10,9 +10,9 @@ const base = { point: "Is the extension real?", facts: ["Fines need a hearing."]
 (async () => {
   const ids = DOING.map((f) => f.id);
   // 能办事的都在；一封信就办完的、纯目录的不在。
-  for (const id of ["harassment-order", "urgent-stop", "injunctive-relief"]) assert.ok(ids.includes(id), id);
+  for (const id of ["harassment-order", "urgent-stop"]) assert.ok(ids.includes(id), id);
   // 几只手已经能办的旧页面也不在。
-  for (const id of ["letters", "fine-dispute", "violation-response", "records", "petition", "ask-owners", "photo-log", "idr", "adr", "neighbor-rules", "court-records", "hoa-audit", "reject-budget", "every-home-note", "inspection", "binding-order", "tow-notice"]) assert.ok(!ids.includes(id), id);
+  for (const id of ["letters", "fine-dispute", "violation-response", "records", "petition", "ask-owners", "photo-log", "idr", "adr", "neighbor-rules", "court-records", "hoa-audit", "reject-budget", "every-home-note", "inspection", "binding-order", "tow-notice", "injunctive-relief"]) assert.ok(!ids.includes(id), id);
 
   const used: [string, unknown][] = [];
   const use = async (name: string, args: Record<string, unknown>) => { used.push([name, args]); return name === "set_reminder" ? { set: true } : args.id === "urgent-stop" ? { error: "wrong state" } : { shown: true }; };

@@ -53,7 +53,7 @@ function formPart(state, d) {
   const or = (x, blank = LINE) => (t(x) ? para(x) : blank);
   if (state === 'Utah') return [
     'PART 7. YOUR ANSWERS FOR UTAH FORM 1401GE, BY QUESTION NUMBER',
-    `Question 1, harm that cannot be undone: ${[d.act && `This is about to happen: ${para(d.act)}`, d.next && `The next work is expected ${bare(d.next)}.`, d.harm && para(d.harm)].filter(Boolean).join(' ') || LINE}`,
+    `Question 1, harm that cannot be undone: ${[d.act && `This is about to happen: ${para(d.act)}`, d.next && `Next work expected: ${bare(d.next)}.`, d.harm && para(d.harm)].filter(Boolean).join(' ') || LINE}`,
     `Question 2, why that is worse than what the other side would suffer: ${or(d.wait)}`,
     `Question 3, the public interest: ${LINE}`,
     'Question 4, why you are likely to win: the lawyer writes this one.',
@@ -101,7 +101,7 @@ export function urgentStopPacket({ state = '', place = '', act = '', next = '', 
     `Urgent: a request for a court order to pause work by ${hoa}`,
     '',
     'PART 1. FOR THE LAWYER',
-    `I need a temporary restraining order${where ? ` in ${where}` : ''}, and then a hearing.${t(next) ? ` The next work is expected ${bare(next)}.` : ''}`,
+    `I need a temporary restraining order${where ? ` in ${where}` : ''}, and then a hearing.${t(next) ? ` Next work expected: ${bare(next)}.` : ''}`,
     ...(t(act) ? [`What is about to happen: ${para(act)}`] : []),
     '',
     'Please tell me today:',
