@@ -69,3 +69,13 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   assert.ok(sealLetter("x").startsWith("\u2063\u2063\u2063") || sealLetter("x").includes("\u2063\u2063\u2063"));
   console.log("ok: connect");
 })();
+
+// 说到替他寄信的那一回合，别的提议收起来；提醒那种已经办好的话留着。
+(async () => {
+  const { sendFinal } = await import("./connect");
+  const ask = "A dated photo record would help. To start it, just say so.";
+  const text = `Here is where you stand.\n\nYour reminder is set.\n\n${ask}\n\n\u2063\u2063\u2063\nSubject: Gate\n\nDear Board,\n\nPlease fix the gate within 14 days.\n\nSincerely,\nAna Li\n\u2063\u2063`;
+  const got = await sendFinal({ text, asks: [ask], steps: ["case-file"], offers: [], drafts: [], usd: 0, state: { messages: [{ role: "assistant", content: text }], drafts: [] } } as never, { key: "web:v1", ip: "1", team: true, said: "The gate is broken.", notice: false, signing: false });
+  for (const t of [got.text, String(got.state.messages[0].content)]) assert.ok(!t.includes("photo record") && t.includes("reminder is set") && t.includes("We can send this letter") && t.includes("Dear Board"));
+  console.log("ok: one next step");
+})();

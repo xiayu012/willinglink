@@ -31,7 +31,7 @@ function fakeDb(draft) {
 }
 
 const draft = { key: 'web:v1', name: 'Ana Li', email: 'ana@example.com', to: ['board@example.org', 'mgr@example.org'], subject: 'The broken gate', letter: 'Dear Board,\n\nPlease fix the gate and reply by January 20, 2027.\n\nAna Li', outside: false };
-const ref = newHandRef(), subject = `Re: Read your letter, then send it [FG-SL-${ref}]`;
+const ref = newHandRef(), subject = `Re: Please check: The broken gate [FG-SL-${ref}]`;
 assert.equal(handLetterReference(subject), ref);
 assert.ok(confirmMail(ref, draft).body.includes(draft.letter));
 const { db, state } = fakeDb(draft);
@@ -55,13 +55,13 @@ sent.length = 0, state.events.length = 0;
 
 await mail('YES\n\n> quoted');
 assert.equal(state.step, 'sent');
-assert.equal(sent.length, 2);
+assert.equal(sent.length, 1);
 assert.deepEqual([sent[0].to, sent[0].alsoTo, sent[0].cc, sent[0].senderName], ['board@example.org', ['mgr@example.org'], ['ana@example.com'], 'Assistant for Ana Li']);
 assert.ok(!/fretgone/i.test(sent[0].body));
 assert.equal(state.cases[0][6], '2027-01-20');
 assert.ok(state.events.some((e) => e.q.includes("'letter_ref'") && e.v[1] === 'v1'));
 await mail('YES');
-assert.match(sent.at(-1).subject, /Already sent/);
+assert.match(sent.at(-1).subject, /already sent/);
 assert.equal(state.cases.length, 1);
 
 const caseRef = state.cases[0][0];
@@ -83,7 +83,7 @@ assert.throws(() => composeFinancialReportMime({ mailbox: 'contact@fretgone.com'
 // 跟进的那一封：回 YES 寄出，还是原来那个案号，不立新案；回过 DONE 的不寄。
 {
   const next = { ...draft, case: 'abc12345', subject: 'The gate, again', letter: 'Dear Board,\n\nPlease send the rule you rely on.\n\nAna Li' };
-  assert.match(confirmMail(ref, next, 'They said no.').subject, /^Your next letter is ready/);
+  assert.match(confirmMail(ref, next, 'They said no.').subject, /^Please check: The gate, again \[FG-SL-/);
   const run = async (body, stage) => {
     const f = fakeDb(next), out = [];
     f.state.stage = stage;
@@ -93,12 +93,13 @@ assert.throws(() => composeFinancialReportMime({ mailbox: 'contact@fretgone.com'
   const ok = await run('YES', 'reminded');
   assert.equal(ok.cases.length, 0);
   assert.match(ok.out[0].subject, /The gate, again \[FG-ES-abc12345\]/);
+  assert.equal(ok.out.length, 1);
   assert.equal(ok.updates.length, 1);
   assert.equal(ok.updates[0].at(-1), 'abc12345');
   assert.ok(!ok.events.some((e) => e.q.includes("'letter_ref'")));
   const closed = await run('YES', 'closed');
   assert.deepEqual([closed.updates.length, closed.out.length], [0, 1]);
-  assert.match(closed.out[0].subject, /Not sent/);
+  assert.match(closed.out[0].subject, /: not sent/);
   const done = await run('DONE', 'waiting');
   assert.deepEqual([done.stage, done.step, done.updates.length], ['closed', 'dropped', 0]);
 }
