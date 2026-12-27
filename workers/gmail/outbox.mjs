@@ -154,8 +154,21 @@ async function letterFor(sql, row) {
 const notePath = (sql, row, now, key, status) => pathSteps(sql, { conversation: row.person_key, ref: String(row.event || '').split(':')[1], outcome: status === 'sent' ? null : status },
   [{ t: 'outbox', channel: key ? channelOf(key) : '', status, minutes: Math.round((now - new Date(row.created_at)) / 60_000) }]);
 
+/** 征集有结果那一步：发起人回邮件 YES 发出去的，浏览器和邮箱没绑（故意的：网页上谁都能填别人的邮箱），AI 写的下一封信原来到不了他邮箱。
+ *  现在另记一条只走邮件的，单向寄给发起人那个地址；他回信照普通来信处理，不接进网页对话。只认他本人发出过的（owner-survey.mjs openSurvey）。 */
+async function starterKey(sql, row) {
+  const ref = /^survey_done:OS:([a-z0-9]{10})$/.exec(row.event || '')?.[1];
+  if (!ref) return '';
+  const [p] = await sql`select lower(p.email) as email from fretgone.owner_survey_person p join fretgone.owner_survey s on s.ref = p.ref where p.ref = ${ref} and p.starter and p.active and 'starter_sent' = any(s.marks)`;
+  return p?.email ? `email:${p.email}` : '';
+}
+
 async function step(deps, row, now, choose) {
   const { sql } = deps;
+  const starter = await starterKey(sql, row);
+  const toStarter = starter !== '' && row.person_key === starter;
+  // 一个事件对一个地址只记得下一条（outbox_once），所以每个到期步骤只寄一次。
+  if (starter && !toStarter) await sql`insert into fretgone.outbox (person_key, body, event) values (${starter}, ${row.body}, ${row.event}) on conflict do nothing`;
   const bound = await boundTo(sql, row.person_key);
   const keys = [...new Set([row.person_key, ...bound.map((x) => x.key)])];
   // 空的那格，数据库驱动读回来是 Invalid Date，不是 null。
@@ -177,14 +190,16 @@ async function step(deps, row, now, choose) {
   }
   const candidates = [];
   if (row.attempts < MAX_SENDS && now - new Date(row.created_at) < GIVE_UP_DAYS * 864e5) {
-    for (const key of keys) if (!row.tried.includes(key) && await available(sql, key)) candidates.push({ key, channel: channelOf(key), lastSeen: await lastSaid(sql, key), bound: bound.find((x) => x.key === key) });
+    // 发起人那条只走他的邮箱；别的条不再往那个邮箱发同一句话。
+    const usable = toStarter ? async (key) => process.env.FRETGONE_OUTBOX_LIVE !== '0' || TEST_MAILBOX.test(addressOf(key)) : (key) => available(sql, key);
+    for (const key of toStarter ? [starter] : keys.filter((k) => k !== starter)) if (!row.tried.includes(key) && await usable(key)) candidates.push({ key, channel: channelOf(key), lastSeen: await lastSaid(sql, key), bound: bound.find((x) => x.key === key) });
   }
   if (!candidates.length) {
     await sql`update fretgone.outbox set status = 'failed' where id = ${row.id} and status = ${row.status}`;
     await notePath(sql, row, now, row.tried.at(-1), 'failed');
     return 'failed';
   }
-  const chosen = await choose(candidates, row, { ...deps, now });
+  const chosen = toStarter ? { key: starter } : await choose(candidates, row, { ...deps, now });
   const key = candidates.some((c) => c.key === chosen.key) ? chosen.key : pick(candidates);
   // 先记再发，重启或两个实例同时在跑都不会发两遍。
   const claimed = await sql`update fretgone.outbox set status = 'sent', attempts = attempts + 1, tried = array_append(tried, ${key}), sent_at = array_append(sent_at, ${now}::timestamptz)

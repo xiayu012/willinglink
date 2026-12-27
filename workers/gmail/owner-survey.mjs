@@ -179,10 +179,13 @@ export const answersOf = (db, ref) => db`select home, choice, comment, person_id
 
 /** 离最后一天不到两天就不发了。 */
 export const tooClose = (s, now = Date.now()) => new Date(s.close_at).getTime() < now + 2 * 864e5;
-/** “发出”：网页按钮和发起人回 YES 共用。调用的人包事务；草稿已经不是草稿就什么都不做、回 false。 */
-export async function openSurvey(db, s, people) {
+/** “发出”：网页按钮和发起人回 YES 共用。调用的人包事务；草稿已经不是草稿就什么都不做、回 false。
+ *  byStarter：是发起人本人点的或回的 YES（记成 starter_sent）。只有这样，结果出来那一步 AI 的话才寄到发起人邮箱（outbox.mjs）：
+ *  别的董事也能点发出，那时发起人那个地址没人证明过是他的。 */
+export async function openSurvey(db, s, people, byStarter = false) {
   const [now] = await db`update fretgone.owner_survey set stage='open', sent_at=now() where ref=${s.ref} and stage='draft' returning *`;
   if (!now) return false;
+  if (byStarter) await db`update fretgone.owner_survey set marks=array_append(marks, ${'starter_sent'}) where ref=${s.ref} and not (${'starter_sent'} = any(marks))`;
   const opened = { ...now, dues: s.dues, asker: s.asker };
   const starter = people.find((p) => p.starter);
   const homes = homesOf(people);
@@ -322,7 +325,7 @@ async function draftReply({ db, send, s, people, me, body, from, signed, now }) 
   if (go === 'send') {
     if (tooClose(s, now.getTime())) return say(`Your ${noun(s)} has not gone out`, ['The last day is now too close, so it was not sent. Change the last day on your page, then reply YES again or send it there:']);
     const sent = await atomic(db, async (tx) => {
-      if (!(await openSurvey(tx, s, people))) return false;
+      if (!(await openSurvey(tx, s, people, me.starter))) return false;
       await tx`insert into fretgone.funnel_event (flow, step, ref, detail) values ('owner_survey', 'sent', ${s.ref}, ${String(homesOf(people).length)})`;
       return true;
     });

@@ -24,7 +24,7 @@ assert.equal(await available(null, 'email:t@agentmail.to'), true);
 }
 
 /** 内存里的几张表，只认 outbox.mjs 用到的那几句。 */
-function world({ rows, bindings = [], heard = [], turns = [], dues = [] }) {
+function world({ rows, bindings = [], heard = [], turns = [], dues = [], starters = {} }) {
   const out = { mail: [], web: [], waits: [], spend: [] };
   const sql = async (strings, ...v) => {
     const q = strings.join('?').replace(/\s+/g, ' ').trim();
@@ -40,6 +40,8 @@ function world({ rows, bindings = [], heard = [], turns = [], dues = [] }) {
     }
     if (q.includes("flow = 'plate'")) return turns.filter((t) => t.key === v[0] && t.created_at > v[1]);
     if (q.includes('emergency_plan')) return [];
+    if (q.includes('owner_survey_person')) return starters[v[0]] ? [{ email: starters[v[0]] }] : [];
+    if (q.startsWith('insert into fretgone.outbox')) { if (!rows.some((r) => r.person_key === v[0] && r.event === v[2])) rows.push({ ...rows[0], id: rows.length + 1, person_key: v[0], body: v[1], event: v[2], status: 'waiting', tried: [], sent_at: [], attempts: 0 }); return []; }
     if (q.includes("flow = 'due_step'")) return dues.filter((d) => d.key === v[0]);
     if (q.startsWith('insert into fretgone.funnel_event')) { out.web.push(v); return []; }
     const row = rows.find((r) => r.id === v.at(q.includes('attempts = attempts + 1') ? -3 : q.includes("'replied'") || q.includes("'failed'") ? -2 : -1));
@@ -149,3 +151,23 @@ const bindings = [{ a: 'email:t@agentmail.to', b: 'web:v1' }];
   assert.equal(w.out.mail[0].body, `The 14 days are up.\n\n----- Your letter -----\n\n${letter}\n\nFretGone AI assistant`);
 }
 console.log('outbox ok');
+
+// 征集有结果：发起人本人发出过的，话另单向寄到他邮箱一次；网页那条照旧，绑过也不往这个邮箱寄第二遍。
+{
+  const event = 'survey_done:OS:abcdefgh12', mail = 'email:fg-owner1@example.com';
+  for (const [start, bound] of [[100_000, []], [200_000, [{ a: mail, b: 'web:v1' }]]]) {
+    const rows = [row({ event, created_at: at(start) })];
+    const w = world({ rows, bindings: bound, starters: { abcdefgh12: 'fg-owner1@example.com' } });
+    const choose = async (c) => ({ key: c[0].key });
+    for (let min = start + 1; min < start + 5000; min += 30) await outboxClock({ ...w, now: at(min), choose });
+    assert.deepEqual(w.out.mail.map((m) => m.to), ['fg-owner1@example.com']);
+    assert.equal(w.out.web.length, 1);
+    assert.equal(rows.length, 2);
+  }
+  // 发起人没本人发出过（查不到）：不另寄。
+  const rows = [row({ event, created_at: at(300_000) })];
+  const w = world({ rows });
+  await outboxClock({ ...w, now: at(300_001), choose: async (c) => ({ key: c[0].key }) });
+  assert.equal(rows.length, 1);
+  assert.equal(w.out.mail.length, 0);
+}
