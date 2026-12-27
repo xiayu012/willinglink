@@ -16,7 +16,7 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   assert.deepEqual(sendAsk({}, "", "web:x").missing, ["to", "their_name", "their_email"]);
   assert.equal((sendAsk({ to: ["board@example.com"], their_name: "Ana" }, "board@example.com", "email:ana@example.com").ready as { email: string }).email, "ana@example.com");
   // 网页和邮件同样三只手（邮件里表格由收信程序填成附件）。
-  for (const key of ["web:x", "email:x"]) assert.deepEqual(Object.keys(hands({ key, ip: "", team: true })), ["send_letter", "photo_record", "call_board_meeting", "fill_form", "open_claim"]);
+  for (const key of ["web:x", "email:x"]) assert.deepEqual(Object.keys(hands({ key, ip: "", team: true })), ["send_letter", "repair_board_letter", "photo_record", "call_board_meeting", "fill_form", "open_claim"]);
 
   // 整条路：AI 在格子里写寄给谁 → 信用格子里的那一封 → 改定以后才起草。
   const slots = tool("put_in_file", { send_to: ["board@example.com"], their_name: "Ana Ruiz", their_email: "ana@example.com", who: "Ana, the owner; she signs", point: "P", facts: ["F"], letter: `Subject: Lawn\n\n${letter}` });
