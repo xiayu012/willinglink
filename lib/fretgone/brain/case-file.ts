@@ -22,6 +22,7 @@ import { citations, unreadRefs } from "./cited";
 import { originalEntries } from "./letter-law";
 import { stateCode } from "./law-search";
 import { stateZh } from "./case-law";
+import { stateNamed } from "./states";
 import type { Settle, Settled } from "./settle-letter";
 import { scrub } from "@/workers/gmail/brain.mjs";
 
@@ -140,6 +141,9 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   const turning = String(thought?.message.content ?? "").trim();
   // 没想成的，照旧和下一步一起问。
   const messages: GatewayMessage[] = turning ? [first, { role: "assistant", content: turning }, { role: "user", content: NEXT_WORK }] : [{ ...first, content: `${first.content}\n\n${NEXT_WORK}` }];
+  // 关键点想定了、手边有得查：第一句先不摆“交卷”那一格。2026-12-27 三个帖子，三回都是一边说要查一边把整封信写完，查完又重写一遍，白等一趟。
+  // 没什么要查的，说一句就到下一句交卷，不逼它查。
+  const ahead = Boolean(turning) && hands.some((t) => LOOKUPS.test(t.function.name));
   const system = workSystem(hands.map((t) => t.function.name));
   let usd = thought?.usd ?? 0, sentBack = false, held = false, asked: string[] = [];
   // 这一步里查工具读到的原文（整份，不是截过给模型的）。
@@ -149,7 +153,7 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   for (let i = 0; i < STEPS; i++) {
     // 查得太久就只留“交回来”这一样。
     const last = i >= STEPS - 2 || now() - began > patience;
-    const r = await call({ system, note: "", messages, tools: (last ? [finish] : [...hands, finish]) as never, model: ENGINE_MODEL, effort: "high", timeout: 90_000, maxTokens: 20_000 }).catch(() => null);
+    const r = await call({ system, note: "", messages, tools: (last ? [finish] : i === 0 && ahead ? hands : [...hands, finish]) as never, model: ENGINE_MODEL, effort: "high", timeout: 90_000, maxTokens: 20_000 }).catch(() => null);
     if (!r) return { usd };
     usd += r.usd;
     messages.push(r.message);
@@ -285,7 +289,10 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
   // 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。给董事会和拖车公司的那封是正文信，直接进信那一格。
   const papers = new Map<string, string>();
   let court = file?.court, byGuess = false;
-  if (options.guess) about = [about, `They did not say which state. They are connecting from ${options.guess}, so take the home to be in ${options.guess}.`].filter(Boolean).join("\n");
+  // 他写的州，代码认得出就告诉它：开头的“[ME]”它当成了别的意思，回话说“还不知道您在哪个州”（2026-12-27 缅因空调帖）。
+  const named = stateNamed([...ownCameIn(file), came.startsWith(ANSWERED) ? "" : came].join("\n"));
+  if (named.length === 1) about = [about, `The state they named: ${named[0].replace(/\b[a-z]/g, (x) => x.toUpperCase()).replace(" Of ", " of ")}.`].filter(Boolean).join("\n");
+  else if (options.guess) about = [about, `They did not say which state. They are connecting from ${options.guess}, so take the home to be in ${options.guess}.`].filter(Boolean).join("\n");
   let ready = "", waited = "", facts: string[] = [], point = "";
   const began = Date.now(), retried: Step[] = [], leverSteps: string[] = [];
   const engine = async (a: { tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void }) => {

@@ -153,15 +153,17 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   }
   // 先想定关键点（没有工具，只有他的话），再带着它去查、去写。
   {
-    const seen: { system: string; tools: number; roles: string[]; last: string }[] = [];
+    const seen: { system: string; tools: number; names: string[]; roles: string[]; last: string }[] = [];
     const got = await doWork(undefined, "He came out with an axe.", { tools: [{ function: { name: "read_law" } }], use: async () => ({}), known: [], call: (async (a: Asked & { system: string }) => {
-      seen.push({ system: a.system, tools: a.tools.length, roles: a.messages.map((m) => m.role), last: String(a.messages.at(-1)!.content) });
-      return seen.length === 1 ? words("Has he any authority over the children?") : slots({ point: "P", facts: [], letter });
+      seen.push({ system: a.system, tools: a.tools.length, names: a.tools.map((t) => t.function.name), roles: a.messages.map((m) => m.role), last: String(a.messages.at(-1)!.content) });
+      return seen.length === 1 ? words("Has he any authority over the children?") : seen.length === 2 ? tool("read_law", { question: "q" }) : slots({ point: "P", facts: [], letter });
     }) as never });
-    assert.ok(got.work && seen.length === 2);
+    assert.ok(got.work && seen.length === 3);
+    // 查过一轮才摆出交卷那一格，省得一边查一边先把信写完。
+    assert.deepEqual([seen[1].names, seen[2].names], [["read_law"], ["read_law", "put_in_file"]]);
     assert.ok(seen[0].tools === 0 && seen[0].last.endsWith(FIND_POINT) && !seen[0].system.includes("You can look through"));
     assert.deepEqual([seen[1].roles, seen[1].last], [["user", "assistant", "user"], NEXT_WORK]);
-    assert.equal(got.usd, 0.02);
+    assert.ok(Math.abs(got.usd - 0.03) < 1e-9);
   }
   // 没交成：退回，不留半截。
   assert.equal((await caseTurn(talk, kept, "x y z", "x y z", quiet, model([]).call)).reply, undefined);
