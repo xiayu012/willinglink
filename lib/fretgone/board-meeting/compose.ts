@@ -1,11 +1,14 @@
 // 邮件正文：只陈述事实和步骤，语气平和，不催促。
 import { formatWhen, NOTICE_DAYS } from "./rules";
 
-export function initiatorVerifyEmail(link: string) {
+export function initiatorVerifyEmail(link: string, o: { when: string; others: string[] }) {
   return {
     subject: "Confirm your HOA board meeting",
     text: [
       "You asked FretGone to set up a short online board meeting so your board can update who can sign on and view the HOA's bank account.",
+      "",
+      `Meeting time: ${o.when}`,
+      `Directors we will write to: ${o.others.join(", ")}`,
       "",
       `Confirm here and we will send the meeting notice and link to each director: ${link}`,
       "",
