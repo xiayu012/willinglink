@@ -10,9 +10,11 @@ import { bindCaseMail } from './binding.mjs';
 import { tappedFrom } from './escalation.mjs';
 import { tellAnswers, tellStarter } from './starter-talk.mjs';
 import { addDays, fineToday, parseDate } from './fine-dispute.mjs';
-import { electionClock, handleElectionMail, openElection } from './election-votes.mjs';
+import { afterDate, electionClock, handleElectionMail, openElection, readDate } from './election-votes.mjs';
 import { aboutBudget, budgetTool, developerTool, meetingRule, petitionNeedLine, removalNeeded, ruleFor, signaturesNeeded } from './special-meeting-states.mjs';
-import { handleOwnerCall, isOwnerCall } from './owner-call.mjs';
+import { addressNotice, noticeOut, proposeCall } from './owner-call.mjs';
+import { emailsIn, hold, held, readWords, used } from './owner-words.mjs';
+import { readGoAhead } from './owner-survey-reply.mjs';
 import { selfCallRule, selfCallText } from './self-call.mjs';
 
 const TAG = /\[FG-SM-([a-z0-9]{6,12})\]/i;
@@ -91,7 +93,7 @@ export function homeKey(home) {
   return String(home || '').toLowerCase().replace(/\b(unit|apt|apartment|suite|ste|lot|no|number)\b\.?/g, '').replace(/[^a-z0-9]/g, '');
 }
 
-/** 发起人回信第一行：STATUS / READY / SENT [日期] / MEETING 日期 / CALL 日期, 时间, 地点 / NOTICED / DONE。签名人回信：WITHDRAW。别的不猜。 */
+/** 发起人回信里代码自己认的写法：STATUS / READY / DONE，和旧的 SENT [日期] / MEETING 日期（模型用不了时靠它）。别的话见 owner-words.mjs。 */
 export function parseOrganizerReply(text, today) {
   const first = String(text || '').split('\n').map(l => l.trim()).find(Boolean) || '';
   if (/^(done|closed|cancel|cancelled|canceled)\b/i.test(first)) return { kind: 'done' };
@@ -224,7 +226,7 @@ export function buildOpeningEmail(ref, p) {
         'Next:',
         '1. Forward the invite below to your neighbors.',
         '2. They sign by email. One per home.',
-        `3. Reply READY, then SEND with the board's emails. We deliver it, you're copied.${p.deadline ? ` We remind you two days before ${p.deadline}.` : ''}`,
+        `3. Reply READY, then paste the board's email addresses. After your YES we deliver it, you're copied.${p.deadline ? ` We remind you two days before ${p.deadline}.` : ''}`,
         `4. No written answer in ${LETTER_ANSWER_DAYS} days? We send you a follow-up.`,
         '',
         'Reply STATUS for the count.',
@@ -368,8 +370,8 @@ export function petitionReadyEmail(ref, p, signers, homesCount) {
         : `${homesCount} ${homesCount === 1 ? 'home has' : 'homes have'} signed so far${need ? ` (${need} needed)` : ''}. You asked for the ${isLetter(p) ? 'letter' : 'petition'} now.`,
       '',
       isLetter(p) ? 'A delivery record matters if you need to show the board knew in time. Two ways to deliver it:' : 'The deadline for the board usually starts when it receives the petition, so a delivery record matters. Two ways to deliver it:',
-      '1. Reply SEND and the email addresses of every director and the manager (like: SEND board@example.com, manager@example.com). We deliver it today from our address with you copied, and keep the delivery time as the record.',
-      `2. Or send the ${isLetter(p) ? 'letter' : 'petition'} below from your own email, keep a copy, and reply SENT (add the date if it was not today).`,
+      '1. Paste the email addresses of every director and the manager in a reply. We show you the list, and after your YES we deliver it from our address with you copied, and keep the delivery time as the record.',
+      `2. Or send the ${isLetter(p) ? 'letter' : 'petition'} below from your own email, keep a copy, and tell us the day you sent it.`,
       '',
       '---',
       petitionText(p, signers),
@@ -408,7 +410,7 @@ export function deliveredAck(ref, emails, sentOn, due, rule, mode = 'meeting') {
 }
 
 export function sendMissingReply(ref) {
-  return { subject: subjectFor(ref, 'Which addresses?'), body: 'Reply SEND followed by the email address of every director and the manager, like: SEND board@example.com, manager@example.com\n\nFretGone' };
+  return { subject: subjectFor(ref, 'Which addresses?'), body: 'Paste the email address of every director and the manager in a reply.\n\nFretGone' };
 }
 
 export function sentAck(ref, sentOn, due, rule, mode = 'meeting') {
@@ -427,7 +429,7 @@ export function sentAck(ref, sentOn, due, rule, mode = 'meeting') {
         ? `The board has ${rule.boardDays} days to give notice of the meeting. If it has not by ${due}, we will email you the next step.`
         : `If the board has not set a meeting date by ${due}, we will email you a follow-up letter.`,
       '',
-      'Reply MEETING and the date when the board sets one, or DONE.',
+      'Tell us the date when the board sets one, or reply DONE.',
       '',
       'FretGone',
     ].join('\n'),
@@ -444,7 +446,7 @@ export function meetingAck(ref, on) {
 export function deadlineReminder(ref, p) {
   return {
     subject: subjectFor(ref, `Two days to ${p.deadline}: deliver your letter`),
-    body: `Your joint letter should reach the board before ${p.deadline}. Reply READY to see it with the signatures so far, then SEND with the board's email addresses and we deliver it with you copied.\n\nFretGone`,
+    body: `Your joint letter should reach the board before ${p.deadline}. Reply READY to see it with the signatures so far, then paste the board's email addresses; after your YES we deliver it with you copied.\n\nFretGone`,
   };
 }
 
@@ -453,10 +455,6 @@ export function doneReply(ref, mode = 'meeting') {
   return { subject: subjectFor(ref, `Closed: ${what}`), body: `Closed. We will not email you or the signers about this ${mode === 'letter' ? 'letter' : 'petition'} again.\n\nFretGone` };
 }
 
-export function badDateReply(ref, what) {
-  const example = what === 'MEETING' ? 'MEETING 2027-01-15' : 'SENT 2026-12-10';
-  return { subject: subjectFor(ref, 'Which date?'), body: `We could not read that date. Reply ${what} with the date, like ${example}.\n\nFretGone` };
-}
 
 /** 董事会到期没开会，业主能做什么：自己召集；不行就请法院；连条文都没读到就照实说。罢免另有专门后果的（亚利桑那、内华达）先照那条。 */
 function nextAfterSilence(ref, p, rule) {
@@ -464,7 +462,7 @@ function nextAfterSilence(ref, p, rule) {
   if (self) return [
     selfCallText(p.state, p.kind),
     '',
-    'To do that, reply CALL with the date, time and place, like: CALL 2027-02-15, 7 PM, Clubhouse. We write the notice, you check it, and nothing goes out until you say so. We then collect proxies or ballots, count, and send the result.',
+    'To do that, just tell us the date, time and place you want, for example: February 15 at 7 PM in the clubhouse. We write the notice, you check it, and nothing goes out until you reply YES. We then collect proxies or ballots, count, and send the result.',
   ];
   if (rule.ifIgnored) return [rule.ifIgnored];
   return [selfCallText(p.state, p.kind), '', `To prepare the papers, choose Injunctive relief on the homepage and give it FG-SM-${ref}. It carries over your signatures and delivery date and asks for the meeting to be held.`];
@@ -479,7 +477,7 @@ export function boardSilentEmail(ref, p, homesCount) {
       body: [
         `You delivered the joint letter on ${p.board_sent_on} and the board has not answered in writing. If it has, reply DONE.`,
         '',
-        'Send this to the board today, from your own email, or reply SEND with their addresses and we deliver it:',
+        'Send this to the board today, from your own email, or paste their addresses in a reply and, after your YES, we deliver it:',
         '',
         '---',
         `To the Board of Directors, ${p.community || '[community name]'}`,
@@ -504,7 +502,7 @@ export function boardSilentEmail(ref, p, homesCount) {
   return {
     subject: subjectFor(ref, 'No meeting yet: next step'),
     body: [
-      `You delivered the petition on ${p.board_sent_on} and the board has not set a meeting. If it has, reply MEETING and the date.`,
+      `You delivered the petition on ${p.board_sent_on} and the board has not set a meeting. If it has, just tell us the date.`,
       '',
       ...nextAfterSilence(ref, p, rule),
       '',
@@ -570,7 +568,7 @@ async function talks(db, ref) {
  * 收信程序调用：带 [FG-SM-…] 的信都归这里。deps: { db, sendPlain, replyText, mailbox }。
  * 只在这封信第一次入库时处理（重放、全量同步都不重复发）。
  */
-export async function handleSpecialMeetingMail({ ref, subject, body, sender }, { db, sendPlain, replyText, mailbox, signedFiles, signed = false, auto = false, step }) {
+export async function handleSpecialMeetingMail({ ref, subject, body, sender }, { db, sendPlain, replyText, mailbox, signedFiles, signed = false, auto = false, step, read = readWords }) {
   if (!sender || sender === mailbox) return;
   const event = (step, detail) => db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('special_meeting', ${step}, ${ref}, ${detail ?? null})`.catch(() => {});
   const send = (to, mail) => sendPlain(to, mail).catch(e => console.error('Special meeting email failed:', ref, e.message));
@@ -599,7 +597,7 @@ export async function handleSpecialMeetingMail({ ref, subject, body, sender }, {
   if (!p) return;
   const text = replyText(body);
   const today = fineToday();
-  if (p.mode === 'election' || p.mode === 'vote') return handleElectionMail({ ref, p, text, sender }, { db, send, event, signedFiles });
+  if (p.mode === 'election' || p.mode === 'vote') return handleElectionMail({ ref, p, text, sender }, { db, send, event, signedFiles, read });
 
   if (sender === p.organizer_email) {
     // 发起人补资料（"Number of homes: 48" 这类）：有就更新，然后回最新计数。
@@ -613,39 +611,76 @@ export async function handleSpecialMeetingMail({ ref, subject, body, sender }, {
       await send(sender, statusEmail(ref, fresh, homesOf(signers)));
       return;
     }
-    if (isOwnerCall(p, text)) return handleOwnerCall({ ref, p, text, sender, signers: await signersOf(db, ref) }, { db, send, event });
-    const r = parseOrganizerReply(text, today);
-    if (!r) return;
     const base = ruleFor(p.state, p.kind, p.items);
     // 协会法没写期限、但自召条文写了的州，按自召的天数盯。
     const rule = { ...base, boardDays: base.boardDays ?? selfCallRule(p.state, p.kind)?.days ?? null };
+    const deps = { db, send, event };
+    const signersNow = () => signersOf(db, ref);
+    const atBoard = ['collecting', 'waiting'].includes(p.stage);
+    const delivered = async (on) => {
+      const due = addDays(on, isLetter(p) ? LETTER_ANSWER_DAYS + 1 : (rule.waitDays || rule.boardDays || 30) + 1);
+      await db`update fretgone.special_meeting_petition set stage='waiting', board_sent_on=${on}, board_due=${due}, updated_at=now() where reference=${ref}`;
+      return due;
+    };
+
+    // YES：发出刚给他看过的那一份。
+    if (readGoAhead(text) === 'send') {
+      const h = await held(db, ref);
+      if (h?.what === 'board' && atBoard) {
+        await used(db, ref);
+        const delivery = boardDelivery(ref, p, await signersNow());
+        for (const to of h.to) await send(to, delivery);
+        // 记下投给了谁：他们回到我们这里的信，发起人原来看不到。
+        for (const to of h.to) await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('starter_talk', 'board', ${ref}, ${to})`.catch(() => {});
+        await send(sender, { subject: `Copy: ${delivery.subject}`, body: delivery.body });
+        await send(sender, deliveredAck(ref, h.to, today, await delivered(today), rule, p.mode));
+        return event('reply_send');
+      }
+      if (h?.what === 'notice' && p.stage === 'calling' && h.to.length && h.date === p.meeting_on && h.place === p.meeting_place) {
+        return noticeOut({ ref, p, to: h.to, sender, signers: await signersNow() }, deps);
+      }
+      if (p.stage === 'calling') await send(sender, { subject: subjectFor(ref, 'Which addresses?'), body: "Paste the owners' email addresses in a reply, and we show you the list before anything goes out. Or tell us you delivered the notice yourself.\n\nFretGone" });
+      return;
+    }
+
+    const emails = emailsIn(text).filter((e) => e !== sender).slice(0, 201);
+    if (emails.length && p.stage === 'calling') return addressNotice({ ref, p, to: emails, sender, signers: await signersNow() }, deps);
+    if (emails.length && atBoard && !fix.name) {
+      const to = emails.slice(0, 15);
+      await hold(db, ref, { what: 'board', to });
+      await send(sender, { subject: subjectFor(ref, 'Check before we deliver it'), body: [`Reply YES and we deliver the message below to: ${to.join(', ')}. You are copied. Nothing goes out until you do.`, '', '---', boardDelivery(ref, p, await signersNow()).body, '---', '', 'FretGone'].join('\n') });
+      return event('delivery_drafted');
+    }
+
+    let r = parseOrganizerReply(text, today);
+    if (!['done', 'status', 'ready'].includes(r?.kind)) {
+      // 模型用不了时，“2月15日, 7 PM, Clubhouse”这种直白写法代码自己认。
+      const line = text.split('\n').map((l) => l.trim()).find(Boolean) || '';
+      const plain = !r && ['followup_sent', 'calling'].includes(p.stage) && readDate(line, today);
+      const words = await read(db, { text, today }) || (plain ? { kind: 'plan_meeting', date: plain, place: afterDate(line) } : null);
+      const meetingMode = p.mode === 'meeting';
+      if (words?.kind === 'plan_meeting' && meetingMode) return proposeCall({ ref, p, words, sender, signers: await signersNow() }, deps);
+      if (words?.kind === 'handed_out_notice' && p.stage === 'calling') return noticeOut({ ref, p, to: [], sender, signers: await signersNow() }, deps);
+      if (words?.kind === 'board_set_date' && words.date >= today) r = { kind: 'meeting', date: words.date };
+      else if (words?.kind === 'delivered_to_board' && (!words.date || words.date <= today)) r = { kind: 'sent', date: words.date || today };
+      else if (words && words.kind !== 'other') r = null;
+    }
+    if (!r || r.kind === 'send' || r.kind === 'send_missing' || r.kind === 'bad_date') {
+      // 正等着他说时间地点时别装没收到。
+      if (p.mode === 'meeting' && ['followup_sent', 'calling'].includes(p.stage)) await send(sender, { subject: subjectFor(ref, 'We did not catch that'), body: 'Tell us in your own words: the date, time and place you want to hold the meeting, or the date the board set.\n\nFretGone' });
+      return;
+    }
     let mail;
     if (r.kind === 'done') {
       await db`update fretgone.special_meeting_petition set stage='closed', updated_at=now() where reference=${ref}`;
       mail = doneReply(ref, p.mode);
-    } else if (r.kind === 'bad_date') mail = badDateReply(ref, r.what);
-    else if (r.kind === 'status' || r.kind === 'ready') {
-      const signers = await signersOf(db, ref);
+    } else if (r.kind === 'status' || r.kind === 'ready') {
+      const signers = await signersNow();
       mail = r.kind === 'status' ? statusEmail(ref, p, homesOf(signers)) : petitionReadyEmail(ref, p, signers, homesOf(signers));
     } else if (r.kind === 'meeting') {
       await db`update fretgone.special_meeting_petition set stage='meeting', meeting_on=${r.date}, updated_at=now() where reference=${ref}`;
       mail = meetingAck(ref, r.date);
-    } else if (r.kind === 'send_missing') mail = sendMissingReply(ref);
-    else if (r.kind === 'send' && ['collecting', 'waiting'].includes(p.stage)) {
-      const signers = await signersOf(db, ref);
-      const delivery = boardDelivery(ref, p, signers);
-      for (const to of r.emails) await send(to, delivery);
-      // 记下投给了谁：他们回到我们这里的信，发起人原来看不到。
-      for (const to of r.emails) await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('starter_talk', 'board', ${ref}, ${to.toLowerCase()})`.catch(() => {});
-      await send(sender, { subject: `Copy: ${delivery.subject}`, body: delivery.body });
-      const due = addDays(today, isLetter(p) ? LETTER_ANSWER_DAYS + 1 : (rule.waitDays || rule.boardDays || 30) + 1);
-      await db`update fretgone.special_meeting_petition set stage='waiting', board_sent_on=${today}, board_due=${due}, updated_at=now() where reference=${ref}`;
-      mail = deliveredAck(ref, r.emails, today, due, rule, p.mode);
-    } else if (r.kind === 'sent' && ['collecting', 'waiting'].includes(p.stage)) {
-      const due = addDays(r.date, isLetter(p) ? LETTER_ANSWER_DAYS + 1 : (rule.waitDays || rule.boardDays || 30) + 1);
-      await db`update fretgone.special_meeting_petition set stage='waiting', board_sent_on=${r.date}, board_due=${due}, updated_at=now() where reference=${ref}`;
-      mail = sentAck(ref, r.date, due, rule, p.mode);
-    }
+    } else if (r.kind === 'sent' && atBoard) mail = sentAck(ref, r.date, await delivered(r.date), rule, p.mode);
     if (mail) {
       await send(sender, mail);
       await event(`reply_${r.kind}`);
