@@ -19,6 +19,8 @@ export const REPLACED = ["ask-owners", "set-monthly-dues", "petition", "amendmen
   "idr", "adr", "third-party-note", "water-start", "neighbor-letter", "neighbor-leak",
   // 联名信、请邻居签（ask_people 收签名，send_letter 寄出）。
   "neighbor-rules", "financial-obligations", "reverse-rule", "hold-meeting", "hold-election", "reject-budget", "hoa-audit",
+  // 发给每一户的署名短说明（ask_people 的 none；要打印塞门，它的页面上有原文）。
+  "every-home-note",
   // 加州那套小额诉讼表 fill_form 能填，别的州这页只讲步骤。
   "court-records"];
 /** 能办事的：有自己页面、不是一封信的那些（纯目录的 letters 不算），加上带法院文件的。 */
