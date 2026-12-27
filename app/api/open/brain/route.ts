@@ -6,7 +6,6 @@ import { relay, relayAnswer, relayOn } from "@/lib/fretgone/brain/relay";
 import { findPoint, pointsOn, wholeMatter } from "@/lib/fretgone/brain/turning-point";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { answerFirst, heldStream } from "@/lib/fretgone/brain/answer-first";
-import { afterthought } from "@/lib/fretgone/brain/afterthought";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
 import { noBlanks } from "@/lib/fretgone/brain/no-blanks";
 import { ownPlace } from "@/lib/fretgone/brain/own-place";
@@ -40,7 +39,6 @@ import { recordPaid } from "@/lib/fretgone/brain/spend";
 import { readTeam, readVid } from "@/lib/fretgone/visit";
 import { HOTLINE, isHappening } from "@/workers/gmail/emergency-intake.mjs";
 import { MAX_FILES, readFiles } from "@/workers/gmail/read-files.mjs";
-import { fileText, shelfAdd } from "@/lib/fretgone/brain/shelf";
 
 // 唯一的 AI（lib/fretgone/brain）在网页上的入口。逐行 JSON 流回：{t:"text"} 一小段话，最后 {t:"done"} 带按钮、信和会话。
 // 会话还在浏览器里。防滥用：同一 IP 每小时 80 轮；每日花费上限和其它付费调用共用。
@@ -112,7 +110,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; lite?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; noRoutes?: unknown; noHand?: unknown; thinkFirst?: unknown; secondThought?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; form?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; test?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; noRoutes?: unknown; noHand?: unknown; thinkFirst?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -176,22 +174,8 @@ export async function POST(request: Request) {
         controller.close();
         return;
       }
-      // 精简版（只给测试请求）：图片照旧读成文字，文本和 PDF 放上这个人自己的资料架，让 AI 之后查它（shelf.ts）。
-      const lite = team && body.test === true && body.lite === true;
-      const onShelf = lite && channel === "web" ? files.filter((f) => /^text\/|^application\/pdf/i.test(String(f?.type ?? ""))) : [];
-      let shelf = before?.shelf;
-      let shelfUsd = 0;
-      const shelfNotes: string[] = [];
-      for (const f of onShelf.slice(0, 2)) {
-        const got = await fileText(f).catch(() => ({ text: "", usd: 0 }));
-        shelfUsd += got.usd;
-        const next = got.text ? await shelfAdd(shelf, String(f.name ?? "document"), got.text) : shelf;
-        shelfNotes.push(next && next !== shelf ? `Attached file "${String(f.name ?? "document").slice(0, 80)}" is now on their shelf of documents; read it with read_my_documents when a rule in their community matters.` : `Attached file "${String(f.name ?? "document").slice(0, 80)}" could not be put on their shelf (${got.text ? "storage unavailable" : "no readable text"}). Tell them, and ask for a clearer copy.`);
-        shelf = next;
-      }
-      const rest = onShelf.length ? files.filter((f) => !onShelf.includes(f)) : files;
-      const read = channel === "web" && rest.length ? await readFiles(rest).catch(() => null) : null;
-      const attached = [read?.attached, ...shelfNotes].filter(Boolean).join("\n\n") || (channel === "email" && typeof body.attached === "string" ? body.attached : "");
+      const read = channel === "web" && files.length ? await readFiles(files).catch(() => null) : null;
+      const attached = read?.attached || (channel === "email" && typeof body.attached === "string" ? body.attached : "");
       const statuses = before?.builds?.length ? await buildStatuses(before.builds) : [];
       const done = ready ? statuses.find((x) => x.id === ready && x.status !== "writing") : undefined;
       const words = done ? `[Notice from our system, not typed by the person. ${buildNote(before?.builds ?? [], [done])} Tell them now, in the language they have been using: if it is ready, read it, say what it does for their case and offer it; if it did not work out, say so plainly and what we can still do today.]` : text;
@@ -222,7 +206,7 @@ export async function POST(request: Request) {
       // 网页默认走新路（web-path.ts）。到期那一步的请求带团队标记（due-step-call.mjs）。
       const bare = webBare(channel, team, body);
       const inviting: string[] = [];
-      const options: Parameters<typeof talk>[2] = { ...(asking && !notice && body.outsider !== true ? { invite: inviteOn(asking, inviting) } : {}), /* 只给团队测试：这一次不给走法、不把功能放到手边，好拿来和给了的比。 */ ...(team && body.test === true && body.noRoutes === true ? { routes: async () => [] } : {}), ...(team && body.test === true && body.noHand === true ? { nearTools: async () => [] } : {}), ...(team && body.test === true && (body.effort === "medium" || body.effort === "high") ? { effort: body.effort } : {}), status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs ? startBuild : undefined, channel, background: resumed ? "" : background, attached, lite, notice: Boolean(letter), /* 带着别人写的话进来的（对方回信、大家写的回答）：这一轮只给查资料的工具。 */ inbound: Boolean(theirs) || claimed.words, ...(shelf ? { shelf } : {}), testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, form: team && body.test === true && body.form === true && process.env.FRETGONE_TEST_FORM !== "0", slim: team && body.test === true && body.slim === true, bare: bare || mailBare(channel, team, body), mayBuild: !theirs && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), ...(key && !notice && body.outsider !== true ? { remind: remindOn(key), holdVote: (ask: Record<string, unknown>, said: string) => ownerVote(ask, key.startsWith("email:") ? `${said}\n${who}` : said, (b) => startAssessment(b, ip, team)), askEvery: (ask: Record<string, unknown>, said: string) => askHomes(ask, key.startsWith("email:") ? `${said}\n${who}` : said, async (b) => { const ref = await startSurvey(b, ip, team); if (vid) await noteSurveyTap(ref, vid); return ref; }) } : {}), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
+      const options: Parameters<typeof talk>[2] = { ...(asking && !notice && body.outsider !== true ? { invite: inviteOn(asking, inviting) } : {}), /* 只给团队测试：这一次不给走法、不把功能放到手边，好拿来和给了的比。 */ ...(team && body.test === true && body.noRoutes === true ? { routes: async () => [] } : {}), ...(team && body.test === true && body.noHand === true ? { nearTools: async () => [] } : {}), ...(team && body.test === true && (body.effort === "medium" || body.effort === "high") ? { effort: body.effort } : {}), status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs ? startBuild : undefined, channel, background: resumed ? "" : background, attached, notice: Boolean(letter), /* 带着别人写的话进来的（对方回信、大家写的回答）：这一轮只给查资料的工具。 */ inbound: Boolean(theirs) || claimed.words, testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, slim: team && body.test === true && body.slim === true, bare: bare || mailBare(channel, team, body), mayBuild: !theirs && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), ...(key && !notice && body.outsider !== true ? { remind: remindOn(key), holdVote: (ask: Record<string, unknown>, said: string) => ownerVote(ask, key.startsWith("email:") ? `${said}\n${who}` : said, (b) => startAssessment(b, ip, team)), askEvery: (ask: Record<string, unknown>, said: string) => askHomes(ask, key.startsWith("email:") ? `${said}\n${who}` : said, async (b) => { const ref = await startSurvey(b, ip, team); if (vid) await noteSurveyTap(ref, vid); return ref; }) } : {}), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
       const start = before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined);
       const began = Date.now();
       // 罢免董事要的是签名链接（下面 linkwheel 递上），不替他追加那一句：写出来的常是没要的信。
@@ -274,8 +258,6 @@ export async function POST(request: Request) {
       }
       // 回话里讲信的话和信对齐（lib/fretgone/brain/talk-letter.ts）。
       if (reply && (bare || mail)) reply = talkMatchesLetter(reply, start?.messages.length ?? 0);
-      // 只给团队测试：说完再想，有要紧的才补一句（lib/fretgone/brain/afterthought.ts）。不摆功能，出错不影响回话。
-      const thought = reply && bare && team && body.test === true && body.secondThought === true ? await afterthought(reply, (state, say) => talk(state, say, { ...options, nearTools: async () => [], effort: "high", silent: true, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null)) : undefined;
       // 这一步的话直接寄到他邮箱：信里要对方答复的日子先填好。
       if (reply && letter) {
         const text = fillAsks(reply.text), last = reply.state.messages.at(-1);
@@ -311,7 +293,7 @@ export async function POST(request: Request) {
       // 正在漏水这类处境：代码把催维修和紧急维修放进车里，热线跟着这段对话走（lib/fretgone/brain/urgent.ts）。
       let urgent = false;
       if (reply && channel === "web" && !notice) ({ reply, urgent } = urgentHandoff(reply, theirLines(reply.state.messages)));
-      usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + shelfUsd + (filled?.usd ?? 0);
+      usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + (filled?.usd ?? 0);
       down = !reply;
       const dueCase = letter ? await finishDue(dueKey, due, reply?.text ?? "") : undefined;
       // 这段对话的编号在存底稿之前定好：到期那一步、换渠道回话都接着记在同一行。
@@ -365,7 +347,7 @@ export async function POST(request: Request) {
         for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing" && (!ready || x.id === ready))) b.told = true;
         logOpen("suggest", request.headers.get("user-agent"), null, [reply.offer, ...reply.drafts.map((d) => d.id)].filter(Boolean).join(","));
       }
-      send(reply ? { t: "done", text: mailed && own ? mailed.talk : reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: urgent || isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd, ...(reply.form ? { form: reply.form } : {}), ...(thought ? { thought } : {}) } : {}), ...(own ? { own: { ...own, at: mail ? undefined : letterAt(reply.text) } } : {}) } : { t: "failed" });
+      send(reply ? { t: "done", text: mailed && own ? mailed.talk : reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, build: channel === "email" ? reply.build : undefined, hotline: urgent || isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd } : {}), ...(own ? { own: { ...own, at: mail ? undefined : letterAt(reply.text) } } : {}) } : { t: "failed" });
       try {
         controller.close();
       } catch {}

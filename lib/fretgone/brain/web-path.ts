@@ -8,13 +8,13 @@ import { eventFacts, personTurns } from "./own-words";
 import { isPleading, letterSpan, letterWatch, ownLetter } from "./own-letter";
 import { holdsLetter } from "./selfstep";
 
-type Flags = { test?: unknown; old?: unknown; bare?: unknown; lite?: unknown; form?: unknown; slim?: unknown };
+type Flags = { test?: unknown; old?: unknown; bare?: unknown; slim?: unknown };
 
 export function webBare(channel: string, team: boolean, body: Flags, env = process.env.FRETGONE_BARE): boolean {
   if (channel !== "web") return false;
   const trying = team && body.test === true;
   // 别的测试开关各走各的。
-  if (trying && (body.lite === true || body.form === true || body.slim === true)) return false;
+  if (trying && body.slim === true) return false;
   if (team && body.old === true) return false;
   if (trying && body.bare === true) return true;
   return env !== "0";

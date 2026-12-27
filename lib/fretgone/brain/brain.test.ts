@@ -8,10 +8,9 @@ import "./claimed.test";
 import { lettersIn } from "./plate";
 import { ourLaw } from "./our-law";
 import { pickFeatures } from "./picker";
-import { guardReply, sameQuestion } from "./brain";
 import { countyFooter, isBill, legalBasis, withScope } from "./law-search";
-import { offeredToWrite, askedForYes, wroteItHere, cleanBrainState, stateFromLetters, ownStory, knownFacts, letterPromised, talk, addedContacts, wrongState } from "./brain";
-import { isEngineError, replacesReply, streamer, alreadySaid, notAgain, unsaid, plain, record } from "./engine";
+import { cleanBrainState, stateFromLetters, ownStory, knownFacts, talk, addedContacts, wrongState } from "./brain";
+import { isEngineError, streamer, alreadySaid, notAgain, unsaid, plain, record } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
 import { ownerWords } from "./owner-words";
@@ -182,10 +181,6 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.deepEqual(addedContacts("I emailed them", "楼上漏水，物业不管 😡"), ["emails"]);
   const entry = await talk(undefined, "Water from unit 4C, they will not answer us", { call: script({ tool_calls: [call("draft_letter", { id: "entry-request", facts: { home: "4C", reason: "water", tried: "No answer by phone and email" } })] }, { content: "Ready." }) });
   assert.doesNotMatch(entry?.drafts[0].body ?? "", /phone/);
-  // 叫人发信却没写：认得出；单纯讲法律、讲怎么保安全的不算
-  for (const s of ["3. Send the board one more written demand, separate from the first one.", "So ask the manager in writing to quote the provision.", "Once you tell me, I'll write the code-office complaint text.", "接下来可以再给董事会发一封书面通知。"]) assert.ok(letterPromised(s), s);
-  assert.ok(wroteItHere(`Here is text you can send: "I received your reply. ${"Please name the written rule. ".repeat(10)}Alex Kim"`));
-  assert.ok(!wroteItHere("Send the board one more written demand, and quote their words \"the fine stands\"."));
   // 漏水、谁修：带上扫描时读过的原文（2026-12-21）
   assert.match(ourLaw("Arizona", "water is leaking from the roof, who has to repair it?"), /33-1247[^|]*association is responsible/);
   assert.doesNotMatch(ourLaw("Arizona", "they fined me for my trash bin"), /33-1247/);
@@ -201,8 +196,6 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   const posted = `Dear Board of Directors,\n\n${once}\n\nThank you,\nLuis Ortega`;
   assert.equal(notAgain(posted, once), posted, "信里的话一个字不动");
   assert.match(ourLaw("North Carolina", "they added a late fee, is that allowed?"), /twenty dollars/);
-  for (const s of ["I can draft a written request to the board.", "The letter would ask the board for the budget.", "I can send this as a written records request.", "我可以帮你起草一封信。", "I've put a rental request in your cart.", "Your cart already holds the reply."]) assert.ok(offeredToWrite(s), s);
-  assert.ok(!offeredToWrite("Which records did you ask for?"));
   assert.match(ourLaw("California", "the board raised our dues 40% with no vote"), /5605/);
   assert.match(ourLaw("California", "my HOA says I cannot put up a flag"), /4710/);
   assert.match(ourLaw("California", "can they amend the declaration without my vote?"), /4270/);
@@ -214,7 +207,6 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(plain("1. **Ask** them."), "1. Ask them.");
   assert.ok(record([{ role: "assistant", content: "word ".repeat(300) }]).length < 260);
   assert.equal(plain("A.\n\n[开始](offer_feature: damage)\n\nB."), "A.\n\nB.");
-  for (const s of ["我已经为你准备好了功能。你可以点下面的按钮开始。", "可以走\"损坏索赔\"流程。"]) assert.ok(offeredToWrite(s), s);
   {
     const reply = (async () => new Response(JSON.stringify({ answers: [{ name: "idr", probability: 0.2 }, { name: "inspection", probability: 0.75 }, { name: "damage", probability: 0.9 }] }))) as never;
     const got = await pickFeatures("my window broke", [{ id: "damage", title: "d", what: "w" }], { request: reply, key: "k" });
@@ -239,7 +231,6 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
     assert.deepEqual(kept, ["Please keep the evidence and any video from that week."]);
   }
   {
-    const none = { stateKnown: false, letterThisTurn: false, earlier: [] as string[] };
     // 调过写信但缺州、没有正文的，不算写成：不能把它自己写的那封换成“信在屏幕上了”（2026-12-23 读帖 107ta7y）
     const { letterDone } = await import("./brain");
     const step = ["pick:x", "draft_letter:change-request"];
@@ -247,15 +238,6 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
     assert.equal(letterDone(step, [{ id: "change-request", missing: [], body: "To the Board" }]), true);
     assert.equal(letterDone(step, [{ id: "group-action", missing: [] }]), false);
     assert.equal(letterDone(["draft_letter:group-action"], [{ id: "group-action", missing: [] }]), true);
-    assert.ok(guardReply("Under Cal. Civil Code §4765 you may ask.", none), "没说州不许引法条");
-    assert.equal(guardReply("Under Cal. Civil Code §4765 you may ask.", { ...none, stateKnown: true }), undefined);
-    assert.ok(guardReply("x".repeat(500), { ...none, letterThisTurn: true }), "信出了回复要短");
-    assert.ok(replacesReply(guardReply("x".repeat(500), { ...none, letterThisTurn: true }) ?? ""), "叫它缩短时，长的那版要换掉，不能两版一起给人");
-    assert.equal(replacesReply("Call offer_feature now and write nothing more."), false, "补按钮时前面的话要留着");
-    assert.equal(guardReply("信在屏幕上了。", { ...none, letterThisTurn: true }), undefined);
-    assert.ok(guardReply("Okay. Which date did your payment leave your bank account?", { ...none, earlier: ["Which date did the payment leave your bank account?"] }), "同一问题不重问");
-    assert.equal(guardReply("What is the name of your association?", { ...none, earlier: ["Which date did the payment leave your bank?"] }), undefined);
-    assert.ok(sameQuestion("通知上写的日期是哪天？", "通知上的日期是哪天？"));
   }
   {
     // 补法律依据：引文必须逐字在条文里
@@ -271,9 +253,6 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
     assert.equal(await legalBasis("North Carolina", "records", answer, planned, "condo"), null);
     assert.match(String(await legalBasis("North Carolina", "records", answer, planned, "hoa")), /47F-3-118/);
   }
-  for (const s of ["Reply yes and I will write the reply to the board.", "Just say \"yes\" and I'll draft it.", "回复“好”我就帮您写给董事会。"]) assert.ok(askedForYes(s), s);
-  for (const s of ["I have written the letter; send it today.", "Say what you received and when.", "Did the board say yes to your request?"]) assert.ok(!askedForYes(s), s);
-  for (const s of ["Stay out from under it and move belongings out of that room.", "In Ohio the board must give you written notice 7 days before a hearing.", "Keep the manager's reply as your proof."]) assert.ok(!letterPromised(s), s);
   // 边写边送：正常的话逐段送出且不丢字；报错和重复的段落不送
   const flow = (already: string, pieces: string[]) => { let shown = ""; const s = streamer(() => already, (p) => { shown += p; }); s.start(); for (const p of pieces) s.push(p); return { shown, sent: s.sent() }; };
   const long = "The dispute letter is ready for you to review. It asks for a hearing.";
