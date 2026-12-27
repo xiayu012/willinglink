@@ -1,6 +1,7 @@
 // 代寄的信被退回：告诉寄信人是哪个地址没送到，并停掉这封信的答复倒计时（hand-letter.mjs 寄出时建的个案）。
 // 退信通知的主题通常是 “Delivery Status Notification”，不带编号；编号在它附带的原信标题里，所以要翻遍各层。
-// 只认“确定没送到”：临时延迟（Action: delayed）不算；失败地址必须在这个个案的收件人里。
+// 只认“确定没送到”：临时延迟（Action: delayed）不算。案号印在标题上，光有它能伪造退信，所以还要两样都对上：
+// 退信引用了我们寄出的那封的 Message-ID（去已发邮件里查得到），且写明的失败地址是那封真寄过的地址。
 import { handLetterOwner } from './hand-letter.mjs';
 import { cleanSubject } from './sent-letter.mjs';
 import { escalationReference } from './escalation.mjs';
@@ -37,26 +38,50 @@ export function bounceNotice({ failed, others, subject, letter }) {
   };
 }
 
-/** 是代寄信的退信就处理并返回 true；别的邮件返回 false，原来的流程照走。 */
+const addresses = (s) => (String(s || '').match(ADDRESS) || []).map((a) => a.toLowerCase());
+const header = (m, name) => (m.payload?.headers || []).find((h) => h.name.toLowerCase() === name)?.value || '';
+
+/** 退信引用的 Message-ID 里，哪些是我们寄出过的代寄信：回每一封的案号和收件地址。 */
+async function quotedLetters(text, api) {
+  const lines = text.match(/^(?:Message-ID|In-Reply-To|References|Original-Message-ID|X-Original-Message-ID):.*(?:\n[ \t].*)*/gim) || [];
+  const ids = [...new Set([...lines.join('\n').matchAll(/<([^<>\s"]+@[^<>\s"]+)>/g)].map((m) => m[1]))].slice(0, 8);
+  const letters = [];
+  for (const id of ids) {
+    const found = await api(`/messages?q=${encodeURIComponent(`rfc822msgid:${id}`)}&maxResults=3`);
+    for (const { id: gmailId } of found.messages || []) {
+      const sent = await api(`/messages/${encodeURIComponent(gmailId)}?format=metadata&metadataHeaders=Subject&metadataHeaders=To`);
+      const ref = (sent.labelIds || []).includes('SENT') && escalationReference(header(sent, 'subject'));
+      if (ref) letters.push({ ref, to: addresses(header(sent, 'to')) });
+    }
+  }
+  return letters;
+}
+
+/** 代寄信的退信归它了，回 true（证据不够的只记日志、什么都不动）；别的邮件返回 false，原来的流程照走。 */
 export async function handleBounce({ db, send, message, sender, api }) {
   if (!DAEMON.test(String(sender || ''))) return false;
   const text = await flatten(message.payload, message.id, api);
   const actions = [...text.matchAll(/^Action:\s*(\w+)/gim)].map((m) => m[1].toLowerCase());
-  if (actions.length ? !actions.includes('failed') : /^Subject:.*\bdelay/im.test(text)) return false;
-  const ref = escalationReference(text);
+  const delayed = actions.length ? !actions.includes('failed') : /^Subject:.*\bdelay/im.test(text);
+  // 写明的失败地址：有逐个收件人的投递状态时只取失败的那几段；否则只看 X-Failed-Recipients。
+  const named = actions.length
+    ? text.split(/(?=^Final-Recipient:)/im).filter((b) => /^Final-Recipient:/i.test(b) && /^Action:\s*failed/im.test(b)).map((b) => b.split('\n')[0])
+    : text.match(/^X-Failed-Recipients:.*$/gim) || [];
+  const hit = new Set(addresses(named.join('\n')));
+  const letters = delayed || !hit.size ? [] : await quotedLetters(text, api);
+  const letter = letters.find((l) => l.to.some((a) => hit.has(a)));
+  const ref = letter?.ref || escalationReference(text);
   if (!ref) return false;
   const owner = await handLetterOwner(db, ref);
   if (!owner) return false;
   const [c] = await db`select recipients, subject, letter from fretgone.escalation_case where reference=${ref}`;
   if (!c) return false;
-  // 有逐个收件人的投递状态时只取失败的那几段；否则看 X-Failed-Recipients，再否则看退信里提到了谁。
-  const named = actions.length
-    ? text.split(/(?=^Final-Recipient:)/im).filter((b) => /^Final-Recipient:/i.test(b) && /^Action:\s*failed/im.test(b)).map((b) => b.split('\n')[0])
-    : text.match(/^X-Failed-Recipients:.*$/gim) || [(message.snippet || '') + text.split(/^Content-Type:\s*message\/rfc822/im)[0]];
-  const hit = new Set((named.join('\n').match(ADDRESS) || []).map((a) => a.toLowerCase()));
   const all = (c.recipients || []).map((a) => String(a).toLowerCase());
-  const failed = all.filter((a) => hit.has(a) && a !== owner.toLowerCase());
-  if (!failed.length) return false;
+  const failed = letter ? letter.to.filter((a) => hit.has(a) && a !== owner.toLowerCase()) : [];
+  if (!failed.length) {
+    console.warn('Bounce ignored, not proven:', ref, message.id);
+    return true;
+  }
   // 同一个地址退两次只说一次。
   const told = await db`select detail from fretgone.funnel_event where flow='hand_letter_bounce' and ref=${ref}`;
   const before = new Set(told.flatMap((r) => String(r.detail).split(',')));

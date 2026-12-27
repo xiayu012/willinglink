@@ -11,6 +11,7 @@ import { HOTLINE } from './emergency-intake.mjs';
 import { collectAttachmentParts } from './mail-parts.mjs';
 import { MAX_FILE_BYTES, MAX_FILES, readFiles } from './read-files.mjs';
 import { buildsFor, requestBuild } from './feature-pipeline.mjs';
+import { formAttachments } from './hand-forms.mjs';
 
 const WAIT_SECONDS = 90; // 让固定流程先发完，像 HR：系统邮件先到，人再跟一句。
 const DAILY_PER_PERSON = 6; // 也防两个机器人对聊
@@ -42,7 +43,7 @@ export async function askTheBrain({ text, background, outsider = false, mayBuild
       ? `----- Letter: ${d.title} -----\nSubject: ${d.subject || d.title}${d.cc ? `\nCc: ${d.cc}` : ''}\n\n${d.body}`
       : `${d.title}: ${SITE}${d.href}`));
     if (done.own?.body) letters.push(ownBlock(done.own, /[\u4e00-\u9fff]/.test(text), prior));
-    return { reply: /^NOTHING\.?$/i.test(said) && !letters.length ? '' : said.replace(/\n*^NOTHING\.?$/im, '').trim(), letters, build: done.build };
+    return { reply: /^NOTHING\.?$/i.test(said) && !letters.length ? '' : said.replace(/\n*^NOTHING\.?$/im, '').trim(), letters, build: done.build, forms: done.forms };
   } catch (e) {
     console.error('site AI did not answer:', e.message);
     // 超时说明网站那边多半已经跑完、花过钱、记过账了：不重发（网站自己最长跑 300 秒）。
@@ -186,11 +187,13 @@ async function answerOne(row, deps) {
   const asked = await askTheBrain({ waits: deps.waits, who: email, reply: h.has('in-reply-to') || h.has('references'), prior, mayBuild: !!community, attached, outsider: !!vendor, text: message, background: `${builds ? `Already being built or built for their community:\n${builds}\n\n` : ''}${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
   if (!asked) return 'no answer';
   if (community && asked.build?.request) await requestBuild(sql, { community, requester: email, ...asked.build });
-  const reply = guardReply(asked.reply, { said: message, history, outsider: !!vendor }) || (asked.letters.length ? 'Your letter is below.' : '');
+  const reply = guardReply(asked.reply, { said: message, history, outsider: !!vendor }) || (asked.letters.length ? 'Your letter is below.' : asked.forms?.length ? 'Your forms are below.' : '');
   if (!reply) return 'nothing to add';
+  // 替他填好的表：在我们服务器上填进官方原件，只寄给他本人。
+  const made = await formAttachments(asked.forms);
   await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_email', 'replied', ${email})`;
   await send(email, { subject: `Re: ${String(h.get('subject') || 'your message').replace(/^re:\s*/i, '')}`, // 署名放在信的前面：跟在信后面会被当成信的落款一起抄给董事会（2026-12-19 真实往来里看到）。
-    body: [`${reply}\n\n${vendor ? 'Automated assistant' : 'FretGone AI assistant'}`, ...asked.letters].join('\n\n') });
+    body: [`${reply}\n\n${vendor ? 'Automated assistant' : 'FretGone AI assistant'}`, made.note, ...asked.letters].filter(Boolean).join('\n\n') }, made.attachments);
   return 'replied';
 }
 

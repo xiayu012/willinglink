@@ -79,7 +79,7 @@ export async function formAttachments(forms, { load = loadForm } = {}) {
     }
   }
   const note = [
-    ...(lines.length ? ['Attached are the official forms, filled in with what you told us. Read every box, correct anything that is not exactly right, sign, and file them yourself. We do not file anything for you.', '', ...lines] : []),
+    ...(lines.length ? ['Attached are the official forms, filled in on our server with what you told us, so we could email them to you. Read every box, correct anything that is not exactly right, sign, and file them yourself. We do not file anything for you.', '', ...lines] : []),
     ...(missed.length ? [...(lines.length ? [''] : []), 'We could not fill these in for this email. The blank official forms are here:', ...missed] : []),
   ].join('\n');
   return { attachments, note };
