@@ -27,7 +27,7 @@ function apiKey() {
   throw new Error('Set AGENTMAIL_API_KEY or create ~/.config/fretgone/agentmail.env');
 }
 
-async function call(method, path, body) {
+export async function call(method, path, body) {
   const res = await fetch(`${API}${path}`, {
     method,
     headers: { authorization: `Bearer ${apiKey()}`, ...(body ? { 'content-type': 'application/json' } : {}) },
