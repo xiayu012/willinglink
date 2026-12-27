@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { onlyContents, searchLaw, sectionNumbers, startsHere } from "./law-search";
+import { onlyContents, searchLaw, sectionNumbers, startsHere , named, source } from "./law-search";
 
 for (const [q, n] of [["Civil Code 5551 balcony inspection", "5551"], ["Property Code 2308.354", "2308.354"], ["765 ILCS 605/19 records", "605/19"], ["765 ILCS 605/14.5", "605/14.5"], ["D.C. 42-1903.10", "42-1903.10"], ["La. R.S. 9:1123.108", "9:1123.108"], ["A.R.S. 33-1803 fines", "33-1803"], ["what does 83.53 require", "83.53"], ["Section 14.5 of the act", "14.5"]] as const)
   assert.deepEqual(sectionNumbers([q]), [n], q);
@@ -34,5 +34,12 @@ assert.ok(!onlyContents("5551. (a) The association shall inspect."));
   const starts = (n: string, body: string) => new RegExp(startsHere(n)).test(body);
   assert.ok(starts("5551", "pursuant to Section 4775. § 5551 (a) For purposes of this section") && starts("42-1903.10", "§ 42-1901.01 . § 42–1903.10. Insurance obtained by association"));
   assert.ok(!starts("5551", "compiled pursuant to Section 5551. (b) This") && !starts("42-1903.10", "This section is referenced in § 42-1903.10 . Temporary Legislation"));
+  assert.equal(source("https://texas.public.law/statutes/tex._occ._code_section_2308.252"), "Texas Occupations Code");
   console.log("ok: law-search");
 })();
+
+// 出处：得州认职业法典，不跟着历史附注走；认不出的给网址。
+assert.equal(named("https://statutes.capitol.texas.gov/Docs/OC/htm/OC.2308.htm", "Renumbered from Transportation Code, Section 684.053").split("\n")[0], "[From: Texas Occupations Code]");
+assert.equal(source("https://statutes.capitol.texas.gov/docviewer/?docName=PR.209.htm"), "Texas Property Code");
+assert.equal(source("https://www.hopb.co/illinois-condominium-property-act-765-ilcs-605"), "Illinois Condominium Property Act 765 ILCS 605");
+assert.equal(source("https://example.org/x"), "https://example.org/x");

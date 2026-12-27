@@ -61,6 +61,25 @@ export const withScope = (code: string, found: { url: string; text: string; head
   return s && found.length && (!s.when || found.some((f) => s.when!.test(f.text))) ? [{ url: s.url, text: s.text }, ...found] : found;
 };
 
+// 段落本身常常不说自己出自哪部法典（2026-12-27：得州 2308 章末尾写着“Renumbered from Transportation Code”，回话就说成了交通法典，其实是职业法典）。
+// 只从网址认，认不准的照给网址，不猜。
+const TEXAS: Record<string, string> = Object.fromEntries("AG:Agriculture Code,AL:Alcoholic Beverage Code,BC:Business and Commerce Code,BO:Business Organizations Code,CP:Civil Practice and Remedies Code,CR:Code of Criminal Procedure,ED:Education Code,EL:Election Code,ES:Estates Code,FA:Family Code,FI:Finance Code,GV:Government Code,HR:Human Resources Code,HS:Health and Safety Code,IN:Insurance Code,LA:Labor Code,LG:Local Government Code,NR:Natural Resources Code,OC:Occupations Code,PE:Penal Code,PR:Property Code,PW:Parks and Wildlife Code,TN:Transportation Code,TX:Tax Code,UT:Utilities Code,WA:Water Code".split(",").map((x) => x.split(":")));
+const CALIFORNIA: Record<string, string> = { BPC: "Business and Professions Code", CCP: "Code of Civil Procedure", CIV: "Civil Code", CORP: "Corporations Code", GOV: "Government Code", HSC: "Health and Safety Code", PEN: "Penal Code", VEH: "Vehicle Code" };
+export function source(url: string): string {
+  const tx = /\btexas\.gov\/.*?(?:\/|docName=)([A-Z]{2})\.\d+[A-Z]?\.(?:htm|pdf)/i.exec(url)?.[1]?.toUpperCase();
+  if (tx && TEXAS[tx]) return `Texas ${TEXAS[tx]}`;
+  const mirror = ({ "bus._orgs": "BO", occ: "OC", prop: "PR", transp: "TN", "loc._gov't": "LG", water: "WA" } as Record<string, string>)[/texas\.public\.law\/statutes\/tex\._(.+?)\._code/i.exec(url)?.[1]?.toLowerCase() ?? ""];
+  if (mirror) return `Texas ${TEXAS[mirror]}`;
+  const ca = /leginfo\.legislature\.ca\.gov\/.*[?&]lawCode=([A-Z]+)/i.exec(url)?.[1]?.toUpperCase();
+  if (ca && CALIFORNIA[ca]) return `California ${CALIFORNIA[ca]}`;
+  // hopb.co 的网址里写着法的名字。
+  const slug = /\bhopb\.co\/([a-z0-9-]+)\/?(?:[?#]|$)/i.exec(url)?.[1];
+  if (slug && /-(act|law|code)(-|$)/.test(slug)) return slug.split("-").map((w) => (/^(ilcs|ars)$/.test(w) ? w.toUpperCase() : /^(of|and|the)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
+  return url;
+}
+/** 只在把原文交出去时加这一行；认条号的那几处照旧看原文。 */
+export const named = (url: string, text: string) => (url ? `[From: ${source(url)}]\n${text}` : text);
+
 let db: ReturnType<typeof postgres> | undefined;
 
 /** 联邦条文（state = 'US'）另查一路，只接在本州结果后面，本州的一段不少。

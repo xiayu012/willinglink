@@ -91,7 +91,7 @@ import { ownCompany } from "@/workers/gmail/home-choice.mjs";
 import { hasQuietOwner } from "@/workers/gmail/special-assessment-letter.mjs";
 import { fineStory, isSued, moneyStory, recordsWanted } from "./own-facts";
 import { stateNamed } from "./states";
-import { countyFooter, legalBasis, offTopic, searchLaw, searchSamples, unmentioned, gotSections, stateCode } from "./law-search";
+import { countyFooter, legalBasis, offTopic, searchLaw, searchSamples, unmentioned, gotSections, stateCode, named } from "./law-search";
 import { ASK_OWNER, PAID_LINE, COLLECTOR_LINE, EVIDENCE_LINE, ASKED_LINE, APPROVED_LINE, REACHED_LINE, CLOSING_LINE, RENTER_LINE } from "@/workers/gmail/situations.mjs";
 import { closingSaid, reachedSaid, approvalSaid, askedSaid, evidenceSaid, collectorSaid, paidSaid } from "@/lib/fretgone/features/said-facts";
 import { homeKind, isBuyer, isRenter, onlyTheirKind, quorumKept, worriedAboutMoney, notForDirector } from "@/lib/fretgone/features/home-kind";
@@ -170,7 +170,7 @@ const CHANNEL: Record<string, string> = {
 };
 export type Channel = "web" | "email" | "sms";
 
-const LAW_READER = `You read statute passages for one question about a homeowners or condominium association. Using only the passages, answer in English. First line: the direct answer to the question exactly as asked (yes, no, or it depends on which fact); it must not contradict what follows. Then: the rule and its section; every condition that must be met, saying whether all or any one of them; every exception; who the act applies to (opted in, date, type of community), and which rule applies when nothing shows they are in a special act. When the answer depends on a fact we do not know, give the outcome for each case, including the case where they lose. Some passages are summaries with commentary: trust only statute wording. If the passages do not settle it, say so. Be compact.`;
+const LAW_READER = `You read statute passages for one question about a homeowners or condominium association. Using only the passages, answer in English. First line: the direct answer to the question exactly as asked (yes, no, or it depends on which fact); it must not contradict what follows. Then: the rule and its section; every condition that must be met, saying whether all or any one of them; every exception; who the act applies to (opted in, date, type of community), and which rule applies when nothing shows they are in a special act. When the answer depends on a fact we do not know, give the outcome for each case, including the case where they lose. Each passage starts with [From: …]: name the code from that line, not from a history note such as "Renumbered from". Some passages are summaries with commentary: trust only statute wording. If the passages do not settle it, say so. Be compact.`;
 
 // 章程样本的接法（2026-12-22 循环试了六种）：他一开口，就把意思贴近的几段放在它面前，不够贴近的一段不放；另外它还能自己去翻。
 // 只靠它自己去翻，特别摊款、改章程要几票这类题有时想不起来翻；放在面前后两题各问两遍都用上了。查法条时顺带给，没有更好。先让小模型读，只试过法条题。
@@ -980,7 +980,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         // 56：本州最多约 52 段（点名的条号至多 12 段在最前），联邦的 4 段排在最后，少了就先丢它们。
         // 切蛋糕（2026-12-21 jimmy）：让一个只看得到问题和这几段的小模型读，不背网站那四万字说明。
         // 实测同一道题：干净上下文 6 次两种情况全讲清；网站里直接读常漏掉第二个条件。
-        const read = passages.length ? await call({ system: LAW_READER, note: "", messages: [{ role: "user", content: `${passages.slice(0, 56).map((p) => p.text).join("\n---\n")}\n\nState: ${stateCode(String(args.state ?? "")) ? String(args.state) : "not given; these passages are federal law"}\nQuestion: ${String(args.question ?? "")}` }], tools: [], timeout: 25_000, maxTokens: 4000, effort: "low" }) : null;
+        const read = passages.length ? await call({ system: LAW_READER, note: "", messages: [{ role: "user", content: `${passages.slice(0, 56).map((p) => named(p.url, p.text)).join("\n---\n")}\n\nState: ${stateCode(String(args.state ?? "")) ? String(args.state) : "not given; these passages are federal law"}\nQuestion: ${String(args.question ?? "")}` }], tools: [], timeout: 25_000, maxTokens: 4000, effort: "low" }) : null;
         usd += read?.usd ?? 0;
         let reading = String(read?.message.content ?? "").trim();
         // 读法交了空卷（2026-12-24 线上罢免：6 次查法条有 6 次把 4.5 到 5.9 万字原文整包喂给主模型，每次白等一趟）。
@@ -996,8 +996,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         const aside = reading ? unmentioned(passages, reading) : [];
         if (aside.length) steps.push(`law-aside:${aside.map((t) => t.slice(0, 24).replace(/\s+/g, " ")).join("|")}`);
         out = !passages.length ? { passages: [], how: lost ? "The look-up failed, so this says nothing about whether the law is there. Call read_law once more." : "Nothing found in our library for this state; search the web." }
-          : reading ? { ...(aside.length ? { passages: aside } : {}), reading, sources: [...new Set(passages.map((p) => p.url).filter(Boolean))].slice(0, 4), how: "A careful reading of this state's statute passages from our own library for this question. State it plainly: do not call it a web summary or say you could not open the text. Keep every condition and exception it names, and each case it splits into, even in a short reply. Add no rule it does not give. If it says the passages do not settle the question, search the web." }
-          : { passages: passages.slice(0, 12), how: "Passages from our copy of this state's law; rely on the statute wording and give its section." };
+          : reading ? { ...(aside.length ? { passages: aside.map((t) => named(passages.find((p) => p.text.startsWith(t))?.url ?? "", t)) } : {}), reading, sources: [...new Set(passages.map((p) => p.url).filter(Boolean))].slice(0, 4), how: "A careful reading of this state's statute passages from our own library for this question. State it plainly: do not call it a web summary or say you could not open the text. Keep every condition and exception it names, and each case it splits into, even in a short reply. Add no rule it does not give. If it says the passages do not settle the question, search the web." }
+          : { passages: passages.slice(0, 12).map((p) => ({ ...p, text: named(p.url, p.text) })), how: "Passages from our copy of this state's law; rely on the statute wording and give its section." };
       }
       else if (name === "read_sample_documents" && !outsider) {
         let lost = false;
