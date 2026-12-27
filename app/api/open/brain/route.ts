@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import postgres from "postgres";
 import { caseFileOn, caseTurn, fileFinalLetter, fileOf, keepInFile, timed, type CaseTurn } from "@/lib/fretgone/brain/case-file";
+import { keepAdded, secondOn, secondThought } from "@/lib/fretgone/brain/second-thought";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { noBlanks } from "@/lib/fretgone/brain/no-blanks";
 import { hisWords, gateReply, newInMail, mailLetter, mailWatch, mailCame, mailRelated, mailThread, fixedReply, recentTalk, takesCaseFile } from "@/lib/fretgone/brain/web-path";
@@ -104,7 +105,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; reply?: unknown; test?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown;  old?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; reply?: unknown; test?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown;  old?: unknown; /** 页面说它接得住回话之后补的那一句。 */ more?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -133,6 +134,8 @@ export async function POST(request: Request) {
   const encoder = new TextEncoder();
   let down = false;
   let usd = 0;
+  // 回话之后补上的那一句（second-thought.ts）。
+  let added = "";
   let note: (() => Promise<unknown>) | undefined;
   // 卷宗那一轮失败过几次（flow='brain'）：case_retry 重跑了一步，case_fallback 重跑也没成、直接回答。detail 是哪一步。
   const marks: [string, string][] = [];
@@ -338,9 +341,9 @@ export async function POST(request: Request) {
         const s = reply.state;
         s.turns = (s.turns ?? 0) + 1;
         s.cost = Math.round(((s.cost ?? 0) + usd) * 1e6) / 1e6;
-        const { turns, cost } = s;
         const cid = s.cid!;
         note = async () => {
+          const { turns, cost = 0 } = s;
           await recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`);
           // 表里填了 missing 的地方记成开发清单。开表的只有我们自己的测试，所以这里不按 team 跳过。
           for (const x of reply.steps) if (x.startsWith("missing:")) { const [where, what] = x.slice(8).split("|"); await recordStep("form", "missing", cid, `${where}|${scrub(what ?? "").slice(0, 200)}`); }
@@ -356,7 +359,7 @@ export async function POST(request: Request) {
             const [kind, fork] = x.split(":");
             if (kind === "fork" || kind === "forkstart") await recordFork(kind === "fork" ? "cart" : "start", cid, fork, vid);
           }
-          if (!notice) await remember(key, where, channel, text || words, reply.text, on, { letters: reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)), team });
+          if (!notice) await remember(key, where, channel, text || words, [reply.text, added].filter(Boolean).join("\n\n"), on, { letters: reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)), team });
         };
         // 说过的就记下，页面不再催第二遍。
         for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing" && (!ready || x.id === ready))) b.told = true;
@@ -368,6 +371,19 @@ export async function POST(request: Request) {
         console.log("turn ms", JSON.stringify(reply.timing?.ms ?? ms));
       }
       send(reply ? { t: "done", text: mailed && own ? mailed.talk : reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, ...(reply.forms?.length ? { forms: reply.forms } : {}), build: channel === "email" ? reply.build : undefined, hotline: urgent || isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd } : {}), ...(own ? { own: { ...own, at: mail ? undefined : letterAt(reply.text) } } : {}) } : { t: "failed" });
+      // 回话已经在他眼前了，再看一眼，有要紧的才补一句。只跟着他自己开口的轮次，别人来信引起的不走。
+      if (reply && body.more === true && secondOn() && channel === "web" && !theirs && !letter && !claimed.words && !resumed && reply.steps.includes("case-file")) {
+        const look = await secondThought(reply).catch(() => ({ more: "", raw: "", usd: 0 }));
+        usd += look.usd;
+        reply.state.cost = Math.round(((reply.state.cost ?? 0) + look.usd) * 1e6) / 1e6;
+        added = look.more;
+        console.log("second thought", added ? "added" : "nothing", look.usd);
+        if (added) {
+          keepAdded(reply.state, added);
+          if (vid && (keepsLive(channel, team, bare) || (team && body.test === true && body.bare === true))) await saveTrialState(`web:${vid}`, reply.state, keepsLive(channel, team, bare));
+        }
+        if (added || (team && body.test === true)) send({ t: "more", text: added, state: reply.state, ...(team && body.test === true ? { usd: look.usd, raw: look.raw } : {}) });
+      }
       try {
         controller.close();
       } catch {}

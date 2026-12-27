@@ -179,20 +179,25 @@ export function BrainChat() {
     if (early.send) setSendNow(early.text);
     setReady(true);
   }, []);
-  const keep = (next: Saved) => {
-    setChat(next);
+  const turns = useRef(0);
+  const store = (next: Saved) => {
     try {
       sessionStorage.setItem(KEY, JSON.stringify(next));
       if (next.lines.length) localStorage.setItem(KEY, JSON.stringify(next));
       else localStorage.removeItem(KEY);
     } catch {}
+    return next;
   };
+  const keep = (next: Saved) => setChat(store(next));
   const say = async (words: string, spokenAloud = false, ready?: BuildRef) => {
     const q = words.trim();
     // 开发好了的那一轮不是他说的话：不带他正在打的字和文件。
     const sending = ready ? [] : files;
     if ((!q && !sending.length && !ready) || busy) return;
     const before = chat;
+    const turn = ++turns.current;
+    // 回话到了就算这一轮完了；流还开着，可能再来补的一句。
+    let finished = false;
     if (!before.lines.length) clearPrefills();
     if (!ready) beacon(before.lines.length ? "answer" : "submit");
     const lines: Line[] = ready ? before.lines : [...before.lines, { who: "you", text: [q, ...sending.map((f) => `Attached: ${f.name}`)].filter(Boolean).join("\n") }];
@@ -208,13 +213,13 @@ export function BrainChat() {
     setDoing("");
     setChat({ ...before, lines, offer: undefined });
     try {
-      const res = await fetch("/api/open/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: before.state, files: sending, ready, ...trial() }) });
+      const res = await fetch("/api/open/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: before.state, files: sending, ready, more: true, ...trial() }) });
       if (!res.ok || !res.body) throw new Error(String(res.status));
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let rest = "";
       let spoken = "";
-      let finished = false;
+      let shown: Saved | undefined;
       for (;;) {
         const { done, value } = await reader.read();
         rest += done ? decoder.decode() : decoder.decode(value, { stream: true });
@@ -233,13 +238,22 @@ export function BrainChat() {
             finished = true;
             if (spokenAloud) readAloud(d.text || spoken);
             const gave = Boolean(d.own || d.offers?.length || JSON.stringify(d.drafts ?? []) !== JSON.stringify(before.drafts));
-            keep({ askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(d.own?.at ? { fold: d.own.at } : {}) }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, own: d.own ?? before.own, hotline: d.hotline ?? before.hotline, forms: d.forms ?? before.forms });
+            shown = { askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(d.own?.at ? { fold: d.own.at } : {}) }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, own: d.own ?? before.own, hotline: d.hotline ?? before.hotline, forms: d.forms ?? before.forms };
+            keep(shown);
+            setLive("");
+            setBusy(false);
+          } else if (d.t === "more" && d.text && shown && turns.current === turn) {
+            const was: Saved = shown;
+            // 他这会儿又说了话、或清掉了对话，就不往上接了。
+            setChat((now) => (now.state === was.state && now.lines.length === was.lines.length ? store({ ...now, state: d.state, lines: [...now.lines, { who: "ai", text: d.text }] }) : now));
           }
         }
         if (done) break;
       }
       if (!finished) throw new Error("unfinished");
     } catch {
+      // 回话已经到手、后面那一段断了，不算没答成。
+      if (finished) return;
       // 没答成：原来的对话不动，他的话放回输入框，再按一次就行。
       follow.current = false;
       setChat(before);
@@ -249,9 +263,12 @@ export function BrainChat() {
         setFailed(true);
       }
     } finally {
-      setLive("");
-      setBusy(false);
-      input.current?.focus({ preventScroll: true });
+      // 他已经开始下一轮了，就别动下一轮的样子。
+      if (turns.current === turn) {
+        setLive("");
+        setBusy(false);
+        input.current?.focus({ preventScroll: true });
+      }
     }
   };
   // 有东西在开发：页面开着就每半分钟看一次，好了（或没成）让 AI 自己开口。
