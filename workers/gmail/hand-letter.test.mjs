@@ -22,7 +22,7 @@ function fakeDb(draft) {
     if (q.startsWith('insert into fretgone.escalation_case')) { state.cases.push(v); return []; }
     if (q.startsWith('delete from fretgone.escalation_case')) { state.cases.pop(); return []; }
     if (q.startsWith('insert into fretgone.funnel_event')) { state.events.push({ q, v }); return []; }
-    if (q.startsWith("select detail from fretgone.funnel_event where flow = 'hand_letter_case' and ref")) return state.events.filter((e) => e.q.includes("'open'")).slice(0, 1).map((e) => ({ detail: e.v[1] }));
+    if (q.startsWith("select detail from fretgone.funnel_event where flow = 'hand_letter_case' and step = 'open'")) return state.events.filter((e) => e.q.includes("'open'")).slice(0, 1).map((e) => ({ detail: e.v[1] }));
     if (q.includes("step = 'forwarded'")) return state.events.filter((e) => e.q.includes("'forwarded'")).map((e) => ({ detail: e.v[1] }));
     return [];
   };

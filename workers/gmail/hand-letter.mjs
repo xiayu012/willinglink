@@ -134,7 +134,7 @@ export async function handleHandLetterMail({ db, send, subject, body, sender, si
 
 /** 这个案子是我们代寄的吗？是就回寄信人的邮箱。 */
 export async function handLetterOwner(db, caseRef) {
-  const [r] = await db`select detail from fretgone.funnel_event where flow = 'hand_letter_case' and ref = ${caseRef} limit 1`;
+  const [r] = await db`select detail from fretgone.funnel_event where flow = 'hand_letter_case' and step = 'open' and ref = ${caseRef} limit 1`;
   return r ? String(r.detail) : '';
 }
 
