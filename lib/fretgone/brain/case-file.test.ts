@@ -64,6 +64,9 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   const final = fileFinalLetter({ ...first, text: first.text.replace("in writing", "by email") });
   assert.ok(final.state.matter!.entries.at(-1)!.includes("answer by email"));
   assert.equal(cleanCaseFile({ point: "", entries: [] }), undefined);
+  // 旧卷宗里的信也换上新标签。
+  assert.match(first.state.matter!.entries.at(-1)!, /^Letter written for them\. Whether and how it was sent is only what they say\.\n/);
+  assert.match(cleanCaseFile({ point: "P", entries: ["Letter written for them:\nabc"] })!.entries[0], /only what they say\.\nabc$/);
   assert.ok(cleanCaseFile({ point: "P", entries: Array(9).fill("x".repeat(6000)) })!.entries.length <= 4);
 
   const long = Array.from({ length: 12 }, (_, i) => `${i} ${"word ".repeat(250)}`).join("\n\n");

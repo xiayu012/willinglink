@@ -26,12 +26,14 @@ export type CaseFile = { point: string; entries: string[] };
 export const caseFileOn = () => process.env.FRETGONE_CASE_FILE !== "0";
 const MOST = 24_000, STEPS = 8, STOP_LOOKING_MS = 110_000;
 const quoted = (t: string) => `"""\n${t.trim()}\n"""`;
-const LETTER = "Letter written for them:\n";
+/** jimmy 2026-12-27 批准的原文，不改：线上第二回合把自己信里“挂号寄”的建议当成真寄了，还告诉了用户。 */
+const LETTER = "Letter written for them. Whether and how it was sent is only what they say.\n";
+const OLD_LETTER = "Letter written for them:\n";
 
 export function cleanCaseFile(raw: unknown): CaseFile | undefined {
   const r = raw as Partial<CaseFile> | null;
   if (!r || typeof r.point !== "string" || !r.point || !Array.isArray(r.entries)) return undefined;
-  return trimmed({ point: r.point.slice(0, 3000), entries: r.entries.filter((x): x is string => typeof x === "string") });
+  return trimmed({ point: r.point.slice(0, 3000), entries: r.entries.filter((x): x is string => typeof x === "string").map((x) => (x.startsWith(OLD_LETTER) ? LETTER + x.slice(OLD_LETTER.length) : x)) });
 }
 /** 太长时先丢最早的。 */
 function trimmed(f: CaseFile): CaseFile {
