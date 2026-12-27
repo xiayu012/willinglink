@@ -5,13 +5,14 @@ const load = (Module as unknown as { _load: (...a: unknown[]) => unknown })._loa
 (Module as unknown as { _load: unknown })._load = function (name: string, ...rest: unknown[]) { return name === "server-only" ? {} : load.call(this, name, ...rest); };
 
 async function main() {
-  const { carried, firstOfRun, letterIn, recordLines } = await import("./photo-step");
+  const { carried, firstOfRun, letterIn, recordLines, recordText } = await import("./photo-step");
   const { isNotice } = await import("../brain/own-words");
   const { photoWords } = await import("../brain/due-step");
   const letter = "Dear Board,\n\nPlease stop the parking.\n\nSincerely,\nAna";
   assert.equal(letterIn({ messages: [{ role: "user", content: "hi" }, { role: "assistant", content: [{ type: "text", text: letter }] }] }), letter);
   assert.equal(letterIn({ messages: [{ role: "assistant", content: "No letter here." }] }), "");
   assert.equal(recordLines([{ at: "2026-12-24T20:00:00Z", note: "by the gate" }]), "1. Dec 24, 2026, 12:00 PM — by the gate");
+  assert.equal(recordText({ ref: "r1", data: { rule: "No trucks." } }, [{ at: "2026-12-24T20:00:00Z" }]).split("\n").at(-2), "The rule they gave: No trucks.");
   // 通知不算他本人说的话。
   assert.ok(isNotice(photoWords(letter, "1. x")));
   // 写过信带信；没写过信带记录是关于什么的，通知不提信；没有底稿不走。

@@ -37,7 +37,7 @@ export async function startEvidence(body: Body, ip: string, team: boolean, vid: 
   const email = text(body.email, 254).toLowerCase();
   if (!okEmail(email)) throw new Refused("Check your email address.");
   const ref = newCaseRef();
-  const data = { rule: "", section: "", observed: act, observedOn: "", unit: text(a.home, 200), name, role: "", evidence: true, ...(harass ? { evidenceFor: "harassment" } : record ? { evidenceFor: "record", ...(vid ? { vid } : {}) } : {}) };
+  const data = { rule: record ? text(a.rule, 600) : "", section: "", observed: act, observedOn: "", unit: text(a.home, 200), name, role: "", evidence: true, ...(harass ? { evidenceFor: "harassment" } : record ? { evidenceFor: "record", ...(vid ? { vid } : {}) } : {}) };
   const hoa = text(a.hoaName, 200) || null;
   const id = await withDb(async (sql) => {
     if (await overLimit(sql, `ip:${ip}`, team ? 50 : 5) || await overLimit(sql, `from:${email}`, team ? 50 : 5)) throw new Refused("Please try again tomorrow.");
