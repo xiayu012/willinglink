@@ -5,8 +5,8 @@
 import { confirmMail, newHandRef } from "@/workers/gmail/hand-letter.mjs";
 import { isPleading, letterWatch } from "../own-letter";
 
-// TODO(jimmy 批准)：给模型读的工具说明，等电脑串发来批准的原文再填。没填之前不接给模型。
-export const DESCRIPTION = "";
+// 给模型读的工具说明：jimmy 2026-12-27 看过并同意的原文。
+export const DESCRIPTION = "Send this letter by email for this person and watch for the reply. Give who it goes to, their email, the subject and the full text. A reply, or an answer date that passes, comes back to this matter. Nothing goes out until this person says yes.";
 
 export const TOOL = {
   name: "send_letter",
