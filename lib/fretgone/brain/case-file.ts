@@ -9,7 +9,7 @@ import { phoneLine } from "./hands/phone-call";
 import { claimLine } from "./hands/open-claim";
 import { sentences } from "./cited";
 import { lastLetter } from "./due-step";
-import { ANSWERED, CAME, ownCameIn, WHOLE_MATTER } from "./own-words";
+import { ANSWERED, CAME, isNotice, ownCameIn, ownWords, WHOLE_MATTER } from "./own-words";
 import { unsaidEvidence } from "./letter-promises";
 import { FIND_LEVER, leverHand, type Levers } from "./levers/connect";
 import { LOOK, photosFor } from "@/lib/fretgone/violation/photo-look";
@@ -21,6 +21,7 @@ import { fit } from "./fit";
 import { citations, unreadRefs } from "./cited";
 import { originalEntries } from "./letter-law";
 import { stateCode } from "./law-search";
+import { stateNamed } from "./states";
 import type { Settle, Settled } from "./settle-letter";
 import { scrub } from "@/workers/gmail/brain.mjs";
 
@@ -118,6 +119,18 @@ const hearsay = (s: string) => HEARD.test(s) && (OF_LAW.test(s) || citations(s).
 const unheard = (text: string) => !text.split("\n").some((l) => sentences(l).some(hearsay)) ? text
   : text.split("\n").flatMap((l) => { const all = sentences(l), kept = all.filter((s) => !hearsay(s)); return kept.length === all.length ? [l] : /^\s*(?:[-•]|\d+[.)])?\s*$/.test(kept.join("")) ? [] : [kept.join("").trimEnd()]; }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 
+// 他问了话、法条一眼没查就交卷的，退回去查（2026-12-27：问“我们有什么法律依据”，只翻了别的小区的文件就交了，回话叫他自己去查）。
+const ASKS = /[?？]|^\W*(?:can|do|does|is|are|what|how|who|when|should)\b|^(?:能|可以|可不可以|是否|是不是|有没有|怎么|如何|什么|谁|该|应该)|吗[。！\s]*$|怎么办/i;
+const ON_LAW = /\b(?:rights|legal(?:ly)?|illegal|statutes?)\b|(?<!-)\blaws?\b|权利|法律|合法|违法|法条/i;
+/** 后来的回合里，只有问到权利、规矩、钱、投票、记录、罚款、执行的才算。 */
+const MATTERS = /\b(?:rights?|rules?|bylaws?|ccrs?|cc&rs?|laws?|legal(?:ly)?|illegal|statutes?|allow(?:ed)?|can (?:they|the)|money|fees?|dues|pay(?:ing|ment)?|paid|charged?|assessments?|refund|deposit|vot(?:e[sd]?|ing)|elections?|ballots?|records?|minutes|fine[sd]?|enforce\w*|violations?|liens?)\b|权|规|法|钱|费|投票|选举|记录|账|罚|执行/i;
+/** 他这一轮问的那一句；没有要查法条的问话返回空。对方的回信和系统通知不是他问的。 */
+export function askedAbout(came: string, later: boolean): string {
+  if (came.startsWith(ANSWERED) || isNotice(came)) return "";
+  const asked = ownWords(came).split(/(?<=[!?。？！]|\.(?=\s))|\n+/).map((x) => x.trim()).find((x) => (ASKS.test(x) || ON_LAW.test(x)) && (!later || MATTERS.test(x)));
+  return asked?.slice(0, 200) ?? "";
+}
+
 /** 想、翻、做，直到把三格交回来。没交成返回空，由外面退回原来的走法。 */
 export async function doWork(file: CaseFile | undefined, came: string, { tools, use, known, about, call = gateway, pages = pageParts, now = Date.now, look = photosFor, step, patience = STOP_LOOKING_MS, past, levers, steps = [] }: { /** 招的药房（levers/connect.ts）。 */ levers?: Levers; /** 药房记的账：要了什么、翻回哪几招、信里用了哪个。 */ steps?: string[]; /** 查到这么久就只许交回来。 */ patience?: number; /** 页面上“正在做什么”那一行（brain-chat.tsx DOING）。 */ step?: (name: string) => void; /** 这件事以外我们手里已有的（邮件的往来、在办的事），不进卷宗。 */ about?: string; /** 这个人以前别的对话里说过的、替他开发的东西到哪了。不是这一件事，也不进卷宗。 */ past?: string; tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; known: string[]; call?: typeof gateway; pages?: typeof pageParts; now?: () => number; /** 来的是照片通知时取照片。 */ look?: typeof photosFor }): Promise<{ work?: Work; usd: number }> {
   const began = now();
@@ -133,7 +146,8 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   const finish = tools.some((t) => t.function.name === "send_letter") ? DONE_SEND : DONE;
   const images = await look(came);
   const messages: GatewayMessage[] = [{ role: "user", ...(images.length ? { images } : {}), content: `${worth}${file ? `The file on this matter.\n\n${file.point ? `The turning point: ${file.point}\n\n` : ""}${file.entries.join("\n\n")}\n\n` : ""}${past ? `From before, not part of this matter:\n${quoted(past)}\n\n` : ""}${about ? `What we already had about them:\n${quoted(about)}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${images.length ? `${LOOK}\n\n` : ""}${FIND_POINT}\n\n${NEXT_WORK}` }];
-  let usd = 0, sentBack = false, held = false, asked: string[] = [];
+  let usd = 0, sentBack = false, held = false, asked: string[] = [], readLaw = false;
+  const question = askedAbout(came, Boolean(file));
   // 这一步里查工具读到的原文（整份，不是截过给模型的）。
   const results: string[] = [];
   // 考的人核对两边：这一轮模型真正收到的工具名单（只开了试验开关才记，回给团队测试）。
@@ -168,6 +182,7 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
         usd += got.usd;
         return got.out;
       }
+      if (c.function.name === "read_law") readLaw = true;
       asked = [...asked, ...[args.question, args.legal_wording, args.query].filter((x): x is string => typeof x === "string" && x.length > 0)].slice(-3);
       return use(c.function.name, args).catch(() => ({ error: "that did not work" }));
     };
@@ -194,8 +209,9 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
         const unread = canRead ? [...new Map([letter, ...facts, point].flatMap((x) => x.split("\n")).flatMap((l) => sentences(l)).flatMap((x) => unreadRefs(x, read)).map((r) => [r.num, r])).values()].slice(0, 4) : [];
         const heard = !sentBack && i + 1 < STEPS ? [letter, ...facts].flatMap((x) => x.split("\n")).flatMap((l) => sentences(l)).find(hearsay) : undefined;
         if (heard) faults.push(`it states a law at second hand (${heard.trim().slice(0, 160)}): open the page and read it, or leave it out`);
-        const wrong = unread.length || heard ? [...faults, ...(unread.length ? [`it cites ${unread.map((r) => r.said).join(", ")}, which you have not read. Read it with read_law, naming the sections, then put the file in again; leave out what the text does not support`] : [])].join(". Also: ") : faults[0] ?? "";
-        if (wrong && !(sentBack && point)) { sentBack = true; if (unread.length) steps.push(`work:unread-law:${unread.map((r) => r.num).join("+")}`); out = { error: wrong }; }
+        const unlooked = canRead && question && !readLaw ? `They asked: ${question}. You have not looked up the law on it. Look it up, then put the file in again with what it says; if it settles nothing, say so in one fact.${stateNamed(`${own}\n${about ?? ""}`).length ? "" : " Their state is not known: read what several states' laws commonly say on this with search_web, name the states, and ask them for theirs."}` : "";
+        const wrong = unread.length || heard || unlooked ? [...faults, ...(unread.length ? [`it cites ${unread.map((r) => r.said).join(", ")}, which you have not read. Read it with read_law, naming the sections, then put the file in again; leave out what the text does not support`] : []), ...(unlooked ? [unlooked] : [])].join(". Also: ") : faults[0] ?? "";
+        if (wrong && !(sentBack && point)) { sentBack = true; if (unread.length) steps.push(`work:unread-law:${unread.map((r) => r.num).join("+")}`); if (unlooked) steps.push("work:no-lookup"); out = { error: wrong }; }
         else { work = { who: (String(args.who ?? "").trim() || "").slice(0, 300), point: unheard(point) || point, facts: facts.map(unheard).filter(Boolean).slice(0, 6).map((x) => x.slice(0, 600)), letter: unheard(letter) || "NONE: it rested on law we have not read", ...(Array.isArray(args.send_to) && args.send_to.length ? { send: { to: args.send_to, their_name: args.their_name, their_email: args.their_email } } : {}) }; out = "ok"; }
       } else {
         out = await (early[n] ?? run(one));
