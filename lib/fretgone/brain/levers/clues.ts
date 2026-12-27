@@ -5,6 +5,7 @@ import postgres from "postgres";
 import { factsFor } from "@/workers/gmail/memory.mjs";
 import { stateNamed } from "../states";
 import { AREA_STATE } from "./area-codes";
+import { STATES } from "./types";
 
 export type ClueInput = {
   channel: "web" | "email" | "sms";
@@ -39,8 +40,9 @@ export async function profileFor(key: string): Promise<string> {
 }
 
 const short = (s: string) => s.replace(/[\r\n<>"]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
-const titled = (s: string) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase());
-const stateOf = (code: string) => (/^[A-Z]{2}$/.test(code) ? titled(stateNamed(`[${code}]`)[0] ?? "") : "");
+// stateNamed 只认 50 州的缩写。
+const OTHER: Record<string, string> = { DC: "District of Columbia", PR: "Puerto Rico", VI: "U.S. Virgin Islands", GU: "Guam", MP: "Northern Mariana Islands", AS: "American Samoa" };
+const stateOf = (code: string) => (/^[A-Z]{2}$/.test(code) ? OTHER[code] ?? STATES.find((s) => s.toLowerCase() === stateNamed(`[${code}]`)[0]) ?? "" : "");
 /** 公共邮箱：域名说明不了什么。 */
 const PUBLIC_MAIL = /^(?:gmail|googlemail|yahoo|ymail|outlook|hotmail|live|msn|icloud|me|mac|aol|proton|protonmail|pm|gmx|mail|zoho|fastmail|comcast|verizon|att|sbcglobal|bellsouth|cox|charter|earthlink|juno|frontier|windstream|centurylink|optonline|roadrunner|rr|qq|163|126|foxmail|sina)\./i;
 

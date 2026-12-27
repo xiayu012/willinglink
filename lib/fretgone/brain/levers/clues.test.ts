@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { AREA_STATE } from "./area-codes";
 import { cluesFor, profileFor } from "./clues";
+import { STATES } from "./types";
 
 (async () => {
   const none = async () => "";
@@ -20,6 +21,8 @@ import { cluesFor, profileFor } from "./clues";
   assert.match((await cluesFor({ channel: "sms", key: "sms:+15125550100" }, none))[0], /512: Texas/);
   assert.deepEqual(await cluesFor({ channel: "sms", key: "sms:+19995550100" }, none), []);
   assert.deepEqual([AREA_STATE.get("201"), AREA_STATE.get("787"), AREA_STATE.get("602")], ["New Jersey", "Puerto Rico", "Arizona"]);
+  assert.deepEqual([...new Set(AREA_STATE.values())].filter((s) => !(STATES as readonly string[]).includes(s)), []);
+  assert.match((await web({ "x-vercel-ip-country": "US", "x-vercel-ip-country-region": "DC" }))[0], /District of Columbia/);
   // 不是网页的键、没配数据库：不给档案。
   assert.equal(await profileFor("email:a@b.com"), "");
   console.log("ok: clues");
