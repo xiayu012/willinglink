@@ -40,6 +40,7 @@ import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcome
 import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
 import { sendOwnerText } from './ai-call.mjs';
 import { emailAiClock } from './email-ai.mjs';
+import { formAttachments } from './hand-forms.mjs';
 import { correctionClock } from './corrections.mjs';
 import { filingWatchClock } from './filing-watch.mjs';
 import { reminderClock } from './reminder.mjs';
@@ -1125,7 +1126,7 @@ while (!stopping) {
   // 邮件渠道上的 AI：和固定流程分开跑，不挡收信。
   if (!emailAiBusy) {
     emailAiBusy = true;
-    void emailAiClock({ sql, api, bodyOf, send: sendPlain, apiKey: process.env.AI_GATEWAY_API_KEY?.trim(), mailbox })
+    void emailAiClock({ sql, api, bodyOf, send: sendPlain, formAttachments, apiKey: process.env.AI_GATEWAY_API_KEY?.trim(), mailbox })
       .catch(e => console.error('Email AI failed:', e.message)).finally(() => { emailAiBusy = false; });
   }
   // 读收回来的材料：几十页扫描件要一两分钟，和收信分开跑。

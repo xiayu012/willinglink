@@ -36,6 +36,9 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   // 工具真的摆到了它面前（2026-12-27 线上：接是接了，先被另一份保留名单筛掉，它说“我不能发邮件”）。
   assert.ok(JSON.stringify(seen[0].tools).includes("send_to") && !seen[0].tools.some((t) => t.function.name === "send_letter"));
   for (const n of ["photo_record", "fill_form"]) assert.ok(seen[0].tools.some((t) => t.function.name === n), n);
+  // 填了表：回话开头由代码点出来，说话那一步也知道。
+  assert.match(turn.text, /^We filled in your court forms \(SC-100\); they are right below\./);
+  assert.ok(seen.some((a) => a.messages[0].content.includes("Court forms SC-100 are already filled in")));
   // 表里填的内容不给模型看，只给表名；说话那一步知道对面是谁。
   const all = JSON.stringify(seen);
   assert.ok(!all.includes("zzprivate") && all.includes("SC-100"));
@@ -65,4 +68,14 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   assert.match(photoLine([{ sent: true, sent_to: "a@b.co" }], true), /a@b\.co/);
   assert.ok(sealLetter("x").startsWith("\u2063\u2063\u2063") || sealLetter("x").includes("\u2063\u2063\u2063"));
   console.log("ok: connect");
+})();
+
+// 说到替他寄信的那一回合，别的提议收起来；提醒那种已经办好的话留着。
+(async () => {
+  const { sendFinal } = await import("./connect");
+  const ask = "A dated photo record would help. To start it, just say so.";
+  const text = `Here is where you stand.\n\nYour reminder is set.\n\n${ask}\n\n\u2063\u2063\u2063\nSubject: Gate\n\nDear Board,\n\nPlease fix the gate within 14 days.\n\nSincerely,\nAna Li\n\u2063\u2063`;
+  const got = await sendFinal({ text, asks: [ask], steps: ["case-file"], offers: [], drafts: [], usd: 0, state: { messages: [{ role: "assistant", content: text }], drafts: [] } } as never, { key: "web:v1", ip: "1", team: true, said: "The gate is broken.", notice: false, signing: false });
+  for (const t of [got.text, String(got.state.messages[0].content)]) assert.ok(!t.includes("photo record") && t.includes("reminder is set") && t.includes("We can send this letter") && t.includes("Dear Board"));
+  console.log("ok: one next step");
 })();

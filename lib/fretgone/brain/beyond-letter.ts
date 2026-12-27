@@ -41,7 +41,7 @@ type Ask = { point: string; facts: string[]; letter: string; zh: boolean; /** �
 const oneLine = (x: unknown) => plain(String(x ?? "")).replace(/\s+/g, " ").trim().slice(0, 300);
 
 /** 挑好、放好、提醒设好，返回要接在回话后面的几句。什么都没挑就是空的；出错也当没挑，不影响回话。 */
-export async function beyondLetter({ point, facts, letter, zh, had, canRemind, today, use, call = gateway }: Ask): Promise<{ lines: string[]; usd: number }> {
+export async function beyondLetter({ point, facts, letter, zh, had, canRemind, today, use, call = gateway }: Ask): Promise<{ lines: string[]; /** 其中还要他开口的几句（提醒是已经设好的，不算）。 */ asks?: string[]; usd: number }> {
   const left = DOING.filter((f) => !had.includes(f.id)), free = HANDS.filter((h) => !had.includes(h.id));
   // 栏位名就是全部说明：每样一句话，用他的语言。
   const why = zh ? "one_sentence_to_them_in_chinese" : "one_sentence_to_them";
@@ -64,11 +64,12 @@ export async function beyondLetter({ point, facts, letter, zh, had, canRemind, t
     const put = (await use("offer_feature", { id }).catch(() => null)) as { shown?: boolean } | null;
     if (put?.shown) { taken.add(id); lines.push(line); }
   }
+  const asks = [...lines];
   const { on, about } = got.reminder ?? {};
   if (canRemind && /^\d{4}-\d{2}-\d{2}$/.test(String(on ?? "")) && String(on) > today && oneLine(about)) {
     const set = (await use("set_reminder", { on, about: oneLine(about) }).catch(() => null)) as { set?: boolean } | null;
     // 真存下了才说。日子由代码写，免得话和存的对不上。
     if (set?.set) lines.push(zh ? `提醒已经设好，${on} 会来找您：${oneLine(got.reminder?.[why])}` : `Your reminder is set for ${on}: ${oneLine(got.reminder?.[why])}`);
   }
-  return { lines, usd };
+  return { lines, asks, usd };
 }
