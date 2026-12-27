@@ -18,14 +18,14 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   // 邮件渠道没有浏览器，不给填表。
   assert.deepEqual([Object.keys(hands({ key: "web:x", ip: "", team: true, web: true })), Object.keys(hands({ key: "email:x", ip: "", team: true, web: false }))], [["send_letter", "photo_record", "fill_form"], ["send_letter", "photo_record"]]);
 
-  // 整条路：AI 叫寄信 → 信用格子里的那一封 → 改定以后才起草。
-  const slots = tool("put_in_file", { who: "Ana, the owner; she signs", point: "P", facts: ["F"], letter: `Subject: Lawn\n\n${letter}` });
+  // 整条路：AI 在格子里写寄给谁 → 信用格子里的那一封 → 改定以后才起草。
+  const slots = tool("put_in_file", { send_to: ["board@example.com"], their_name: "Ana Ruiz", their_email: "ana@example.com", who: "Ana, the owner; she signs", point: "P", facts: ["F"], letter: `Subject: Lawn\n\n${letter}` });
   let step = 0;
   const seen: Asked[] = [];
   const model = (async (a: Asked) => {
     seen.push(structuredClone(a));
     const names = a.tools.map((t) => t.function.name);
-    if (names.includes("put_in_file")) return [tool("send_letter", { to: ["board@example.com"], their_name: "Ana Ruiz", their_email: "ana@example.com" }), tool("fill_form", { form: "x", facts: {} }), slots][step++];
+    if (names.includes("put_in_file")) return [tool("fill_form", { form: "x", facts: {} }), slots][step++];
     if (names.includes("answer")) return tool("answer", { features: [] });
     return { message: { role: "assistant", content: "It turns on the date." }, usd: 0.01 };
   }) as never;
@@ -34,7 +34,8 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   const turn = (await caseTurn(talk, undefined, post, post, { channel: "web", pick: async () => [], fill: async () => ({}), hands: mine } as never, model)).reply!;
   assert.deepEqual([turn.send, turn.forms?.length], [{ to: ["board@example.com"], name: "Ana Ruiz", email: "ana@example.com" }, 1]);
   // 工具真的摆到了它面前（2026-12-27 线上：接是接了，先被另一份保留名单筛掉，它说“我不能发邮件”）。
-  for (const n of ["send_letter", "photo_record", "fill_form"]) assert.ok(seen[0].tools.some((t) => t.function.name === n), n);
+  assert.ok(JSON.stringify(seen[0].tools).includes("send_to") && !seen[0].tools.some((t) => t.function.name === "send_letter"));
+  for (const n of ["photo_record", "fill_form"]) assert.ok(seen[0].tools.some((t) => t.function.name === n), n);
   // 表里填的内容不给模型看，只给表名；说话那一步知道对面是谁。
   const all = JSON.stringify(seen);
   assert.ok(!all.includes("zzprivate") && all.includes("SC-100"));
@@ -46,6 +47,10 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   assert.ok(String(got[0].letter).includes("Sincerely,\nAna Ruiz") && !String(got[0].letter).includes("["));
   assert.match(sent.text, /We emailed this letter to ana@example\.com .*YES and we send it to board@example\.com.*\n\n\u2063{3}/s);
   assert.ok(sent.steps.includes("send:draft") && String(sent.state.messages.at(-1)!.content).includes("single word YES"));
+  // 空格下面已经写着他的名字：不写两遍。
+  const twice = { ...turn, text: turn.text.replace("[Your name and unit]", "[Your name and unit]\nAna Ruiz\n1 Test Lane") };
+  await sendFinal(twice, at, async (a) => { got.push(a); return { sent: false, sent_to: "ana@example.com" }; });
+  assert.equal(String(got[1].letter).split("Ana Ruiz").length, 2);
   // 信里还有空：告诉他差什么。
   assert.match((await sendFinal(turn, at, async () => ({ sent: false, error: "the letter still has a blank: [date]" }))).text, /One thing is missing before we can send it for you: \[date\]/);
   // 没叫寄：只问一次；等签名的、到期通知那种不问；不是卷宗那条路的不动。

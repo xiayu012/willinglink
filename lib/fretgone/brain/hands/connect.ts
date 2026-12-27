@@ -1,6 +1,6 @@
 // 把几只手接到网站 AI 手里（jimmy 2026-12-27：分身各做一只，最后由一处连起来）。
 // 第一只 ask_people 早就接在 talk 里；这里接另外三只：寄信、拍照、填表。
-// 寄信的特别：AI 只交“寄给谁、他是谁”，信用卷宗那一格里的，等出口把关改定以后才真去起草（sendFinal），免得寄出去的是没核过的那一版。
+// 寄信的特别：它不是 AI 去叫的工具，是卷宗里的一格（case-file.ts 的 send_to）：AI 只写“寄给谁、他是谁”，信用卷宗那一格里的，等出口把关改定以后才真去起草（sendFinal），免得寄出去的是没核过的那一版。
 import type { CourtForm } from "@/lib/fretgone/features/types";
 import type { BrainReply } from "../brain";
 import { ownLetter } from "../own-letter";
@@ -16,7 +16,7 @@ const line = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").
 const MAIL = /[\w.+%-]+@[\w-]+(?:\.[\w-]+)+/g;
 const zhIn = (t: string) => /[\u4e00-\u9fff]/.test(t);
 
-const SEND_TOOL = { type: "function" as const, function: { name: "send_letter", description: "Email the letter you put in the file for this person and watch for the reply. Give the addresses it goes to, and this person's own name and email. A reply, or an answer date that passes, comes back to this matter. Nothing goes out until this person says yes.", parameters: { type: "object", properties: { to: { type: "array", items: { type: "string" }, maxItems: 5 }, their_name: { type: "string" }, their_email: { type: "string" } }, required: ["to", "their_name", "their_email"] } } };
+const SEND_TOOL = { type: "function" as const, function: { name: "send_letter", description: "Email the letter in the file for this person.", parameters: { type: "object", properties: { to: { type: "array", items: { type: "string" }, maxItems: 5 }, their_name: { type: "string" }, their_email: { type: "string" } }, required: ["to", "their_name", "their_email"] } } };
 
 /** 只核对地址，不寄：缺什么、哪个地址他没说过，当场退回给 AI。 */
 export function sendAsk(args: Record<string, unknown>, said: string, key: string): Record<string, unknown> {
@@ -64,8 +64,9 @@ export async function sendFinal(reply: BrainReply, { key, ip, team, said, notice
   const zh = zhIn(said);
   let add = "", step = "";
   if (ask) {
-    // 落款那一格就是他自己的名字。
-    const letter = own.body.replace(/\[(?:your|my) (?:full )?name[^\]\n]*\]/gi, ask.name);
+    // 落款那一格就是他自己的名字；下面已经写着名字的，空格那一行去掉。
+    const box = /\[(?:your|my) (?:full )?name[^\]\n]*\]/gi, without = own.body.replace(/^[ \t]*\[(?:your|my) (?:full )?name[^\]\n]*\][ \t]*\n+/gim, "");
+    const letter = (without.slice(-400).toLowerCase().includes(ask.name.toLowerCase()) ? without : own.body).replace(box, ask.name);
     const got = await send({ to: ask.to, subject: own.subject, letter, their_name: ask.name, their_email: ask.email }, { key, said, ip, team }).catch(() => ({}) as Record<string, unknown>);
     const blank = /still has a blank: (.+)$/.exec(String(got.error ?? ""))?.[1];
     if (got.sent_to) {
