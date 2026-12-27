@@ -9,7 +9,7 @@ import { answerFirst, heldStream } from "@/lib/fretgone/brain/answer-first";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
 import { noBlanks } from "@/lib/fretgone/brain/no-blanks";
 import { ownPlace } from "@/lib/fretgone/brain/own-place";
-import { hisWords, gateReply, mailBare, mayAsk, maySelfstep, webBare, newInMail, onlyThanks, mailLetter, mailWatch, mailCame, onlyHello, mailRelated, mailThread } from "@/lib/fretgone/brain/web-path";
+import { hisWords, gateReply, mailBare, mayAsk, maySelfstep, webBare, newInMail, onlyThanks, mailLetter, mailWatch, mailCame, mailRelated, mailThread, fixedReply, recentTalk, takesCaseFile } from "@/lib/fretgone/brain/web-path";
 import { letterAt, letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { needsRecall } from "@/lib/fretgone/brain/first-step";
@@ -113,7 +113,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; reply?: unknown; test?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; noRoutes?: unknown; noHand?: unknown; thinkFirst?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; slim?: unknown; lawModel?: unknown; old?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; reply?: unknown; test?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; noRoutes?: unknown; noHand?: unknown; thinkFirst?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown;  old?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -207,13 +207,13 @@ export async function POST(request: Request) {
       const where = channel === "web" && !(team && body.test === true) ? hashIp(ip) : "";
       const on = channel === "web" ? device(request.headers.get("user-agent")) : "";
       // 和开发好了的通知一样：不是他说的话，不找记录、不记进他的记录。
-      const notice = Boolean(done) || Boolean(letter);
+      const notice = Boolean(done) || Boolean(letter) || (channel === "email" && text.includes("\nThis is an automatic notice, not typed by the person: they have added photos"));
       const said = letter ? (theirs ? replyWords(letter, theirs) : claimed.answers ? answersWords(lastLetter(before?.messages ?? []) || letter, claimed.answers) : claimed.photos ? photoWords(letter, claimed.photos) : dueWords(letter, claimed.days)) : words;
       const known = notice || resumed ? "" : await recall(key, where, channel, !before, on);
       // 网页默认走新路（web-path.ts）。到期那一步的请求带团队标记（due-step-call.mjs）。
       const bare = webBare(channel, team, body);
       const inviting: string[] = [];
-      const options: Parameters<typeof talk>[2] = { ...(asking && !notice && body.outsider !== true ? { invite: inviteOn(asking, inviting) } : {}), /* 只给团队测试：这一次不给走法、不把功能放到手边，好拿来和给了的比。 */ ...(team && body.test === true && body.noRoutes === true ? { routes: async () => [] } : {}), ...(team && body.test === true && body.noHand === true ? { nearTools: async () => [] } : {}), ...(team && body.test === true && (body.effort === "medium" || body.effort === "high") ? { effort: body.effort } : {}), status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs ? startBuild : undefined, channel, background: resumed ? "" : background, attached, notice: Boolean(letter), /* 带着别人写的话进来的（对方回信、大家写的回答）：这一轮只给查资料的工具。 */ inbound: Boolean(theirs) || claimed.words, testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, slim: team && body.test === true && body.slim === true, bare: bare || mailBare(channel, team, body), mayBuild: !theirs && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), ...(key && !notice && body.outsider !== true ? { remind: remindOn(key), hands: hands({ key, ip, team, web: channel === "web" }), holdVote: (ask: Record<string, unknown>, said: string) => ownerVote(ask, key.startsWith("email:") ? `${said}\n${who}` : said, (b) => startAssessment(b, ip, team)), askEvery: (ask: Record<string, unknown>, said: string) => askHomes(ask, key.startsWith("email:") ? `${said}\n${who}` : said, async (b) => { const ref = await startSurvey(b, ip, team); if (vid) await noteSurveyTap(ref, vid); return ref; }) } : {}), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
+      const options: Parameters<typeof talk>[2] = { ...(asking && !notice && body.outsider !== true ? { invite: inviteOn(asking, inviting) } : {}), /* 只给团队测试：这一次不给走法、不把功能放到手边，好拿来和给了的比。 */ ...(team && body.test === true && body.noRoutes === true ? { routes: async () => [] } : {}), ...(team && body.test === true && body.noHand === true ? { nearTools: async () => [] } : {}), ...(team && body.test === true && (body.effort === "medium" || body.effort === "high") ? { effort: body.effort } : {}), status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs ? startBuild : undefined, channel, background: resumed ? "" : background, attached, notice: Boolean(letter), /* 带着别人写的话进来的（对方回信、大家写的回答）：这一轮只给查资料的工具。 */ inbound: Boolean(theirs) || claimed.words, testModel: stronger(body.model), outsider: channel === "email" && body.outsider === true, bare: bare || mailBare(channel, team, body), mayBuild: !theirs && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), ...(key && !notice && body.outsider !== true ? { remind: remindOn(key), hands: hands({ key, ip, team, web: channel === "web" }), holdVote: (ask: Record<string, unknown>, said: string) => ownerVote(ask, key.startsWith("email:") ? `${said}\n${who}` : said, (b) => startAssessment(b, ip, team)), askEvery: (ask: Record<string, unknown>, said: string) => askHomes(ask, key.startsWith("email:") ? `${said}\n${who}` : said, async (b) => { const ref = await startSurvey(b, ip, team); if (vid) await noteSurveyTap(ref, vid); return ref; }) } : {}), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
       const ownMail = channel === "email" && body.outsider !== true;
       const earlier = before ?? (ownMail && related ? stateFromLetters(await lettersBefore(key)) : undefined);
       const start = filed ? { ...(earlier ?? { messages: [], drafts: [] }), matter: filed } : earlier;
@@ -226,6 +226,15 @@ export async function POST(request: Request) {
       // 网页：先答他的话，没出信再另走一轮，只取信（selfstep.ts）。FRETGONE_SELF_ONCE=1 回到一轮答完（那一句跟他的话一起发，提问会被当成要信）。
       // 邮件只看这次新写的话；道谢不追问，这条线上已经给过信的也不追问。
       const fresh = mail ? newInMail(said) : said;
+      // 整句只是道谢、打招呼（英文、中文）：固定回一句，不调模型。
+      const fixed = channel !== "sms" && body.outsider !== true && !notice && !options.attached && !files.length ? fixedReply(fresh, channel === "web") : undefined;
+      if (fixed) {
+        const state = { ...(start ?? { drafts: [] }), messages: [...(start?.messages ?? []), { role: "user" as const, content: said }, { role: "assistant" as const, content: fixed }] };
+        if (vid && channel === "web" && (keepsLive(channel, team, bare) || (team && body.test === true && body.bare === true))) await saveTrialState(`web:${vid}`, state, keepsLive(channel, team, bare));
+        send({ t: "done", text: fixed, offers: [], drafts: state.drafts, state, ...(team && body.test === true ? { steps: ["fixed"], usd: 0 } : {}) });
+        controller.close();
+        return;
+      }
       // 只给团队测试：天然的 AI 加轮子（brain.ts NATURAL_TOOLS）。不替他补问话、不催信、不摆功能和走法。
       const natural = bare && team && body.test === true && (body.natural === true || body.natural === "features") ? body.natural : false;
       const mayStep = !natural && !notice && (bare || mail) && !signing && !(mail && onlyThanks(fresh));
@@ -240,12 +249,14 @@ export async function POST(request: Request) {
       // 答之前它先对自己说一句：整件事的扭转点在哪（turning-point.ts）。
       const whole = thinkFirst && pointsOn() && wholeMatter(said);
       // 接力：找点、写信、说话（relay.ts）。带了文件的、有往来背景的不走。没成就带着想好的点走原来的路。
-      // 一条路：网页和邮件，有卷宗的、第一次说话的、邮件回信接上旧对话的，长短都走卷宗（case-file.ts）。只道谢的、开发好了的通知、小区外的人不走；
-      // 头一句只是打招呼、或正在出事的急事，先走原来的路（快）。没成退回下面的接力和原来的路。
+      // 一条路：网页和邮件都走卷宗（case-file.ts），长短都走。哪几种不走见 web-path.ts takesCaseFile。没成退回下面的接力和原来的路。
       const filedAlready = Boolean(fileOf(start));
-      const road = caseFileOn() && (bare || mail) && !natural && !done && !onlyThanks(fresh) && (filedAlready || ((mail || !start?.messages.some((m) => m.role === "user")) && !activeNow([said]) && !onlyHello(fresh)));
+      const talked = related || Boolean(start?.messages.some((m) => m.role === "user"));
+      const road = caseFileOn() && (bare || mail) && !natural && takesCaseFile({ said, fresh, filed: filedAlready, talked, done: Boolean(done) });
+      // 没有卷宗的旧对话转过来：带上最近几句，和邮件往来一起只给这一轮看。
+      const about = [background, !filedAlready && start ? recentTalk(start.messages) : ""].filter(Boolean).join("\n\n");
       const came = theirs ? `The answer that came back to the letter:\n${theirs.slice(0, 4000)}` : [mail ? mailCame(said, filedAlready) : said, options.attached].filter(Boolean).join("\n\n");
-      const turned = road ? await caseTurn(talk, start, said, came, options, undefined, background) : { usd: 0 };
+      const turned = road ? await caseTurn(talk, start, said, came, options, undefined, about) : { usd: 0 };
       const inner: { reply?: NonNullable<Awaited<ReturnType<typeof talk>>>; point: string; usd: number } = turned.reply ? { reply: turned.reply, point: "", usd: turned.usd } : theirs && before && relayOn() ? /* 对方回信了 */ await relayAnswer(before, { letter, theirs, notice: said }) : whole && relayOn() && !options.attached && !options.background ? await relay(said) : whole ? await findPoint(said) : { point: "", usd: 0 };
       const relayed = inner.reply;
       if (relayed) options.onText?.(relayed.text.split("\u2063")[0].trim());

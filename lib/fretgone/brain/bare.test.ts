@@ -14,7 +14,7 @@ import { talk } from "./brain";
   const got = await talk(undefined, post, { channel: "web", bare: true, engine, pick: never, fill: never });
   assert.ok(got);
   assert.deepEqual(seen[0].tools.sort(), ["offer_feature", "open_file", "open_page", "read_feature", "read_law", "read_letter", "read_sample_documents", "recall_moves", "search_project", "search_web", "state_office"]);
-  assert.ok(!seen[0].system.includes("<features>") && seen[0].system.includes("<priorities>") && seen[0].system.includes("<reply>"));
+  assert.ok(!seen[0].system.includes("<features>") && seen[0].system.includes("<priorities>") && seen[0].system.length < 12_000);
   assert.equal(seen[0].bare, true);
   assert.match(seen[0].note, /^Channel: [^.]*[\s\S]*Today: \d{4}-\d\d-\d\d\.$/);
   // 车里只有它自己放的；代码不追加查路那一句；没起草的信不许说写了。

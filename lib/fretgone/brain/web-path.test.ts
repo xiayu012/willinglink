@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL, ASK_LINE, ownWords, withAskLine, withSelfLine } from "./own-words";
 import { gateLetters } from "./letter-gate";
 import { SELF_LINE } from "./selfstep";
-import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, newInMail, onlyThanks, webBare, mailLetter, mailWatch, wroteThemselves, mayAsk, mailCame, onlyHello, mailRelated, mailThread } from "./web-path";
+import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, newInMail, onlyThanks, webBare, mailLetter, mailWatch, wroteThemselves, mayAsk, mailCame, onlyHello, mailRelated, mailThread, fixedReply, pureThanks, recentTalk, takesCaseFile } from "./web-path";
 
 
 // 真用户默认走新路；回退开关和 old 各管各的；邮件短信不动。
@@ -11,7 +11,6 @@ assert.ok(!webBare("web", false, {}, "0"));
 assert.ok(!webBare("web", true, { old: true }, undefined));
 assert.ok(webBare("web", false, { old: true, test: true }, undefined), "访客带 old 没用");
 assert.ok(webBare("web", true, { test: true, bare: true }, "0"));
-assert.ok(!webBare("web", true, { test: true, slim: true }, undefined));
 assert.ok(!webBare("email", false, {}, undefined) && !webBare("sms", true, { test: true, bare: true }, undefined));
 
 assert.ok(mailBare("email", false, {}, undefined));
@@ -88,6 +87,15 @@ assert.equal(hisWords({ drafts: [], messages: [{ role: "user", content: withAskL
   const fwd = "Fwd: Notice\n\nsee below\n\n-----Original Message-----\nYou are fined $100.";
   assert.equal(mailCame(fwd, true), fwd);
   assert.deepEqual(["hi", "Hello there!", "你好。", "Hi, can they fine me?", "你好，能罚我吗"].map(onlyHello), [true, true, true, false, false]);
+  assert.deepEqual(["Thanks!", "ok, thank you so much", "收到，谢谢", "好的收到", "ok", "sounds good", "ok send it", "thanks, but they fined me again", "谢谢，可是又罚了"].map(pureThanks), [true, true, false, true, false, false, false, false, false]);
+  assert.deepEqual([fixedReply("gracias", true), fixedReply("hi", false), fixedReply("Thanks", false)], [undefined, undefined, "NOTHING"]);
+  assert.match(fixedReply("谢谢", true)!, /不客气/);
+  // 头一句正在出事走快的那条，下一句就进卷宗，还说着正在漏也一样。
+  const leak = "Water is leaking through my ceiling right now";
+  const turn = { said: leak, fresh: leak, filed: false, talked: false, done: false };
+  assert.equal(takesCaseFile(turn), false);
+  assert.equal(takesCaseFile({ ...turn, talked: true }), true);
+  assert.match(recentTalk([{ role: "user", content: leak }, { role: "tool", content: "x" }, { role: "assistant", content: "Shut the water." }]), /^They: Water is leaking[\s\S]*You: Shut the water\.$/);
 }
 console.log("ok: web-path");
   process.exit(0);

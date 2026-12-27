@@ -8,13 +8,11 @@ import { eventFacts, personTurns } from "./own-words";
 import { isPleading, letterSpan, letterWatch, ownLetter } from "./own-letter";
 import { holdsLetter } from "./selfstep";
 
-type Flags = { test?: unknown; old?: unknown; bare?: unknown; slim?: unknown };
+type Flags = { test?: unknown; old?: unknown; bare?: unknown };
 
 export function webBare(channel: string, team: boolean, body: Flags, env = process.env.FRETGONE_BARE): boolean {
   if (channel !== "web") return false;
   const trying = team && body.test === true;
-  // 别的测试开关各走各的。
-  if (trying && body.slim === true) return false;
   if (team && body.old === true) return false;
   if (trying && body.bare === true) return true;
   return env !== "0";
@@ -77,8 +75,27 @@ export const newInMail = (text: string) => unquoted(text.split("\n\n").slice(1).
 /** 只是道谢、说收到了：不替他追加那一句。 */
 export const onlyThanks = (t: string) => t.length < 200 && !/[?？]/.test(t) && /\b(thanks?|thank you|got it|received|sounds good|will do|perfect|great|ok(ay)?)\b|谢谢|收到|好的/i.test(t) && !/\b(but|still|again|however|need|want|can you|please)\b|但是|还是|帮我/i.test(t);
 
-/** 只打了个招呼：没有事可办，不值得走一回卷宗。 */
-export const onlyHello = (t: string) => /^\s*(?:hi|hello|hey|good (?:morning|afternoon|evening)|你好|您好|在吗|在么)(?:\s+there)?[\s!,.?~！，。？～]*$/i.test(t);
+/** 整句只是打招呼（英文、中文）：回一句固定话，不调模型。 */
+export const onlyHello = (t: string) => /^\s*(?:(?:hi|hello|hey|good (?:morning|afternoon|evening))(?:\s+there)?|你好|您好|在吗|在么)[\s!,.?~！，。？～]*$/i.test(t);
+/** 整句只是道谢、说收到了。没带谢字或收到的应声（ok、好的）可能是在点头同意寄出，不算，走卷宗。 */
+export const pureThanks = (t: string) => /^\s*(?:(?:ok(?:ay)?|great|perfect|got it|thanks?(?: you)?(?: so much| very much)?|received)[\s,.!~]+)*(?:got it|thanks?(?: you)?(?: so much| very much)?|received)[\s,.!~]*$|^\s*(?:好的?[，, ]*)?(?:收到了?|谢谢(?:你们?|您)?啦?|非常感谢|多谢)[\s,，。.!！~～]*$/i.test(t);
+/** 别的语言的招呼和道谢：不用固定话（免得用错语言回人），走短说明那条路。 */
+export const otherSmall = (t: string) => /^\s*(?:hola|gracias|muchas gracias|bonjour|salut|merci(?: beaucoup)?|hallo|danke(?: schön)?|ciao|grazie|olá|obrigad[oa]|привет|спасибо|안녕하세요|감사합니다|こんにちは|ありがとう(?:ございます)?|xin chào|cảm ơn)[\s!,.?~¡！。？～]*$/i.test(t);
+/** 固定回话。web：这一轮是网页。邮件里的道谢回 NOTHING（收信程序就不回信）。 */
+export function fixedReply(t: string, web: boolean): string | undefined {
+  const zh = /[\u4e00-\u9fff]/.test(t);
+  if (pureThanks(t)) return !web ? "NOTHING" : zh ? "不客气。有新情况随时告诉我。" : "You're welcome. Tell me when something changes.";
+  if (web && onlyHello(t)) return zh ? "您好。您的房子或小区遇到什么事了？" : "Hi. What is going on with your home or HOA?";
+}
+
+/** 没有卷宗的旧对话转到卷宗上时，带上最近几句。 */
+export const recentTalk = (messages: { role: string; content?: unknown }[]) =>
+  messages.filter((m) => (m.role === "user" || m.role === "assistant") && m.content).slice(-6)
+    .map((m) => `${m.role === "user" ? "They" : "You"}: ${(m.role === "user" ? wroteThemselves(String(m.content)) : String(m.content)).slice(0, 1500)}`).join("\n\n");
+
+/** 这一轮走不走卷宗（case-file.ts）。开发好了的通知、别的语言的招呼道谢不走；正在出事的只有头一句不走（急事要快），下一句就进卷宗。 */
+export const takesCaseFile = (t: { said: string; fresh: string; filed: boolean; talked: boolean; done: boolean }) =>
+  !t.done && !otherSmall(t.fresh) && (t.filed || t.talked || !activeNow([t.said]));
 
 /** 这封是不是接着前面的：带 In-Reply-To / References（收信程序看信头），或标题带回复、转发前缀。新标题的信自己开一份卷宗。 */
 export const mailRelated = (subject: string, header: boolean) => header || /^\s*(?:re|fwd?|回复|答复|转发)\s*[:：]/i.test(subject);
