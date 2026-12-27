@@ -162,7 +162,9 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
     // 查过一轮才摆出交卷那一格，省得一边查一边先把信写完。
     assert.deepEqual([seen[1].names, seen[2].names], [["read_law"], ["read_law", "put_in_file"]]);
     assert.ok(seen[0].tools === 0 && seen[0].last.endsWith(FIND_POINT) && !seen[0].system.includes("You can look through"));
-    assert.deepEqual([seen[1].roles, seen[1].last], [["user", "assistant", "user"], NEXT_WORK]);
+    // 想定的点写在同一段话里，不当成它答过的一句。
+    assert.deepEqual(seen[1].roles, ["user"]);
+    assert.ok(seen[1].last.startsWith("Today: ") && seen[1].last.includes("He came out with an axe.") && seen[1].last.endsWith(`"""\nHas he any authority over the children?\n"""\n\n${NEXT_WORK}`), seen[1].last);
     assert.ok(Math.abs(got.usd - 0.03) < 1e-9);
   }
   // 没交成：退回，不留半截。

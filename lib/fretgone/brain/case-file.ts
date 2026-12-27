@@ -136,11 +136,12 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   const finish = tools.some((t) => t.function.name === "send_letter") ? DONE_SEND : DONE;
   const images = await look(came);
   // 先想定关键点，再去查（2026-12-27 斧头案：手边有了州，边查边想，查到跟踪禁制令就跟着跑，“他凭什么管孩子”丢了）。
-  const first: GatewayMessage = { role: "user", ...(images.length ? { images } : {}), content: `${today(began)}${worth}${file ? `The file on this matter.\n\n${file.point ? `The turning point: ${file.point}\n\n` : ""}${file.entries.join("\n\n")}\n\n` : ""}${past ? `From before, not part of this matter:\n${quoted(past)}\n\n` : ""}${about ? `What we already had about them:\n${quoted(about)}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${images.length ? `${LOOK}\n\n` : ""}${FIND_POINT}` };
-  const thought = await call({ system: WHOLE_MATTER, note: "", messages: [first], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000 }).catch(() => null);
+  const opening = `${today(began)}${worth}${file ? `The file on this matter.\n\n${file.point ? `The turning point: ${file.point}\n\n` : ""}${file.entries.join("\n\n")}\n\n` : ""}${past ? `From before, not part of this matter:\n${quoted(past)}\n\n` : ""}${about ? `What we already had about them:\n${quoted(about)}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${images.length ? `${LOOK}\n\n` : ""}`, ask = (end: string): GatewayMessage => ({ role: "user", ...(images.length ? { images } : {}), content: `${opening}${end}` });
+  const thought = await call({ system: WHOLE_MATTER, note: "", messages: [ask(FIND_POINT)], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000 }).catch(() => null);
   const turning = String(thought?.message.content ?? "").trim();
-  // 没想成的，照旧和下一步一起问。
-  const messages: GatewayMessage[] = turning ? [first, { role: "assistant", content: turning }, { role: "user", content: NEXT_WORK }] : [{ ...first, content: `${first.content}\n\n${NEXT_WORK}` }];
+  // 想定的点放进同一段话里，不当成它答过的一句：放成对话时，它对用户说“更正一下之前的回答”，用户从没见过（2026-12-27 缅因空调帖）。
+  // 这时还什么都没查，里面的法条是凭记忆写的。没想成的，照旧和下一步一起问。
+  const messages: GatewayMessage[] = [ask(turning ? `The turning point, before anything was looked up:\n${quoted(turning)}\n\n${NEXT_WORK}` : `${FIND_POINT}\n\n${NEXT_WORK}`)];
   // 关键点想定了、手边有得查：第一句先不摆“交卷”那一格。2026-12-27 三个帖子，三回都是一边说要查一边把整封信写完，查完又重写一遍，白等一趟。
   // 没什么要查的，说一句就到下一句交卷，不逼它查。
   const ahead = Boolean(turning) && hands.some((t) => LOOKUPS.test(t.function.name));
