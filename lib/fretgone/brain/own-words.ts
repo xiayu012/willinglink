@@ -14,6 +14,13 @@ export const isSelfLine = (x: unknown) => x === SELF_LINE || x === SELF_LINE_EN;
 export const withSelfLine = (wrote: string) => `${wrote}\n\n${selfLineFor(wrote)}`;
 /** 第一次说一件事时，想的那一轮放在说明最前面（jimmy 2026-12-26 批准的原文，不改）：不加这段，斧头案 6 次都只盯着斧头；加了 5 次都看整个 HOA 怎么运转。 */
 export const WHOLE_MATTER = "You study how homeowners associations run: the owners, the board, the manager, and the rules and shared property that tie them together. Whatever someone writes to you is one whole matter about how their association is running, and every incident in it is a part of that matter.";
+/** 想的那一步的系统文字：开头先说它是哪种干活的、手边能翻什么（jimmy 2026-12-27：“你可以翻 xx。就只用这一句。放在重要显眼的地方”）。能翻的只列这一轮工具单里真有的。 */
+const SOURCES: [string, string][] = [["read_law", "state laws"], ["read_sample_documents", "other communities' governing documents"], ["state_office", "the state offices that take complaints"], ["search_web", "the web"]];
+export function workSystem(tools: string[]): string {
+  const has = SOURCES.filter(([name]) => tools.includes(name)).map(([, what]) => what);
+  const list = has.length > 1 ? `${has.slice(0, -1).join(", ")} and ${has.at(-1)}` : has[0];
+  return `You are rigorous and take the initiative.${list ? ` You can look through ${list}.` : ""}\n\n${WHOLE_MATTER}`;
+}
 /** 他只讲遭遇、没有问时，代码替他补的那一句问话。jimmy 2026-12-26 点赞批准的原句：一个字不改、不加（什么时候补见 web-path.ts mayAsk）。 */
 export const ASK_LINE = { en: "What are my rights, and what should I do first?", zh: "我该怎么办？" };
 export const withAskLine = (wrote: string) => `${wrote}\n\n${/[\u4e00-\u9fff]/.test(wrote) ? ASK_LINE.zh : ASK_LINE.en}`;

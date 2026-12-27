@@ -13,7 +13,9 @@ const slots = (x: object) => ({ message: { role: "assistant", content: null, too
 const tool = (name: string, x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "b", type: "function", function: { name, arguments: JSON.stringify(x) } }] }, usd: 0.01 });
 const words = (t: string) => ({ message: { role: "assistant", content: t }, usd: 0.01 });
 type Asked = { messages: { role: string; content: string | null }[]; tools: { function: { name: string } }[] };
-const model = (answers: object[]) => { const asked: Asked[] = []; return { asked, call: (async (a: Asked) => { asked.push(structuredClone(a)); return answers[asked.length - 1] ?? null; }) as never }; };
+// 先想关键点那一问：这里当没想成，照旧和下一步一起问；新的先后顺序在 case-file.test.ts 里单独考。
+const pointStep = (a: { messages: { content?: string | null }[] }) => Boolean(a.messages.at(-1)?.content?.endsWith(FIND_POINT));
+const model = (answers: object[]) => { const asked: Asked[] = []; return { asked, call: (async (a: Asked) => { if (pointStep(a)) return null; asked.push(structuredClone(a)); return answers[asked.length - 1] ?? null; }) as never }; };
 const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } as never;
 
 (async () => {
@@ -149,13 +151,25 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
     assert.deepEqual(got.work!.facts, [heard.facts[1]]);
     assert.ok(!got.work!.letter.includes("web summary") && !/^2\./m.test(got.work!.letter) && got.work!.letter.startsWith(letter.slice(0, 40)));
   }
+  // 先想定关键点（没有工具，只有他的话），再带着它去查、去写。
+  {
+    const seen: { system: string; tools: number; roles: string[]; last: string }[] = [];
+    const got = await doWork(undefined, "He came out with an axe.", { tools: [{ function: { name: "read_law" } }], use: async () => ({}), known: [], call: (async (a: Asked & { system: string }) => {
+      seen.push({ system: a.system, tools: a.tools.length, roles: a.messages.map((m) => m.role), last: String(a.messages.at(-1)!.content) });
+      return seen.length === 1 ? words("Has he any authority over the children?") : slots({ point: "P", facts: [], letter });
+    }) as never });
+    assert.ok(got.work && seen.length === 2);
+    assert.ok(seen[0].tools === 0 && seen[0].last.endsWith(FIND_POINT) && !seen[0].system.includes("You can look through"));
+    assert.deepEqual([seen[1].roles, seen[1].last], [["user", "assistant", "user"], NEXT_WORK]);
+    assert.equal(got.usd, 0.02);
+  }
   // 没交成：退回，不留半截。
   assert.equal((await caseTurn(talk, kept, "x y z", "x y z", quiet, model([]).call)).reply, undefined);
   // 哪一步挂一次就只重跑那一步。按问的是什么分别回：做事、说话，别的（挑功能）不理。
   const flaky = (bad: "work" | "tell") => {
     const n = { work: 0, tell: 0 };
     return { n, call: (async (a: Asked) => {
-      const step = a.tools.some((t) => t.function.name === "put_in_file") ? "work" : a.messages[0].content?.includes("do or check themselves now") ? "tell" : undefined;
+      const step = a.tools.some((t) => t.function.name === "put_in_file") ? "work" : a.messages[0].content?.includes("tell them what to do now") ? "tell" : undefined;
       if (!step || (++n[step] === 1 && step === bad)) return null;
       return step === "work" ? slots({ point: "P", facts: [], letter }) : words("Told.");
     }) as never };
@@ -212,7 +226,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.ok(mailed.asked[0].messages[0].content!.includes("hearing Friday"));
   assert.ok(!got2.state.matter!.entries.join("\n").includes("hearing Friday"));
   const got = await doWork(undefined, "x", { tools: hands, use: async () => ({}), known: [], call: empty.call });
-  assert.equal(got.work?.facts.length, 6);
+  assert.equal(got.work?.facts.length, 7);
   assert.match(empty.asked[1].messages.at(-1)!.content!, /letter is empty/);
   assert.deepEqual(empty.asked[0].tools.map((t) => t.function.name), ["read_law", "invite_person", "put_in_file"]);
   // 查太久就只留“交回来”。

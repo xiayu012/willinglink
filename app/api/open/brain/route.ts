@@ -27,7 +27,7 @@ import { cleanBrainState, talk, stateFromLetters, knownFacts } from "@/lib/fretg
 import { exitCheck, settler } from "@/lib/fretgone/brain/settle-letter";
 import { leversOn } from "@/lib/fretgone/brain/levers/connect";
 import { findLevers } from "@/lib/fretgone/brain/levers/find";
-import { cluesFor } from "@/lib/fretgone/brain/levers/clues";
+import { cluesFor, stateGuess } from "@/lib/fretgone/brain/levers/clues";
 import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/plate";
 import { hashIp, signWho } from "@/workers/gmail/who.mjs";
 import { buildNote, buildStatuses, signedBuild, startBuild } from "@/lib/fretgone/brain/builds";
@@ -263,7 +263,9 @@ export async function POST(request: Request) {
       // 招的药房（levers/connect.ts）：只有团队测试带 levers 才有，访客没有。
       const mode = road ? leversOn(team, body) : undefined;
       const levers = mode ? { ...(mode.find ? { find: findLevers } : {}), clues: await cluesFor({ channel, headers: request.headers, key, fromName: typeof body.fromName === "string" ? body.fromName : undefined, text: mail ? said : undefined, hoaName: knownFacts(start?.drafts ?? []).hoaName, said: [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, said].join("\n") }).catch(() => []) } : undefined;
-      const turned: CaseTurn = road ? await timed(ms, "case", caseTurn(talk, start, said, came, { ...options, settle: settler(start, said, undefined, undefined, evidence[1] ?? ""), onText: hear, ...(levers ? { levers } : {}) }, undefined, about)) : { usd: 0 };
+      // 访客在网页上没说在哪个州：按上网位置猜一个，去查那个州的法。
+      const guess = road && !levers && channel === "web" && !notice && !theirs ? stateGuess(request.headers, [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, came].join("\n")) : "";
+      const turned: CaseTurn = road ? await timed(ms, "case", caseTurn(talk, start, said, came, { ...options, settle: settler(start, said, undefined, undefined, evidence[1] ?? ""), onText: hear, ...(levers ? { levers } : {}), ...(guess ? { guess } : {}) }, undefined, about)) : { usd: 0 };
       for (const step of turned.retried ?? []) marks.push(["case_retry", step]);
       if (turned.failed) marks.push(["case_fallback", turned.failed]);
       // 话已经在屏幕上了，后面还在核对信：让页面接着显示“在写信”。

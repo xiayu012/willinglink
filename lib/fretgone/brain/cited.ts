@@ -80,12 +80,15 @@ const ours = (s: string) => OUR_ASK.test(s) && !LAWISH.test(s) && !citations(s).
 /** 信里自己定的那几个日子；回话里再说到，也不算没读到。 */
 const ourPeriods = (text: string) => sentences(text).filter(ours).flatMap((s) => durations(s).map((d) => d.said)).join("; ");
 
+/** 法条常写“the 15th business day after”，回话写“15 business days”，是同一个期限（2026-12-27 德州查记录的期限因此被删）。 */
+const plainDays = (read: string) => read.replace(/\b(\d{1,4})(?:st|nd|rd|th)(?=\s+(?:(?:business|working|calendar)\s+)?(?:day|hour|week|month)\b)/gi, "$1");
+
 /** 这段话里读到的材料对不上的条号和期限。 */
 export function unread(text: string, read: string): string[] {
   const own = ourPeriods(text);
   return sentences(text).flatMap((s) => {
     const flat = read.replace(/–/g, "-");
-    const periods = new Set(durations(`${read}\n${own}`).map((d) => d.key));
+    const periods = new Set(durations(`${plainDays(read)}\n${own}`).map((d) => d.key));
     const refs = citations(s);
     if (ours(s)) return [];
     const late = refs.length || RULE.test(s) ? durations(s).filter((d) => !periods.has(d.key)) : [];

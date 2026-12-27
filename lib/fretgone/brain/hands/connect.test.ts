@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { talk } from "../brain";
-import { caseTurn } from "../case-file";
+import { FIND_POINT, caseTurn } from "../case-file";
 import { sealLetter } from "../own-letter";
 import { hands, type Hand, photoLine, sendAsk, sendFinal } from "./connect";
 
@@ -23,6 +23,7 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   let step = 0;
   const seen: Asked[] = [];
   const model = (async (a: Asked) => {
+    if (a.messages.at(-1)?.content?.endsWith(FIND_POINT)) return null;
     seen.push(structuredClone(a));
     const names = a.tools.map((t) => t.function.name);
     if (names.includes("put_in_file")) return [tool("fill_form", { form: "x", facts: {} }), tool("call_board_meeting", {}), slots][step++];
@@ -44,7 +45,7 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   // 表里填的内容不给模型看，只给表名；说话那一步知道对面是谁。
   const all = JSON.stringify(seen);
   assert.ok(!all.includes("zzprivate") && all.includes("SC-100"));
-  assert.ok(seen.some((a) => a.messages[0].content.startsWith("Who you are talking to: Ana, the owner; she signs")));
+  assert.ok(seen.some((a) => a.messages[0].content.includes("\n\nWho you are talking to: Ana, the owner; she signs")));
 
   const got: Record<string, unknown>[] = [];
   const at = { key: "web:x", ip: "", team: true, said, notice: false, signing: false };

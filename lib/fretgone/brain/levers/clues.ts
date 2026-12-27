@@ -1,6 +1,6 @@
 // “他住哪、是哪个小区”的线索（jimmy 2026-12-27 同意试做；约定 CLUES）。AI 不知道州时，先看他说过的话，再看这里（只当猜测），最后才问一句。
 // 只回几行短句，每行写明是猜的、从哪来。不给街道、邮编、经纬度；什么都不新存。没确认过的不写进信。
-// 只在团队测试的开关后面用；普通用户不变。
+// 整份线索只在团队测试的开关后面用；访客只用 stateGuess 那一样：他没说在哪个州时，按上网位置猜一个州（jimmy 2026-12-27 21:51Z 同意）。
 import postgres from "postgres";
 import { factsFor } from "@/workers/gmail/memory.mjs";
 import { stateNamed } from "../states";
@@ -49,10 +49,16 @@ const stateOf = (code: string) => (/^[A-Z]{2}$/.test(code) ? OTHER[code] ?? STAT
 /** 公共邮箱：域名说明不了什么。 */
 const PUBLIC_MAIL = /^(?:gmail|googlemail|yahoo|ymail|outlook|hotmail|live|msn|icloud|me|mac|aol|proton|protonmail|pm|gmx|mail|zoho|fastmail|comcast|verizon|att|sbcglobal|bellsouth|cox|charter|earthlink|juno|frontier|windstream|centurylink|optonline|roadrunner|rr|qq|163|126|foxmail|sina)\./i;
 
+const notHis = (headers: Headers) => isDatacenter((headers.get("x-forwarded-for") ?? "").split(",")[0]) || /vpn|proxy|tor/.test(headers.get("x-vercel-waf-source") ?? "");
+/** 访客没说在哪个州：按上网位置猜的州名，只到州。说过州、人在国外、机房或 VPN 都不猜。 */
+export function stateGuess(headers: Headers, said: string): string {
+  if (stateNamed(said).length || notHis(headers) || headers.get("x-vercel-ip-country") !== "US") return "";
+  return stateOf(headers.get("x-vercel-ip-country-region") ?? "");
+}
+
 function network(headers: Headers): string[] {
   // 机房、VPN（含 Vercel 标了的）：位置是出口的，不是他的（2026-12-27 考试：云机器上的测试被猜成爱荷华，还照着查了法）。
-  const ip = (headers.get("x-forwarded-for") ?? "").split(",")[0];
-  if (isDatacenter(ip) || /vpn|proxy|tor/.test(headers.get("x-vercel-waf-source") ?? "")) return [];
+  if (notHis(headers)) return [];
   const get = (n: string) => { const v = headers.get(n) ?? ""; try { return decodeURIComponent(v); } catch { return ""; } };
   const country = get("x-vercel-ip-country"), city = short(get("x-vercel-ip-city")), state = stateOf(get("x-vercel-ip-country-region"));
   if (country && country !== "US") return [`Guess from their network: connecting from outside the US (${short(country)}). The property may still be in the US.`];
