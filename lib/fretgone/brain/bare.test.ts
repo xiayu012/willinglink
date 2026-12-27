@@ -20,9 +20,9 @@ import { talk } from "./brain";
   // 车里只有它自己放的；代码不追加查路那一句；没起草的信不许说写了。
   assert.deepEqual((got.offers ?? []).map((o) => o.id), ["records"]);
   assert.ok(!got.text.includes("parcel map") && !/I wrote you a letter/.test(got.text));
-  // 不带开关的照旧：目录在。
+  // 不带开关的那条路读短说明：功能目录随老说明书一起扔掉了（#1825）。
   await talk(undefined, post, { channel: "web", engine, pick: async () => ({ ok: true, ids: [], top: "", usd: 0 }), fill: async () => ({ cards: null, now: [], usd: 0, ms: 0 }) });
-  assert.ok(seen[1].system.includes("<features>"));
+  assert.ok(!seen[1].system.includes("<features>"));
   const size = (x: (typeof seen)[number]) => x.system.length + x.note.length;
   // 真用户渠道给了反馈和开发单这两样，新路里照旧在。
   await talk(undefined, post, { channel: "web", bare: true, engine, pick: never, fill: never, mayBuild: true, saveFeedback: async () => {} });
@@ -37,10 +37,10 @@ import { talk } from "./brain";
   assert.deepEqual(asked, [{ on: "2027-01-11", about: "Your hearing is tomorrow." }]);
   assert.ok(reminded!.steps.includes("reminder:2027-01-11"));
   assert.ok(!seen[0].tools.includes("set_reminder"));
-  // 问每一户：说明是批准的原句；AI 叫它时把他自己说过的话一起交过去核对邮箱。
+  // 问每一户：说明钉住原句；AI 叫它时把他自己说过的话一起交过去核对邮箱。
   const homes: unknown[] = [];
   const polled = await talk(undefined, "Ask everyone about the fence. I am ana@example.com.", { channel: "web", bare: true, pick: never, fill: never, askEvery: async (x, said) => { homes.push([x.title, said]); return { sent: false, waiting_for: "yes" }; }, engine: (async (a: { tools: { function: { name: string; description?: string } }[]; use: (n: string, x: object) => Promise<unknown> }) => {
-    assert.equal(a.tools.find((t) => t.function.name === "ask_people")?.function.description, "Ask people something and collect each one's answer on their own private link. Say who, what they read, and whether they choose, sign or write. We count, remind, and bring the result back to this matter. Nothing goes out until this person says yes.");
+    assert.equal(a.tools.find((t) => t.function.name === "ask_people")?.function.description, "Ask people something, or just tell them, on their own private link. Say who, what they read, and whether they choose, sign, write or none. none is a notice: nothing to answer, no reminders, we only count who opened it; what_they_read is the whole note, facts they told you. Otherwise we count, remind, and bring the result back to this matter. Nothing goes out until this person says yes.");
     await a.use("ask_people", { who: "every_home", answer: "choose", title: "Fence?", choices: ["Yes", "No"] });
     return { text: "Check your email and say yes there.", usd: 0, timing: { tools: [] } };
   }) as never });
