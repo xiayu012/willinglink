@@ -25,7 +25,8 @@ export async function recallMoves(words: string, state: string) {
   const want = String(words).toLowerCase().split(/[^a-z0-9§.-]+/).filter((w) => w.length > 3).slice(0, 8);
   const where = String(state || "any");
   const book = BOOK.filter((m) => (m.state === "any" || m.state.toLowerCase() === where.toLowerCase()) && want.some((w) => m.move.toLowerCase().includes(w)));
-  const found = await withDb<{ state: string; move: string; source: string }[]>([], async (sql) => {
+  // null 是没查成（没配库也算）。
+  const found = await withDb<{ state: string; move: string; source: string }[] | null>(null, async (sql) => {
     if (!want.length) return [];
     const rows = await sql`select step, ref, detail from fretgone.funnel_event where flow = 'move' and detail ilike any(${want.map((w) => `%${w}%`)})
       and step in ('any', ${where}) order by created_at desc limit 12`;
@@ -33,7 +34,10 @@ export async function recallMoves(words: string, state: string) {
   });
   // 分身读帖时记下的实用提醒，按意思找（中文写的）。
   const notes = await nearNotes(`${words}${state && state !== "any" ? ` in ${state}` : ""}`);
-  return { moves: [...book, ...found], ...(notes.length ? { notes } : {}), note: "Found in earlier research. Reference only: check the source again before relying on it." };
+  const moves = [...book, ...(found ?? [])];
+  // 书里的和提醒照给；什么都没拿到、又有一路没查成，就照实说，不给一张空单子。
+  if ((!found || !notes) && !moves.length && !notes?.length) return { error: "The look-up failed, so this says nothing about earlier research. Call recall_moves once more." };
+  return { moves, ...(notes?.length ? { notes } : {}), note: "Found in earlier research. Reference only: check the source again before relying on it." };
 }
 
 /** seen：这一轮查到、打开过的内容。来源网址必须在里面出现过，编不出来。 */

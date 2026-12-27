@@ -200,30 +200,57 @@ export async function searchLaw(state: string, questions: string[], { sql, reque
 }
 
 /** 别的小区的章程样本（2026-12-22 jimmy：“就跟那些法律法条一样”接上）。同州几段、外州几段，一份文件最多一段，免得一家的写法占满。 */
-export async function searchSamples(state: string, questions: string[]): Promise<{ name: string; state: string; kind: string; url: string; text: string; d: number }[]> {
+type Sample = { name: string; state: string; kind: string; url: string; text: string; d: number };
+
+/** 和 searchLaw 一样：向量接口没通就按词面查；什么都没拿到又有一路出错就抛错，不当成“没有”。 */
+export async function searchSamples(state: string, questions: string[], { sql, request = fetch }: { sql?: ReturnType<typeof postgres>; request?: typeof fetch } = {}): Promise<Sample[] & { wordsOnly?: boolean }> {
   const asked = questions.map((q) => q.trim().slice(0, 800)).filter(Boolean).slice(0, 2);
   const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
   const url = process.env.POSTGRES_URL?.trim();
-  if (!asked.length || !key || !url) return [];
-  const res = await fetch("https://ai-gateway.vercel.sh/v1/embeddings", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: asked }), signal: AbortSignal.timeout(8000) });
-  if (!res.ok) throw new Error(`sample embed ${res.status}`);
-  const { data } = (await res.json()) as { data: { embedding: number[] }[] };
-  db ??= postgres(url, { max: 1, idle_timeout: 5, prepare: false });
+  if (!asked.length) return [];
+  if (!sql && !url) throw new Error("sample search failed: no database");
+  const failed: string[] = [];
+  const miss = (part: string) => (e: unknown): never[] => { failed.push(part); console.warn("sample search part failed", part, e instanceof Error ? e.message.slice(0, 200) : "unknown"); return []; };
+  let data: { embedding: number[] }[] = [];
+  try {
+    if (!key) throw new Error("no gateway key");
+    const res = await request("https://ai-gateway.vercel.sh/v1/embeddings", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: asked }), signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`sample embed ${res.status}`);
+    data = ((await res.json()) as { data: typeof data }).data;
+  } catch (e) {
+    miss("embedding")(e);
+  }
+  const conn = sql ?? (db ??= postgres(url!, { max: 1, idle_timeout: 5, prepare: false }));
   const code = stateCode(state);
-  const best = new Map<string, { d: number; row: { name: string; state: string; kind: string; url: string; text: string } }>();
-  for (const x of data) {
-    const v = x.embedding.slice(0, DIM), n = Math.hypot(...v) || 1;
-    const vq = `[${v.map((y) => (y / n).toFixed(4)).join(",")}]`;
-    const rows = await db`select doc, name, state, kind, url, body, (v <=> ${vq}::halfvec)::float8 as d from (
-      (select * from fretgone.sample_passage where state = ${code} order by v <=> ${vq}::halfvec limit 30)
-      union all (select * from fretgone.sample_passage where state <> ${code} order by v <=> ${vq}::halfvec limit 40)) t order by d`;
-    for (const r of rows) {
-      const had = best.get(r.doc as string);
-      if (!had || (r.d as number) < had.d) best.set(r.doc as string, { d: r.d as number, row: { name: r.name as string, state: r.state as string, kind: r.kind as string, url: r.url as string, text: (r.body as string).slice(0, 1600) } });
+  const best = new Map<string, Sample>();
+  const add = (r: Record<string, unknown>, d: number) => {
+    const had = best.get(r.doc as string);
+    if (!had || d < had.d) best.set(r.doc as string, { name: r.name as string, state: r.state as string, kind: r.kind as string, url: r.url as string, text: (r.body as string).slice(0, 1600), d });
+  };
+  for (const [i, q] of asked.entries()) {
+    if (data[i]) {
+      const v = data[i].embedding.slice(0, DIM), n = Math.hypot(...v) || 1;
+      const vq = `[${v.map((y) => (y / n).toFixed(4)).join(",")}]`;
+      const rows = await conn`select doc, name, state, kind, url, body, (v <=> ${vq}::halfvec)::float8 as d from (
+        (select * from fretgone.sample_passage where state = ${code} order by v <=> ${vq}::halfvec limit 30)
+        union all (select * from fretgone.sample_passage where state <> ${code} order by v <=> ${vq}::halfvec limit 40)) t order by d`.catch(miss("meaning"));
+      for (const r of rows) add(r, r.d as number);
+    } else {
+      const words = [...new Set(q.toLowerCase().match(/[a-z]{4,}/g) ?? [])].slice(0, 24);
+      if (!words.length) continue;
+      const tq = words.join(" | ");
+      const rows = await conn`(select doc, name, state, kind, url, body, ts_rank_cd(to_tsvector('english', body), to_tsquery('english', ${tq})) as r from fretgone.sample_passage where state = ${code} and to_tsvector('english', body) @@ to_tsquery('english', ${tq}) order by r desc limit 30)
+        union all (select doc, name, state, kind, url, body, ts_rank_cd(to_tsvector('english', body), to_tsquery('english', ${tq})) as r from fretgone.sample_passage where state <> ${code} and to_tsvector('english', body) @@ to_tsquery('english', ${tq}) order by r desc limit 40)`.catch(miss("words"));
+      // 词面的分越高越像；d 是越小越近。
+      for (const r of rows) add(r, 1 / (1 + Number(r.r)));
     }
   }
-  const all = [...best.values()].sort((a, b) => a.d - b.d).map((x) => ({ ...x.row, d: x.d }));
-  return [...all.filter((r) => r.state === code).slice(0, 5), ...all.filter((r) => r.state !== code).slice(0, 5)];
+  const all = [...best.values()].sort((a, b) => a.d - b.d);
+  const out: Sample[] & { wordsOnly?: boolean } = [...all.filter((r) => r.state === code).slice(0, 5), ...all.filter((r) => r.state !== code).slice(0, 5)];
+  // 一个英文词都没有时词面查不了，那也是没查成。
+  if (!out.length && failed.length) throw new Error(`sample search failed: ${failed.join(", ")}`);
+  if (failed.includes("embedding")) out.wordsOnly = true;
+  return out;
 }
 
 const norm = (s: string) => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();

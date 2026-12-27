@@ -1,5 +1,5 @@
 /**
- * 读帖时记下的实用提醒（fretgone.route_book 里 note: 开头的行），招数库翻的时候用（moves.ts）。算不出来就返回空。
+ * 读帖时记下的实用提醒（fretgone.route_book 里 note: 开头的行），招数库翻的时候用（moves.ts）。没配置返回空，出错返回 null。
  * MODEL、unit 装库脚本也用（scripts/route-load.mjs、route-english.mjs）。
  */
 import postgres from "postgres";
@@ -45,7 +45,7 @@ export const fitsState = (note: string, state: string) => { const named = stateN
 
 /** 最贴近的几条提醒（遇到什么情况，该问什么、该做什么）。和走法同一张表。
  *  不自动塞进附注：才四百来条，20 句里多数取到的不对题（2026-12-26 试过，没有哪条线分得开）。它自己去翻招数库时才给（moves.ts）。 */
-export async function nearNotes(said: string, most = 5): Promise<string[]> {
+export async function nearNotes(said: string, most = 5): Promise<string[] | null> {
   try {
     const got = await asked(said);
     if (!got) return [];
@@ -54,6 +54,6 @@ export async function nearNotes(said: string, most = 5): Promise<string[]> {
     return [...new Set(rows.filter((r) => Number(r.d) <= FAR && fitsState(r.steps as string, state)).map((r) => r.steps as string))].slice(0, most);
   } catch (e) {
     console.warn("near notes failed", e instanceof Error ? e.message.slice(0, 200) : "unknown");
-    return [];
+    return null;
   }
 }
