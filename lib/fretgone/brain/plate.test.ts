@@ -17,7 +17,7 @@ const at = (c: string, k?: string) => ({ detail: JSON.stringify({ c, u: "u", a: 
 const rows = [at("web", "now"), at("web", "before"), at("web"), at("email")];
 assert.deepEqual(elsewhere(rows, "web", false, "now"), [rows[1], rows[3]]);
 assert.deepEqual(elsewhere(rows, "web", true), rows);
-assert.deepEqual(elsewhere(rows, "web", false), [rows[3]]);
+assert.deepEqual(elsewhere(rows, "web", false), [rows[0], rows[1], rows[3]]);
 console.log("plate ok");
 // 只凭同一个网络，不许去翻别人的记录（2026-12-26 线上：另一段对话里的姓名进了眼前这个人的信）。
 const source = readFileSync(new URL("./plate.ts", import.meta.url), "utf8");
