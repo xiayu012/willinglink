@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { callBlocker, isOwnerCall } from './owner-call.mjs';
+import { callBlocker } from './owner-call.mjs';
+import { tidy } from './owner-words.mjs';
 import { calledNotice, callDateProblem, selfCallNeed, selfCallRule, selfCallText } from './self-call.mjs';
 import { resultLetter } from './election-votes.mjs';
 import { MEETING_STATES } from './special-meeting-states.mjs';
@@ -17,7 +18,7 @@ const ca = selfCallRule('California');
 assert.match(callBlocker(p, ca, 9, '2027-01-15'), /20 days/);
 assert.match(callBlocker(p, ca, 4, '2027-02-01'), /5 are needed/);
 assert.equal(callBlocker(p, ca, 5, '2027-01-22'), null);
-assert.match(callBlocker({ ...p, board_sent_on: null }, ca, 9, '2027-02-01'), /reply SEND/);
+assert.match(callBlocker({ ...p, board_sent_on: null }, ca, 9, '2027-02-01'), /paste their email addresses/);
 assert.match(callBlocker({ ...p, stage: 'meeting' }, ca, 9, '2027-02-01'), /set a meeting/);
 // 协会法比例比非营利法高时按高的：科罗拉多 20% 而不是 10%。
 assert.equal(selfCallNeed({ ...p, state: 'Colorado' }, selfCallRule('Colorado')), 20);
@@ -35,10 +36,11 @@ assert.match(callDateProblem(selfCallRule('Texas'), '2027-01-25', '2027-01-22'),
 const notice = calledNotice(p, ca, [{ name: 'Ann', home: '1' }], { date: '2027-02-20', place: '7 PM, Clubhouse' });
 for (const x of ['Repair the gate', '§7511(c)', '2027-02-20, 7 PM, Clubhouse', '- Ann, 1', '2027-01-01']) assert.ok(notice.includes(x), x);
 
-assert.ok(isOwnerCall(p, 'CALL 2027-02-20, 7 PM, Clubhouse'));
-assert.ok(!isOwnerCall(p, 'SEND a@b.com'));
-assert.ok(isOwnerCall({ ...p, stage: 'calling' }, 'SEND a@b.com'));
-assert.ok(!isOwnerCall({ ...p, mode: 'vote' }, 'CALL 2027-02-20'));
+// 模型认出来的东西要对得上原文。
+assert.equal(tidy({ kind: 'vote_result', votes_for: 30, votes_against: 12 }, '30 for, 12 against').votes_for, 30);
+assert.equal(tidy({ kind: 'vote_result', votes_for: 31, votes_against: 12 }, '30 for, 12 against').votes_for, undefined);
+assert.equal(tidy({ kind: 'plan_meeting', date: 'next Friday' }, 'next Friday').date, undefined);
+assert.equal(tidy({ kind: 'something' }, 'x'), null);
 
 assert.match(resultLetter('abc123', { items: ['Repair the gate'], meeting_on: '2027-02-20' }, 30, 12).body, /For: 30\nAgainst: 12/);
 console.log('owner call ok');

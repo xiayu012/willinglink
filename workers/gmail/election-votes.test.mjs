@@ -123,7 +123,7 @@ if (url) {
   assert.match(new URL(url).hostname, /^(localhost|127\.0\.0\.1)$/);
   const { default: postgres } = await import('postgres');
   const db = postgres(url, { max: 1, onnotice: () => {} });
-  await db.unsafe('drop schema if exists fretgone cascade; create schema fretgone; create table fretgone.funnel_event (flow text, step text, ref text, detail text)');
+  await db.unsafe('drop schema if exists fretgone cascade; create schema fretgone; create table fretgone.funnel_event (flow text, step text, ref text, detail text, created_at timestamptz default clock_timestamp())');
   for (const f of ['fretgone-special-meeting', 'fretgone-joint-letter', 'fretgone-election-votes']) await db.unsafe(readFileSync(new URL(`../../lib/db/migrations/manual/${f}.sql`, import.meta.url), 'utf8'));
   const sent = [];
   const sendPlain = async (to, m) => { sent.push({ to, ...m }); };

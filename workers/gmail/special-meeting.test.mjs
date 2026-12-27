@@ -146,9 +146,14 @@ function fakeDb() {
   const petitions = new Map();
   const sigs = [];
   const sent = [];
+  const events = [];
   const db = (strings, ...values) => {
     const q = strings.join('?').replace(/\s+/g, ' ').trim();
-    if (q.startsWith('insert into fretgone.funnel_event')) return Promise.resolve([]);
+    if (q.startsWith('insert into fretgone.funnel_event')) {
+      if (q.includes("'ready")) events.push(q.includes("'ready_used'") ? { step: 'ready_used' } : { step: 'ready', detail: values[1] });
+      return Promise.resolve([]);
+    }
+    if (q.startsWith('select step, detail from fretgone.funnel_event')) return Promise.resolve(events.slice(-1));
     if (q.startsWith('insert into fretgone.special_meeting_petition')) {
       const [reference, organizer_email, organizer_name, state, kind, community, homes, items, bylaws_pct, mode, deadline] = values;
       if (petitions.has(reference)) return Promise.resolve([]);
@@ -216,7 +221,12 @@ assert.equal(f.sigs.length, 3);
 
 // SEND：我们替发起人投递给董事会，抄送发起人，记下投递日期；邻居邮箱不出现。
 f.sent.length = 0;
-await handleSpecialMeetingMail({ ref: 'ab12cd34', subject: 'Re: Your petition is ready [FG-SM-ab12cd34]', body: 'SEND board@lakeview.org, mgr@acme.test', sender: 'dana@example.com' }, deps);
+await handleSpecialMeetingMail({ ref: 'ab12cd34', subject: 'Re: Your petition is ready [FG-SM-ab12cd34]', body: 'board@lakeview.org, mgr@acme.test', sender: 'dana@example.com' }, deps);
+// 贴邮箱只给他看草稿，回 YES 才发。
+assert.equal(f.sent.filter((m) => m.to === 'board@lakeview.org').length, 0);
+assert.match(f.sent.at(-1).body, /Reply YES and we deliver[^]*board@lakeview\.org/);
+f.sent.length = 0;
+await handleSpecialMeetingMail({ ref: 'ab12cd34', subject: 'Re: Check before we deliver it [FG-SM-ab12cd34]', body: 'Yes', sender: 'dana@example.com' }, deps);
 assert.deepEqual(f.sent.map(m => m.to), ['board@lakeview.org', 'mgr@acme.test', 'dana@example.com', 'dana@example.com']);
 assert.match(f.sent[0].body, /delivering this petition on behalf of Dana Ortiz.*reply to Dana Ortiz at dana@example\.com/s);
 assert.doesNotMatch(f.sent[0].body, /pat@example|lee@example|kim@example/);
@@ -279,7 +289,9 @@ assert.ok(covered.length >= 17, String(covered.length));
   assert.match(text, /Please answer in writing within 14 days, and before acting on this matter, which we understand is planned for 2099-01-10\./);
   assert.doesNotMatch(text, /special meeting/);
   g.sent.length = 0;
-  await m.handleSpecialMeetingMail({ ref: 'jl12cd34', subject: 'Re: Your joint letter [FG-SM-jl12cd34]', body: 'SEND board@eastonpark.test', sender: 'sam@example.com' }, d2);
+  await m.handleSpecialMeetingMail({ ref: 'jl12cd34', subject: 'Re: Your joint letter [FG-SM-jl12cd34]', body: 'board@eastonpark.test', sender: 'sam@example.com' }, d2);
+  await m.handleSpecialMeetingMail({ ref: 'jl12cd34', subject: 'Re: Check before we deliver it [FG-SM-jl12cd34]', body: 'YES', sender: 'sam@example.com' }, d2);
+  g.sent.shift();
   assert.match(g.sent[0].subject, /Joint letter from owners of Easton Park/);
   assert.match(g.sent.at(-1).body, /We delivered the letter on .*If the board has not answered in writing by/s);
   assert.match(m.boardSilentEmail('jl12cd34', { mode: 'letter', community: 'Easton Park', items: ['Postpone the vote'], board_sent_on: '2026-12-10', organizer_name: 'Sam' }, 2).body, /sent you a letter asking the board to:[\s\S]*Please answer within 10 days/);
