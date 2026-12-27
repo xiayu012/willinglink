@@ -63,6 +63,8 @@ export function dropUnreadLaw(reply: string, original: () => string): { text: st
   return { text, dropped: [...new Set(dropped)] };
 }
 
+/** “信里拿掉了什么”那几句挨着信放，不抢在答案前头；前面没有话就放最前。 */
+export const besideLetter = (text: string, note: string) => { const at = text.indexOf("\u2063\u2063\u2063"), talk = text.slice(0, Math.max(at, 0)).trim(); return talk ? `${talk}\n\n${note}\n\n${text.slice(at)}` : `${note}\n\n${text}`; };
 /** 开头的 “I left out ” 让把关认得这行不是信。 */
 export const leftOutNote = (dropped: string[], zh: boolean) => zh
   ? `信里引 ${dropped.join("、")} 的句子我拿掉了：这条的原文还没读到、没核实。要写进信里，我先去读原文。`

@@ -25,6 +25,7 @@ import { linesInLetter } from "@/lib/fretgone/brain/check-list";
 import { talkMatchesLetter } from "@/lib/fretgone/brain/talk-letter";
 import { answersWords, lastLetter, claimDue, dueWords, finishDue, keepsLive, newerState, photoWords, queueFiling, remindOn, replyLive, replyWords, resumeFor, saveTrialState, trialState, mailFile, mailFileFor, saveMailFile } from "@/lib/fretgone/brain/due-step";
 import { cleanBrainState, talk, stateFromLetters, knownFacts } from "@/lib/fretgone/brain/brain";
+import { settler } from "@/lib/fretgone/brain/settle-letter";
 import { leversOn } from "@/lib/fretgone/brain/levers/connect";
 import { findLevers } from "@/lib/fretgone/brain/levers/find";
 import { cluesFor } from "@/lib/fretgone/brain/levers/clues";
@@ -261,7 +262,7 @@ export async function POST(request: Request) {
       // 招的药房（levers/connect.ts）：只有团队测试带 levers 才有。2026-12-27 给所有人开过半小时就撤了：用网站同款 Sonnet 5.5 考斧头案，带药房和那句“什么最有价值” 3 次对 1 次，不带 2 次对 2 次。
       const mode = road ? leversOn(team, body) : undefined;
       const levers = mode ? { ...(mode.find ? { find: findLevers } : {}), after: mode.after, clues: await cluesFor({ channel, headers: request.headers, key, fromName: typeof body.fromName === "string" ? body.fromName : undefined, text: mail ? said : undefined, hoaName: knownFacts(start?.drafts ?? []).hoaName, said: [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, said].join("\n") }).catch(() => []) } : undefined;
-      const turned: CaseTurn = road ? await timed(ms, "case", caseTurn(talk, start, said, came, { ...options, onText: hear, ...(levers ? { levers } : {}) }, undefined, about)) : { usd: 0 };
+      const turned: CaseTurn = road ? await timed(ms, "case", caseTurn(talk, start, said, came, { ...options, settle: settler(start, said), onText: hear, ...(levers ? { levers } : {}) }, undefined, about)) : { usd: 0 };
       for (const step of turned.retried ?? []) marks.push(["case_retry", step]);
       if (turned.failed) marks.push(["case_fallback", turned.failed]);
       // 话已经在屏幕上了，后面还在核对信：让页面接着显示“在写信”。
