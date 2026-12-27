@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL, ASK_LINE, ownWords, withAskLine, withSelfLine } from "./own-words";
 import { gateLetters } from "./letter-gate";
 import { SELF_LINE } from "./selfstep";
-import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, newInMail, onlyThanks, webBare, mailLetter, mailWatch, wroteThemselves, mayAsk } from "./web-path";
+import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, newInMail, onlyThanks, webBare, mailLetter, mailWatch, wroteThemselves, mayAsk, mailCame, onlyHello } from "./web-path";
+
 
 // 真用户默认走新路；回退开关和 old 各管各的；邮件短信不动。
 assert.ok(webBare("web", false, {}, undefined));
@@ -76,6 +77,16 @@ assert.ok(!mayAsk({ drafts: [], messages: [{ role: "user", content: post }] }, "
 assert.deepEqual(ASK_LINE, { en: "What are my rights, and what should I do first?", zh: "我该怎么办？" });
 for (const said of [post, "物业收了我两次滞纳金。"]) assert.equal(ownWords(withAskLine(said)), said);
 assert.equal(hisWords({ drafts: [], messages: [{ role: "user", content: withAskLine(post) }] }), post);
+{
+  const first = "Leak\n\nThe roof leaks into my unit.";
+  const next = "Re: Leak\n\nThey said no.\n\nOn Mon, Dec 1, 2026 FretGone wrote:\n> old letter";
+  assert.equal(mailCame(first, false), first);
+  assert.equal(mailCame(next, false), next);
+  assert.equal(mailCame(next, true), "Re: Leak\n\nThey said no.");
+  const fwd = "Fwd: Notice\n\nsee below\n\n-----Original Message-----\nYou are fined $100.";
+  assert.equal(mailCame(fwd, true), fwd);
+  assert.deepEqual(["hi", "Hello there!", "你好。", "Hi, can they fine me?", "你好，能罚我吗"].map(onlyHello), [true, true, true, false, false]);
+}
 console.log("ok: web-path");
   process.exit(0);
 })();

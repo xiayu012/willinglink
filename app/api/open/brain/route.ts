@@ -9,7 +9,7 @@ import { answerFirst, heldStream } from "@/lib/fretgone/brain/answer-first";
 import { selfstep } from "@/lib/fretgone/brain/selfstep";
 import { noBlanks } from "@/lib/fretgone/brain/no-blanks";
 import { ownPlace } from "@/lib/fretgone/brain/own-place";
-import { hisWords, gateReply, mailBare, mayAsk, maySelfstep, webBare, newInMail, onlyThanks, mailLetter, mailWatch } from "@/lib/fretgone/brain/web-path";
+import { hisWords, gateReply, mailBare, mayAsk, maySelfstep, webBare, newInMail, onlyThanks, mailLetter, mailWatch, mailCame, onlyHello } from "@/lib/fretgone/brain/web-path";
 import { letterAt, letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { needsRecall } from "@/lib/fretgone/brain/first-step";
@@ -25,7 +25,7 @@ import { ownerVote } from "@/lib/fretgone/brain/owner-vote";
 import { activeNow, urgentHandoff } from "@/lib/fretgone/brain/urgent";
 import { linesInLetter } from "@/lib/fretgone/brain/check-list";
 import { talkMatchesLetter } from "@/lib/fretgone/brain/talk-letter";
-import { answersWords, lastLetter, claimDue, dueWords, finishDue, keepsLive, newerState, photoWords, queueFiling, remindOn, replyLive, replyWords, resumeFor, saveTrialState, trialState } from "@/lib/fretgone/brain/due-step";
+import { answersWords, lastLetter, claimDue, dueWords, finishDue, keepsLive, newerState, photoWords, queueFiling, remindOn, replyLive, replyWords, resumeFor, saveTrialState, trialState, mailFile, saveMailFile } from "@/lib/fretgone/brain/due-step";
 import { cleanBrainState, letterDone, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
 import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/plate";
 import { hashIp, signWho } from "@/workers/gmail/who.mjs";
@@ -207,7 +207,11 @@ export async function POST(request: Request) {
       const bare = webBare(channel, team, body);
       const inviting: string[] = [];
       const options: Parameters<typeof talk>[2] = { ...(asking && !notice && body.outsider !== true ? { invite: inviteOn(asking, inviting) } : {}), /* 只给团队测试：这一次不给走法、不把功能放到手边，好拿来和给了的比。 */ ...(team && body.test === true && body.noRoutes === true ? { routes: async () => [] } : {}), ...(team && body.test === true && body.noHand === true ? { nearTools: async () => [] } : {}), ...(team && body.test === true && (body.effort === "medium" || body.effort === "high") ? { effort: body.effort } : {}), status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs ? startBuild : undefined, channel, background: resumed ? "" : background, attached, notice: Boolean(letter), /* 带着别人写的话进来的（对方回信、大家写的回答）：这一轮只给查资料的工具。 */ inbound: Boolean(theirs) || claimed.words, testModel: stronger(body.model), lawModel: stronger(body.lawModel), outsider: channel === "email" && body.outsider === true, slim: team && body.test === true && body.slim === true, bare: bare || mailBare(channel, team, body), mayBuild: !theirs && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), ...(key && !notice && body.outsider !== true ? { remind: remindOn(key), holdVote: (ask: Record<string, unknown>, said: string) => ownerVote(ask, key.startsWith("email:") ? `${said}\n${who}` : said, (b) => startAssessment(b, ip, team)), askEvery: (ask: Record<string, unknown>, said: string) => askHomes(ask, key.startsWith("email:") ? `${said}\n${who}` : said, async (b) => { const ref = await startSurvey(b, ip, team); if (vid) await noteSurveyTap(ref, vid); return ref; }) } : {}), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
-      const start = before ?? (channel === "email" && body.outsider !== true ? stateFromLetters(await lettersBefore(key)) : undefined);
+      const ownMail = channel === "email" && body.outsider !== true;
+      const earlier = before ?? (ownMail ? stateFromLetters(await lettersBefore(key)) : undefined);
+      // 邮件按寄件人接上存着的卷宗。
+      const filed = ownMail && key && !earlier?.matter ? await mailFile(key) : undefined;
+      const start = filed ? { ...(earlier ?? { messages: [], drafts: [] }), matter: filed } : earlier;
       const began = Date.now();
       // 罢免董事要的是签名链接（下面 linkwheel 递上），不替他追加那一句：写出来的常是没要的信。
       // 邮件也追问、也起自写信（小区外的人不走，mailBare 已经排除）。邮件没有购物车，签名链接那条只管网页。
@@ -231,9 +235,11 @@ export async function POST(request: Request) {
       // 答之前它先对自己说一句：整件事的扭转点在哪（turning-point.ts）。
       const whole = thinkFirst && pointsOn() && wholeMatter(said);
       // 接力：找点、写信、说话（relay.ts）。带了文件的、有往来背景的不走。没成就带着想好的点走原来的路。
-      // 一条路：有卷宗的、第一次说一件事的，来什么都走卷宗（case-file.ts）。只道谢的、开发好了的通知不走。没成退回下面的接力和原来的路。
-      const road = caseFileOn() && bare && !mail && !natural && !done && !onlyThanks(said) && (whole || Boolean(fileOf(start)));
-      const came = theirs ? `The answer that came back to the letter:\n${theirs.slice(0, 4000)}` : [said, options.attached].filter(Boolean).join("\n\n");
+      // 一条路：网页和邮件，有卷宗的、第一次说话的，长短都走卷宗（case-file.ts）。只道谢的、开发好了的通知、小区外的人不走；
+      // 头一句只是打招呼、或正在出事的急事，先走原来的路（快）。没成退回下面的接力和原来的路。
+      const filedAlready = Boolean(fileOf(start));
+      const road = caseFileOn() && (bare || mail) && !natural && !done && !onlyThanks(fresh) && (filedAlready || (!start?.messages.some((m) => m.role === "user") && !activeNow([said]) && !onlyHello(fresh)));
+      const came = theirs ? `The answer that came back to the letter:\n${theirs.slice(0, 4000)}` : [mail ? mailCame(said, filedAlready) : said, options.attached].filter(Boolean).join("\n\n");
       const turned = road ? await caseTurn(talk, start, said, came, options) : { usd: 0 };
       const inner: { reply?: NonNullable<Awaited<ReturnType<typeof talk>>>; point: string; usd: number } = turned.reply ? { reply: turned.reply, point: "", usd: turned.usd } : theirs && before && relayOn() ? /* 对方回信了 */ await relayAnswer(before, { letter, theirs, notice: said }) : whole && relayOn() && !options.attached && !options.background ? await relay(said) : whole ? await findPoint(said) : { point: "", usd: 0 };
       const relayed = inner.reply;
@@ -305,6 +311,8 @@ export async function POST(request: Request) {
       // 他说向州里递了投诉：替他盯着日子。
       // 它自己记了提醒的，不再按字面猜一遍。
       if (reply && vid && bare && !notice && !reply.steps.some((x) => x.startsWith("reminder:"))) await queueFiling(`web:${vid}`, words, theirLines(reply.state.messages).join("\n"));
+      // 邮件这一轮走了卷宗的，按寄件人存下。
+      if (reply && ownMail && key && reply.state.matter && reply.steps.includes("case-file")) await saveMailFile(key, reply.state.matter);
       // 换渠道的这一轮也记回原对话，下一封接着它。
       if (reply && resumed) await saveTrialState(resumed.origin, reply.state);
       // 团队测试把这一轮发生的事记一笔（workers/gmail/path-run.mjs）。换渠道回来的记在原对话那一行。

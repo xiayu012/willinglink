@@ -54,6 +54,11 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   // 信那一格空着退回去一次；卷宗要的手都在，单独写信那只不给。
   const empty = model([slots({ point: "P", facts: [] }), slots({ point: "P", facts: ["a", "b", "c", "d", "e", "f", "g"], letter })]);
   const hands = ["read_law", "write_letter", "invite_person"].map((name) => ({ function: { name } }));
+  // 邮件带来的往来给找事做的那一步看，不记进卷宗。
+  const mailed = model([slots({ point: "p", facts: [], letter: "NONE" }), words("ok")]);
+  const got2 = (await caseTurn(talk, undefined, "Fine", "Fine", { ...(quiet as object), background: "Our emails with them: hearing Friday" } as never, mailed.call)).reply!;
+  assert.ok(mailed.asked[0].messages[0].content!.includes("hearing Friday"));
+  assert.ok(!got2.state.matter!.entries.join("\n").includes("hearing Friday"));
   const got = await doWork(undefined, "x", { tools: hands, use: async () => ({}), known: [], call: empty.call });
   assert.equal(got.work?.facts.length, 6);
   assert.match(empty.asked[1].messages.at(-1)!.content!, /letter is empty/);
