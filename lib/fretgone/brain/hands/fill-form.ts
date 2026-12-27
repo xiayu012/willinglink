@@ -21,7 +21,7 @@ export const fillFormTool = {
     description: DESCRIPTION,
     parameters: {
       type: "object",
-      properties: { form: { type: "string", enum: ["protection_order", "records_small_claims"] }, facts: { type: "object", description: "Only what they said. protection_order: state, name, other, relation, incidents (as I, English), asks (contact, away, family, property). records_small_claims: hoaName, records (list), first_request_on and, if sent, final_request_on and final_due (YYYY-MM-DD)." } },
+      properties: { form: { type: "string", enum: ["protection_order", "records_small_claims"] }, facts: { type: "object", description: "Only what they said. protection_order: state, name, other, relation, incidents (as I, English), asks (contact, away, family, property). records_small_claims: name, hoaName, records (list), first_request_on and, if sent, final_request_on and final_due (YYYY-MM-DD)." } },
       required: ["form", "facts"],
     },
   },
@@ -143,7 +143,7 @@ export function isoDate(raw: string, today: string): string {
 }
 
 const TODO: Record<string, string> = {
-  sc100: "Your claim. Add your name, address and phone, the association's street address and agent for service, the court and item 9, then sign page 4.",
+  sc100: "Your claim. Add your address and phone (and your name if it is not there), the association's street address and agent for service, the court and item 9, then sign page 4.",
   sc107: "Makes the association bring the records. Add your name and phone, then sign page 2. The clerk fills in the hearing date and issues it.",
   mc025: "The rest of your records list. Staple it behind SC-107 and add the case number once you have it.",
   sc104: "For whoever serves the association with your claim (not you). They fill in page 2 and sign it, then you file it.",
@@ -161,7 +161,8 @@ function recordsClaim(facts: Record<string, unknown>, said: string, now: Date): 
   const c = { hoa_name: text("hoaName"), records, request_sent_on: date("first_request_on"), final_sent_on: date("final_request_on"), final_due: date("final_due") };
   const missing = [!named.length && "state", !c.hoa_name && "hoaName", !records.length && "records", !c.request_sent_on && "first_request_on"].filter(Boolean);
   if (missing.length) return { sent: false, missing };
-  const problems = [wrong(said, "hoaName", c.hoa_name, true), ...records.map((r) => wrong(said, "records", r, false))].filter(Boolean) as string[];
+  const me = text("name");
+  const problems = [me ? wrong(said, "name", me, true) : undefined, wrong(said, "hoaName", c.hoa_name, true), ...records.map((r) => wrong(said, "records", r, false))].filter(Boolean) as string[];
   if (!saidDate(said, c.request_sent_on)) problems.push(`they never gave this date: first_request_on ${c.request_sent_on}`);
   // 第二封和它的期限可有可无：他没说过（模型常自己算一个）就不上表，别因此整套不填。
   if (c.final_sent_on === c.request_sent_on || !saidDate(said, c.final_sent_on)) c.final_sent_on = "";
@@ -172,6 +173,13 @@ function recordsClaim(facts: Record<string, unknown>, said: string, now: Date): 
   if (californiaToday(now) <= earliest) return { sent: false, error: `the association still has until ${earliest} to answer, so there is no claim yet` };
 
   const v = filingFormValues(c) as Record<string, Record<string, string | boolean> | null>;
+  const sc100 = v.sc100 ?? {}, amount = "SC-100[0].Page3[0].List3[0].Lic[0].FillField1[0]";
+  sc100[amount] = String(sc100[amount]).replace("made 1 written requests", "made 1 written request");
+  // 他自己的名字他打过就写上，签字那一下仍是他的。
+  if (me) {
+    for (const k of ["Page2[0].List1[0].Item1[0].PlaintiffName1[0]", "Page2[0].PxCaption[0].Plaintiff[0]", "Page3[0].PxCaption[0].Plaintiff[0]", "Page4[0].PxCaption[0].Plaintiff[0]", "Page4[0].Sign[0].PlaintiffName1[0]"]) sc100[`SC-100[0].${k}`] = me;
+    if (v.sc107) v.sc107["SC-107[0].Page2[0].Header[0].TitlePartyName[0].Party1_ft[0]"] = me;
+  }
   const forms: CourtForm[] = (["sc100", "sc107", "mc025", "sc104", "fw001"] as const)
     .filter((k) => k === "fw001" || v[k])
     .map((k) => ({ file: `${k}.pdf`, name: `${k.toUpperCase()}.pdf`, title: `${k.toUpperCase().replace(/(\d)/, "-$1")}`, values: v[k] ?? {}, todo: TODO[k] }));

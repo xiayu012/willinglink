@@ -74,6 +74,12 @@ const now = new Date("2026-12-27T18:00:00Z");
   assert.ok(!JSON.stringify(extra.forms).includes("12/27/2026") && !JSON.stringify(extra.forms).includes("01/06/2027"));
   assert.equal(isoDate("12/30", "2026-12-27"), "2025-12-30");
   assert.equal(isoDate("2 May 2025", "2026-12-27"), "2025-05-02");
+  const rsaid2 = `My name is Tom Sorensen. ${rsaid}`;
+  const named = (await rec({ ...rfacts, name: "Tom Sorensen" }, rsaid2)).forms as CourtForm[];
+  assert.equal(named[0].values["SC-100[0].Page2[0].List1[0].Item1[0].PlaintiffName1[0]"], "Tom Sorensen");
+  assert.match(String(named[0].values["SC-100[0].Page3[0].List3[0].Lic[0].FillField1[0]"]), /made 1 written request \(/);
+  await fillable(named);
+  assert.match(String((await rec({ ...rfacts, name: "Tim Sorensen" }, rsaid2)).error), /never typed this name/);
   console.log("fill-form ok");
 })().catch((e) => {
   console.error(e);
