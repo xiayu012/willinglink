@@ -4,6 +4,7 @@
 import type { CourtForm } from "@/lib/fretgone/features/types";
 import type { BrainReply } from "../brain";
 import { ownLetter } from "../own-letter";
+import { TOOL as boardTool, run as boardLetter } from "./board-letter";
 import { fillFormTool, run as fillForm } from "./fill-form";
 import { openClaim, tool as claimTool } from "./open-claim";
 import { description as photoWords, name as photoName, parameters as photoArgs, run as photoRecord, courtBook, type Court } from "./photo-record";
@@ -37,6 +38,7 @@ export function hands({ key, ip, team, court }: Who): Record<string, Hand> {
   const ctx = (said: string) => ({ key, said, ip, team });
   return {
     send_letter: { tool: SEND_TOOL, use: async (args, said) => sendAsk(args, said, key) },
+    [boardTool.name]: { tool: { type: "function", function: boardTool }, use: async (args, said) => boardLetter(args, said) },
     [photoName]: { tool: { type: "function", function: { name: photoName, description: photoWords, parameters: photoArgs } }, use: (args, said) => photoRecord(args, { ...ctx(said), court }) },
     [meetingName]: { tool: meetingTool, use: (args, said) => callMeeting(args, ctx(said)) },
     fill_form: { tool: fillFormTool, use: (args, said) => { court = courtBook(args.form, args.facts, court); return fillForm(args, ctx(said)); } },

@@ -32,6 +32,8 @@ export const REPLACED = ["ask-owners", "set-monthly-dues", "petition", "amendmen
   "court-records",
   // fill_form 出同一份材料、由代码原样给他；信那一种走寄信那只手（hands/court-packet.ts）。
   "binding-order", "tow-notice",
+  // 同上；以前收到的联名签名自动带进材料（workers/gmail/signed-texts.mjs）。
+  "injunctive-relief",
   // 开董事会定银行签字人（call_board_meeting 走同一个开会接口）。
   "bank-access"];
 /** 能办事的：有自己页面、不是一封信的那些（纯目录的 letters 不算），加上带法院文件的。 */
