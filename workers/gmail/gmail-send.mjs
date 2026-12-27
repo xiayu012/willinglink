@@ -110,7 +110,11 @@ export function composeFinancialReportMime(report) {
   const name = typeof report.senderName === 'string' && /^[A-Za-z0-9 .,'&()-]{2,60}$/.test(report.senderName.trim()) ? `"${report.senderName.trim()}"` : 'FretGone';
   const also = report.alsoTo ?? [], cc = report.cc ?? [];
   if (![also, cc].every((list) => Array.isArray(list) && list.length <= 10 && list.every((x) => typeof x === 'string' && ADDRESS.test(x) && x.length <= 254 && !/[\r\n]/.test(x)))) throw rejected('Invalid copy address');
-  const head = [`From: ${name} <${mailbox}>`, `To: ${[recipient, ...also].join(', ')}`, ...(cc.length ? [`Cc: ${cc.join(', ')}`] : []), `Subject: ${encodedSubject(subject)}`, 'MIME-Version: 1.0'];
+  // 接在之前那一串里（outbox.mjs earlierMail）。
+  const re = report.reply;
+  if (re && (!THREAD_ID.test(re.threadId) || !MESSAGE_ID.test(re.messageId) || (re.references && !REFERENCES.test(re.references)))) throw rejected('Invalid reply headers');
+  const thread = re ? [`In-Reply-To: ${re.messageId}`, `References: ${re.references ? `${re.references} ` : ''}${re.messageId}`] : [];
+  const head = [`From: ${name} <${mailbox}>`, `To: ${[recipient, ...also].join(', ')}`, ...(cc.length ? [`Cc: ${cc.join(', ')}`] : []), `Subject: ${encodedSubject(subject)}`, ...thread, 'MIME-Version: 1.0'];
   const text = ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', encodedBody(body)];
   const attachments = report.attachments ?? [];
   if (!Array.isArray(attachments) || attachments.length > 10) throw rejected('Invalid attachments');
@@ -154,7 +158,7 @@ export async function sendFinancialReportViaGmailApi(report, deps) {
     response = await deps.request(SEND_URL, {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ raw }),
+      body: JSON.stringify({ raw, ...(report.reply ? { threadId: report.reply.threadId } : {}) }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
