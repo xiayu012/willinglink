@@ -136,7 +136,7 @@ export function waitingLine(got: Record<string, unknown>[], zh: boolean, letter:
 
 type Options = NonNullable<Parameters<typeof talk>[2]>;
 /** 一个回合。工具、改信、核条号都借 talk 的，不重写；说明书和聊天记录不带。没成返回空。 */
-export async function caseTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options, call: typeof gateway = gateway): Promise<{ reply?: BrainReply; usd: number }> {
+export async function caseTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options, call: typeof gateway = gateway, about = options.background): Promise<{ reply?: BrainReply; usd: number }> {
   const file = fileOf(before), known: string[] = file ? [file.point, ...file.entries] : [];
   let work: Work | undefined, usd = 0, told = "", letter = "", send: SendAsk | undefined, forms: CourtForm[] = [];
   const engine = async (a: { tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown> }) => {
@@ -151,7 +151,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       if (name === "fill_form") { const f = formsOf(got); if (f.forms.length) forms = f.forms; return f.told; }
       return out;
     };
-    const got = await doWork(file, came, { tools: a.tools, use, known, about: options.background || undefined, call });
+    const got = await doWork(file, came, { tools: a.tools, use, known, about: about || undefined, call });
     usd += got.usd;
     if (got.work) {
       letter = /^\W*NONE\b/i.test(got.work.letter) ? "" : onlyTheLetter(got.work.letter) || plain(got.work.letter).trim();

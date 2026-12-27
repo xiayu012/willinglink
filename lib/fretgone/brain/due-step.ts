@@ -83,15 +83,15 @@ export const saveTrialState = (key: string, state: unknown, live = false) =>
       'trial_state'), ${key}, ${JSON.stringify(state)})`;
   });
 
-// 邮件每封单独来，不带会话：按寄件人存一份卷宗（case-file.ts），下一封接着它。只读 60 天以内的。
-export const mailFile = (key: string) =>
+// 邮件每封单独来，不带会话：卷宗（case-file.ts）按寄件人加往来（标题）存，不相干的事不混在一份里。只读 60 天以内的。
+export const mailFile = (key: string, thread: string) =>
   withDb<CaseFile | undefined>(undefined, async (sql) => {
-    const [r] = await sql`select detail from fretgone.funnel_event where flow = 'case_file' and step = ${key} and created_at > now() - interval '60 days' order by id desc limit 1`;
+    const [r] = await sql`select detail from fretgone.funnel_event where flow = 'case_file' and step = ${`${key} ${thread}`} and created_at > now() - interval '60 days' order by id desc limit 1`;
     return r ? cleanCaseFile(parse(r.detail)) : undefined;
   });
-export const saveMailFile = (key: string, file: CaseFile) =>
+export const saveMailFile = (key: string, thread: string, file: CaseFile) =>
   withDb(undefined, async (sql) => {
-    await sql`insert into fretgone.funnel_event (flow, step, detail) values ('case_file', ${key}, ${JSON.stringify(file)})`;
+    await sql`insert into fretgone.funnel_event (flow, step, detail) values ('case_file', ${`${key} ${thread}`}, ${JSON.stringify(file)})`;
   });
 
 /** 几份底稿（新的在前）里挑写过这封信的那段；认不出就用最新的。 */

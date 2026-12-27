@@ -80,6 +80,11 @@ export const onlyThanks = (t: string) => t.length < 200 && !/[?？]/.test(t) && 
 /** 只打了个招呼：没有事可办，不值得走一回卷宗。 */
 export const onlyHello = (t: string) => /^\s*(?:hi|hello|hey|good (?:morning|afternoon|evening)|你好|您好|在吗|在么)(?:\s+there)?[\s!,.?~！，。？～]*$/i.test(t);
 
+/** 这封是不是接着前面的：带 In-Reply-To / References（收信程序看信头），或标题带回复、转发前缀。新标题的信自己开一份卷宗。 */
+export const mailRelated = (subject: string, header: boolean) => header || /^\s*(?:re|fwd?|回复|答复|转发)\s*[:：]/i.test(subject);
+/** 一条往来认标题：去掉回复、转发前缀和追踪编号。 */
+export const mailThread = (subject: string) => subject.replace(/\[FG-[A-Z]{2}-[a-z0-9]+\]/gi, "").replace(/^(?:\s*(?:re|fwd?|回复|答复|转发)\s*[:：])+/i, "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 150);
+
 /** 邮件记进卷宗的那段。第一次、或转发来的，整封给（转来的原文常在引用线下面）；
  *  卷宗里已经有前情的，只给标题和这次新写的，不把引用的旧信再记一遍。 */
 export function mailCame(said: string, filed: boolean): string {
