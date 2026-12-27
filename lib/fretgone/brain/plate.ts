@@ -74,7 +74,8 @@ export const elsewhere = <R extends { detail: string | null }>(rows: R[], channe
   fresh ? [...rows] : rows.filter((r) => {
     try {
       const t = JSON.parse(r.detail ?? "") as Turn;
-      return t.k && cid ? t.k !== cid : t.c !== channel;
+      // 眼前这段还没编号（只回过固定话），记过编号的就都是别的对话。
+      return t.k ? t.k !== cid : t.c !== channel;
     } catch {
       return false;
     }
