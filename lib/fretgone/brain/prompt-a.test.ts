@@ -31,6 +31,7 @@ const named = (...n: string[]) => n.map((name) => ({ function: { name } }));
   await tell(got.work!, "", "The gate is broken.", true, "", "en", two.call);
   assert.match(two.asked[0].messages[0].content, DAY);
   assert.equal(two.asked[0].system, WHOLE_MATTER);
+  assert.ok(two.asked[0].messages[0].content.includes("If someone is in danger, say what to do about that first, in one sentence."));
   assert.ok(two.asked[0].messages[0].content.includes(SAY_WHY.replace("what this letter is for", "what this work is for")));
   assert.equal(SAY_WHY, "In a few sentences, tell them what to do now and, in one sentence, what this letter is for.");
   assert.ok(sayWhy("门坏了").startsWith("In a few sentences, in Chinese, tell them what to do now"));
