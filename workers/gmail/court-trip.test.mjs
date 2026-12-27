@@ -22,6 +22,8 @@ const sheet = tripSheet({ state: 'Virginia', place: 'Fairfax County', items: goo
 assert.match(sheet.head, /Go to the court yourself/);
 assert.ok(sheet.ask.some((q) => /fee/.test(q)) && !sheet.ask.some((q) => /Which building/.test(q)));
 assert.doesNotMatch(JSON.stringify(sheet), /undefined/);
+// 2026-12-27 线上：答复是“Yes—you can …”时，清单上印成了“How: —you can …”。
+assert.equal(tripSheet({ state: 'Florida', place: 'Polk County', items: { online: { value: 'Yes—you can file through the portal.', unsure: true, url: '' } }, checked: '2026-12-27' }).rows[0].text, 'You can file through the portal.');
 const pa = tripSheet({ state: "Pennsylvania", place: "Allegheny County", items: good, checked: "2026-12-22" });
 assert.equal(pa.route, "ask");
 assert.match(pa.head, /could not confirm that Pennsylvania/);
