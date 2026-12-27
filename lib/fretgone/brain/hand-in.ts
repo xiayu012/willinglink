@@ -35,6 +35,8 @@ export function endsAt(text: string, from: number, handed: string): number {
 /** 回话里有信、又不是用工具交的：把头尾标死，信后面那几句留在话里。没认出来就照旧。from 是这一轮开始前会话里的条数。 */
 export async function handIn<R extends { text: string; state: { messages: GatewayMessage[] }; steps: string[]; usd?: number }>(reply: R, from: number, model: Ask = ask): Promise<R> {
   if (process.env.FRETGONE_HAND_IN === "0" || sealed(reply.text) || framed(reply.text) || !ownLetter(reply.text)) return reply;
+  // 法院、机关材料里夹着的那封不单独装框，不然后面的话会插进材料中间（case-file.ts）。
+  if (reply.steps.includes("papers")) return reply;
   const got = await model(reply.text);
   const note = (step: string) => ({ ...reply, steps: [...reply.steps, step], usd: (reply.usd ?? 0) + (got?.usd ?? 0) });
   if (!got) return note("hand-in:failed");

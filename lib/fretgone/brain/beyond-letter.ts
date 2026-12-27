@@ -22,7 +22,9 @@ export const REPLACED = ["ask-owners", "set-monthly-dues", "petition", "amendmen
   // 发给每一户的署名短说明（ask_people 的 none；要打印塞门，它的页面上有原文）。
   "every-home-note",
   // 加州那套小额诉讼表 fill_form 能填，别的州这页只讲步骤。
-  "court-records"];
+  "court-records",
+  // fill_form 出同一份材料、由代码原样给他；信那一种走寄信那只手（hands/court-packet.ts）。
+  "binding-order", "tow-notice"];
 /** 能办事的：有自己页面、不是一封信的那些（纯目录的 letters 不算），加上带法院文件的。 */
 export const DOING = ALL_FEATURES.filter((f) => !f.hidden && f.id !== "letters" && !REPLACED.includes(f.id) && (COURT_PAPERS.has(f.id) || !manifestById(f.id)));
 

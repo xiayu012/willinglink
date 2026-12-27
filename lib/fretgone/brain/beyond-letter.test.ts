@@ -10,16 +10,16 @@ const base = { point: "Is the extension real?", facts: ["Fines need a hearing."]
 (async () => {
   const ids = DOING.map((f) => f.id);
   // 能办事的都在；一封信就办完的、纯目录的不在。
-  for (const id of ["inspection", "harassment-order", "tow-notice", "urgent-stop", "binding-order", "damage"]) assert.ok(ids.includes(id), id);
+  for (const id of ["inspection", "harassment-order", "urgent-stop", "injunctive-relief", "damage"]) assert.ok(ids.includes(id), id);
   // 几只手已经能办的旧页面也不在。
-  for (const id of ["letters", "fine-dispute", "violation-response", "records", "petition", "ask-owners", "photo-log", "idr", "adr", "neighbor-rules", "court-records", "hoa-audit", "reject-budget", "every-home-note"]) assert.ok(!ids.includes(id), id);
+  for (const id of ["letters", "fine-dispute", "violation-response", "records", "petition", "ask-owners", "photo-log", "idr", "adr", "neighbor-rules", "court-records", "hoa-audit", "reject-budget", "every-home-note", "binding-order", "tow-notice"]) assert.ok(!ids.includes(id), id);
 
   const used: [string, unknown][] = [];
-  const use = async (name: string, args: Record<string, unknown>) => { used.push([name, args]); return name === "set_reminder" ? { set: true } : args.id === "binding-order" ? { error: "wrong state" } : { shown: true }; };
+  const use = async (name: string, args: Record<string, unknown>) => { used.push([name, args]); return name === "set_reminder" ? { set: true } : args.id === "urgent-stop" ? { error: "wrong state" } : { shown: true }; };
   let seen: Asked | undefined;
   const call = (x: object) => (async (a: Asked) => { seen = a; return answer(x); }) as never;
   const zh = "one_sentence_to_them_in_chinese";
-  const got = await beyondLetter({ ...base, zh: true, use, call: call({ features: [{ id: "inspection", [zh]: "拍照能证明草坪每天的样子。" }, { id: "binding-order", [zh]: "找州里机构。" }], reminder: { on: "2027-01-05", about: "Ask the board again", [zh]: "业委会还不回就催。" } }) });
+  const got = await beyondLetter({ ...base, zh: true, use, call: call({ features: [{ id: "inspection", [zh]: "拍照能证明草坪每天的样子。" }, { id: "urgent-stop", [zh]: "找州里机构。" }], reminder: { on: "2027-01-05", about: "Ask the board again", [zh]: "业委会还不回就催。" } }) });
   assert.deepEqual(got.lines, ["拍照能证明草坪每天的样子。", "提醒已经设好，2027-01-05 会来找您：业委会还不回就催。"]);
   assert.deepEqual(used.map((u) => u[0]), ["offer_feature", "offer_feature", "set_reminder"]);
   assert.ok(seen!.messages[0].content.endsWith(BEYOND) && seen!.messages[0].content.includes("- inspection: ") && seen!.messages[0].content.includes("- ask_people: "));
