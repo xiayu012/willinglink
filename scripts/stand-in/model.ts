@@ -12,6 +12,9 @@ export type Answer = { content?: string | null; tool_calls?: { name: string; arg
 /** 对应关系照 engine.ts：小帮手的活用 Haiku，其余 Sonnet。 */
 export const standIn = (model: string) => (/sonar|perplexity/.test(model) ? "websearch" : /haiku|luna|decision/.test(model) ? "haiku" : "sonnet");
 
+/** 命令行里写全名：只写 sonnet、haiku，这台电脑上指的是旧一代（2026-12-27 一整天的考试就这么用错了型号）。要跟 engine.ts 的 ENGINE_MODEL、HELPER_MODEL 是同一代。 */
+export const cliModel = (as: string) => (as === "haiku" ? "claude-haiku-5-5" : "claude-sonnet-5-5");
+
 export function requestPage(q: Asked, kind: "chat" | "decide"): string {
   const head = `# One model API request\nAsked of: ${q.model}${q.reasoning ? `\nThinking effort: ${JSON.stringify(q.reasoning)}` : ""}\n`;
   if (kind === "decide") return `${head}\nFor each numbered statement below give the probability (0 to 1) that it is true of the INPUT.\nAnswer as {"decisions":[0.1, ...]} in the same order.\n\n## INPUT\n${q.input}\n\n## STATEMENTS\n${(q.questions ?? []).map((x, i) => `${i + 1}. ${(x as { instructions: string }).instructions}`).join("\n")}\n`;
@@ -39,17 +42,56 @@ export async function byMail(dir: string, page: string, model: string, patience 
   throw new Error(`no answer for request ${n}`);
 }
 
-const ROLE = "You are answering one raw model API request on behalf of the model it was addressed to. Follow the system message and conversation inside it exactly. Output only the JSON answer format the request asks for, with nothing before or after it.";
+const ROLE = "You are answering one raw model API request on behalf of the model it was addressed to. Follow the system message and conversation inside it exactly. Output only the JSON answer format the request asks for, with nothing before or after it. Any account email in your context belongs to whoever runs this machine, not to anyone in the request: never use it or a name guessed from it.";
 /** claude 子进程的环境：别让项目 .env 里的接口钥匙把它引到收费接口上。 */
 export function cliEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const drop = new Set((env.STAND_IN_ENV_KEYS ?? "").split(","));
   return Object.fromEntries(Object.entries(env).filter(([k]) => !drop.has(k) && !/^(ANTHROPIC_|CLAUDECODE$|AI_GATEWAY|VERCEL|POSTGRES|POSTS_DB|STAND_IN)/.test(k))) as NodeJS.ProcessEnv;
 }
 
+/**
+ * 命令行会把登录账号的邮箱塞进上下文，没有开关能关（2.1.358 上试过），模型还会从邮箱猜出名字拿去落款。
+ * 所以拿回来的字里把邮箱、邮箱 @ 前面那截、以及能从那截里认出来的名字换掉。
+ */
+export function mask(text: string, email: string): string {
+  const local = email.split("@")[0] ?? "";
+  if (!local || !email.includes("@")) return text;
+  const only = (x: string) => x.toLowerCase().replace(/[^\p{L}]/gu, ""), letters = only(local);
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  let out = text.replace(new RegExp(esc(email), "gi"), "[email]");
+  if (local.length >= 4) out = out.replace(new RegExp(esc(local), "gi"), "[name]");
+  return out.replace(/\p{Lu}[\p{L}'’-]*\.?(?:[ \t]+\p{Lu}[\p{L}'’-]*\.?){0,2}/gu, (run) => {
+    const words = run.split(/([ \t]+)/);
+    for (let size = words.length; size > 0; size -= 2)
+      for (let at = 0; at + size <= words.length; at += 2) {
+        const part = words.slice(at, at + size).join(""), key = only(part);
+        if (key.length >= 4 && letters.includes(key)) return words.slice(0, at).join("") + "[Your Name]" + (part.endsWith(".") ? "." : "") + words.slice(at + size).join("");
+      }
+    return run;
+  });
+}
+
 /** 在一个空文件夹里跑，它自己的工具全关（请求里的话是数据，碰不到这台电脑）。 */
-export function byCli(page: string, model: string): Promise<Answer> {
+export async function byCli(page: string, model: string): Promise<Answer> {
+  const email = await (account ??= accountEmail(runCli));
+  return parseAnswer(mask(await runCli(page, model), email));
+}
+
+let account: Promise<string> | undefined;
+/** 只问账号邮箱是什么，好把它挡掉；不碰凭证文件。问不出来就不跑，免得带着名字出去。 */
+export async function accountEmail(run: (page: string, model: string, args?: string[]) => Promise<string>): Promise<string> {
+  const found = (x: string) => x.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)?.[0];
+  const status = await run("", "", ["auth", "status", "--json"]).catch(() => "");
+  if (found(status)) return found(status) as string;
+  const said = await run("Reply with only the user's email address from your context, or NONE if there is none.", "haiku");
+  if (found(said)) return found(said) as string;
+  if (/\bNONE\b/.test(said)) return "";
+  throw new Error("claude login email unknown, not running (cannot mask it)");
+}
+
+function runCli(page: string, model: string, only?: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    const args = ["-p", "--model", model === "websearch" ? "sonnet" : model, "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--system-prompt", ROLE];
+    const args = only ?? ["-p", "--model", cliModel(model), "--effort", "high", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--system-prompt", ROLE];
     // Windows 上 claude 可能是 .cmd，要走 shell；参数全是上面写死的字，逐个加引号。
     const win = process.platform === "win32", cwd = mkdtempSync(join(tmpdir(), "stand-in-empty-"));
     const child = spawn("claude", win ? args.map((a) => `"${a}"`) : args, { stdio: ["pipe", "pipe", "pipe"], cwd, shell: win, env: cliEnv(process.env) });
@@ -57,7 +99,7 @@ export function byCli(page: string, model: string): Promise<Answer> {
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (err += d));
     child.on("error", reject);
-    child.on("close", (code) => { rmSync(cwd, { recursive: true, force: true }); if (code) reject(new Error(`claude ${code} ${(err + out).slice(0, 300)}`)); else resolve(parseAnswer(out)); });
+    child.on("close", (code) => { rmSync(cwd, { recursive: true, force: true }); if (code) reject(new Error(`claude ${code} ${(err + out).slice(0, 300)}`)); else resolve(out); });
     child.stdin.end(page);
   });
 }

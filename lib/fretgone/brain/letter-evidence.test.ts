@@ -28,6 +28,9 @@ void (async () => {
   const told = await gateReply({ text: letter, state: state([]), steps: [] as string[] }, 0, none);
   assert.ok(told.reply.text.startsWith("I left out ") && told.reply.text.includes(line), told.reply.text);
   assert.ok(told.reply.steps.includes("letter-cut:1"));
+  // 提示挨着信，不抢在答案前头。
+  const S = "\u2063", answered = await gateReply({ text: `Not yet.\n\n${S}${S}${S}\n${letter}\n${S}${S}`, state: state([]), steps: [] as string[] }, 0, none);
+  assert.ok(answered.reply.text.startsWith("Not yet.\n\nI left out "), answered.reply.text);
   const kept = await gateReply({ text: letter, state: state(['Came in:\n"""\nI have photos of the gate.\n"""']), steps: [] as string[] }, 0, none);
   assert.deepEqual(kept.removed, []);
   const theirs = await gateReply({ text: letter, state: state(['Came in:\n"""\nThe answer that came back to the letter:\nSend photos.\n"""']), steps: [] as string[] }, 0, none);

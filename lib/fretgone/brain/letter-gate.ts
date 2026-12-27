@@ -1,6 +1,7 @@
 // AI 自己写的信出口把关（2026-12-24 电脑串派活，f20 读帖）：信会以他的名义寄出去，
 // 信里的具体事实只认他自己在对话里说过的话，AI 的话不算证据。
 // 说他手里有某样证据而他没提过的句子由代码整句删掉，删了什么告诉他（2026-12-27：只列清单，线上照样寄得出去）。
+// 判断模型认为他没说过、又是在说他做过、花过、有过、经历过什么的句子整句删掉（jimmy 2026-12-27：信里只写他说过的事）。
 // 别的判断模型认为他没说过的句子不删、不改，列出来请他自己核对（2026-12-24 同 10 帖：判中 11 句，真编的 3 句，
 // 其余是“附上通知”“已抄送房东”这类；删成空反倒要他重写。jimmy 12-18：拿不准就向本人确认）。
 // 日期、钱数、门牌这类核不上的仍只换那个词。
@@ -25,6 +26,11 @@ const TITLED = new RegExp(`\\b(?:(${OFFICERS})|Mr\\.|Mrs\\.|Ms\\.|Dr\\.) ((?:[A-
 const NOT_A_NAME = new Set(("Under Fla Mobile Homes Timeshares Division Board Directors Director Association Owners Owner Homeowners Homeowner Manager Management Property Community Condominium Committee Architectural Review Statutes Statute Code Civil Revised Act Fair Housing Department Urban Development Attorney General Court Small Claims United States Postal Service Certified Mail Return Receipt Dear Sir Madam To The Of Re Subject Section Article Rule Declaration Bylaws Rules Regulations Covenants Restrictions Governing Documents Sincerely Thank Thanks Regards Best Kind Warm Respectfully Cordially Hello Hi Please If I We You My Our Your This That Florida California Texas Virginia Washington Arizona Nevada Colorado Carolina North South New York Jersey Illinois Georgia Massachusetts Maryland Oregon Ohio Michigan Pennsylvania Hawaii Utah Tennessee Alabama County City Disabilities Americans Federal Law Annual Special Meeting Email Phone Address Name Date January February March April May June July August September October November December Monday Tuesday Wednesday Thursday Friday Saturday Sunday HOA").split(" "));
 
 const MINE = /\b(I|I'm|I've|I'd|me|my|we|we've|our|us)\b/i;
+
+// “I have filed”“I have not parked”“I paid”：替他讲他干过什么。请求、愿望、打算不算。
+const DID = /\b(?:I|we)(?:['’]ve| have| had| did)\b(?! to\b)|\b(?:I|we)(?: (?:already|also|then|never|personally|recently))* (?:\w{2,}(?<!ne)ed|paid|spent|sent|told|saw|heard|got|went|made|took|gave|bought|kept|found|wrote|left)\b/i;
+/** 句尾挂着的“有附上的收据为证”：只摘这半句，前面他说过的留下。 */
+const PROOF_TAIL = /,? (?:as )?(?:supported|documented|shown|evidenced|proven) (?:by|in) (?:the )?(?:enclosed|attached) [^,.;]+(?=[.;]?\s*$)/i;
 
 // 他用中文写的日期和钱数换成信里的写法认（2026-12-24：“一万二”“十二月三号”被挖成 [amount] [date]）。
 const EN_MONTHS = "January February March April May June July August September October November December".split(" ");
@@ -114,8 +120,15 @@ function gateText(text: string, said: string, law: string, flagged: Set<string>,
     // 带方括号的句子本来就要他填，不再列出来请他核对（手机走查：列出来的几乎全是待填的空）。
     // 停付会费他没说过就不要；没说过的打算和威胁列进清单，原句留着（letter-promises.ts）。带空的也列：里面的打算照样是替他说的。
     let gone = false;
-    const kept = judged.filter((x) => {
-      gone = unsaidEvidence(x, own) || (gone && pointsBack(x));
+    const kept = judged.map((x) => {
+      const tail = PROOF_TAIL.exec(x)?.[0];
+      if (!tail || !unsaidEvidence(`I attached ${tail.replace(/^.*?(?:enclosed|attached) /i, "")}`, own)) return x;
+      removed.push(tail.replace(/^,? /, ""));
+      return x.replace(tail, "");
+    }).filter((x) => {
+      // 带空的句子他填的时候自己会改，不删。
+      const did = flagged.has(x.trim()) && DID.test(x) && !/\[[^\]\n]*\]/.test(x) && !REQUEST.test(x);
+      gone = did || unsaidEvidence(x, own) || (gone && pointsBack(x));
       if (gone) removed.push(x.trim());
       return !gone && !unsaidDuesStop(x, said);
     });
@@ -133,6 +146,18 @@ function gateText(text: string, said: string, law: string, flagged: Set<string>,
 
 /** 没落款时只认明确的信头，免得把聊天话当信。 */
 const UNSIGNED = /^[ \t>*]*(?:subject\*{0,2}[ \t]*:|dear\b|hello\b[^\n]{0,40},|hi [^\n]{0,40},|to (?:the )?(?:board|management|association|hoa)\b[^\n.?!]{0,90}$)/im;
+
+/** 边写边显示时信还没过关：认出信头就不再往屏幕上送，过完关的整段由页面换上。 */
+export function holdLetter(emit: (piece: string) => void): (piece: string) => void {
+  let seen = "", held = false;
+  return (piece) => {
+    if (held) return;
+    const at = UNSIGNED.exec(seen + piece)?.index;
+    if (at === undefined) { seen += piece; emit(piece); return; }
+    held = true;
+    if (at > seen.length) emit(piece.slice(0, at - seen.length));
+  };
+}
 
 /** 回话里自己写的每封信在哪儿（从后往前找落款的；认不出落款的从称呼查到末尾）。信外面的话不动。 */
 export function letters(reply: string): { start: number; end: number }[] {

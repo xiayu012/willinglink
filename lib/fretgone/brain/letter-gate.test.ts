@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { honest } from "./claimed";
-import { gateLetters, letterSentences } from "./letter-gate";
+import { gateLetters, holdLetter, letterSentences } from "./letter-gate";
 import cases from "./letter-judge.cases.json";
 import { judgeSentences } from "./letter-judge";
 import { ownLetter } from "./own-letter";
@@ -8,12 +8,12 @@ import { ownLetter } from "./own-letter";
 const wrap = (body: string) => `Here is the message.\n\nSubject: About our home\n\nDear Board,\n${body}\n\nThank you,\n[Your name]`;
 const run = (body: string, said: string, law = "", flagged: string[] = []) => gateLetters(wrap(body), said, law, new Set(flagged));
 
-// 判断模型说他没说过的句子留在信里，一个字不动，列出来请他核对。
-const made = "I sent the board a certified letter in October.";
+// 判断模型说他没说过、又不是在讲他干过什么的句子：留在信里，一个字不动，列出来请他核对。
+const made = "The notice from the board never reached anyone here.";
 const half = run(`${made} Please reply.`, "My fence.", "", [made]);
 assert.deepEqual(half, { text: wrap(`${made} Please reply.`), blanks: 0, check: [made], removed: [] });
-const two = run(`${made} Please reply.\n\nI have always paid on time.\n\n${made}`, "My fence.", "", ["I have always paid on time.", made]);
-assert.deepEqual(two.check, [made, "I have always paid on time."], "按信里的先后，不重复");
+const two = run(`${made} Please reply.\n\nThe rule is unfair to me.\n\n${made}`, "My fence.", "", ["The rule is unfair to me.", made]);
+assert.deepEqual(two.check, [made, "The rule is unfair to me."], "按信里的先后，不重复");
 // 信外面的话不动、不问。
 const outside = `I sent nothing yet.\n\n> Dear Board,\n> ${made} Please reply.\n> Thank you,`;
 assert.ok(!letterSentences(outside).includes("I sent nothing yet."));
@@ -81,3 +81,26 @@ for (const s of ["Send this:\n\nSubject: Roof leak\n\nI have sent photos before.
   console.log("ok: letter-gate");
   process.exit(0);
 })();
+
+// 2026-12-27：信里只写他说过的事。
+{
+  const only = (body: string, words: string, flagged: string[] = []) => gateLetters(`Dear Board,\n\n${body}\n\nSincerely,\nPat`, words, "", new Set(flagged));
+  const filed = "I have filed a formal nuisance complaint with the county.";
+  assert.ok(!only(`The noise continues. ${filed}`, "Today I decided to file", [filed]).text.includes("filed"));
+  const paid = only("The repair was needed, supported by the enclosed receipts/invoices.", "The repair was needed");
+  assert.ok(paid.text.includes("The repair was needed.") && !/receipts/.test(paid.text));
+  const parked = "I have not parked in it myself.";
+  assert.ok(!only(`The space is mine. ${parked}`, "The space is mine", [parked]).text.includes("parked"));
+  // 判断模型没点名的留着；点名但只是请求或打算的不删。
+  assert.ok(only(filed, "I filed it").text.includes("filed"));
+  const ask = "I need a written reply.";
+  assert.ok(only(ask, "please answer", [ask]).text.includes(ask));
+}
+
+// 边写边显示：信头起往后不送。
+{
+  const shown: string[] = [];
+  const hear = holdLetter((x) => shown.push(x));
+  for (const x of ["Here is what I did. ", "It is ready.\n\nDear Board,\n", "I have filed a complaint.\n"]) hear(x);
+  assert.equal(shown.join(""), "Here is what I did. It is ready.\n\n");
+}

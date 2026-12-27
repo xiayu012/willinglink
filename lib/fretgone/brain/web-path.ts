@@ -86,7 +86,7 @@ export function mailLetter(text: string): { own?: { subject: string; body: strin
 /** 删了哪几句告诉他；开头的 “I left out ” 让把关认得这行不是信。 */
 export const removedNote = (removed: string[], zh: boolean) => {
   const lines = removed.map((x) => `“${x}”`).join(" ");
-  return zh ? `信里删掉了这几个字句，因为您没跟我们说过手里有这样东西：${lines} 要是确实有，告诉我们，我们加回去。` : `I left out of the letter what you had not told us you have: ${lines} If you do have it, say so and we will put it back.`;
+  return zh ? `信里删掉了这几个字句，因为您没跟我们说过：${lines} 要是确有其事，告诉我们，我们加回去。` : `I left out of the letter what you had not told us: ${lines} If it is true, say so and we will put it back.`;
 };
 
 /** 回话和会话里这一轮的回话一起过信出口把关：下一轮和记录里不带着编出来的事走。from 是这一轮开始前会话里的条数。
@@ -113,10 +113,12 @@ export async function gateReply<R extends { text: string; state: BrainState; ste
   // 提示放在信前面，免得被当成信的一部分带走。
   const zh = /[\u4e00-\u9fff]/.test(said);
   const notes = [...(removed.length ? [removedNote(removed, zh)] : []), ...(dropped.length ? [leftOutNote(dropped, zh)] : [])].join("\n\n");
-  const noted = notes ? `${notes}\n\n${text}` : text;
+  // 挨着信放，不抢在答案前头。
+  const withNotes = (t: string) => { const at = t.indexOf("\u2063\u2063\u2063"), talk = t.slice(0, Math.max(at, 0)).trim(); return talk ? `${talk}\n\n${notes}\n\n${t.slice(at)}` : `${notes}\n\n${t}`; };
+  const noted = notes ? withNotes(text) : text;
   if (notes) {
     const last = reply.state.messages.at(-1);
-    if (last?.role === "assistant") reply.state.messages = [...reply.state.messages.slice(0, -1), { ...last, content: `${notes}\n\n${last.content ?? ""}` }];
+    if (last?.role === "assistant") reply.state.messages = [...reply.state.messages.slice(0, -1), { ...last, content: withNotes(String(last.content ?? "")) }];
   }
   const shown = unchecked ? `${zh ? UNCHECKED.zh : UNCHECKED.en}\n\n${noted}` : noted;
   return { reply: { ...reply, text: shown, steps, usd: (reply.usd ?? 0) + verdict.usd }, blanks, unchecked, check, removed };
