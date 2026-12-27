@@ -16,6 +16,7 @@ import { addressNotice, noticeOut, proposeCall } from './owner-call.mjs';
 import { emailsIn, hold, held, readWords, used } from './owner-words.mjs';
 import { readGoAhead } from './owner-survey-reply.mjs';
 import { selfCallRule, selfCallText } from './self-call.mjs';
+import { courtPetition, specialCourtRule } from './meeting-court.mjs';
 
 const TAG = /\[FG-SM-([a-z0-9]{6,12})\]/i;
 export const CONTACT = 'contact@fretgone.com';
@@ -465,7 +466,21 @@ function nextAfterSilence(ref, p, rule) {
     'To do that, just tell us the date, time and place you want, for example: February 15 at 7 PM in the clubhouse. We write the notice, you check it, and nothing goes out until you reply YES. We then collect proxies or ballots, count, and send the result.',
   ];
   if (rule.ifIgnored) return [rule.ifIgnored];
-  return [selfCallText(p.state, p.kind), '', `To prepare the papers, choose Injunctive relief on the homepage and give it FG-SM-${ref}. It carries over your signatures and delivery date and asks for the meeting to be held.`];
+  const court = specialCourtRule(p.state);
+  if (court) return [selfCallText(p.state, p.kind), '', 'The court application is at the end of this email.'];
+  return [selfCallText(p.state, p.kind)];
+}
+
+/** 能请法院开这个会的州：申请草稿直接附上。 */
+function courtPapers(p, homesCount) {
+  const rule = specialCourtRule(p.state);
+  if (!rule || selfCallRule(p.state, p.kind) || ruleFor(p.state, p.kind, p.items).ifIgnored) return [];
+  return [
+    '',
+    `If the board still does nothing, this is the application to the court. ${rule.days && p.board_sent_on ? `File it only after ${addDays(p.board_sent_on, rule.days)}. ` : ''}Fill the blanks, fix anything wrong, sign it and file it yourself; ask the clerk the fee and how the association gets its copy.`,
+    '',
+    courtPetition(rule, p.state, { community: p.community, name: p.organizer_name, delivered: p.board_sent_on, signed: homesCount, homes: p.homes, items: p.items || [], events: ['The board has not set a meeting.'] }),
+  ];
 }
 
 /** 董事会到期没开会：下一步 + 跟进信。 */
@@ -521,6 +536,7 @@ export function boardSilentEmail(ref, p, homesCount) {
       '---',
       '',
       'FretGone',
+      ...courtPapers(p, homesCount),
     ].join('\n'),
   };
 }

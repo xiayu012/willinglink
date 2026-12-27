@@ -192,7 +192,7 @@ function recordsClaim(facts: Record<string, unknown>, said: string, now: Date): 
 const MONTH = `(?:${MONTHS.join("|")}|${MONTHS.map((x) => x.slice(0, 3)).join("|")})`;
 const DATES = new RegExp(`\\b${MONTH}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?!\\d)(?:,?\\s+\\d{4})?|\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b|\\b\\d{4}-\\d{2}-\\d{2}\\b|\\b\\d{1,2}/\\d{1,2}(?:/\\d{4})?\\b`, "gi");
 /** 已经发生的那几格，日子不能在今天以后。 */
-const PAST = new Set(["when", "discovered", "tried", "events", "asked"]);
+const PAST = new Set(["when", "discovered", "tried", "events", "asked", "delivered"]);
 /** 材料里写的日子得是他说过的（模型常自己编一个）。 */
 export function madeUpDate(said: string, key: string, value: string, today: string): string | undefined {
   for (const [raw] of value.matchAll(DATES)) {

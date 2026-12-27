@@ -6,6 +6,7 @@
 import { addDays } from './fine-dispute.mjs';
 import { NONPROFIT_MEETING } from './court-meeting.mjs';
 import { meetingRule } from './special-meeting-states.mjs';
+import { courtSentence, specialCourtNot, specialCourtRule } from './meeting-court.mjs';
 
 const after = (cite, pct, days, more = {}) => ({ type: 'after', cite, pct, days, who: 'nonprofit', ...more });
 const direct = (cite, pct, more = {}) => ({ type: 'direct', cite, pct, days: null, who: 'nonprofit', ...more });
@@ -89,6 +90,10 @@ export function selfCallText(state, kind = 'hoa') {
       : `Owners holding ${share(r)} may call a meeting themselves (${r.cite}).`;
     return `${what} ${scope(r)}${r.pctFrom ? ` ${r.pctFrom}` : ''}`;
   }
+  const special = specialCourtRule(state);
+  if (special) return `We have read no ${state} law that lets owners send the notice themselves. ${courtSentence(special)}`;
+  const not = specialCourtNot(state);
+  if (not) return `We have read no ${state} law that lets owners send the notice themselves or has a court order this meeting. ${not} Check the "special meetings" section of your bylaws.`;
   const court = /** @type {Record<string, any>} */ (NONPROFIT_MEETING)[state];
   return court
     ? `We have read no ${state} law that lets owners send the notice themselves. A member can ask a court to order the meeting (${court.cite}). ${court.mechanism.trigger} ${court.scope}`
