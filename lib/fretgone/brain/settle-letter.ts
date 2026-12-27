@@ -28,11 +28,15 @@ export const settler = (state: BrainState | undefined, said: string, gate: typeo
     // 没读到原文的条文在开口前就从信里拿掉，话才不会讲一句信里已经没有的。
     let lawNote = "", lawSteps: string[] = [];
     if (original) {
-      const law = dropUnreadLaw(sealLetter(written), original), left = law.dropped.length ? ownLetter(law.text) : undefined;
+      const whole = sealLetter(written), law = dropUnreadLaw(whole, original);
+      // 只删了“这条我没核实”那种话、没有条号的，也算改过。
+      const left = law.text !== whole ? ownLetter(law.text) : undefined;
       if (left) {
         written = `Subject: ${left.subject}\n\n${left.body}`;
-        lawNote = leftOutNote(law.dropped, /[\u4e00-\u9fff]/.test(words));
-        lawSteps = [`letter-law:${law.dropped.join("+").slice(0, 120)}`];
+        if (law.dropped.length) {
+          lawNote = leftOutNote(law.dropped, /[\u4e00-\u9fff]/.test(words));
+          lawSteps = [`letter-law:${law.dropped.join("+").slice(0, 120)}`];
+        }
       }
     }
     asIs = { ...asIs, letter: written, note: lawNote };
