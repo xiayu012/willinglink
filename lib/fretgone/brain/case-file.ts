@@ -159,7 +159,7 @@ type Options = NonNullable<Parameters<typeof talk>[2]>;
 /** 一个回合。工具、改信、核条号都借 talk 的，不重写；说明书和聊天记录不带。没成返回空。 */
 export async function caseTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options, call: typeof gateway = gateway, about = options.background): Promise<{ reply?: BrainReply; usd: number }> {
   const file = fileOf(before), known: string[] = file ? [file.point, ...file.entries] : [];
-  let work: Work | undefined, usd = 0, told = "", letter = "", send: SendAsk | undefined, forms: CourtForm[] = [];
+  let work: Work | undefined, usd = 0, told = "", asks: string[] = [], letter = "", send: SendAsk | undefined, forms: CourtForm[] = [];
   const engine = async (a: { tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown> }) => {
     const waiting: Record<string, unknown>[] = [], photos: Record<string, unknown>[] = [];
     const use: typeof a.use = async (name, args) => { 
@@ -182,9 +182,10 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       // 说话和挑功能同时做，不多等。他不在场的那几种（对方回信、到期通知）不挑。
       const [t, more] = await Promise.all([
         tell(got.work, letter, came, !file, saidBefore(file), lang, call, forms),
-        beyondOn() && !options.notice && !options.inbound ? beyondLetter({ ...got.work, letter, zh: /[\u4e00-\u9fff]/.test(lang), had: [...(before?.cart ?? []), ...(waiting.some((x) => x.sent_to) || askedFor("ask_people") ? ["ask_people"] : []), ...(photos.some((x) => x.sent_to) || askedFor("photo_record") ? ["photo_record"] : []), ...(forms.length ? ["harassment-order", "court-records"] : [])], canRemind: a.tools.some((x) => x.function.name === "set_reminder"), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], usd: 0 })) : { lines: [] as string[], usd: 0 },
+        beyondOn() && !options.notice && !options.inbound ? beyondLetter({ ...got.work, letter, zh: /[\u4e00-\u9fff]/.test(lang), had: [...(before?.cart ?? []), ...(waiting.some((x) => x.sent_to) || askedFor("ask_people") ? ["ask_people"] : []), ...(photos.some((x) => x.sent_to) || askedFor("photo_record") ? ["photo_record"] : []), ...(forms.length ? ["harassment-order", "court-records"] : [])], canRemind: a.tools.some((x) => x.function.name === "set_reminder"), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 })) : { lines: [] as string[], asks: [] as string[], usd: 0 },
       ]);
       usd += t.usd + more.usd;
+      asks = more.asks ?? [];
       told = t.said && [formsLine(forms, /[\u4e00-\u9fff]/.test(lang), options.channel === "email"), t.said, waitingLine(waiting, /[\u4e00-\u9fff]/.test(lang), Boolean(letter)), photoLine(photos, /[\u4e00-\u9fff]/.test(lang)), ...more.lines].filter(Boolean).join("\n\n");
       if (told) work = got.work;
     }
@@ -195,7 +196,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
   if (!reply || !work) return { usd };
   const w = work as Work;
   const matter = trimmed({ point: w.point, entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...(w.facts.length ? [`Found:\n${w.facts.map((x) => `- ${x}`).join("\n")}`] : []), ...(letter ? [`${LETTER}${quoted(letter)}`] : [])] });
-  return { usd, reply: { ...reply, ...(send && letter ? { send } : {}), ...(forms.length ? { forms } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file"], state: { ...reply.state, point: w.point.slice(0, 1500), matter } } };
+  return { usd, reply: { ...reply, ...(send && letter ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file"], state: { ...reply.state, point: w.point.slice(0, 1500), matter } } };
 }
 
 /** 信过了把关、改定了：卷宗里存改定的那一封。 */

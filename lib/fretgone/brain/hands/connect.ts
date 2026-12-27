@@ -63,6 +63,15 @@ export function signedBy(body: string, name: string): string {
   return (without.slice(-400).toLowerCase().includes(name.toLowerCase()) ? without : body).replace(box, name);
 }
 
+/** 去掉 reply.asks 里那几段提议（beyond-letter.ts 挑的；把关可能改过尾巴，只认开头）。 */
+function withoutAsks(reply: BrainReply): BrainReply {
+  const heads = (reply.asks ?? []).map((x) => x.slice(0, 40)).filter(Boolean);
+  if (!heads.length) return reply;
+  const cut = (text: string) => { const at = text.indexOf(OPEN), talk = (at < 0 ? text : text.slice(0, at)).split("\n\n").filter((p) => !heads.some((h) => p.startsWith(h))).join("\n\n"); return at < 0 ? talk : `${talk.trimEnd()}\n\n${text.slice(at)}`; };
+  const last = reply.state.messages.at(-1), messages = last?.role === "assistant" ? [...reply.state.messages.slice(0, -1), { ...last, content: cut(String(last.content ?? "")) }] : reply.state.messages;
+  return { ...reply, text: cut(reply.text), state: { ...reply.state, messages } };
+}
+
 /** 信改定以后：他要寄的，去起草、发确认信；没说要寄的，说一次“我们可以替您寄”。signing：正等着收签名的那封先不寄。 */
 export async function sendFinal(reply: BrainReply, { key, ip, team, said, notice, signing }: { key: string; ip: string; team: boolean; said: string; notice: boolean; signing: boolean }, send = sendLetter): Promise<BrainReply> {
   const own = ownLetter(reply.text), ask = reply.send;
@@ -75,7 +84,7 @@ export async function sendFinal(reply: BrainReply, { key, ip, team, said, notice
     const blank = /still has a blank: (.+)$/.exec(String(got.error ?? ""))?.[1];
     if (got.sent_to) {
       step = "send:draft";
-      add = zh ? `这封信已经发到 ${got.sent_to} 给您过目。您回那封邮件一个词 YES，我们就寄给 ${ask.to.join("、")}，并抄送您；点头之前什么都不寄。对方回信会回到这里。` : `We emailed this letter to ${got.sent_to} for you to check. Reply to that email with the single word YES and we send it to ${ask.to.join(", ")}, with a copy to you. Nothing goes out before that, and their answer comes back here.`;
+      add = zh ? `这封信已经发到 ${got.sent_to} 给您过目。您回那封邮件一个词 YES，我们就寄给 ${ask.to.join("、")}，并抄送您；点头之前什么都不寄。对方回信会回到这里。没看到邮件的话，看一下垃圾邮件箱。` : `We emailed this letter to ${got.sent_to} for you to check. Reply to that email with the single word YES and we send it to ${ask.to.join(", ")}, with a copy to you. Nothing goes out before that, and their answer comes back here. If you do not see it, check your spam folder.`;
     } else if (blank) {
       step = "send:blank";
       add = zh ? `还差一处就能替您寄：${blank}。告诉我们填什么就行。` : `One thing is missing before we can send it for you: ${blank}. Tell us what goes there.`;
@@ -84,6 +93,8 @@ export async function sendFinal(reply: BrainReply, { key, ip, team, said, notice
     add = zh ? `${WANT.zh}要的话说一声，附上收信人的邮箱；您的名字和邮箱还没说过，也一起告诉我们。您点头以后才寄。` : `${WANT.en} If you want that, say so, with the email address it goes to, and your name and email if you have not given them yet. It goes out only after you say yes.`;
   }
   if (!add) return step ? { ...reply, steps: [...reply.steps, step] } : reply;
+  // 这一回合说到替他寄信：别的几只手的提议都收起来，他只看到一个下一步。
+  reply = withoutAsks(reply);
   const last = reply.state.messages.at(-1), messages = last?.role === "assistant" ? [...reply.state.messages.slice(0, -1), { ...last, content: beforeLetter(String(last.content ?? ""), add) }] : reply.state.messages;
   return { ...reply, text: beforeLetter(reply.text, add), state: { ...reply.state, messages }, steps: step ? [...reply.steps, step] : reply.steps };
 }
