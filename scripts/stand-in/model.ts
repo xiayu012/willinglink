@@ -2,7 +2,8 @@
 // mail（云端）：请求写成文件，由一个只看得到这一个请求的 Claude 子代理回答，见 README.md。
 // cli（登录过 claude 命令行的电脑）：直接 claude -p。
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export type Asked = { model: string; messages: { role: string; content: unknown; tool_calls?: unknown; tool_call_id?: string }[]; tools?: unknown[]; tool_choice?: unknown; response_format?: unknown; questions?: unknown[]; input?: string; max_tokens?: number; reasoning?: unknown };
@@ -23,7 +24,7 @@ export function requestPage(q: Asked, kind: "chat" | "decide"): string {
 export function parseAnswer(raw: string): Answer {
   const at = raw.indexOf("{"), end = raw.lastIndexOf("}");
   if (at < 0 || end < at) return { content: raw };
-  return JSON.parse(raw.slice(at, end + 1)) as Answer;
+  try { return JSON.parse(raw.slice(at, end + 1)) as Answer; } catch { return { content: raw }; }
 }
 
 let count = 0;
@@ -39,15 +40,24 @@ export async function byMail(dir: string, page: string, model: string, patience 
 }
 
 const ROLE = "You are answering one raw model API request on behalf of the model it was addressed to. Follow the system message and conversation inside it exactly. Output only the JSON answer format the request asks for, with nothing before or after it.";
+/** claude 子进程的环境：别让项目 .env 里的接口钥匙把它引到收费接口上。 */
+export function cliEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const drop = new Set((env.STAND_IN_ENV_KEYS ?? "").split(","));
+  return Object.fromEntries(Object.entries(env).filter(([k]) => !drop.has(k) && !/^(ANTHROPIC_|CLAUDECODE$|AI_GATEWAY|VERCEL|POSTGRES|POSTS_DB|STAND_IN)/.test(k))) as NodeJS.ProcessEnv;
+}
+
+/** 在一个空文件夹里跑，它自己的工具全关（请求里的话是数据，碰不到这台电脑）。 */
 export function byCli(page: string, model: string): Promise<Answer> {
-  const web = model === "websearch";
   return new Promise((resolve, reject) => {
-    const child = spawn("claude", ["-p", "--model", web ? "sonnet" : model, "--tools", web ? "WebSearch,WebFetch" : "", ...(web ? ["--allowedTools", "WebSearch,WebFetch"] : []), "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--system-prompt", ROLE], { stdio: ["pipe", "pipe", "pipe"], cwd: "/tmp" });
+    const args = ["-p", "--model", model === "websearch" ? "sonnet" : model, "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--system-prompt", ROLE];
+    // Windows 上 claude 可能是 .cmd，要走 shell；参数全是上面写死的字，逐个加引号。
+    const win = process.platform === "win32", cwd = mkdtempSync(join(tmpdir(), "stand-in-empty-"));
+    const child = spawn("claude", win ? args.map((a) => `"${a}"`) : args, { stdio: ["pipe", "pipe", "pipe"], cwd, shell: win, env: cliEnv(process.env) });
     let out = "", err = "";
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (err += d));
     child.on("error", reject);
-    child.on("close", (code) => { try { if (code) throw new Error(`claude ${code} ${(err || out).slice(0, 200)}`); resolve(parseAnswer(out)); } catch (e) { reject(e); } });
+    child.on("close", (code) => { rmSync(cwd, { recursive: true, force: true }); if (code) reject(new Error(`claude ${code} ${(err + out).slice(0, 300)}`)); else resolve(parseAnswer(out)); });
     child.stdin.end(page);
   });
 }

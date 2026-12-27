@@ -71,6 +71,9 @@ const job = (w, dir, more = {}) =>
     'scripts/stream-mj-corpus.py',
     'scripts/stream-places.py',
     'scripts/paid-batch.mjs',
+    // 替身（jimmy 2026-12-27）：不是批量脚本，是拦下网关请求、改用自己的 Claude 用量回答；
+    // 只有向量在带钥匙时照常转发（逐次记在 result.json 的 notes，余额低于 0.20 美元不跑）。
+    'scripts/stand-in/run.ts',
   ]);
   const root = path.resolve(import.meta.dirname, '..');
   const files = execFileSync('git', ['ls-files', 'scripts'], { cwd: root, encoding: 'utf8' })
