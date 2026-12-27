@@ -11,7 +11,7 @@ const tools = ["read_law", "search_web"].map((name) => ({ function: { name } }))
 const names = (a: Asked) => a.tools.map((t) => t.function.name);
 const letter = "Subject: Records\n\nDear Board,\n\nUnder A.R.S. § 33-1805 I ask for the records. Please reply in writing.\n\nSincerely,\n[Your name]";
 const came = "My Arizona HOA will not show me the records.";
-const lever = (read: boolean): FindLevers => async () => ({ usd: 0.001, levers: [{ id: "records-clock", law: { state: "Arizona", cite: "A.R.S. § 33-1805", url: "https://www.azleg.gov/ars/33/01805.htm", read } }] }) as never;
+const lever = (read: boolean): FindLevers => async () => ({ usd: 0.001, levers: [{ id: "records-clock", score: 0.6, law: { state: "Arizona", cite: "A.R.S. § 33-1805", url: "https://www.azleg.gov/ars/33/01805.htm", read } }] }) as never;
 
 (async () => {
   // 开关三样都要，缺一样就是普通访客。
@@ -38,7 +38,7 @@ const lever = (read: boolean): FindLevers => async () => ({ usd: 0.001, levers: 
   assert.ok(on.asked[1].messages.at(-1)!.content!.includes("records-clock"));
   assert.ok(known[0].startsWith("https://") && known[0].includes("33-1805"));
   assert.equal(got.usd, 0.001);
-  assert.deepEqual(steps, ["lever:tools:read_law+find_lever+search_web+put_in_file", "lever:ask:make them hand over records", "lever:got:records-clock", "lever:used:records-clock"]);
+  assert.deepEqual(steps, ["lever:tools:read_law+find_lever+search_web+put_in_file", "lever:ask:make them hand over records", "lever:got:records-clock@0.6", "lever:used:records-clock"]);
 
   // 没读过原文的条号、不知道他在哪州：信里用了就退回一次，第二次照收（出口把关还在后面）。
   for (const [find, post] of [[lever(false), came], [lever(true), "My HOA will not show me the records."]] as const) {
