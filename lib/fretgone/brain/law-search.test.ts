@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { onlyContents, searchLaw, sectionNumbers } from "./law-search";
+import { onlyContents, searchLaw, sectionNumbers, startsHere } from "./law-search";
 
 for (const [q, n] of [["Civil Code 5551 balcony inspection", "5551"], ["Property Code 2308.354", "2308.354"], ["765 ILCS 605/19 records", "605/19"], ["765 ILCS 605/14.5", "605/14.5"], ["D.C. 42-1903.10", "42-1903.10"], ["La. R.S. 9:1123.108", "9:1123.108"], ["A.R.S. 33-1803 fines", "33-1803"], ["what does 83.53 require", "83.53"], ["Section 14.5 of the act", "14.5"]] as const)
   assert.deepEqual(sectionNumbers([q]), [n], q);
@@ -13,7 +13,7 @@ assert.ok(!onlyContents("5551. (a) The association shall inspect."));
   const rows = { number: [{ id: "toc", url: "u0", body: "5550. A 5551. B 5552. C 5553. D 5554. E" }, { id: "n", url: "u1", body: "5551. The board shall inspect." }], head: [{ id: "h", url: "u2", body: "Sec. 1. Inspection." }], word: [{ id: "w", url: "u3", body: "balconies inspection rule" }] };
   const sql = (broken: string[] = [], empty = false) => ((strings: TemplateStringsArray) => {
     const q = strings.join("?");
-    const part = q.includes("order by (left(body, 90)") ? "number" : q.includes("ts_rank_cd") ? "word" : q.includes("ts_rank(") ? "head" : "vec";
+    const part = q.includes("(left(body, 90)") ? "number" : q.includes("ts_rank_cd") ? "word" : q.includes("ts_rank(") ? "head" : "vec";
     return broken.includes(part) ? Promise.reject(new Error(`${part} down`)) : Promise.resolve(empty || part === "vec" ? [] : rows[part]);
   }) as never;
   const down = (async () => { throw new Error("timeout"); }) as never;
@@ -30,5 +30,9 @@ assert.ok(!onlyContents("5551. (a) The association shall inspect."));
   await assert.rejects(searchLaw("California", ask, { sql: sql(["number", "head", "word", "vec"]), request: up }), /failed/);
   const none = await searchLaw("California", ask, { sql: sql([], true), request: up });
   assert.deepEqual([none.length, none.wordsOnly], [0, undefined]);
+  // 真库里的几种写法：条文从这里开始的认，别的条文提到它的不认；特区用长横。
+  const starts = (n: string, body: string) => new RegExp(startsHere(n)).test(body);
+  assert.ok(starts("5551", "pursuant to Section 4775. § 5551 (a) For purposes of this section") && starts("42-1903.10", "§ 42-1901.01 . § 42–1903.10. Insurance obtained by association"));
+  assert.ok(!starts("5551", "compiled pursuant to Section 5551. (b) This") && !starts("42-1903.10", "This section is referenced in § 42-1903.10 . Temporary Legislation"));
   console.log("ok: law-search");
 })();

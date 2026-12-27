@@ -113,9 +113,12 @@ export function sectionNumbers(questions: string[]): string[] {
   return [...new Set(found.sort((a, b) => a.at - b.at).map((x) => x.n))].slice(0, 4);
 }
 
-const reText = (n: string) => n.replace(/[.]/g, "\\.");
+// 华盛顿特区的法典把连字符印成长横（42–1903.10）。
+const reText = (n: string) => n.replace(/[.]/g, "\\.").replace(/-/g, "[-–‑]");
 /** 整个号出现（5551 不认 55512、5551.2）。写给 Postgres 的正则。 */
 const whole = (n: string) => `(^|[^0-9A-Za-z.:/-])${reText(n)}($|[^0-9A-Za-z.:/-]|[.:/-]($|[^0-9]))`;
+/** 这一条从这里开始（“§ 5551 (a) For …”“Sec. 14.5. Distressed …”），不是别的条文提到它（“pursuant to Section 5551.”）。 */
+export const startsHere = (n: string) => `(§|&sect;|Sec\\.)\\s*${reText(n)}\\.?\\s+[(A-Z]`;
 
 /** 只是目录的段落：一串条号加标题，没有一句规定。 */
 export const onlyContents = (text: string) => (text.match(/(?:^|\s)(?:§\s*)?\d{1,5}[A-Za-z]?(?:[\-.:]\d+)*\.?\s+[A-Z]/g)?.length ?? 0) >= 5 && !/\b(?:shall|may|must|means)\b/i.test(text);
@@ -156,7 +159,7 @@ export async function searchLaw(state: string, questions: string[], { sql, reque
     const [, act, part] = /^(\d+)\/(.+)$/.exec(n) ?? [];
     const re = whole(n);
     const own = act ? `^\\s*(\\[§\\s*|Sec\\.\\s*|Section\\s+|§\\s*)${reText(part)}($|[^0-9A-Za-z.]|\\.($|[^0-9]))` : re;
-    const rows = await conn`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and (body ~ ${re} or (${Boolean(act)} and body ~ ${own} and (coalesce(url, '') || ' ' || body) ~ ${`(^|[^0-9])${reText(act ?? n)}($|[^0-9])`})) order by (left(body, 90) ~ ${re} or left(body, 90) ~ ${own}) desc, id limit 8`.catch(miss(`section ${n}`));
+    const rows = await conn`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and (body ~ ${re} or (${Boolean(act)} and body ~ ${own} and (coalesce(url, '') || ' ' || body) ~ ${`(^|[^0-9])${reText(act ?? n)}($|[^0-9])`})) order by (body ~ ${startsHere(part ?? n)}) desc, (left(body, 90) ~ ${re} or left(body, 90) ~ ${own}) desc, id limit 8`.catch(miss(`section ${n}`));
     for (const r of [...rows].sort((a, b) => Number(onlyContents(a.body as string)) - Number(onlyContents(b.body as string))).slice(0, 3)) add(r, true);
   }
   // 标题一路（2026-12-24 线上罢免：读法说“没有这条法”，库里有 Bus. Orgs. Code §22.211 REMOVAL OF DIRECTOR，
