@@ -15,16 +15,21 @@ function fake({ recipients = ['board@hoa.example'], owner = 'me@home.example' } 
   };
   return { state, db, send: async (to, mail) => { state.sent.push({ to, ...mail }); } };
 }
-const bounce = (failed, action = 'failed', title = 'Delivery Status Notification (Failure)') => ({ id: 'm1', payload: {
+const bounce = (failed, action = 'failed', quoted = '<sent@mail.gmail.com>', title = 'Delivery Status Notification (Failure)') => ({ id: 'm1', payload: {
   mimeType: 'multipart/report',
-  headers: [{ name: 'Subject', value: title }, { name: 'X-Failed-Recipients', value: failed }],
+  headers: [{ name: 'Subject', value: title }, { name: 'X-Failed-Recipients', value: failed }, { name: 'In-Reply-To', value: quoted }],
   parts: [
     { mimeType: 'text/plain', body: { data: b64(`Your message wasn't delivered to ${failed}.`) } },
     { mimeType: 'message/delivery-status', body: { data: b64(`Final-Recipient: rfc822; ${failed}\nAction: ${action}\nStatus: 5.1.1\n`) } },
     { mimeType: 'message/rfc822', parts: [{ mimeType: 'text/plain', headers: [{ name: 'Subject', value: 'Fence [FG-ES-abc123]' }, { name: 'To', value: 'board@hoa.example, other@hoa.example' }], body: { data: b64('Please fix') } }] },
   ],
 } });
-const run = (x, message, sender = 'mailer-daemon@googlemail.com') => handleBounce({ db: x.db, send: x.send, message, sender, api: async () => ({}) });
+// 已发邮件：只有 <sent@mail.gmail.com> 是我们寄出的那封。
+const api = async (path) => {
+  if (path.startsWith('/messages?q=')) return decodeURIComponent(path).includes('rfc822msgid:sent@mail.gmail.com') ? { messages: [{ id: 's1' }] } : {};
+  return { labelIds: ['SENT'], payload: { headers: [{ name: 'Subject', value: 'Fence [FG-ES-abc123]' }, { name: 'To', value: 'board@hoa.example, other@hoa.example' }] } };
+};
+const run = (x, message, sender = 'mailer-daemon@googlemail.com') => handleBounce({ db: x.db, send: x.send, message, sender, api });
 
 let x = fake();
 assert.equal(await run(x, bounce('Board@hoa.example')), true);
@@ -43,14 +48,17 @@ assert.match(x.state.sent[0].body, /No bounce came back for other@hoa\.example/)
 assert.equal(await run(x, bounce('other@hoa.example')), true);
 assert.equal(x.state.stage, 'closed', '全退了才停');
 
-for (const [name, mail, sender, opts] of [
-  ['延迟不算', bounce('board@hoa.example', 'delayed'), undefined, {}],
-  ['普通发件人不算', bounce('board@hoa.example'), 'board@hoa.example', {}],
-  ['不是代寄的个案', bounce('board@hoa.example'), undefined, { owner: '' }],
-  ['失败的不是收件人（抄送的自己）', bounce('me@home.example'), undefined, {}],
+// 第三项：这封归不归退信处理（归了也什么都不动）。
+for (const [name, mail, claimed, sender, opts] of [
+  ['延迟不算', bounce('board@hoa.example', 'delayed'), true, undefined, {}],
+  ['只有案号，没引用我们寄出的 Message-ID', bounce('board@hoa.example', 'failed', '<forged@evil.example>'), true, undefined, {}],
+  ['失败地址不是那封寄过的', bounce('stranger@evil.example'), true, undefined, {}],
+  ['失败的是抄送的寄信人自己', bounce('me@home.example'), true, undefined, {}],
+  ['普通发件人不算', bounce('board@hoa.example'), false, 'board@hoa.example', {}],
+  ['不是代寄的个案', bounce('board@hoa.example'), false, undefined, { owner: '' }],
 ]) {
   x = fake(opts);
-  assert.equal(await run(x, mail, sender), false, name);
+  assert.equal(await run(x, mail, sender), claimed, name);
   assert.equal(x.state.sent.length, 0, name);
   assert.equal(x.state.stage, 'waiting', name);
 }
