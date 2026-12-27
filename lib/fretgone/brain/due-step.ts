@@ -24,7 +24,10 @@ export const REPLY_NOTICE = "This is an automatic notice, not typed by the perso
 export const replyWords = (letter: string, reply: string) => `${REPLY_NOTICE}\n\n${letter}\n\n${REPLY_LABEL}\n\n${reply.slice(0, 2000)}`;
 /** 照片记录添了照片那一步给模型读的两行。jimmy 2026-12-24 20:32 回“行”批准的原句：一个字不改、不加。排法：第一行、原信、第二行、照片记录。 */
 export const PHOTO_NOTICE = "This is an automatic notice, not typed by the person: they have added photos to their photo record. The letter from this conversation and the record are below.";
-export const photoWords = (letter: string, photos: string) => `${PHOTO_NOTICE}\n\n${letter}\n\n${PHOTO_LABEL}\n\n${photos.slice(0, 2000)}`;
+/** 那段对话里还没写过信：原信的位置放这一行（记录是关于什么的），通知也不提信（jimmy 2026-12-27：给模型读的话当普通代码改）。 */
+export const RECORD_ABOUT = "Their photo record is about:";
+export const PHOTO_ONLY_NOTICE = "This is an automatic notice, not typed by the person: they have added photos to their photo record.";
+export const photoWords = (letter: string, photos: string) => `${letter.startsWith(RECORD_ABOUT) ? PHOTO_ONLY_NOTICE : PHOTO_NOTICE}\n\n${letter}\n\n${PHOTO_LABEL}\n\n${photos.slice(0, 2000)}`;
 /** 每户表态收齐或到期那一步给模型读的两行。jimmy 2026-12-24 20:32 回“行”批准的原句：一个字不改、不加。排法：第一行、原信、第二行、每个选项一行票数。 */
 export const ANSWERS_NOTICE = "This is an automatic notice, not typed by the person: the homes they asked have answered, or the time to answer has ended. The letter from this conversation and the answers are below.";
 export const answersWords = (letter: string, answers: string) => `${ANSWERS_NOTICE}\n\n${letter}\n\n${ANSWERS_LABEL}\n\n${answers.slice(0, 2000)}`;
