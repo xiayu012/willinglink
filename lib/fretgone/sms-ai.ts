@@ -13,6 +13,7 @@ import { GOT_IT } from "@/workers/gmail/emergency-intake.mjs";
 import { mailFile, saveMailFile } from "@/lib/fretgone/brain/due-step";
 import { fixedReply, takesCaseFile } from "@/lib/fretgone/brain/web-path";
 import { mail } from "@/lib/fretgone/violation/store";
+import { phoneGuess } from "@/lib/fretgone/brain/levers/clues";
 import { mailFiled, smsCaseOn, smsCaseTurn } from "@/lib/fretgone/sms-case";
 
 // 短信渠道上的 AI（2026-12-13 jimmy："在对话的渠道上安装上 AI"）。固定代码照常回它的话；
@@ -90,7 +91,7 @@ export async function smsAi(from: string, body: string, codeReply: string | null
       const said = [body, attached].filter(Boolean).join("\n\n");
       let words = await mailFiled(body, file, mail);
       if (!words && !fixedReply(body, false) && takesCaseFile({ said: body, fresh: body, filed: Boolean(file), talked: Boolean(file), done: false })) {
-        const turn = await smsCaseTurn(said, file, { status: known, background: [facts && `What we know about them:\n${facts}`, texts && `Our texts with them, oldest first:\n${texts}`].filter(Boolean).join("\n\n") });
+        const turn = await smsCaseTurn(said, file, { guess: phoneGuess(phone, [...(file?.entries ?? []), said].join("\n")), status: known, background: [facts && `What we know about them:\n${facts}`, texts && `Our texts with them, oldest first:\n${texts}`].filter(Boolean).join("\n\n") });
         await recordPaid("sms_ai", turn.usd);
         if (turn.file) await saveMailFile(`sms:${phone}`, "sms", turn.file);
         words = turn.words;

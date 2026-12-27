@@ -27,7 +27,10 @@ export function requestPage(q: Asked, kind: "chat" | "decide"): string {
 export function parseAnswer(raw: string): Answer {
   const at = raw.indexOf("{"), end = raw.lastIndexOf("}");
   if (at < 0 || end < at) return { content: raw };
-  try { return JSON.parse(raw.slice(at, end + 1)) as Answer; } catch { return { content: raw }; }
+  try { return JSON.parse(raw.slice(at, end + 1)) as Answer; } catch {}
+  // 写坏了又重写一遍的：取最后一个读得通的。
+  for (let from = raw.lastIndexOf("\n{"); from >= 0; from = from ? raw.lastIndexOf("\n{", from - 1) : -1) try { return JSON.parse(raw.slice(from, end + 1)) as Answer; } catch {}
+  return { content: raw };
 }
 
 let count = 0;

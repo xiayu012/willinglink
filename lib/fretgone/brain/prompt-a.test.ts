@@ -1,6 +1,6 @@
 import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
-import { doWork, FIND_POINT, SAY_WHY, sayWhy, tell } from "./case-file";
+import { doWork, FIND_POINT, proofread, SAY_WHY, sayWhy, tell } from "./case-file";
 import { WHOLE_MATTER, workSystem } from "./own-words";
 
 type Asked = { system: string; messages: { role: string; content: string }[]; tools: { function: { name: string; parameters: { properties: { facts: { maxItems: number; items: { maxLength: number }; description: string } } } } }[] };
@@ -35,5 +35,12 @@ const named = (...n: string[]) => n.map((name) => ({ function: { name } }));
   assert.ok(two.asked[0].messages[0].content.includes(SAY_WHY.replace("what this letter is for", "what this work is for")));
   assert.equal(SAY_WHY, "In a few sentences, tell them what to do now and, in one sentence, what this letter is for.");
   assert.ok(sayWhy("门坏了").startsWith("In a few sentences, in Chinese, tell them what to do now"));
+  // 校信：信里有他没说过的就改掉；谁都没说过的数字换不进去，信里没有的句子不动。
+  const mine = "Dear Board,\n\n1. The gate is broken.\n2. The lawyers were asked a general question.\n3. Please fix it by Friday.\n\nSincerely,\n[Your name]";
+  const fix = (changes: object[]) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "f", type: "function", function: { name: "correct_letter", arguments: JSON.stringify({ changes }) } }] }, usd: 0 });
+  const three = model([fix([{ sentence: "The lawyers were asked a general question.", instead: "" }, { sentence: "Please fix it by Friday.", instead: "Please fix it within 45 days." }, { sentence: "Not in the letter at all.", instead: "x" }])]);
+  assert.equal((await proofread(mine, ["f"], "The gate is broken.", three.call)).letter, "Dear Board,\n\n1. The gate is broken.\n2. Please fix it by Friday.\n\nSincerely,\n[Your name]");
+  assert.equal((await proofread(mine, ["f"], "x", model([{ message: { role: "assistant", content: "NOTHING" }, usd: 0 }]).call)).letter, mine);
+  assert.equal((await proofread(mine, ["f"], "x", model([]).call)).letter, mine);
   console.log("ok: prompt-a");
 })();
