@@ -17,7 +17,7 @@ export function Results({ r, choices }: { r: BoardView["result"]; choices: Board
         );
       })}
       {r.many && <p className={styles.muted}>{MANY_NOTE}</p>}
-      <p className={styles.muted}>{r.answered} of {r.homes} homes answered. {r.missing > 0 && "Homes that did not answer are not counted for any choice."}</p>
+      <p className={styles.muted}>{r.answered} of {r.homes} {r.named ? "people" : "homes"} answered. {r.missing > 0 && !r.how && !r.named && "Homes that did not answer are not counted for any choice."}</p>
     </div>
   );
 }

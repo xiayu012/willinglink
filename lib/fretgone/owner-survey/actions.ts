@@ -7,7 +7,7 @@ import { recordStep } from "@/lib/fretgone/funnel";
 import { emails, okEmail, text } from "@/lib/fretgone/violation/actions";
 import { mail, overLimit, type Sql, withDb } from "@/lib/fretgone/violation/store";
 import { answersOf, byLink, byOwner, canHold, closeSurvey, countOf, directorMail, inviteMail, manyOf, openSurvey, queueMail, sendSurveyMail, sharedMail, surveyResultMail, surveyStartMail, tooClose, withdrawnMail, withDues } from "@/workers/gmail/owner-survey.mjs";
-import { DUES_QUESTION, homesOf, PER, tierText } from "@/workers/gmail/owner-survey-count.mjs";
+import { DUES_QUESTION, homesOf, HOW, kindOf, PER, tierText } from "@/workers/gmail/owner-survey-count.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { homeKey } from "@/workers/gmail/special-meeting.mjs";
 import { newCaseRef, newPersonId, personFromKey } from "@/workers/gmail/violation-link.mjs";
@@ -18,8 +18,10 @@ import { type NewPicture, readPicture, savePictures } from "./pictures";
 
 // 征求业主意见每一步的动作（2026-12-23）。流程和规矩见 workers/gmail/owner-survey.mjs 开头。
 export type Option = { text: string; cost: number | null; per: string; does?: string; leaves?: string; pic?: string };
+/** how、named、enough：签名或写一段话、只问点名的几个人、够几户（owner-survey.mjs 开头第 12 条）。 */
+export type How = "sign" | "write";
 /** 普通征询：业主发起时记着是谁；many 是一户可以选多个；link 是靠邻居转链接凑的户；board 是查账信当初寄给了谁，records 是哪次索取，files 是给大家看的原件。 */
-export type Asker = { by?: "owner"; name?: string; many?: boolean; link?: boolean; board?: string[]; records?: string; files?: string[] };
+export type Asker = { by?: "owner"; name?: string; many?: boolean; link?: boolean; board?: string[]; records?: string; files?: string[]; how?: How; named?: boolean; enough?: number };
 /** 每月会费那一种（2026-12-23）：谁发起、哪州、现在多少、各户份额、后来走法定那一步的案子编号。 */
 export type Dues = { by: "owner" | "board"; name: string; state: string; kind: "hoa" | "condo"; now: number; weights?: Record<string, number>; vote?: string };
 export type Survey = { ref: string; hoa_name: string; question: string; background: string; options: Option[]; stage: "draft" | "open" | "closed" | "cancelled"; close_at: Date; close_text: string; tz: string; sent_at: Date | null; closed_at: Date | null; shared_at: Date | null; share_note: string | null; dues?: Dues | null; asker?: Asker | null };
@@ -76,6 +78,25 @@ function readContent(b: Body, had: string[] = []) {
   return { question: must(text(b.question, 300).replace(/\s+/g, " "), "Write the question."), background: text(b.background, 4000), options, pictures };
 }
 
+/** 签名、写一段话的：一个标题，一段给人看的正文，没有选项。 */
+function readRequest(b: Body, how: How) {
+  const background = text(b.background, 4000);
+  if (how === "sign") must(background, "Write what people are asked to sign.");
+  return { question: must(text(b.question, 300).replace(/\s+/g, " "), "Write what it is about."), background, options: [{ text: HOW[how].yes, cost: null, per: "once" }] as Option[], pictures: [] as NewPicture[] };
+}
+/** 只问点名的几个人：一行一个“名字, 邮箱”，一人算一份。 */
+function readPeople(raw: string) {
+  const seen = new Set<string>();
+  return raw.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 40).map((line) => {
+    const email = (/[^\s,;<>]+@[^\s,;<>]+/.exec(line)?.[0] ?? "").toLowerCase();
+    if (!okEmail(email)) throw new Refused(`Give a name and an email address for each person: ${line.slice(0, 60)}`);
+    if (seen.has(email)) throw new Refused(`${email} is on the list twice.`);
+    seen.add(email);
+    const name = line.replace(/<?[^\s,;<>]+@[^\s,;<>]+>?/, "").replace(/[\s,;]+/g, " ").trim().slice(0, 100) || email;
+    return { name, email, unit: name, home: `p:${email}`, share: 0, weight: 1 };
+  });
+}
+
 function readClose(b: Body, zone: string) {
   const tz = zone || "America/Los_Angeles";
   try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); } catch { throw new Refused("Unknown time zone."); }
@@ -95,12 +116,15 @@ export async function startSurvey(b: Body, ip: string, team: boolean) {
   const others = emails(b.directors).filter((e) => e !== mine);
   if (others.length > 14 || !others.every(okEmail)) throw new Refused("Check the other directors’ email addresses.");
   const setsDues = b.dues === true;
-  const c = setsDues ? readTiers(b) : readContent(b);
+  const how = !setsDues && (b.how === "sign" || b.how === "write") ? b.how : null;
+  const named = !setsDues && b.named === true;
+  const enough = how === "sign" && Number.isInteger(Number(b.enough)) && Number(b.enough) > 0 ? Math.min(Number(b.enough), 5000) : 0;
+  const c = setsDues ? readTiers(b) : how ? readRequest(b, how) : readContent(b);
   const close = readClose(b, text(b.tz, 60));
-  const owners = readOwners(text(b.owners, 60_000));
+  const owners = named ? readPeople(text(b.owners, 8000)) : readOwners(text(b.owners, 60_000));
   const by = b.by === "owner" || (setsDues && b.by !== "board") ? "owner" as const : "board" as const;
   // 发起的业主自己也是一户，也要选；名单里没有他，就少算一户。
-  if (by === "owner" && !owners.some((o) => o.email === mine)) throw new Refused("Put your own home on the list too, with your email, so it counts.");
+  if (by === "owner" && !named && !owners.some((o) => o.email === mine)) throw new Refused("Put your own home on the list too, with your email, so it counts.");
   let dues: Dues | null = null;
   if (setsDues) {
     const state = text(b.state, 40);
@@ -112,8 +136,9 @@ export async function startSurvey(b: Body, ip: string, team: boolean) {
   const ownerHomes = homesOf(owners.map((o) => ({ ...o, role: "owner" })));
   const homes = ownerHomes.length;
   // 业主手里常常没有名单：只有自己家也能开始，邻居从转发的链接加进来。会费那一种要按全部户数算，不行。
-  const link = by === "owner" && !setsDues && homes < 2;
-  if (homes < 2 && !link) throw new Refused("Enter at least two homes.");
+  const link = by === "owner" && !setsDues && !named && homes < 2;
+  if (homes < 2 && !link && !named) throw new Refused("Enter at least two homes.");
+  if (named && enough > homes) throw new Refused("More signatures are set as enough than there are people on the list.");
   if (!owners.some((o) => o.email)) throw new Refused("Enter at least one owner’s email address.");
   const ref = newCaseRef();
   const first = { id: newPersonId(), name, email: mine };
@@ -127,7 +152,7 @@ export async function startSurvey(b: Body, ip: string, team: boolean) {
       await db`insert into fretgone.owner_survey (ref, hoa_name, question, background, options, close_at, close_text, tz, test)
         values (${ref}, ${hoa}, ${c.question}, ${c.background}, ${db.json(c.options)}, ${close.at}, ${close.said}, ${close.tz}, ${team || b.test === true})`;
       const many = b.many === true;
-      const extra: Dues | Asker | null = dues ?? (by === "owner" || many ? { ...(by === "owner" ? { by, name } : {}), ...(many ? { many } : {}), ...(link ? { link } : {}), ...(asked.length ? { board: asked } : {}), ...(records ? { records } : {}) } : null);
+      const extra: Dues | Asker | null = dues ?? (by === "owner" || many || how || named ? { ...(by === "owner" ? { by, name } : {}), ...(how ? { how } : {}), ...(named ? { named } : {}), ...(enough ? { enough } : {}), ...(many ? { many } : {}), ...(link ? { link } : {}), ...(asked.length ? { board: asked } : {}), ...(records ? { records } : {}) } : null);
       if (extra) await db`insert into fretgone.owner_dues (ref, data) values (${ref}, ${db.json(extra)})`;
       await savePictures(db, ref, c);
       await db`insert into fretgone.owner_survey_person (id, ref, role, name, email, starter) values (${first.id}, ${ref}, 'board', ${name}, ${mine}, true)`;
@@ -135,7 +160,7 @@ export async function startSurvey(b: Body, ip: string, team: boolean) {
       for (const o of owners) await db`insert into fretgone.owner_survey_person (id, ref, role, name, email, unit, home) values (${newPersonId()}, ${ref}, 'owner', ${o.name || null}, ${o.email || null}, ${o.unit}, ${o.home})`;
     });
   });
-  if (await mail(mine, surveyStartMail({ ref, question: c.question, background: c.background, options: c.options, close_text: close.said, dues, asker: by === "owner" || b.many === true ? { ...(by === "owner" ? { by, name } : {}), many: b.many === true, ...(link ? { link } : {}) } : null }, first, ownerHomes, ownerHomes.filter((h: { people: { email?: string | null }[] }) => !h.people.some((p) => p.email)).length)) === "failed") {
+  if (await mail(mine, surveyStartMail({ ref, question: c.question, background: c.background, options: c.options, close_text: close.said, dues, asker: by === "owner" || b.many === true || how || named ? { ...(by === "owner" ? { by, name } : {}), ...(how ? { how } : {}), named, enough, many: b.many === true, ...(link ? { link } : {}) } : null }, first, ownerHomes, ownerHomes.filter((h: { people: { email?: string | null }[] }) => !h.people.some((p) => p.email)).length)) === "failed") {
     await withDb((sql) => sql`delete from fretgone.owner_survey where ref=${ref} and stage='draft'`).catch(() => {});
     throw new Refused("We could not send the email. Check your address and try again.");
   }
@@ -181,26 +206,32 @@ export async function act(key: string, b: Body, vid?: string | null): Promise<{ 
         if (me.role !== "owner" || !me.home) throw new Refused("Only owners answer here.");
         if (!open) throw new Refused("The survey has closed.");
         const { home } = me;
+        const { how, named } = kindOf(s);
         const { first, also } = pick();
+        // 签名要他自己写全名；写一段话的，空着不算答。
+        const said = text(how === "sign" ? b.name : b.comment, how === "sign" ? 100 : 2000).trim();
+        if (how === "sign" && first && !/\p{L}{2,}/u.test(said)) throw new Refused("Type your full name to sign.");
+        if (how === "write" && first && !said) throw new Refused("Write your answer.");
         await tx(async (db) => {
           const [ok] = await db`insert into fretgone.owner_survey_answer (ref, home, choice, comment, person_id, held)
-            select ref, ${home}, ${first}, ${text(b.comment, 2000)}, ${me.id}, ${canHold(s) && Boolean(b.hold)} from fretgone.owner_survey where ref=${ref} and stage='open'
+            select ref, ${home}, ${first}, ${how === "sign" && !first ? "" : said}, ${me.id}, ${canHold(s) && Boolean(b.hold)} from fretgone.owner_survey where ref=${ref} and stage='open'
             on conflict (ref, home) do update set choice=excluded.choice, comment=excluded.comment, person_id=excluded.person_id, held=excluded.held, by_board=false, at=now() returning home`;
           if (!ok) throw new Refused("The survey has closed.");
           await saveAlso(db, home, also);
         });
         await recordStep("owner_survey", "answered", ref);
-        return done("Your answer is in. Thank you.");
+        return done(how === "sign" ? (first ? "You signed. Thank you." : named ? "Noted. You have not signed." : "Noted. Your home has not signed.") : "Your answer is in. Thank you.");
       }
       case "edit": {
         board();
-        const c = s.dues ? readTiers(b) : readContent(b, s.options.flatMap((o) => o.pic ?? []));
+        const { how } = kindOf(s);
+        const c = s.dues ? readTiers(b) : how ? readRequest(b, how) : readContent(b, s.options.flatMap((o) => o.pic ?? []));
         const close = readClose(b, s.tz);
         await tx(async (db) => {
           const [ok] = await db`update fretgone.owner_survey set question=${c.question}, background=${c.background}, options=${sql.json(c.options)}, close_at=${close.at}, close_text=${close.said} where ref=${ref} and stage='draft' returning ref`;
           if (!ok) throw new Refused("The survey has already gone out, so the wording can no longer change.");
           await savePictures(db, ref, c);
-          if (!s.dues) {
+          if (!s.dues && !how) {
             const extra = { many: b.many === true };
             await db`insert into fretgone.owner_dues (ref, data) values (${ref}, ${db.json(extra)}) on conflict (ref) do update set data = owner_dues.data || excluded.data`;
           }
@@ -221,6 +252,7 @@ export async function act(key: string, b: Body, vid?: string | null): Promise<{ 
       case "enter": {
         // 当面、电话或纸条答的那户，董事替他记；业主自己在页面上答过的不能盖。
         board();
+        if (kindOf(s).how === "sign") throw new Refused("A signature has to come from the person. Ask them to open their own link.");
         if (!open) throw new Refused("The survey has closed.");
         const home = homes.find((h) => h.home === text(b.home, 200));
         if (!home) throw new Refused("Choose a home.");

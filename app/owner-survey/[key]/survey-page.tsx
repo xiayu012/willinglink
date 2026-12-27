@@ -45,7 +45,7 @@ export function SurveyPage({ k, v }: { k: string; v: View }) {
       {/* 放在按钮附近、页面下方：手机上点完按钮看得见。 */}
       <p role="status" aria-live="polite">{said}</p>
       {error && <p role="alert" className={styles.error}>{error}</p>}
-      <p className={styles.muted}>{v.role === "owner" ? `This link is only for ${v.unit || "your home"}, so please do not forward it. ` : "This link is yours alone, so do not forward it. "}{v.notYet} {v.dues ? "This page is only the tool the association uses." : `${v.byOwner ? `${v.who} asks` : "The board asks"} the question. This page is only the tool.`}</p>
+      <p className={styles.muted}>{v.role === "owner" ? `This link is only for ${v.named ? "you" : v.unit || "your home"}, so please do not forward it. ` : "This link is yours alone, so do not forward it. "}{v.notYet} {v.dues ? "This page is only the tool the association uses." : `${v.byOwner ? `${v.who} asks` : "The board asks"} the question. This page is only the tool.`}</p>
     </main>
   );
 }
@@ -53,14 +53,20 @@ export function SurveyPage({ k, v }: { k: string; v: View }) {
 const isOpen = (v: View) => v.stage === "open" && !v.late;
 function ownerLine(v: OwnerView) {
   const board = v.who === "the board" ? "The board" : v.who;
+  if (v.how) {
+    if (v.stage === "cancelled") return `${board} withdrew this. There is nothing to do.`;
+    if (!isOpen(v)) return "This has closed.";
+    if (v.mine) return `${v.how === "sign" && v.mine.picks[0] ? `Signed: ${v.mine.comment || "yes"}.` : "Your answer is in."} You can change it until ${v.closes}.`;
+    return `${board} asks you to ${v.how === "sign" ? "read and sign this" : "answer"} by ${v.closes}.`;
+  }
   if (v.stage === "cancelled") return `${board} withdrew this survey. There is nothing to do.`;
   if (isOpen(v)) return v.mine ? `Your home’s answer is in. You can change it until ${v.closes}.` : v.dues ? `Every home helps settle the monthly dues. Please choose by ${v.closes}.` : v.byOwner ? `${v.who} wants to hear from every home. Please choose by ${v.closes}.` : `The board wants to hear from every home before it decides. Please choose by ${v.closes}.`;
   return v.shared ? "Here is what owners said." : v.dues ? "The count has closed. The totals are on their way." : `The survey has closed. ${board} has the answers.`;
 }
 function boardLine(v: BoardView) {
   if (v.stage === "cancelled") return "This survey was withdrawn. There is nothing to do.";
-  if (v.stage === "draft") return "Read it the way owners will, then send it. No owner has been contacted yet.";
-  if (isOpen(v)) return `${v.result.answered} of ${v.result.homes} homes have answered. It closes ${v.closes}.`;
+  if (v.stage === "draft") return v.how || v.named ? "Read it the way they will, then send it. Nobody has been contacted yet." : "Read it the way owners will, then send it. No owner has been contacted yet.";
+  if (isOpen(v)) return v.how ? `${v.result.line} It closes ${v.closes}.` : `${v.result.answered} of ${v.result.homes} ${v.named ? "people" : "homes"} have answered. It closes ${v.closes}.`;
   if (v.stage === "open") return "The time to answer has ended. The result is on its way.";
   return v.result.line;
 }
@@ -94,7 +100,7 @@ function Owner({ v, send }: { v: OwnerView; send: Send }) {
     <>
       <section className={styles.card}>
         <Question v={v} />
-        {isOpen(v) ? (
+        {v.how ? <Gather v={v} send={send} /> : isOpen(v) ? (
           <form className={styles.form} key={`${v.mine?.picks.join()}-${v.mine?.comment}`} onSubmit={(e) => send("answer", formData(e))}>
             {v.mine?.byBoard && <p>{v.who === "the board" ? "The board" : v.who} entered this answer for your home. If it is wrong, change it.</p>}
             {v.mine?.by && <p>{v.mine.by} answered for your home. A new answer replaces it.</p>}
@@ -109,6 +115,24 @@ function Owner({ v, send }: { v: OwnerView; send: Send }) {
       {v.turnout && isOpen(v) && <section className={styles.card}><h2>{v.turnout.in} of {v.turnout.of} homes have answered</h2><p>The more homes answer, the {v.dues ? "fairer the amount" : "harder it is to ignore"}. Ask your neighbors to look for their own link in their email.</p></section>}
       {v.result && <section className={styles.card}><h2>The totals</h2>{v.dues && <p><strong>{v.result.line}</strong></p>}<Results r={v.result} choices={v.choices} />{v.linkNote && <p className={styles.muted}>{v.linkNote}</p>}{v.note && <><h3>From {v.who}</h3><p className={styles.pre}>{v.note}</p></>}</section>}
     </>
+  );
+}
+
+/** 签名、写一段话：没有选项可选。签名要自己写全名。 */
+function Gather({ v, send }: { v: OwnerView; send: Send }) {
+  const sign = v.how === "sign";
+  if (!isOpen(v)) return <p>{v.mine ? (sign ? (v.mine.picks[0] ? `Signed: ${v.mine.comment}` : "Not signed.") : v.mine.comment) : "No answer was given."}</p>;
+  return (
+    <form className={styles.form} key={`${v.mine?.picks.join()}-${v.mine?.comment}`} onSubmit={(e) => send("answer", { ...formData(e), choice: "1" })}>
+      {v.mine?.by && <p>{v.mine.by} answered for your home. A new answer replaces it.</p>}
+      {sign ? <label>Your full name<input name="name" required minLength={2} maxLength={100} autoComplete="name" defaultValue={v.mine?.picks[0] ? v.mine.comment : ""} /></label>
+        : <label>Your answer<textarea name="comment" rows={6} required maxLength={2000} defaultValue={v.mine?.comment} /></label>}
+      <div className={styles.actions}>
+        <button type="submit" className={styles.primary}>{sign ? "Sign" : v.mine ? "Change my answer" : "Send my answer"}</button>
+        <button type="button" className={styles.secondary} onClick={() => send("answer", { choice: "0" })}>{sign ? "I do not sign" : "I would rather not answer"}</button>
+      </div>
+      <p className={styles.muted}>{sign ? "Typing your name and pressing Sign is your signature. " : ""}One {sign ? "signature" : "answer"} counts per {v.named ? "person" : "home"}. {v.private}</p>
+    </form>
   );
 }
 
@@ -127,7 +151,7 @@ function Board({ k, v, send }: { k: string; v: BoardView; send: Send }) {
         {v.linkNote && <p className={styles.muted}>{v.linkNote}</p>}
         {v.waiting > 0 && <p className={styles.muted}>{v.waiting === 1 ? "1 email is" : `${v.waiting} emails are`} still going out. We send the rest within ten minutes.</p>}
         {v.bad.length > 0 && <p className={styles.error}>We could not confirm delivery to {v.bad.join(", ")}. Check the address below, or ask them in person.</p>}
-        {!open && v.stage === "closed" && <a className={styles.primary} href={`/owner-survey/${encodeURIComponent(k)}/record`}>Print it for the meeting</a>}
+        {!open && v.stage === "closed" && <a className={styles.primary} href={`/owner-survey/${encodeURIComponent(k)}/record`}>{v.how ? "Print it" : "Print it for the meeting"}</a>}
       </section>
       <PickFiles v={v} send={send} />
       {v.joint && <Joint v={v} joint={v.joint} />}
@@ -136,20 +160,20 @@ function Board({ k, v, send }: { k: string; v: BoardView; send: Send }) {
       {v.byOwner && !v.director && !v.adopt?.started && <BringBoard v={v} send={send} />}
       {v.dues && !v.director && v.adopt?.started && <Adopt v={v} a={v.adopt} send={send} />}
       {open && v.slips.length > 0 && <Slips texts={v.slips} />}
-      {v.stage === "closed" && <Share v={v} send={send} />}
-      {v.stage === "closed" && !v.dues && v.director && (
+      {v.stage === "closed" && !v.how && !v.named && <Share v={v} send={send} />}
+      {v.stage === "closed" && !v.dues && !v.how && v.director && (
         <section className={styles.card}>
           <h2>If the board goes ahead</h2>
           <p>A survey does not decide anything. If the choice changes your governing documents, owners have to approve it. If it charges every home, check what vote that takes.</p>
           <div className={styles.actions}><a className={styles.secondary} href="/amendment">Change your HOA’s rules</a><a className={styles.secondary} href="/#special-assessment-vote-preview">Raise the money</a></div>
         </section>
       )}
-      {comments.length > 0 && <section className={styles.card}><h2>Comments</h2><ul>{comments.map((h) => <li key={h.home}><strong>{h.unit}</strong> ({nameOf(h.picks)}): <span className={styles.pre}>{h.comment}</span></li>)}</ul></section>}
+      {comments.length > 0 && <section className={styles.card}><h2>{v.how === "sign" ? "Who signed" : v.how ? "What they wrote" : "Comments"}</h2><ul>{comments.map((h) => <li key={h.home}><strong>{h.unit}</strong>{v.how ? "" : ` (${nameOf(h.picks)})`}: <span className={styles.pre}>{h.comment}</span></li>)}</ul></section>}
       <section className={styles.card}>
-        <h2>Home by home</h2>
+        <h2>{v.named ? "One by one" : "Home by home"}</h2>
         {quiet.length > 0 && <><h3>No answer yet: {quiet.length}</h3><p>{quiet.map((h) => `${h.unit}${h.email ? "" : " (no email)"}`).join(", ")}</p></>}
         {v.result.answered > 0 && <details><summary>Who chose what</summary><ul>{v.homes.filter((h) => h.picks).map((h) => <li key={h.home}>{h.unit}{h.names && `, ${h.names}`}: {nameOf(h.picks)}{h.byBoard && ` (entered by ${v.who})`}</li>)}</ul></details>}
-        {open && <Enter v={v} send={send} />}
+        {open && !v.how && <Enter v={v} send={send} />}
         {open && <Contact v={v} send={send} />}
       </section>
       {open && <Manage v={v} send={send} />}
@@ -165,6 +189,17 @@ function Draft({ v, send }: { v: BoardView; send: Send }) {
   const [content, setContent] = useState<Content>(() => contentOf(v));
   const missing = v.homes.filter((h) => !h.email);
   const alone = v.byOwner && !v.dues && v.homes.length < 2;
+  if (editing && v.how) return (
+    <section className={styles.card}>
+      <h2>Change the words</h2>
+      <form className={styles.form} onSubmit={async (e) => { const d = formData(e); if (await send("edit", { question: d.question, background: d.background, closeAt: closeAt(String(d.day)) })) setEditing(false); }}>
+        <label>What it is about<input name="question" required maxLength={300} defaultValue={v.question} /></label>
+        <label>{v.how === "sign" ? "What they sign" : "What they read"}<textarea name="background" rows={10} required={v.how === "sign"} maxLength={4000} defaultValue={v.background} /></label>
+        <label>Last day<input type="date" name="day" required defaultValue={dayOf(new Date(v.closeAt))} /></label>
+        <div className={styles.actions}><button type="submit" className={styles.primary}>Save</button><button type="button" className={styles.secondary} onClick={() => setEditing(false)}>Leave it as it was</button></div>
+      </form>
+    </section>
+  );
   if (editing) return (
     <section className={styles.card}>
       <h2>Change the survey</h2>
@@ -177,14 +212,14 @@ function Draft({ v, send }: { v: BoardView; send: Send }) {
   return (
     <>
       <section className={styles.card}>
-        <h2>What owners will get</h2>
+        <h2>{v.named ? "What they will get" : "What owners will get"}</h2>
         <div className={styles.letter}>{v.preview}</div>
         {v.choices.some((c) => c.pic) && <><h3>The pictures on their page</h3>{v.choices.filter((c) => c.pic).map((c) => <figure key={c.n} style={{ margin: "0 0 12px" }}><Pic c={c} /><figcaption>{c.text}</figcaption></figure>)}</>}
-        {alone ? <p>Only your own home is on the list. Once it is open you get one link to pass on, and neighbors add their homes to it.</p> : <p>It goes to {v.emails} email {v.emails === 1 ? "address" : "addresses"} for {v.reachable} of {v.homes.length} homes{v.directors > 1 ? ", and the other directors are told" : ""}.</p>}
+        {alone ? <p>Only your own home is on the list. Once it is open you get one link to pass on, and neighbors add their homes to it.</p> : <p>It goes to {v.emails} email {v.emails === 1 ? "address" : "addresses"} for {v.reachable} of {v.homes.length} {v.named ? "people" : "homes"}{v.directors > 1 ? ", and the other directors are told" : ""}.</p>}
         {missing.length > 0 && <p>No email on your list: {missing.map((h) => h.unit).join(", ")}. {v.dues || v.byOwner ? "Once it is sent you can print a note for each of them with its own link, or add an email below." : "Ask them in person and enter their answer here, or add an email below."}</p>}
         <div className={styles.actions}>
-          <button type="button" className={styles.primary} onClick={() => send("send")}>{alone ? "Open it" : "Send it to all owners"}</button>
-          <button type="button" className={styles.secondary} onClick={() => setEditing(true)}>Change the survey</button>
+          <button type="button" className={styles.primary} onClick={() => send("send")}>{alone ? "Open it" : v.named ? "Send it" : "Send it to all owners"}</button>
+          <button type="button" className={styles.secondary} onClick={() => setEditing(true)}>{v.how ? "Change the words" : "Change the survey"}</button>
         </div>
       </section>
       <PickFiles v={v} send={send} />

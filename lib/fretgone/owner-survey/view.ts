@@ -2,8 +2,8 @@ import "server-only";
 
 import { formatWhen } from "@/lib/fretgone/board-meeting/rules";
 import { withDb } from "@/lib/fretgone/violation/store";
-import { byLink, byOwner, canHold, countOf, HOLD, inviteMail, joinUrl, LINK_NOTE, manyOf, passOnText, seenBy, whoAsks, wrote } from "@/workers/gmail/owner-survey.mjs";
-import { costText, DUES_NOT_YET, duesPick, homesOf, NONE, NOT_A_VOTE, pickLine, resultLine, tierCost } from "@/workers/gmail/owner-survey-count.mjs";
+import { byLink, byOwner, canHold, countOf, HOLD, inviteMail, joinUrl, LINK_NOTE, manyOf, notYet, passOnText, seenBy, whoAsks, wrote } from "@/workers/gmail/owner-survey.mjs";
+import { costText, duesPick, homesOf, HOW, kindOf, NONE, pickLine, resultLine, tierCost } from "@/workers/gmail/owner-survey-count.mjs";
 import { type Answer, load, loadJoin, type Person } from "./actions";
 import { adoptView, isDirector } from "./dues";
 import { filesFor } from "./files";
@@ -20,17 +20,18 @@ export async function loadSurvey(key: string) {
     const homes = homesOf(people) as Home[];
     const count = countOf(s, homes, answers);
     const many = manyOf(s);
+    const kind = kindOf(s), none = kind.how ? HOW[kind.how].no : NONE;
     const picks = (a?: Answer) => (a ? [a.choice, ...(many ? a.also : [])] : null);
-    const choices = [...s.options.map((o, i) => ({ n: i + 1, text: o.text, cost: s.dues ? tierCost(Number(o.cost), s.dues.weights, me.home ?? "") : costText(o, homes.length), pic: o.pic ? pictureUrl(key, o.pic) : "" })), { n: 0, text: NONE, cost: "", pic: "" }];
+    const choices = [...s.options.map((o, i) => ({ n: i + 1, text: o.text, cost: s.dues ? tierCost(Number(o.cost), s.dues.weights, me.home ?? "") : costText(o, homes.length), pic: o.pic ? pictureUrl(key, o.pic) : "" })), { n: 0, text: none, cost: "", pic: "" }];
     const late = s.stage === "open" && new Date(s.close_at) <= new Date();
     const shared = Boolean(s.shared_at);
     const base = { hoa: s.hoa_name, question: s.question, background: s.background, stage: s.stage, late, closes: s.close_text, closeAt: new Date(s.close_at).toISOString(), choices, many, shared, note: s.share_note || "",
-      who: whoAsks(s), private: seenBy(s), notYet: s.dues ? DUES_NOT_YET : NOT_A_VOTE, dues: s.dues ? { now: s.dues.now } : null, byOwner: byOwner(s), linkNote: byLink(s) ? LINK_NOTE : "", files: s.stage === "cancelled" ? [] : await filesFor(sql, key, s, people, me),
+      who: whoAsks(s), private: seenBy(s), notYet: notYet(s), ...kind, dues: s.dues ? { now: s.dues.now } : null, byOwner: byOwner(s), linkNote: byLink(s) ? LINK_NOTE : "", files: s.stage === "cancelled" ? [] : await filesFor(sql, key, s, people, me),
       // 业主之间互相拉：已经几户答了，大家都看得到。董事会发起的普通征询不给，免得跟风。
       turnout: s.dues || byOwner(s) ? { in: count.answered, of: count.homes } : null,
       // 能不能先不署名，以及几户写了才显示（owner-survey.mjs 开头第 11 条）。
       hold: canHold(s) ? { need: HOLD, wrote: wrote(answers) } : null };
-    const result = { rows: count.rows, answered: count.answered, homes: count.homes, missing: count.missing, many, line: s.dues ? pickLine(duesPick(s.options, count)) : resultLine(count) };
+    const result = { rows: count.rows, answered: count.answered, homes: count.homes, missing: count.missing, many, how: kind.how, named: kind.named, line: s.dues ? pickLine(duesPick(s.options, count)) : resultLine(count) };
     if (me.role === "owner") {
       const mine = answers.find((a) => a.home === me.home);
       const by = mine && !mine.by_board && mine.person_id !== me.id ? people.find((p) => p.id === mine.person_id)?.name || "another owner of your home" : "";
@@ -63,7 +64,7 @@ export async function loadSurvey(key: string) {
       preview: s.stage === "draft" && sample ? inviteMail(s, sample, starter, homes.length).body.replace(/https?:\/\/\S+$/, "[a private link for each owner]") : "",
       contacts: people.filter((p) => p.role === "owner" && !answers.some((a) => a.person_id === p.id)).map((p) => ({ id: p.id, label: [p.unit, p.name, p.email || "no email"].filter(Boolean).join(", ") })),
       // 转给邻居的链接和查账信的收件人只给发起人：董事不用替他传。
-      pass: me.starter && byOwner(s) && !s.dues && s.stage === "open" && !late ? { url: joinUrl(me.id), text: passOnText(s, me) } : null,
+      pass: me.starter && byOwner(s) && !s.dues && !kind.named && s.stage === "open" && !late ? { url: joinUrl(me.id), text: passOnText(s, me) } : null,
       suggest: me.starter ? (s.asker?.board ?? []).filter((e) => !people.some((p) => p.role === "board" && p.email === e)).join("\n") : "",
       printed: formatWhen(new Date(), s.tz),
     };
@@ -80,7 +81,7 @@ export async function loadJoinPage(key: string) {
     if (!x) return null;
     const { s, people } = x;
     const homes = homesOf(people).length;
-    return { hoa: s.hoa_name, who: whoAsks(s), question: s.question, background: s.background, closes: s.close_text, open: s.stage === "open" && new Date(s.close_at) > new Date(), many: manyOf(s),
-      choices: [...s.options.map((o) => ({ text: o.text, cost: costText(o, homes) })), { text: NONE, cost: "" }], private: seenBy(s), notYet: NOT_A_VOTE, pictures: s.options.some((o) => o.pic), files: s.asker?.files?.length ?? 0 };
+    return { hoa: s.hoa_name, who: whoAsks(s), question: s.question, background: s.background, closes: s.close_text, open: s.stage === "open" && new Date(s.close_at) > new Date(), many: manyOf(s), how: kindOf(s).how,
+      choices: [...s.options.map((o) => ({ text: o.text, cost: costText(o, homes) })), { text: NONE, cost: "" }], private: seenBy(s), notYet: notYet(s), pictures: s.options.some((o) => o.pic), files: s.asker?.files?.length ?? 0 };
   });
 }

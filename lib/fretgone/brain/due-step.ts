@@ -108,10 +108,10 @@ export const newerState = (key: string, mine: Told) =>
 
 /** 认领一条（只认这个浏览器自己的，同时只走一次），返回信的原文；回信那一步连回信一起。 */
 export const claimDue = (key: string, id: number) =>
-  withDb({ letter: "", reply: "", photos: "", answers: "", days: 14 }, async (sql) => {
+  withDb({ letter: "", reply: "", photos: "", answers: "", words: false, days: 14 }, async (sql) => {
     const [r] = await sql`update fretgone.funnel_event set ref = 'told' where flow = 'due_step' and step = ${key} and ref = 'waiting' and id = ${id} returning detail`;
-    const got = parse<{ letter: string; reply: string; photos: string; answers: string; days: number }>(r?.detail);
-    return { letter: String(got.letter ?? ""), reply: String(got.reply ?? ""), photos: String(got.photos ?? ""), answers: String(got.answers ?? ""), days: Number(got.days) || 14 };
+    const got = parse<{ letter: string; reply: string; photos: string; answers: string; words: boolean; days: number }>(r?.detail);
+    return { letter: String(got.letter ?? ""), reply: String(got.reply ?? ""), photos: String(got.photos ?? ""), answers: String(got.answers ?? ""), words: got.words === true, days: Number(got.days) || 14 };
   });
 
 /** 给一段网页对话记一条待办（到期、回信以外的事件用；收信程序里的两条在 escalation.mjs，同一张表）。回待办号。 */

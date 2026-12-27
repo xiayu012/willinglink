@@ -81,6 +81,29 @@ export function readChoice(body, options, many = false) {
   return { picked, extra: Boolean(rest) };
 }
 
+/** 签名：回信里要有“我签”和他的全名，才算签了；只写 yes 没写名字的，回他一句要名字。写 NO 就是不签。
+ *  @returns {{ picked: number[], extra: boolean, comment: string } | { need: 'name' } | null} */
+export function readSign(body) {
+  const lines = freshLines(body);
+  if (!lines.length) return null;
+  const said = bare(lines[0]);
+  if (/^(0|no|i do not sign|i don't sign|i will not sign|i won't sign|不签|我不签)$/.test(said)) return { picked: [0], extra: lines.length > 1, comment: '' };
+  const m = /^(?:yes[\s,.]+)?(?:i sign(?: this| it)?|i will sign(?: this| it)?|signed|sign|yes|1|我签|同意签|签)(?=$|[\s,.:;，。：-])[\s,.:;，。：-]*(.*)$/i.exec(lines[0].replace(/[“”"*]/g, '').trim());
+  if (!m) return null;
+  const name = nameIn(m[1]) || nameIn(lines[1] ?? '');
+  return name ? { picked: [1], extra: false, comment: name } : m[1] || lines.length > 1 ? null : { need: 'name' };
+}
+/** 像个人名：两个词以上的字母，或两个字以上的中文；带问号、数字、条件的都不算。 */
+const nameIn = (x) => {
+  const n = String(x).replace(/^(my name is|name:|this is|姓名[:：]|我是)\s*/i, '').replace(/[.,，。\s]+$/, '').trim();
+  return n.length <= 80 && !UNSURE.test(n) && (/^\p{L}[\p{L}.'’-]*(?:\s+\p{L}[\p{L}.'’-]*){1,4}$/u.test(n) || /^[\u4e00-\u9fff]{2,5}$/.test(n)) ? n : '';
+};
+/** 写一段话的：他新写的那几行就是回答。 */
+export function readWords(body) {
+  const said = freshLines(body).join('\n').trim();
+  return said ? { picked: [1], extra: false, comment: said.slice(0, 2000) } : null;
+}
+
 /** 发起人对草稿的回话：send 发出、stop 撤掉；别的（带条件、要改）都是 null。 */
 export function readGoAhead(body) {
   const [first, ...more] = freshLines(body);

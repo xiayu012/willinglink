@@ -8,7 +8,7 @@ import { Results } from "../results";
 export const metadata: Metadata = { title: "What owners said", robots: { index: false, follow: false }, referrer: "no-referrer" };
 export const dynamic = "force-dynamic";
 
-// 带去开会的那一份：只有总数，没有留言：开会时业主也在场，答应过留言只有董事会看得到。
+// 带去开会的那一份：只有总数，没有留言：开会时业主也在场，答应过留言只有董事会看得到。签名的例外：名字本来就要跟着请求一起交，签之前说清了。
 export default async function Page({ params }: { params: Promise<{ key: string }> }) {
   const v = await loadSurvey(decodeURIComponent((await params).key)).catch(() => null);
   if (v?.role !== "board" || v.stage !== "closed") notFound();
@@ -19,11 +19,11 @@ export default async function Page({ params }: { params: Promise<{ key: string }
         <h1 style={{ fontSize: "1.5rem" }}>{v.question}</h1>
         {v.background && <p className={styles.pre}>{v.background}</p>}
         {!v.dues && <ul>{v.choices.filter((c) => c.cost).map((c) => <li key={c.n}>{c.text}: {c.cost}</li>)}</ul>}
-        <h2>What owners said</h2>
+        <h2>{v.how === "sign" ? "Signatures" : v.how || v.named ? "The answers" : "What owners said"}</h2>
         <p>{v.result.line}</p>
-        <Results r={v.result} choices={v.choices} />
+        {v.how === "sign" ? <ol>{v.homes.filter((h) => h.picks?.[0] === 1).map((h) => <li key={h.home}>{h.comment}{v.named ? "" : `, ${h.unit}`}{h.at && `, signed ${h.at}`}</li>)}</ol> : <Results r={v.result} choices={v.choices} />}
       </section>
-      <p className={styles.muted}>{v.hoa}. One answer per home. {v.notYet} Printed {v.printed}.</p>
+      <p className={styles.muted}>{v.hoa}. One {v.how === "sign" ? "signature" : "answer"} per {v.named ? "person" : "home"}. {v.notYet} Printed {v.printed}.</p>
     </main>
   );
 }
