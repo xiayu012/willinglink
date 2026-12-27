@@ -1498,7 +1498,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const clicks = webOff ? personTurns(state.messages).flatMap((m) => startClicked(String(m.content ?? ""))?.id ?? []) : [];
     const open = webOff ? [...new Set([...state.drafts.map((d) => d.id), ...clicks])].filter((id) => { const m = manifestById(id); return m && hasBlocks(m); }) : [];
     const noDraft = (webOff && !open.length) || (leanMail && process.env.FRETGONE_EMAIL_DRAFT !== "1");
-    for (let i = tools.length - 1; i >= 0; i--) if ((!BARE_TOOLS.has(tools[i].function.name) && !BARE_KEPT.has(tools[i].function.name)) || (noDraft && tools[i].function.name === "draft_letter")) tools.splice(i, 1);
+    for (let i = tools.length - 1; i >= 0; i--) if ((!BARE_TOOLS.has(tools[i].function.name) && !BARE_KEPT.has(tools[i].function.name) && !hands?.[tools[i].function.name]) || (noDraft && tools[i].function.name === "draft_letter")) tools.splice(i, 1);
     if (open.length) {
       const at = tools.findIndex((t) => t.function.name === "draft_letter");
       const fn = tools[at]?.function;

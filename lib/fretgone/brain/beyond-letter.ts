@@ -24,8 +24,8 @@ export const HANDS = [
   { id: "photo_record", what: "Keep a dated photo record. Each photo they take is saved with its time and comes back here." },
 ] as const;
 export const NEEDS = {
-  ask_people: { en: "To start it, tell us your name and email, and the unit, name and email of each home. If you only have your own, that works too: neighbors can add themselves from a link you pass on.", zh: "要开始的话，告诉我们您的名字和邮箱，还有每一户的门牌、名字、邮箱。只有您自己的也行：您把一条链接转给邻居，他们自己加进来。" },
-  photo_record: { en: "To start it, tell us your name, email and state, and we email you the camera link.", zh: "要开始的话，告诉我们您的名字、邮箱和在哪个州，拍照的链接会寄给您。" },
+  ask_people: { en: "To start it, just say so, with the unit, name and email of each home, and your own if you have not given them yet. If you only have your own, that works too: neighbors can add themselves from a link you pass on.", zh: "要开始的话说一声就行，附上每一户的门牌、名字、邮箱；您自己的还没说过，也一起告诉我们。只有您自己的也行：您把一条链接转给邻居，他们自己加进来。" },
+  photo_record: { en: "To start it, just say so, and we email you the camera link. If you have not given your name, email and state yet, add them.", zh: "要开始的话说一声就行，拍照的链接会寄给您。名字、邮箱、在哪个州还没说过的，一起告诉我们。" },
 };
 
 type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
