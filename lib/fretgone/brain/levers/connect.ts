@@ -1,4 +1,4 @@
-// 招的药房接到卷宗那条路上（jimmy 2026-12-27 同意试一版）。只有团队测试带 levers: true 才有；别人一切照旧。
+// 招的药房接到卷宗那条路上。只有团队测试带 levers 才有；别人一切照旧。
 // 工具说明只说它做什么，不写什么时候该用。出口把关：信里用了招带来、没读过原文或不是他州的条号，退回改一次。
 import { citations } from "../cited";
 import { stateNamed } from "../states";
@@ -6,10 +6,10 @@ import type { findLevers } from "./find";
 
 export type FindLevers = (want: string, o: { state?: string; said: string }) => ReturnType<typeof findLevers>;
 /** 这一轮给它什么：find 在就是药房（翻招的手）；不在就是书架（brain.ts SHELF_TOOLS）。两边都带“他可能在哪”的线索（只当猜测）。 */
-export type Levers = { find?: FindLevers; clues: string[]; /** 先想后给：第一回合先不给工具写关键点（case-file.ts）。 */ after?: boolean };
+export type Levers = { find?: FindLevers; clues: string[] };
 
-/** 测试开关：团队、测试请求，再明写 levers: true（药房）、"shelf"（书架），或它们的 "-after"（先想后给），三样都要。 */
-const MODES = new Map<unknown, { find: boolean; after: boolean }>([[true, { find: true, after: false }], ["shelf", { find: false, after: false }], ["levers-after", { find: true, after: true }], ["shelf-after", { find: false, after: true }]]);
+/** 测试开关：团队、测试请求，再明写 levers: true（药房）或 "shelf"（书架），三样都要。 */
+const MODES = new Map<unknown, { find: boolean }>([[true, { find: true }], ["shelf", { find: false }]]);
 export const leversOn = (team: boolean, body: { test?: unknown; levers?: unknown }) => (team && body.test === true ? MODES.get(body.levers) : undefined);
 
 export const FIND_LEVER = { type: "function" as const, function: { name: "find_lever", description: "Find ways to get the other side to act. Say in your own words what you want.", parameters: { type: "object", properties: { want: { type: "string" } }, required: ["want"] } } };

@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { settler } from "./settle-letter";
+import { judgeSentences } from "./letter-judge";
+import { sealLetter } from "./own-letter";
+import { exitCheck, settler, type Settled } from "./settle-letter";
+import { gateReply } from "./web-path";
 
 const letter = "Subject: Fence\n\nDear Board,\n\nPlease fix the fence by [date].\n\nSincerely,\n[Your name]";
 type Reply = { text: string; usd?: number };
@@ -13,5 +16,26 @@ const fill = (async (r: Reply) => ({ ...r, text: r.text.replace(" by [date]", " 
   // 没核对成、出错：用原来那封。
   assert.equal((await settler(undefined, "x", gate(true), fill)(letter)).letter, letter);
   assert.equal((await settler(undefined, "x", (async () => { throw new Error("down"); }) as never, fill)(letter)).letter, letter);
+
+  // 一封信一共只问一次判断模型；开口前删掉的句子带到出口（代寄确认信拿得到）。
+  let calls = 0, ok = true;
+  const counted: typeof gateReply = (r, from, judge) => gateReply(r, from, judge ?? (async (_said, list) => { calls++; return { flagged: new Set(list.filter((x) => x.startsWith("I have filed"))), usd: 0.001, ok }; }) as typeof judgeSentences);
+  const long = "Subject: Noise\n\nDear Board,\n\nThe noise next door continues every night. I have filed a complaint with the county. I have photos of it.\n\nSincerely,\n[Your name]";
+  const noFill = (async (r: Reply) => r) as never;
+  const turn = async (change = "") => {
+    const done = (await settler(undefined, "The noise continues. Today I decided to file.", counted, noFill)(long)) as Settled;
+    const reply = { text: `Here it is.\n\n${sealLetter(done.letter.replace("every night", `every night${change}`))}`, state: { drafts: [], messages: [{ role: "user" as const, content: "The noise continues. Today I decided to file." }] }, steps: [] as string[] };
+    return exitCheck(reply, 1, done, counted, noFill);
+  };
+  let out = await turn();
+  assert.equal(calls, 1);
+  assert.ok(out.removed.includes("I have photos of it.") && out.check.includes("I have filed a complaint with the county."), out.removed.join());
+  calls = 0;
+  await turn(" and weekend");
+  assert.equal(calls, 2, "核过以后又变了的信重新核");
+  calls = 0; ok = false;
+  out = await turn();
+  assert.equal(calls, 1);
+  assert.ok(out.unchecked && out.reply.steps.includes("letter-unchecked") && /check|核对/i.test(out.reply.text), out.reply.text);
   console.log("ok: settle-letter");
 })();

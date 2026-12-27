@@ -17,16 +17,16 @@ import { ENGINE_MODEL, plain } from "./engine";
 import { gateway, type GatewayMessage } from "./gateway";
 import { LETTER_STARTS, letterSpan, ownLetter, sealLetter } from "./own-letter";
 import { pageParts } from "./page-parts";
-import type { Settle } from "./settle-letter";
+import type { Settle, Settled } from "./settle-letter";
 import { scrub } from "@/workers/gmail/brain.mjs";
 
 // 网页只有一条路：围着卷宗转，不围着聊天转（jimmy 2026-12-26 同意：“让网站每一回合都走这条路”）。
 // 不管来的是第一次说事、对方的回信、随口追问还是新出的事，都一样：卷宗加上刚来的话 → 想、自己去翻、做 → 放回卷宗 → 转过身告诉他。
-// 聊天记录不给它看：一聊起来它就跟着最吓人的那件事走，连自己找对的点都推翻（同一天线上试过）。
+// 聊天记录不给它看。
 // 斧头案本机走了四回合到了结，没有跑偏。FRETGONE_CASE_FILE=0 可关，每一轮都用短说明直接回答。
 /** 答之前它先对自己说一句：整件事的扭转点在哪（jimmy 2026-12-26：“不是去问用户，而是一个提醒 AI 的动作”）。只有方向，不教规矩。 */
 export const FIND_POINT = "What is the turning point of this whole matter: the one point that, if it flipped, the way one fact proven the other way can flip a court case, would change everything?";
-// 2026-12-27：原来叫它讲“这事取决于什么、为什么”，三个没见过的帖子回话都从内部的关键点讲起。
+// 从他能做什么、能查什么讲起，不从内部的关键点讲起。
 export const SAY_WHY = "In a few sentences, tell them what they can do or check themselves now and, in one sentence, what this letter is for.";
 /** 他用中文写的点明用中文；别的语言跟着点走（点是用他的语言写的）。 */
 export const sayWhy = (post: string) => (/[\u4e00-\u9fff]/.test(post) ? SAY_WHY.replace("In a few sentences,", "In a few sentences, in Chinese,") : SAY_WHY);
@@ -55,9 +55,6 @@ const SEND_SLOTS = {
   their_email: { type: "string" },
 };
 const DONE_SEND = { type: "function" as const, function: { ...DONE.function, parameters: { type: "object", properties: { ...SLOTS, ...SEND_SLOTS }, required: ["who", "point", "facts", "letter", "send_to"] } } };
-
-/** 考试的“先想后给”（levers/connect.ts after）：第一步只有这两格，字照抄上面的，没有别的工具。 */
-const POINT_ONLY = { type: "function" as const, function: { ...DONE.function, parameters: { type: "object", properties: { who: SLOTS.who, point: SLOTS.point }, required: ["who", "point"] } } };
 
 export type CaseFile = { point: string; entries: string[]; /** 这件事走哪种法院证据册（hands/photo-record.ts）。 */ court?: Court };
 export const caseFileOn = () => process.env.FRETGONE_CASE_FILE !== "0";
@@ -120,31 +117,12 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   const lever = levers?.find && leverHand(levers.find, [...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came])].join("\n"), known, steps);
   if (lever) hands.splice(hands.findIndex((t) => t.function.name === "read_law") + 1 || hands.length, 0, FIND_LEVER);
   if (levers?.clues.length) about = [about, ...levers.clues].filter(Boolean).join("\n");
-  // 知识排个先后，一句大白话（jimmy 2026-12-27：“某某部分东西很有价值”）。同题比过：给工具贴标签排队，斧头案跑偏；这一句两案都对。
+  // 有招可找时才说哪样知识最有价值（只团队测试）。
   const worth = lever ? WORTH : "";
   const finish = tools.some((t) => t.function.name === "send_letter") ? DONE_SEND : DONE;
   const images = await look(came);
   const messages: GatewayMessage[] = [{ role: "user", ...(images.length ? { images } : {}), content: `${worth}${file ? `The file on this matter.\n\n${file.point ? `The turning point: ${file.point}\n\n` : ""}${file.entries.join("\n\n")}\n\n` : ""}${past ? `From before, not part of this matter:\n${quoted(past)}\n\n` : ""}${about ? `What we already had about them:\n${quoted(about)}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${images.length ? `${LOOK}\n\n` : ""}${FIND_POINT}\n\n${NEXT_WORK}` }];
   let usd = 0, sentBack = false, asked: string[] = [];
-  // 先想后给（只团队测试、只在还没有关键点的第一回合）：先不给工具让它写关键点，再把工具推过来，这一回合关键点不许改。
-  let fixed: { who: string; point: string } | undefined;
-  if (levers?.after && !file?.point) {
-    const first = String(messages[0].content), ask: GatewayMessage[] = [{ ...messages[0], content: first.replace(`\n\n${NEXT_WORK}`, "") }];
-    steps.push(`lever:tools-1:${POINT_ONLY.function.name}`);
-    for (let i = 0; i < 2 && !fixed; i++) {
-      const r = await call({ system: WHOLE_MATTER, note: "", messages: ask, tools: [POINT_ONLY] as never, model: ENGINE_MODEL, effort: "high", timeout: 90_000, maxTokens: 20_000 }).catch(() => null);
-      if (!r) return { usd };
-      usd += r.usd;
-      let args: Record<string, unknown> = {};
-      try { args = JSON.parse(r.message.tool_calls?.[0]?.function.arguments || "{}"); } catch {}
-      const point = String(args.point ?? "").trim();
-      if (point) fixed = { who: String(args.who ?? "").trim().slice(0, 300), point };
-      else ask.push(r.message, ...(r.message.tool_calls ?? []).map((c) => ({ role: "tool" as const, tool_call_id: c.id, content: "point is empty" })), { role: "user", content: "Put it in the file." });
-    }
-    if (!fixed) return { usd };
-    steps.push(`lever:point:${fixed.point}`);
-    messages[0] = { ...messages[0], content: `The turning point: ${fixed.point}\n\n${first}` };
-  }
   // 考的人核对两边：这一轮模型真正收到的工具名单（只开了试验开关才记，回给团队测试）。
   if (levers) steps.push(`lever:tools:${[...hands, finish].map((t) => t.function.name).join("+")}`);
   for (let i = 0; i < STEPS; i++) {
@@ -184,7 +162,7 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
       const { c, args } = one;
       let out: unknown;
       if (c.function.name === "put_in_file") {
-        const facts = (Array.isArray(args.facts) ? args.facts : []).map((x) => String(x).trim()).filter(Boolean), letter = String(args.letter ?? "").trim(), point = fixed?.point ?? String(args.point ?? "").trim();
+        const facts = (Array.isArray(args.facts) ? args.facts : []).map((x) => String(x).trim()).filter(Boolean), letter = String(args.letter ?? "").trim(), point = String(args.point ?? "").trim();
         // 格子没填好就退回去，只退一次；第二次多的条不要，太长的截短。
         const choice = /\[(?=[^\[\]\n]*(?:\s\/\s|\bconfirm before\b))[^\[\]\n]{8,}\]/i.exec(letter)?.[0];
         // 说他手里有某样证据、他没提过的，退回去改一次；改过还在的，出口把关整句删掉（letter-gate.ts）。
@@ -192,7 +170,7 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
         const proof = letter.split("\n").flatMap((l) => sentences(l)).find((x) => unsaidEvidence(x, own));
         const wrong = !point ? "point is empty" : !letter ? "letter is empty: put the letter in, or NONE: and the reason" : choice ? `letter: it leaves a choice in brackets: ${choice.slice(0, 160)}. Settle it from what they said, or leave that sentence out` : facts.some((x) => x.length > 400) ? "facts: at most 6, each under 260 characters" : proof ? `letter: it says they have something they never said they have: ${proof.trim().slice(0, 160)}. Say they will gather it, or leave that out` : badLaw ? `letter: it relies on ${badLaw}, which we have not read for their state. Read it with read_law, or leave that sentence out` : "";
         if (wrong && !(sentBack && point)) { sentBack = true; out = { error: wrong }; }
-        else { work = { who: (String(args.who ?? "").trim() || fixed?.who || "").slice(0, 300), point, facts: facts.slice(0, 6).map((x) => x.slice(0, 600)), letter, ...(Array.isArray(args.send_to) && args.send_to.length ? { send: { to: args.send_to, their_name: args.their_name, their_email: args.their_email } } : {}) }; out = "ok"; }
+        else { work = { who: (String(args.who ?? "").trim() || "").slice(0, 300), point, facts: facts.slice(0, 6).map((x) => x.slice(0, 600)), letter, ...(Array.isArray(args.send_to) && args.send_to.length ? { send: { to: args.send_to, their_name: args.their_name, their_email: args.their_email } } : {}) }; out = "ok"; }
       } else out = await (early[n] ?? run(one));
       messages.push({ role: "tool", tool_call_id: c.id, content: (typeof out === "string" ? out : JSON.stringify(out) ?? "").slice(0, 12_000) });
     }
@@ -217,7 +195,7 @@ export async function tell(work: Work, letter: string, came: string, first: bool
   // 后面几句是 2026-12-27 加的：线上两回，回话把帮忙的业主当成董事、对着本人说“Olivia 和 Ned”；查到的要紧话（通知要提前几天、只有业主能罢免他）留在笔记里没告诉他。
   // 短信：只说得下一两句；整封信另走邮件（sms-case.ts）。
   const short = `This reaches them as a text message: one or two plain sentences, under 300 characters, ${/[\u4e00-\u9fff]/.test(lang) ? "in Chinese" : "in their language"}, no lists. Say the one thing that matters for them now and what to do next.${letter ? " A letter is written for them: say what it is for, not its words." : ""} Talk to them as "you".`;
-  // 2026-12-27：想的那一步原样不动（线上版斧头案 7 次对 6 次，动过的 9 次对 3 次），只改说话：先答他问的，短到手机上一眼看完。
+  // 先答他问的，短到手机上一眼看完。
   const why = sms ? short : `Answer what they want to know first, in a sentence or two. Then: ${letter ? sayWhy(lang) : sayWhy(lang).replace("what this letter is for", "what this work is for")}${first ? "" : " Begin with what the thing that just came in means for them."} Pass on any finding that changes what they should do next. Short enough to read on a phone in one go. Talk to them as "you".`;
   const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${work.who ? `Who you are talking to: ${work.who}\n\n` : ""}Someone's matter turns on this:\n\n${work.point}\n\n${earlier ? `${earlier}\n\n` : ""}${first ? "What they wrote" : "What just came in"}:\n\n${quoted(came.slice(0, 8000))}\n\nThis was done for them:\n\n${quoted(done)}\n\n${why}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000, onText }).catch(() => null);
   return { said: plain(String(r?.message.content ?? "")).trim(), usd: r?.usd ?? 0 };
@@ -245,7 +223,7 @@ export function formsLine(forms: CourtForm[], zh: boolean, mail: boolean): strin
 
 type Options = NonNullable<Parameters<typeof talk>[2]>;
 export type Step = "work" | "tell";
-export type CaseTurn = { reply?: BrainReply; usd: number; /** 失败过、重跑了的步骤。 */ retried?: Step[]; /** 重跑也没成的那一步；这一轮由外面直接回答。 */ failed?: Step; /** 没成时他说的话照样记进卷宗（keepInFile）。 */ kept?: CaseFile; /** 没成时仍要告诉他的那句（发给大家的那一份正等他点头）。 */ line?: string };
+export type CaseTurn = { reply?: BrainReply; usd: number; /** 失败过、重跑了的步骤。 */ retried?: Step[]; /** 重跑也没成的那一步；这一轮由外面直接回答。 */ failed?: Step; /** 没成时他说的话照样记进卷宗（keepInFile）。 */ kept?: CaseFile; /** 没成时仍要告诉他的那句（发给大家的那一份正等他点头）。 */ line?: string; /** 开口前核信的结果，出口接着用（settle-letter.ts）。 */ settled?: Settled };
 const found = (facts: string[] = []) => (facts.length ? [`Found:\n${facts.map((x) => `- ${x}`).join("\n")}`] : []);
 
 /** 直接回答的那一轮：他的话（和查到的）照样进卷宗，回话里的信也记上，下一轮接得上。 */
@@ -259,7 +237,7 @@ export function keepInFile(reply: BrainReply, kept: CaseFile): BrainReply {
  *  哪一步没成就把那一步再跑一次；再不成返回空回话，带上要记进卷宗的东西。 */
 export async function caseTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options & { levers?: Levers; settle?: Settle }, call: typeof gateway = gateway, about = options.background): Promise<CaseTurn> {
   const file = fileOf(before), known: string[] = file ? [file.point, ...file.entries] : [];
-  let work: Work | undefined, usd = 0, told = "", asks: string[] = [], letter = "", send: SendAsk | undefined, forms: CourtForm[] = [];
+  let work: Work | undefined, settled: Settled | undefined, usd = 0, told = "", asks: string[] = [], letter = "", send: SendAsk | undefined, forms: CourtForm[] = [];
   const ms: Ms = {};
   // 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。给董事会和拖车公司的那封是正文信，直接进信那一格。
   const papers = new Map<string, string>();
@@ -311,7 +289,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       letter = ready || (/^\W*NONE\b/i.test(got.work.letter) ? "" : onlyTheLetter(got.work.letter) || plain(got.work.letter).trim());
       // 先改定信，再开口（settle-letter.ts）。
       let cut = "";
-      if (letter && !ready && options.settle) { const done = await timed(ms, "settle", options.settle(letter)); letter = done.letter; cut = done.note; usd += done.usd; }
+      if (letter && !ready && options.settle) { const done = await timed(ms, "settle", options.settle(letter)); letter = done.letter; cut = done.note; usd += done.usd; if ("removed" in done) settled = done; }
       if (got.work.send && letter) send = ((await a.use("send_letter", got.work.send).catch(() => null)) as { ready?: SendAsk } | null)?.ready;
       // 上几回合已经问过要不要用这只手的，不再问。
       const askedFor = (id: keyof typeof NEEDS) => (before?.messages ?? []).some((m) => m.role === "assistant" && Object.values(NEEDS[id]).some((x) => String(m.content ?? "").includes(x)));
@@ -360,7 +338,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
   const last = reply.state.messages.at(-1);
   if (papers.size && last?.role === "assistant") reply.state.messages[reply.state.messages.length - 1] = { ...last, content: beforeLetter(String(last.content ?? ""), [...papers.values()].join("\n\n")) };
   const matter = trimmed({ ...(court ? { court } : {}), point: w.point, entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...found(w.facts), ...(letter ? [`${LETTER}${quoted(letter)}`] : [])] });
-  return { usd, ...more, reply: { ...reply, text, ...(send && letter ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", ...leverSteps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...reply.state, point: w.point.slice(0, 1500), matter } } };
+  return { usd, ...more, ...(settled ? { settled } : {}), reply: { ...reply, text, ...(send && letter ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", ...leverSteps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...reply.state, point: w.point.slice(0, 1500), matter } } };
 }
 
 /** 卷宗里最近那封信（短信里要它寄到邮箱时用）。 */
