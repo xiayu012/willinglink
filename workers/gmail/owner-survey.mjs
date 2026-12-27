@@ -66,7 +66,7 @@ export const wrote = (answers) => answers.filter((a) => t(a.comment)).length;
 const HOLD_NOTE = `You can keep your name off what you write until ${HOLD} homes have written.`;
 export const seenBy = (s) => (kindOf(s).how ? gatherSeen(s) : byOwner(s) ? `${whoAsks(s)} and the directors who join this page see your answer and your comment. Other neighbors only ever see the totals.${canHold(s) ? ` ${HOLD_NOTE}` : ''}` : PRIVATE);
 export const notYet = (s) => (s.dues ? DUES_NOT_YET : kindOf(s).how === 'sign' ? 'This is a request people sign, not a ballot. Your signature counts for this request only.' : kindOf(s).how === 'write' ? '' : NOT_A_VOTE);
-const gatherSeen = (s) => { const who = byOwner(s) ? whoAsks(s) : 'The board'; return kindOf(s).how === 'sign' ? `If you sign, your name${kindOf(s).named ? '' : ' and home'} go with the request to the people it is sent to.` : `${who} and anyone ${byOwner(s) ? who : 'the board'} adds to this page see your answer. The others who were asked do not.`; };
+const gatherSeen = (s) => { const who = byOwner(s) ? whoAsks(s) : 'The board'; return kindOf(s).how === 'sign' ? `If you sign, your name${kindOf(s).named ? ' goes' : ' and home go'} with the request to the people it is sent to.` : `${who} and anyone ${byOwner(s) ? who : 'the board'} adds to this page see your answer. The others who were asked do not.`; };
 /** 可以选多个，也记在 owner_dues 那一行（many）；会费案子没有。 */
 export const manyOf = (s) => Boolean(!s.dues && s.asker?.many);
 export const countOf = (s, homes, answers) => countHomes(s.options, homes, answers, manyOf(s), kindOf(s));

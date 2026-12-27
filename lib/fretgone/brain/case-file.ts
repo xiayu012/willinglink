@@ -1,5 +1,5 @@
 import type { BrainReply, BrainState, talk } from "./brain";
-import { beyondLetter, beyondOn } from "./beyond-letter";
+import { beyondLetter, beyondOn, HAND_ONE } from "./beyond-letter";
 import { lastLetter } from "./due-step";
 import { ENGINE_MODEL, plain } from "./engine";
 import { gateway, type GatewayMessage } from "./gateway";
@@ -120,13 +120,25 @@ export async function tell(work: Work, letter: string, came: string, first: bool
   return { said: plain(String(r?.message.content ?? "")).trim(), usd: r?.usd ?? 0 };
 }
 
+/** 它替他起好了一份要发给大家的东西，等他点头：这句由代码写，每次都说。
+ *  2026-12-27 线上第一次用这只手：信已经在他邮箱里等一句 YES，回话却一个字没提。 */
+export function waitingLine(got: Record<string, unknown>[], zh: boolean, letter: boolean): string {
+  const w = got.find((x) => typeof x.sent_to === "string");
+  if (!w) return "";
+  const n = Number(w.people ?? w.homes) || 0;
+  if (zh) return `我们已经把起好的这一份发到 ${w.sent_to}。您回那封邮件一个词 YES，它就发给 ${n} ${w.people ? "个人" : "户"}；您点头之前，不会联系任何人。${w.signing && letter ? "下面这封信先别寄，等签名收齐了再寄，结果会回到这里。" : "结果会回到这里。"}`;
+  return `We emailed it to ${w.sent_to}. Reply to that email with the single word YES and it goes to ${n} ${w.people ? (n === 1 ? "person" : "people") : n === 1 ? "home" : "homes"}. Nobody is contacted before that. ${w.signing && letter ? "Hold the letter below until the signatures are in; they come back here." : "The answers come back here."}`;
+}
+
 type Options = NonNullable<Parameters<typeof talk>[2]>;
 /** 一个回合。工具、改信、核条号都借 talk 的，不重写；说明书和聊天记录不带。没成返回空。 */
 export async function caseTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options, call: typeof gateway = gateway): Promise<{ reply?: BrainReply; usd: number }> {
   const file = fileOf(before), known: string[] = file ? [file.point, ...file.entries] : [];
   let work: Work | undefined, usd = 0, told = "", letter = "";
   const engine = async (a: { tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown> }) => {
-    const got = await doWork(file, came, { tools: a.tools, use: a.use, known, call });
+    const waiting: Record<string, unknown>[] = [];
+    const use: typeof a.use = async (name, args) => { const out = await a.use(name, args); if (name === "ask_people" && out && typeof out === "object") waiting.push(out as Record<string, unknown>); return out; };
+    const got = await doWork(file, came, { tools: a.tools, use, known, call });
     usd += got.usd;
     if (got.work) {
       letter = /^\W*NONE\b/i.test(got.work.letter) ? "" : onlyTheLetter(got.work.letter) || plain(got.work.letter).trim();
@@ -134,10 +146,10 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       // 说话和挑功能同时做，不多等。他不在场的那几种（对方回信、到期通知）不挑。
       const [t, more] = await Promise.all([
         tell(got.work, letter, came, !file, saidBefore(file), lang, call),
-        beyondOn() && !options.notice && !options.inbound ? beyondLetter({ ...got.work, letter, zh: /[\u4e00-\u9fff]/.test(lang), had: before?.cart ?? [], canRemind: a.tools.some((x) => x.function.name === "set_reminder"), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], usd: 0 })) : { lines: [] as string[], usd: 0 },
+        beyondOn() && !options.notice && !options.inbound ? beyondLetter({ ...got.work, letter, zh: /[\u4e00-\u9fff]/.test(lang), had: [...(before?.cart ?? []), ...(waiting.some((x) => x.sent_to) ? HAND_ONE : [])], canRemind: a.tools.some((x) => x.function.name === "set_reminder"), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], usd: 0 })) : { lines: [] as string[], usd: 0 },
       ]);
       usd += t.usd + more.usd;
-      told = t.said && [t.said, ...more.lines].join("\n\n");
+      told = t.said && [t.said, waitingLine(waiting, /[\u4e00-\u9fff]/.test(lang), Boolean(letter)), ...more.lines].filter(Boolean).join("\n\n");
       if (told) work = got.work;
     }
     // 没成也交一个字，免得 talk 再走一遍它的老循环。

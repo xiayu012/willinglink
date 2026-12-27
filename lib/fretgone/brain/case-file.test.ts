@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { cleanBrainState, talk } from "./brain";
-import { caseTurn, cleanCaseFile, doWork, fileFinalLetter, fileOf, NEXT_WORK, saidBefore } from "./case-file";
+import { waitingLine, caseTurn, cleanCaseFile, doWork, fileFinalLetter, fileOf, NEXT_WORK, saidBefore } from "./case-file";
 import { ownLetter } from "./own-letter";
 import { pageParts } from "./page-parts";
 import { SAY_WHY } from "./relay";
@@ -44,6 +44,11 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   const told = three.asked.find((a) => !a.tools.length)!.messages[0].content!;
   assert.ok(told.includes("They wrote: private dispute.") && told.includes("Friday is the deadline.") && !told.includes("came out with an axe"), told);
   assert.equal(saidBefore(undefined), "");
+  // 起好了要发给大家的东西：一定告诉他去邮箱点头。
+  const ready = { sent: false, sent_to: "a@example.com", people: 2, signing: true };
+  assert.match(waitingLine([{ missing: ["list"] }, ready], false, true), /^We emailed it to a@example\.com\. .*YES and it goes to 2 people\. .*Hold the letter below/);
+  assert.match(waitingLine([ready], true, false), /a@example\.com.*YES.*2 个人.*结果会回到这里。$/);
+  assert.equal(waitingLine([{ error: "x" }], false, true), "");
   // 没交成：退回，不留半截。
   assert.equal((await caseTurn(talk, kept, "x y z", "x y z", quiet, model([]).call)).reply, undefined);
   // 信那一格空着退回去一次；卷宗要的手都在，单独写信那只不给。
