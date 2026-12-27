@@ -100,6 +100,27 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   // 说话两次都不成：做出来的点和查到的也留着。
   const half = await caseTurn(talk, undefined, post, post, quiet, model([slots({ point: "P", facts: ["Seen."], letter })]).call);
   assert.deepEqual([half.failed, half.kept?.point, half.kept?.entries.length], ["tell", "P", 2]);
+  // 老用户以前说过的话，做事那一步看得到，但标明不是这一件，也不进卷宗；意见和许愿的两样在手边。查的是模型真正收到的。
+  {
+    const heardBack: string[] = [];
+    const base = { channel: "web", status: "YOUR RECORD with this person: their dog is called Biscuit.", mayBuild: true, saveFeedback: async (f: { message: string }) => void heardBack.push(f.message) };
+    const run = async (extra: object, first?: object) => {
+      const m = model([...(first ? [first] : []), slots({ point: "P", facts: [], letter: "NONE: x" }), words("Ok.")]);
+      const got = await caseTurn(talk, undefined, post, post, { ...base, ...extra } as never, m.call);
+      return { got, tools: m.asked[0].tools.map((t) => t.function.name), seen: m.asked[0].messages[0].content!, m };
+    };
+    const full = await run({}, tool("leave_feedback", { message: "I wish this could text me." }));
+    assert.ok(full.tools.includes("leave_feedback") && full.tools.includes("hand_to_dev"), full.tools.join());
+    assert.match(full.seen, /From before, not part of this matter:\n"""\nYOUR RECORD with this person: their dog is called Biscuit\./);
+    assert.ok(!JSON.stringify(full.got.reply!.state.matter).includes("Biscuit"));
+    assert.deepEqual(heardBack, ["I wish this could text me."]);
+    assert.ok(!(await run({ mayBuild: false })).tools.includes("hand_to_dev"));
+    const outsider = (await run({ outsider: true })).tools;
+    assert.ok(!outsider.includes("hand_to_dev") && !outsider.includes("leave_feedback"), outsider.join());
+    const inbound = (await run({ inbound: true })).tools;
+    assert.ok(!inbound.includes("hand_to_dev") && !inbound.includes("leave_feedback"), inbound.join());
+    assert.ok(!(await run({ status: "" })).seen.includes("From before"));
+  }
   // 只留信本身。
   assert.equal(onlyTheLetter(`${letter}\n[Date]\n\nNotes before sending:\n- Send it by certified mail.`), `${letter}\n[Date]`);
   assert.equal(onlyTheLetter("I cannot write that."), "");
