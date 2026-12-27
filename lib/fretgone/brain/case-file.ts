@@ -62,11 +62,11 @@ export function fileOf(state: BrainState | undefined): CaseFile | undefined {
 type Tool = { function: { name: string } };
 type Work = { point: string; facts: string[]; letter: string };
 /** 想、翻、做，直到把三格交回来。没交成返回空，由外面退回原来的走法。 */
-export async function doWork(file: CaseFile | undefined, came: string, { tools, use, known, call = gateway, pages = pageParts, now = Date.now }: { tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; known: string[]; call?: typeof gateway; pages?: typeof pageParts; now?: () => number }): Promise<{ work?: Work; usd: number }> {
+export async function doWork(file: CaseFile | undefined, came: string, { tools, use, known, about, call = gateway, pages = pageParts, now = Date.now }: { /** 这件事以外我们手里已有的（邮件的往来、在办的事），不进卷宗。 */ about?: string; tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; known: string[]; call?: typeof gateway; pages?: typeof pageParts; now?: () => number }): Promise<{ work?: Work; usd: number }> {
   const began = now();
   // 提醒放在写完信以后那一步设（beyond-letter.ts），免得两处各设一次。
   const hands = tools.filter((t) => t.function.name !== "write_letter" && !(beyondOn() && t.function.name === "set_reminder"));
-  const messages: GatewayMessage[] = [{ role: "user", content: `${file ? `The file on this matter.\n\nThe turning point: ${file.point}\n\n${file.entries.join("\n\n")}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${FIND_POINT}\n\n${NEXT_WORK}` }];
+  const messages: GatewayMessage[] = [{ role: "user", content: `${file ? `The file on this matter.\n\nThe turning point: ${file.point}\n\n${file.entries.join("\n\n")}\n\n` : ""}${about ? `What we already had about them:\n${quoted(about)}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${FIND_POINT}\n\n${NEXT_WORK}` }];
   let usd = 0, sentBack = false, asked: string[] = [];
   for (let i = 0; i < STEPS; i++) {
     // 查得太久就只留“交回来”这一样。
@@ -138,7 +138,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
   const engine = async (a: { tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown> }) => {
     const waiting: Record<string, unknown>[] = [];
     const use: typeof a.use = async (name, args) => { const out = await a.use(name, args); if (name === "ask_people" && out && typeof out === "object") waiting.push(out as Record<string, unknown>); return out; };
-    const got = await doWork(file, came, { tools: a.tools, use, known, call });
+    const got = await doWork(file, came, { tools: a.tools, use, known, about: options.background || undefined, call });
     usd += got.usd;
     if (got.work) {
       letter = /^\W*NONE\b/i.test(got.work.letter) ? "" : onlyTheLetter(got.work.letter) || plain(got.work.letter).trim();

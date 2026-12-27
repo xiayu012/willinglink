@@ -77,6 +77,16 @@ export const newInMail = (text: string) => unquoted(text.split("\n\n").slice(1).
 /** 只是道谢、说收到了：不替他追加那一句。 */
 export const onlyThanks = (t: string) => t.length < 200 && !/[?？]/.test(t) && /\b(thanks?|thank you|got it|received|sounds good|will do|perfect|great|ok(ay)?)\b|谢谢|收到|好的/i.test(t) && !/\b(but|still|again|however|need|want|can you|please)\b|但是|还是|帮我/i.test(t);
 
+/** 只打了个招呼：没有事可办，不值得走一回卷宗。 */
+export const onlyHello = (t: string) => /^\s*(?:hi|hello|hey|good (?:morning|afternoon|evening)|你好|您好|在吗|在么)(?:\s+there)?[\s!,.?~！，。？～]*$/i.test(t);
+
+/** 邮件记进卷宗的那段。第一次、或转发来的，整封给（转来的原文常在引用线下面）；
+ *  卷宗里已经有前情的，只给标题和这次新写的，不把引用的旧信再记一遍。 */
+export function mailCame(said: string, filed: boolean): string {
+  const subject = said.split("\n\n")[0], fresh = newInMail(said);
+  return !filed || !fresh || /^\s*(?:fwd?\s*:|转发)/i.test(subject) ? said : `${subject}\n\n${fresh}`;
+}
+
 /** 邮件里的自写信和剩下说给他的话：信要单独放在署名后面。信怎么认和网页同一处（own-letter.ts letterSpan）。 */
 export function mailLetter(text: string): { own?: { subject: string; body: string }; talk: string } {
   const tidy = (t: string) => t.replace(/^[ \t]*(```|>)[ \t]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
