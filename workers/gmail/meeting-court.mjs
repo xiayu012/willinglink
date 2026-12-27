@@ -40,7 +40,7 @@ export function courtPetitionProblem(rule, { delivered, signed, homes }, today) 
 }
 
 /** 申请草稿。缺的事实用空格标出来，不编。 */
-export function courtPetition(rule, state, { community = '', county = '', name = '', home = '', delivered = '', signed = 0, homes = 0, items = [], events = [] }) {
+export function courtPetition(rule, state, { community = '', county = '', name = '', home = '', delivered = '', signed = 0, homes = 0, items = /** @type {string[]} */ ([]), events = /** @type {string[]} */ ([]) }) {
   const list = (xs) => xs.map((x, i) => `${i + 1}. ${x}`).join('\n');
   return [
     'APPLICATION TO ORDER A SPECIAL MEETING OF THE MEMBERS (draft)',
