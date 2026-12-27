@@ -243,7 +243,7 @@ export async function act(key: string, b: Body, vid?: string | null): Promise<{ 
         if (s.stage !== "draft") throw new Refused("This has already been sent.");
         if (tooClose(s)) throw new Refused("The last day is now too close. Change it first.");
         await tx(async (db) => {
-          if (!(await openSurvey(db, s, people))) throw new Refused("This has already been sent.");
+          if (!(await openSurvey(db, s, people, me.starter))) throw new Refused("This has already been sent.");
         });
         if (me.starter && me.email) await bindStarter(sql, ref, vid, me.email);
         await recordStep("owner_survey", "sent", ref, String(homes.length));
