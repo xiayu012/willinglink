@@ -43,7 +43,7 @@ export function chunk(text: string): string[] {
   return out;
 }
 
-async function embed(inputs: string[]): Promise<number[][]> {
+export async function embed(inputs: string[]): Promise<number[][]> {
   const key = authKey();
   if (!key) throw new Error("no key");
   const out: number[][] = [];
