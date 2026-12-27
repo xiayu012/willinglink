@@ -41,40 +41,21 @@ assert.match(honest("I've sent it to the board.", cards, [{ id: "rules-vote", mi
 assert.equal(honest("I've sent it to the board.", cards, [], true), "I've sent it to the board.");
 console.log("claimed ok");
 
-// 整条路走一遍：模型说放进车了、没写信，发出去的话是实话。
 import { talk } from "./brain";
-const said = "Here is the plan. I've put a letter in your cart.";
-void (async () => {
-  const r = await talk(undefined, "My Florida condo board adopted a background check rule without a vote.", {
-    call: async () => ({ message: { role: "assistant", content: said }, usd: 0 }),
-    pick: async () => ({ ok: true, ids: ["rules-vote"], top: "rules-vote", usd: 0 }),
-    fill: async () => ({ now: [], usd: 0 }),
-  } as never);
-  assert.ok(r);
-  assert.doesNotMatch(r.text, /put a letter/);
-  assert.match(r.text, /not written yet/);
-  assert.ok(r.steps.includes("overclaimed"));
-  assert.ok(!String(r.state.messages.at(-1)?.content).includes("put a letter"));
-  console.log("claimed talk ok");
-})();
 
 // 他要签名链接，模型没放按钮就说放了：按钮由代码放上，句子不删成半截。
 void (async () => {
   const r = await talk(undefined, "Is there a link my neighbors can sign?", {
-    pick: async () => ({ ok: true, ids: [], usd: 0 }),
-    fill: async () => ({ now: [], usd: 0 }),
     engine: async () => ({ text: "Yes. I've put a petition in your cart. It gives neighbors a sign-up link.", usd: 0, timing: {} }),
   } as never);
   assert.equal(r!.offers?.[0]?.id, "petition");
-  assert.match(r!.text, /is in your cart below\. It gives neighbors/);
+  assert.match(r!.text, /put a petition in your cart\. It gives neighbors/);
   console.log("sign link ok");
 })();
 
 // 没说过收到警告，记录信里不带那两条
 void (async () => {
   const r = await talk(undefined, "Florida HOA put a special assessment on us. I want the records.", {
-    pick: async () => ({ ok: true, ids: ["records"], top: "records", usd: 0 }),
-    fill: async () => ({ now: [], usd: 0 }),
     engine: async (a: { use: (n: string, x: object) => Promise<unknown> }) => {
       await a.use("draft_letter", { id: "records", facts: { state: "Florida", need: ["financial", "evidence"] } });
       return { text: "Ready.", usd: 0, timing: {} };

@@ -71,7 +71,7 @@ function push(f: string): K[] {
   const subject = typeof m.subject === "string" ? m.subject : m.subject(a, "");
   return ["them", "meet", "homes", ...(/court/i.test(nextSteps(subject, "x", "g").join("\n")) ? (["court"] as K[]) : [])];
 }
-// CARTS=某文件.json（{帖子编号: [功能编号]}）：不问 cartFor，改量这份现成的车（scripts/pick-compare.ts 量老办法用）。
+// CARTS=某文件.json（{帖子编号: [功能编号]}）：不问 cartFor，改量这份现成的车。
 const carts: Record<string, string[]> | null = process.env.CARTS ? JSON.parse(fs.readFileSync(process.env.CARTS, "utf8")) : null;
 function plan(c: Card, post: string) {
   // SPLIT=1（和 CARTS 一起）：分工，主要那一样听 CARTS 里的第一名，卡只往上加信以外的步。SPLIT=fill 再用挑功能的第二、三名补空位。
