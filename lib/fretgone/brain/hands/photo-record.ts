@@ -2,7 +2,7 @@
 // 底下是现成的证据册（lib/fretgone/violation/evidence.ts，kind: record）：私人链接、取景框、文件指纹；旧页面 /photo-log 和已有的记录都留着。
 // 只给本人自己发一封带拍照链接的信，不联系别人，所以不用等他点头。链接只进他的邮箱：聊天里填了别人地址的人拿不到。
 // 网页对话开的记录记下浏览器号：添了照片由现成的 photo-step.ts 接回这段对话（写过信没写过都接）。
-// 邮件渠道开的接不回来。所以结果里不另外许诺“会回来”。
+// 邮件渠道开的走 photo-mail.ts：接着那条往来的卷宗做，回话寄到他邮箱。
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 
 export const name = "photo_record";

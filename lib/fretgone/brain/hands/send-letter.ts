@@ -24,8 +24,9 @@ export const TOOL = {
   },
 } as const;
 
-export type Ctx = { key: string; said: string; ip: string; team: boolean };
-export type Draft = { key: string; name: string; email: string; to: string[]; subject: string; letter: string; outside: boolean };
+/** case：跟进的信留在原来那个案子里；cid：是哪段对话写的；above：确认信里放在信上面的话。 */
+export type Ctx = { key: string; said: string; ip: string; team: boolean; case?: string; cid?: string; above?: string };
+export type Draft = { key: string; name: string; email: string; to: string[]; subject: string; letter: string; outside: boolean; case?: string; cid?: string };
 export type Deps = {
   /** 存草稿（同一个人还没点头的旧草稿作废）。超过当天次数回 false。 */
   save: (ref: string, draft: Draft, ctx: Ctx) => Promise<boolean>;
@@ -57,11 +58,11 @@ export async function run(args: Record<string, unknown>, ctx: Ctx, deps: Deps = 
   if (to.includes(email)) return { sent: false, error: "that is their own address" };
   if ([email, ...to].some((x) => x.endsWith("@fretgone.com"))) return { sent: false, error: "that is our own address" };
   if (!letter.toLowerCase().includes(name.toLowerCase())) letter = `${letter}\n\n${name}`;
-  const draft: Draft = { key: ctx.key, name, email, to, subject, letter, outside: letterWatch(letter) !== true };
+  const draft: Draft = { key: ctx.key, name, email, to, subject, letter, outside: letterWatch(letter) !== true, ...(ctx.case ? { case: ctx.case } : {}), ...(ctx.cid ? { cid: ctx.cid } : {}) };
   const ref = newHandRef();
   try {
     if (!(await deps.save(ref, draft, ctx))) return { sent: false, error: "too many letters today; try again tomorrow" };
-    if (!(await deps.mail(email, confirmMail(ref, draft)))) {
+    if (!(await deps.mail(email, confirmMail(ref, draft, ctx.above)))) {
       await deps.drop(ref);
       return { sent: false, error: `could not send the confirmation email to ${email}` };
     }
@@ -80,7 +81,15 @@ export const live: Deps = {
     return withDb(async (sql) => {
       const most = ctx.team ? 50 : 5;
       if (await overLimit(sql, `hand-letter-ip:${ctx.ip}`, most) || await overLimit(sql, `hand-letter-from:${draft.email}`, most)) return false;
-      await sql`update fretgone.funnel_event set step = 'dropped' where flow = 'hand_letter' and step = 'draft' and strpos(detail, ${`"key":${JSON.stringify(draft.key)},`}) > 0`;
+      const mine = `"key":${JSON.stringify(draft.key)},`;
+      // 同一段对话里改过字、补了空格又寄给同样的人：还是那一件事，留在原案子里。
+      if (!draft.case && draft.cid) {
+        const rows = await sql`select detail from fretgone.funnel_event where flow = 'hand_letter' and step = 'sent' and strpos(detail, ${mine}) > 0 and strpos(detail, ${`"cid":${JSON.stringify(draft.cid)}`}) > 0 order by id desc limit 5`;
+        const same = rows.map((r) => JSON.parse(String(r.detail)) as Draft).find((d) => d.email === draft.email && [...d.to].sort().join() === [...draft.to].sort().join());
+        if (same?.case) draft.case = same.case;
+      }
+      // 到期、回信自己写的下一封只顶掉同一个案子的旧草稿，别把他另一封等着点头的信作废了。
+      await sql`update fretgone.funnel_event set step = 'dropped' where flow = 'hand_letter' and step = 'draft' and strpos(detail, ${mine}) > 0 and (${!ctx.case} or strpos(detail, ${`"case":${JSON.stringify(ctx.case ?? "")}`}) > 0)`;
       await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('hand_letter', 'draft', ${ref}, ${JSON.stringify(draft)})`;
       return true;
     });

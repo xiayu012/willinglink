@@ -14,7 +14,13 @@ const MOST = 2;
 /** 带法院文件的几样，也算能办事的。 */
 const COURT_PAPERS = new Set(["harassment-order", "urgent-stop", "tow-notice"]);
 /** 几只手已经能办的旧页面：不再摆到 AI 眼前（jimmy 2026-12-27）。页面和里面的案子都还在。 */
-export const REPLACED = ["ask-owners", "set-monthly-dues", "petition", "amendment", "decide-without-meeting", "who-handles", "group-action", "photo-log"];
+export const REPLACED = ["ask-owners", "set-monthly-dues", "petition", "amendment", "decide-without-meeting", "who-handles", "group-action", "photo-log",
+  // 页面做的只是一封信（send_letter）。
+  "idr", "adr", "third-party-note", "water-start", "neighbor-letter", "neighbor-leak",
+  // 联名信、请邻居签（ask_people 收签名，send_letter 寄出）。
+  "neighbor-rules", "financial-obligations", "reverse-rule", "hold-meeting", "hold-election", "reject-budget", "hoa-audit",
+  // 加州那套小额诉讼表 fill_form 能填，别的州这页只讲步骤。
+  "court-records"];
 /** 能办事的：有自己页面、不是一封信的那些（纯目录的 letters 不算），加上带法院文件的。 */
 export const DOING = ALL_FEATURES.filter((f) => !f.hidden && f.id !== "letters" && !REPLACED.includes(f.id) && (COURT_PAPERS.has(f.id) || !manifestById(f.id)));
 

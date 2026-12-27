@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { CourtForm } from "@/lib/fretgone/features/types";
 import { fillForm } from "@/workers/gmail/court-forms.mjs";
-import { run, saidDate } from "./fill-form";
+import { isoDate, run, saidDate } from "./fill-form";
 
 // 交出去的每一格都要真能写进官方原件（文件在 public/forms，浏览器取的就是这些）。
 async function fillable(forms: CourtForm[]) {
@@ -64,6 +64,16 @@ const now = new Date("2026-12-27T18:00:00Z");
   const made = ok.forms as CourtForm[];
   assert.deepEqual(made.map((f) => f.file), ["sc100.pdf", "sc107.pdf", "mc025.pdf", "sc104.pdf", "fw001.pdf"]);
   await fillable(made);
+  // 模型给的写法：清单是一句话，日期照他的说法。
+  const loose = await rec({ hoaName: rfacts.hoaName, records: "meeting minutes, bank statements, contracts and the reserve study", first_request_on: "May 2" });
+  assert.equal(loose.filled, true);
+  assert.equal((loose.forms as CourtForm[]).length, 5);
+  // 没发生过的第二封信和期限不上表，也不挡住整套。
+  const extra = await rec({ ...rfacts, final_request_on: "2026-12-27", final_due: "2027-01-06" });
+  assert.equal(extra.filled, true);
+  assert.ok(!JSON.stringify(extra.forms).includes("12/27/2026") && !JSON.stringify(extra.forms).includes("01/06/2027"));
+  assert.equal(isoDate("12/30", "2026-12-27"), "2025-12-30");
+  assert.equal(isoDate("2 May 2025", "2026-12-27"), "2025-05-02");
   console.log("fill-form ok");
 })().catch((e) => {
   console.error(e);

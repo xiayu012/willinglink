@@ -87,7 +87,9 @@ export function takeNotes(letter: string): { body: string; notes: string[] } {
   const body = letter.replace(NOTE, (whole) => {
     notes.push(whole.trim().slice(1, -1).replace(/\s+/g, " "));
     return "\u0002";
-  }).split("\n").filter((l) => !l.includes("\u0002") || l.replace(/\u0002|[\s\d.)•*-]/g, "")).join("\n").replace(/\u0002/g, "");
+  })
+    // 拿走的是句子中间的一截（后面还接着小写的字）：整句一起拿走。2026-12-27 线上剩下半句 “I do not a notice like that before the fine”。
+    .replace(/[^.!?\n\u0002]*\u0002(?=[ \t]+[a-z])[^.!?\n]*[.!?]?/g, "").split("\n").filter((l) => !l.includes("\u0002") || l.replace(/\u0002|[\s\d.)•*-]/g, "")).join("\n").replace(/\u0002/g, "");
   return { body, notes };
 }
 
