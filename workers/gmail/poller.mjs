@@ -49,6 +49,7 @@ import { reminderClock } from './reminder.mjs';
 import { handleInviteMail, inviteReference } from './invite.mjs';
 import { ownWords } from './reply-steps.mjs';
 import { earlierMail, outboxClock } from './outbox.mjs';
+import { handlePhoneCallMail, phoneCallClock, phoneReference } from './phone-call.mjs';
 import { memoryClock } from './memory.mjs';
 import { refreshProductNotes } from './brain.mjs';
 import { communityFor } from './intake.mjs';
@@ -435,6 +436,7 @@ async function redditFeatureClocks() {
   }).catch(e => console.error('Emergency inbox failed:', e.message));
   // 短信发出两分钟没回：打电话。
   await alertClock({ sql }).catch(e => console.error('Alert clock failed:', e.message));
+  await phoneCallClock({ sql, send: sendPlain, step: (due) => void askDueStep(due).catch(e => console.error('Phone result step not run:', due.id, e.message)) }).catch(e => console.error('Phone call clock failed:', e.message));
   await followUpCallResultClock({ sql, sendPlain, today: fineToday(), step: (due) => void askDueStep(due).catch(e => console.error('Call result step not run:', due.id, e.message)) }).catch(e => console.error('Follow-up result clock failed:', e.message));
   // 总收件口：邮件抄进来 → 紧急的立刻告诉我们 → 每天大模型通读一遍。
   const intakeKey = process.env.AI_GATEWAY_API_KEY?.trim();
@@ -485,6 +487,7 @@ async function meetingClock() {
 // 收信事务里记下的“让 AI 走一步”（对方回信到了）。网站要读到已提交的待办，所以等事务提交后再叫。
 const pendingSteps = [];
 const pendingHandMail = [];
+const pendingPhoneMail = [];
 const pendingMeetingYes = [];
 /** 回 YES 确认开会：走网页那个确认接口。 */
 async function confirmMeetingByMail(id, key) {
@@ -712,6 +715,11 @@ async function saveMessage(db, id, enableReply = false) {
     && await handleClaimConfirm({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: autoReplyHeader(h) }).catch(e => (console.error('Claim confirm failed:', e.message), false))) return null;
   // 第二只手代寄的信 [FG-SL]：寄信人回 YES 才寄（hand-letter.mjs）。这里只排队，收信事务提交以后在事务外处理：
   // 认领当场提交，事务回滚重来也不会把信寄第二遍。
+  if (phoneReference(h.get('subject'))) {
+    if (!enableReply || !inserted.length) return null;
+    pendingPhoneMail.push({ send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: autoReplyHeader(h) });
+    return null;
+  }
   if (handLetterReference(h.get('subject'))) {
     if (!enableReply || !inserted.length) return null;
     pendingHandMail.push({ send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: autoReplyHeader(h), mailbox, today: fineToday() });
@@ -1063,6 +1071,7 @@ async function tick() {
   const replies = [];
   pendingSteps.length = 0;
   pendingHandMail.length = 0;
+  pendingPhoneMail.length = 0;
   pendingMeetingYes.length = 0;
   await sql.begin(async db => {
     const [{ locked }] = await db`select pg_try_advisory_xact_lock(hashtext('fretgone-gmail-poller'), hashtext(${mailbox})) as locked`;
@@ -1098,6 +1107,7 @@ async function tick() {
     await db`update fretgone.gmail_poll_state set history_id=${newest},updated_at=now() where mailbox=${mailbox}`;
     if (ids.size) console.log(`Gmail processed ${ids.size} changed messages`);
   });
+  for (const mail of pendingPhoneMail.splice(0)) await handlePhoneCallMail({ db: sql, ...mail }).catch(e => console.error('Phone call mail failed:', e.message));
   for (const mail of pendingHandMail.splice(0)) await handleHandLetterMail({ db: sql, ...mail }).catch(e => console.error('Hand letter mail failed:', e.message));
   for (const mail of pendingMeetingYes.splice(0)) await handleMeetingYesMail({ db: sql, confirm: confirmMeetingByMail, ...mail }).catch(e => console.error('Meeting yes mail failed:', e.message));
   // 不等它答完：收信别被一次长回答卡住。

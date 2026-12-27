@@ -8,6 +8,7 @@ import { TOOL as boardTool, run as boardLetter } from "./board-letter";
 import { fillFormTool, run as fillForm } from "./fill-form";
 import { openClaim, tool as claimTool } from "./open-claim";
 import { description as photoWords, name as photoName, parameters as photoArgs, run as photoRecord, courtBook, type Court } from "./photo-record";
+import { name as phoneName, phoneHandOn, run as phoneCall, tool as phoneTool } from "./phone-call";
 import { run as sendLetter } from "./send-letter";
 import { name as meetingName, run as callMeeting, tool as meetingTool } from "./call-board-meeting";
 
@@ -41,6 +42,7 @@ export function hands({ key, ip, team, court }: Who): Record<string, Hand> {
     [boardTool.name]: { tool: { type: "function", function: boardTool }, use: async (args, said) => boardLetter(args, said) },
     [photoName]: { tool: { type: "function", function: { name: photoName, description: photoWords, parameters: photoArgs } }, use: (args, said) => photoRecord(args, { ...ctx(said), court }) },
     [meetingName]: { tool: meetingTool, use: (args, said) => callMeeting(args, ctx(said)) },
+    ...(phoneHandOn() ? { [phoneName]: { tool: phoneTool, use: (args: Record<string, unknown>, said: string) => phoneCall(args, ctx(said)) } } : {}),
     fill_form: { tool: fillFormTool, use: (args, said) => { court = courtBook(args.form, args.facts, court); return fillForm(args, ctx(said)); } },
     open_claim: { tool: claimTool, use: (args, said) => openClaim(args, ctx(said)) },
   };
