@@ -10,6 +10,7 @@ import { formFor } from "@/workers/gmail/harassment-forms.mjs";
 import { PARTNER_NOTE, partnerCase } from "@/workers/gmail/harassment-order.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { stateNamed } from "../states";
+import { AGENCY_FACTS, AGENCY_FORM, agencyComplaint } from "./agency-complaint";
 import { isPacket, PACKET_FACTS, PACKET_FORMS, run as packet } from "./court-packet";
 
 /** 前两句是 jimmy 2026-12-27 批准的原句；最后一句是接上材料包时加的。 */
@@ -22,7 +23,7 @@ export const fillFormTool = {
     description: DESCRIPTION,
     parameters: {
       type: "object",
-      properties: { form: { type: "string", enum: ["protection_order", "records_small_claims", ...PACKET_FORMS] }, facts: { type: "object", description: "Only what they said. protection_order: state, name, other, relation, incidents (as I, English), asks (contact, away, family, property). records_small_claims: name, hoaName, records (list), first_request_on and, if sent, final_request_on and final_due (YYYY-MM-DD). " + PACKET_FACTS } },
+      properties: { form: { type: "string", enum: ["protection_order", "records_small_claims", ...PACKET_FORMS, AGENCY_FORM] }, facts: { type: "object", description: "Only what they said. protection_order: state, name, other, relation, incidents (as I, English), asks (contact, away, family, property). records_small_claims: name, hoaName, records (list), first_request_on and, if sent, final_request_on and final_due (YYYY-MM-DD). " + PACKET_FACTS + " " + AGENCY_FACTS } },
       required: ["form", "facts"],
     },
   },
@@ -205,6 +206,7 @@ export async function run(args: FillArgs, ctx: HandContext, now = new Date()): P
   const facts = (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>;
   if (args.form === "protection_order") return protectionOrder(facts, ctx.said, now);
   if (args.form === "records_small_claims") return recordsClaim(facts, ctx.said, now);
+  if (args.form === AGENCY_FORM) return agencyComplaint(facts, ctx.said, (said, key, value, exact) => wrong(said, key, value, exact) ?? madeUpDate(said, key, value, californiaToday(now)));
   if (isPacket(args.form)) {
     const check: typeof wrong = (said, key, value, exact) => wrong(said, key, value, exact) ?? madeUpDate(said, key, value, californiaToday(now));
     return packet(args.form, facts, ctx, check, { now });

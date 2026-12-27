@@ -326,7 +326,8 @@ export async function POST(request: Request) {
       if (reply && vid && keepsLive(channel, team, bare)) await saveTrialState(`web:${vid}`, reply.state, true);
       // 他说向州里递了投诉：替他盯着日子。
       // 它自己记了提醒的，不再按字面猜一遍。
-      if (reply && vid && bare && !notice && !reply.steps.some((x) => x.startsWith("reminder:"))) await queueFiling(`web:${vid}`, words, theirLines(reply.state.messages).join("\n"));
+      const watchKey = bare && vid ? `web:${vid}` : mail ? key : "";
+      if (reply && watchKey && !notice && !reply.steps.some((x) => x.startsWith("reminder:"))) await queueFiling(watchKey, mail ? fresh : words, theirLines(reply.state.messages).join("\n"));
       // 邮件这一轮走了卷宗的，按寄件人加标题存下；我们起的信另有标题的，对方照那个标题回来也认得。接着网页对话的那种记回原对话（下面）。
       if (reply && ownMail && key && !resumed && reply.state.matter && reply.steps.some((x) => x.startsWith("case-file"))) {
         for (const thread of new Set([mailThread(subject), ...(own?.subject ? [mailThread(own.subject)] : [])])) await saveMailFile(key, thread, reply.state.matter);
