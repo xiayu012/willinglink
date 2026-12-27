@@ -57,6 +57,12 @@ const OPEN = "\u2063\u2063\u2063";
 export const beforeLetter = (text: string, add: string) => { const at = text.indexOf(OPEN); return at < 0 ? `${text.trimEnd()}\n\n${add}` : `${text.slice(0, at).trimEnd()}\n\n${add}\n\n${text.slice(at)}`; };
 const WANT = { en: "We can send this letter for you and watch for the answer.", zh: "这封信我们可以替您寄，并盯着对方回没回。" };
 
+/** 落款那一格就是他自己的名字；下面已经写着名字的，空格那一行去掉。 */
+export function signedBy(body: string, name: string): string {
+  const box = /\[(?:your|my) (?:full )?name[^\]\n]*\]/gi, without = body.replace(/^[ \t]*\[(?:your|my) (?:full )?name[^\]\n]*\][ \t]*\n+/gim, "");
+  return (without.slice(-400).toLowerCase().includes(name.toLowerCase()) ? without : body).replace(box, name);
+}
+
 /** 信改定以后：他要寄的，去起草、发确认信；没说要寄的，说一次“我们可以替您寄”。signing：正等着收签名的那封先不寄。 */
 export async function sendFinal(reply: BrainReply, { key, ip, team, said, notice, signing }: { key: string; ip: string; team: boolean; said: string; notice: boolean; signing: boolean }, send = sendLetter): Promise<BrainReply> {
   const own = ownLetter(reply.text), ask = reply.send;
@@ -64,10 +70,8 @@ export async function sendFinal(reply: BrainReply, { key, ip, team, said, notice
   const zh = zhIn(said);
   let add = "", step = "";
   if (ask) {
-    // 落款那一格就是他自己的名字；下面已经写着名字的，空格那一行去掉。
-    const box = /\[(?:your|my) (?:full )?name[^\]\n]*\]/gi, without = own.body.replace(/^[ \t]*\[(?:your|my) (?:full )?name[^\]\n]*\][ \t]*\n+/gim, "");
-    const letter = (without.slice(-400).toLowerCase().includes(ask.name.toLowerCase()) ? without : own.body).replace(box, ask.name);
-    const got = await send({ to: ask.to, subject: own.subject, letter, their_name: ask.name, their_email: ask.email }, { key, said, ip, team }).catch(() => ({}) as Record<string, unknown>);
+    const letter = signedBy(own.body, ask.name);
+    const got = await send({ to: ask.to, subject: own.subject, letter, their_name: ask.name, their_email: ask.email }, { key, said, ip, team, cid: reply.state.cid }).catch(() => ({}) as Record<string, unknown>);
     const blank = /still has a blank: (.+)$/.exec(String(got.error ?? ""))?.[1];
     if (got.sent_to) {
       step = "send:draft";
