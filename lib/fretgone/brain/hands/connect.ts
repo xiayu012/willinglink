@@ -73,14 +73,14 @@ function withoutAsks(reply: BrainReply): BrainReply {
 }
 
 /** 信改定以后：他要寄的，去起草、发确认信；没说要寄的，说一次“我们可以替您寄”。signing：正等着收签名的那封先不寄。 */
-export async function sendFinal(reply: BrainReply, { key, ip, team, said, notice, signing }: { key: string; ip: string; team: boolean; said: string; notice: boolean; signing: boolean }, send = sendLetter): Promise<BrainReply> {
+export async function sendFinal(reply: BrainReply, { key, ip, team, said, notice, signing, check, unchecked }: { key: string; ip: string; team: boolean; said: string; notice: boolean; signing: boolean; check?: string[]; unchecked?: boolean }, send = sendLetter): Promise<BrainReply> {
   const own = ownLetter(reply.text), ask = reply.send;
   if (!own || !key || !reply.steps.includes("case-file")) return reply;
   const zh = zhIn(said);
   let add = "", step = "";
   if (ask) {
     const letter = signedBy(own.body, ask.name);
-    const got = await send({ to: ask.to, subject: own.subject, letter, their_name: ask.name, their_email: ask.email }, { key, said, ip, team, cid: reply.state.cid }).catch(() => ({}) as Record<string, unknown>);
+    const got = await send({ to: ask.to, subject: own.subject, letter, their_name: ask.name, their_email: ask.email }, { key, said, ip, team, cid: reply.state.cid, check, unchecked }).catch(() => ({}) as Record<string, unknown>);
     const blank = /still has a blank: (.+)$/.exec(String(got.error ?? ""))?.[1];
     if (got.sent_to) {
       step = "send:draft";

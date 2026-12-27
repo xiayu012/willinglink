@@ -293,9 +293,9 @@ export async function POST(request: Request) {
       if (reply) reply.state.cid ??= crypto.randomUUID().replace(/-/g, "").slice(0, 12);
       // 我们代寄过信的案子走到这一步：话和下一封信由代码寄给他本人，回一个 YES 就寄出，地址只取存下的那封（hands/send-next.ts）。
       let nextMailed = false;
-      if (reply && letter && claimed.case) ({ reply, mailed: nextMailed } = await sendNext(reply, { caseRef: claimed.case, team, unchecked }));
+      if (reply && letter && claimed.case) ({ reply, mailed: nextMailed } = await sendNext(reply, { caseRef: claimed.case, team, unchecked, check }));
       // 信改定了：他要寄的，发确认信给他；没说的，问一次要不要替他寄（hands/connect.ts）。
-      if (reply && key) reply = await sendFinal(reply, { key, ip, team, said: theirLines(reply.state.messages).join("\n"), notice, signing: reply.steps.includes("ask_homes:draft") });
+      if (reply && key) reply = await sendFinal(reply, { key, ip, team, said: theirLines(reply.state.messages).join("\n"), notice, signing: reply.steps.includes("ask_homes:draft"), check, unchecked });
       const mailed = reply && mail ? mailLetter(reply.text) : undefined;
       const ownFound = mailed ? mailed.own : reply && bare ? ownLetter(reply.text) : undefined;
       // 只给团队测试：回话定稿后代码把第一样的信起好（lib/fretgone/brain/autodraft.ts）。出错不影响回话。

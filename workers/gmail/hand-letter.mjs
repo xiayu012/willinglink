@@ -19,7 +19,7 @@ export const newHandRef = () => randomBytes(5).toString('hex');
 const longDate = (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 /** 给本人的确认信：要寄的东西全写上，他知道回 YES 是在答应什么。above 是跟进那一步 AI 说的话，放在信上面。 */
-export const confirmMail = (ref, d, above = '') => ({
+export const confirmMail = (ref, d, above = '', check = /** @type {string[]} */ ([]), unchecked = false) => ({
   subject: `Please check: ${d.subject} ${handLetterTag(ref)}`,
   body: [
     `Hello ${d.name},`, '',
@@ -28,6 +28,8 @@ export const confirmMail = (ref, d, above = '') => ({
     `Subject: ${d.subject}`, '',
     d.letter, '',
     '---',
+    ...(check.length ? ['Please check these lines before you say yes. We did not hear them from you:', ...check.map((l) => `- ${l}`), ''] : []),
+    ...(unchecked ? ['We could not check the facts in this letter this time. Please read them over before you say yes.', ''] : []),
     `Reply yes and it goes out from contact@fretgone.com with your name on it, with a copy to you. Reply stop to drop it. To change it, say so in the chat where you wrote it. The yes works for ${DRAFT_DAYS} days.`, '',
     'Their answer comes to you. If nothing is settled by the answer date, we email you the next letter. Once it is settled, reply done.',
   ].join('\n'),
