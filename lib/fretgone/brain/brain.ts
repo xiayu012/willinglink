@@ -1,8 +1,5 @@
 import { meantInCart, nearFeatures } from "./near-features";
-import { atHand } from "./at-hand";
-import { openPage } from "./open-book";
-import { similarRoutes } from "./similar-routes";
-import { isSelfLine, personSaid, personTurns, withAskLine, withSelfLine } from "./own-words";
+import { personSaid, personTurns } from "./own-words";
 import { honest, cartSaid } from "./claimed";
 import { ballotSaid } from "@/workers/gmail/vague-ballot.mjs";
 import { oneOwnersIdea } from "@/workers/gmail/owner-idea.mjs";
@@ -85,7 +82,6 @@ import { openPageFast } from "./pages";
 import type { CourtForm } from "@/lib/fretgone/features/types";
 import type { Hand, SendAsk } from "./hands/connect";
 import { type CaseFile, cleanCaseFile } from "./case-file";
-import { fromPoint } from "./turning-point";
 import { ENGINE_MODEL, plain, runEngine, type Effort, type Timing } from "./engine";
 import { reminderIgnored } from "@/workers/gmail/board-dues-notice.mjs";
 import { figureInDoubt, outvotedDirector } from "@/workers/gmail/director-duty.mjs";
@@ -109,7 +105,7 @@ import { type BuildRef, signedBuild } from "./builds";
 export const PRICE = "Your first use of each feature is free. After that it stays free while your HOA is on our plan: $1 per unit a month, paid by the HOA for all its units, with unlimited use for every homeowner there. We don't take individual payments, it has to be your HOA; “Recommend to my HOA” on the home page drafts that email to your board.";
 
 export type Draft = { id: string; title: string; href: string; values: Values; missing: string[]; subject?: string; body?: string; /** 它在聊天里提出、对方必须回答的问题，已过 also-ask.ts 的把关；页面按它重排正文。 */ alsoAsk?: string[]; /** 信里原本没有法条时，现查本州条文补的一句（引文逐字核过）。 */ lawNote?: string; /** 照抄这个抄送，功能自己的跟进（计时、催办、计票）才会开始。 */ cc?: string };
-export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** AI 答之前自己想出的扭转点（turning-point.ts），只给它自己看。 */ point?: string; /** 这件事的卷宗（case-file.ts）。 */ matter?: CaseFile; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[]; /** AI 亲手放进购物车、还没写成信的功能编号。 */ cart?: string[]; /** 上一轮车里摆出来的那几样，按摆的顺序：下一轮位置不变。 */ shown?: string[] };
+export type BrainState = { messages: GatewayMessage[]; drafts: Draft[]; /** 这件事的扭转点（case-file.ts），只给它自己看。 */ point?: string; /** 这件事的卷宗（case-file.ts）。 */ matter?: CaseFile; /** 这段对话的编号、轮数、累计美元：只用来统计。 */ cid?: string; turns?: number; cost?: number; /** 正在替他开发的东西（见 builds.ts）。 */ builds?: BuildRef[]; /** AI 亲手放进购物车、还没写成信的功能编号。 */ cart?: string[]; /** 上一轮车里摆出来的那几样，按摆的顺序：下一轮位置不变。 */ shown?: string[] };
 export type Build = { request: string; slug: string };
 export type CartItem = { id: string; title: string; what: string; /** 有现成预填好的页面时，“开始”直接打开它。 */ href?: string; zh?: { title: string; what: string } };
 export type LawPassage = { url: string; text: string };
@@ -869,13 +865,11 @@ const codeDrafts = (text: string) => {
   return Boolean(f && (!m || hasBlocks(m)));
 };
 
-export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, testModel, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "", notice = false, inbound = false, selfLine = false, askLine = false, effort, remind, hands, askEvery, invite, holdVote, frame, point, known, letterTool = false, natural = false, open = [], nearTools = atHand, routes = similarRoutes }: { /** 最像的几条走法（测试换成假的）。 */ routes?: (said: string) => Promise<string[]>; /** 按意思找最近的功能（测试换成假的）。 */ nearTools?: (said: string, now?: string) => Promise<string[]>; /** 在他这一条话后面跟上代码替他说的那一句（own-words.ts SELF_LINE）；代码里认“他说过的话”时不算。 */ selfLine?: boolean; /** 他只讲遭遇时替他补的那句问话（web-path.ts mayAsk）。 */ askLine?: boolean; /** 开口前用多大力气想（engine.ts）。 */ effort?: Effort; /** 写信那一轮翻开给它看的功能（open-book.ts）。 */ open?: string[]; /** 见 NATURAL_TOOLS。 */ natural?: boolean | "features"; /** 信用 write_letter 单独交，不写在话里（hand-in.ts）。 */ letterTool?: boolean; /** 放在说明最前面的一段（own-words.ts WHOLE_MATTER）。 */ frame?: string; /** 第一次说一件事时，它先对自己说的那个点：他的话当材料，它接着这个点往下写（turning-point.ts）。 */ point?: string; /** 卷宗里记着、这一轮翻过的原文（case-file.ts）：核条号时算读过，也不叫它重答（重答是照聊天记录答的，会跑偏）。 */ known?: string[]; /** 替董事会办业主表决：只写好草稿、给董事本人发信（owner-vote.ts）。 */ holdVote?: (ask: Record<string, unknown>, said: string) => Promise<Record<string, unknown>>; /** 请一个人加入这件事：只记成等他点头。 */ invite?: (ask: Record<string, unknown>, said: string) => Promise<Record<string, unknown>>; /** 替这个人问每一户：建好草稿，只发给他自己等他点头。 */ /** 寄信、拍照、填表几只手（hands/connect.ts）。 */ hands?: Record<string, Hand>; askEvery?: (ask: Record<string, unknown>, said: string) => Promise<Record<string, unknown>>; /** 替这个人记一个提醒；认不出是谁时不给。 */ remind?: (ask: { on?: unknown; about?: unknown }) => Promise<Record<string, unknown>>; /** 这一轮的话是系统通知，不是他写的：原样进模型，不截断、不挂“他刚写的”标签。 */ notice?: boolean; /** 这一轮带着别人写来的字（对方回信）：只给 INBOUND_TOOLS。 */ inbound?: boolean; /** 只给测试：减到底（见 BARE_TOOLS），代码不挑功能、不放车、不在回话后追加话。 */ /** 只给带 team 标记的测试请求用：换引擎模型。 */ testModel?: string; /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
+export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, testModel, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "", notice = false, inbound = false, effort, remind, hands, askEvery, invite, holdVote, known, letterTool = false, natural = false }: { /** 开口前用多大力气想（engine.ts）。 */ effort?: Effort; /** 见 NATURAL_TOOLS。 */ natural?: boolean | "features"; /** 信用 write_letter 单独交，不写在话里（hand-in.ts）。 */ letterTool?: boolean; /** 卷宗里记着、这一轮翻过的原文（case-file.ts）：核条号时算读过，也不叫它重答（重答是照聊天记录答的，会跑偏）。 */ known?: string[]; /** 替董事会办业主表决：只写好草稿、给董事本人发信（owner-vote.ts）。 */ holdVote?: (ask: Record<string, unknown>, said: string) => Promise<Record<string, unknown>>; /** 请一个人加入这件事：只记成等他点头。 */ invite?: (ask: Record<string, unknown>, said: string) => Promise<Record<string, unknown>>; /** 替这个人问每一户：建好草稿，只发给他自己等他点头。 */ /** 寄信、拍照、填表几只手（hands/connect.ts）。 */ hands?: Record<string, Hand>; askEvery?: (ask: Record<string, unknown>, said: string) => Promise<Record<string, unknown>>; /** 替这个人记一个提醒；认不出是谁时不给。 */ remind?: (ask: { on?: unknown; about?: unknown }) => Promise<Record<string, unknown>>; /** 这一轮的话是系统通知，不是他写的：原样进模型，不截断、不挂“他刚写的”标签。 */ notice?: boolean; /** 这一轮带着别人写来的字（对方回信）：只给 INBOUND_TOOLS。 */ inbound?: boolean; /** 只给测试：减到底（见 BARE_TOOLS），代码不挑功能、不放车、不在回话后追加话。 */ /** 只给带 team 标记的测试请求用：换引擎模型。 */ testModel?: string; /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
   const typed = [notice ? text : text.slice(0, 6000), attached.slice(0, 16_000)].filter(Boolean).join("\n\n");
-  // 点“开始”而代码会起草稿的那一下，不再替他追加“写出来”那句，不然一轮两封。
   /** 网页和自家人的来信走现在这条路（回话后的把关按它开）；小区外的人和短信不走。 */
   const bare = channel === "web" || (channel === "email" && !outsider);
-  const wrote = selfLine && !notice && !(bare && channel === "web" && codeDrafts(text)) ? withSelfLine(typed) : askLine && !notice && !codeDrafts(text) ? withAskLine(typed) : typed;
-  const state: BrainState = { ...before, messages: [...(before?.messages ?? []), { role: "user", content: background ? `${background.slice(0, 9000)}\n\nWhat they just wrote:\n${wrote}` : wrote }], drafts: [...(before?.drafts ?? [])] };
+  const state: BrainState = { ...before, messages: [...(before?.messages ?? []), { role: "user", content: background ? `${background.slice(0, 9000)}\n\nWhat they just wrote:\n${typed}` : typed }], drafts: [...(before?.drafts ?? [])] };
   const steps: string[] = [];
   let usd = 0;
   // 催办信先起了、电话后说的：这一轮补进去。
@@ -899,10 +893,6 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   const leanMail = channel === "email" && !outsider;
   // 点“开始”起好的信照旧告诉它一声（原句），不然它不知道信已经在屏幕上。
   const startNote = () => (steps.some((s) => s.startsWith("cartstart:")) ? cartNote : "");
-  // 新路不给全目录，只把离他说的事最近的七个放到手边（at-hand.ts）；这个人用不上的不给。和别的准备同时跑。
-  // 跟他这件事最像的几条走法（similar-routes.ts）：别人的同类事先找谁、要什么、怎样算完，给它当参考。FRETGONE_ROUTES=0 关掉。
-  const alike = stripped && process.env.FRETGONE_ROUTES !== "0" ? routes(theirWords(state)).catch(() => []) : Promise.resolve([]);
-  const nearest = stripped && process.env.FRETGONE_AT_HAND !== "0" ? /* 代码替他说的那一句不算他刚说的 */ nearTools(theirWords(state), notice || isSelfLine(text) ? "" : text) : Promise.resolve([]);
   // 已写的信带着法条就用那封的；第一次提问还没有信，按他说的州去翻我们读过的。
   const ownLaw = (query: string) => {
     if (soFar.includes("§")) return soFar;
@@ -1224,8 +1214,6 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   }
   // natural: "features"：我们已有的功能就是轮子（jimmy 2026-12-26 斧头案：“它不就是调用我们的那些功能吗”）。整份目录原样摆上，能读、能放进购物车，不加一句说明。
   if (natural) { const all = natural === "features"; system = all ? `<features>\n${DIRECTORY}\n</features>` : ""; for (let i = tools.length - 1; i >= 0; i--) if (!NATURAL_TOOLS.has(tools[i].function.name) && !hands?.[tools[i].function.name] && !(all && ["read_feature", "offer_feature"].includes(tools[i].function.name))) tools.splice(i, 1); steps.push(`natural:${tools.length}`); }
-  if (point) { state.point = point; steps.push("point"); }
-  if (frame) { system = `${frame}\n\n${system}`; steps.push("frame"); }
   if (inbound) for (let i = tools.length - 1; i >= 0; i--) if (!INBOUND_TOOLS.has(tools[i].function.name)) tools.splice(i, 1);
   // 每次工具调回来多少字记进步骤（只有瘦环境的测试请求看得到），看涨在哪一样。
   const measured = async (name: string, args: Record<string, unknown>) => {
@@ -1239,15 +1227,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const gate = onText && channel === "web" ? readGate(onText, material, wrongSentence) : undefined;
     // 重答不带上一版（2026-12-24 线上罢免：收尾时打回，它开口就是“上次回复里的数字核实过了，再给您一遍完整答案”，用户没见过上一版）。
     // 不在引擎的会话里打回，另叫一次：他的话、这一轮查到的东西、打回的那一句；被打回的那版不放进去，也不用重查。
-    const seven = (await nearest).filter((id) => listed.some((f) => f.id === id) && !gateFor(state, id)).slice(0, 7);
-    if (seven.length) steps.push(`at-hand:${seven.join("+")}`);
-    const ways = await alike;
-    if (ways.length) steps.push(`routes:${ways.length}`);
-    const wayNote = ways.length ? `\n<similar_matters>\n${ways.join("\n\n")}\n</similar_matters>` : "";
-    const hand = [...open.map(openPage).filter(Boolean), ...seven.filter((id) => !open.includes(id)).map((id) => directoryLine(listed.find((f) => f.id === id)!))];
-    if (open.length) steps.push(`open:${open.join("+")}`);
-    const handNote = hand.length ? `\n<features>\n${hand.join("\n")}\n</features>` : "";
-    const engineNote = natural ? `Today: ${new Date().toISOString().slice(0, 10)}.` : `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${stripped ? `${state.point && !point ? ` The turning point of this matter: ${state.point}` : ""}${startNote()}${handNote}${wayNote}` : `${soFar ? ` ${soFar}` : ""}${alreadyTold}${cartNote}`}`;
+    const engineNote = natural ? `Today: ${new Date().toISOString().slice(0, 10)}.` : `Channel: ${CHANNEL[channel]}. Today: ${new Date().toISOString().slice(0, 10)}.${status ? ` ${status}` : ""}${stripped ? `${state.point ? ` The turning point of this matter: ${state.point}` : ""}${startNote()}` : `${soFar ? ` ${soFar}` : ""}${alreadyTold}${cartNote}`}`;
     const turns: GatewayMessage[] = [];
     const run = stripped || leanMail ? measured : useTool;
     const recorded = async (name: string, args: Record<string, unknown>) => {
@@ -1274,7 +1254,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       }
       return "";
     };
-    const got = await engine({ ...(effort ? { effort } : {}), ...(natural ? { natural: true } : {}), model: testModel, notice: notice || Boolean(point), bare: stripped || leanMail, system, note: engineNote, history: before?.messages ?? [], message: point ? fromPoint(String(state.messages.at(-1)?.content ?? ""), point) : String(state.messages.at(-1)?.content ?? ""), tools, use: recorded, onText: gate?.push, }).catch((e) => {
+    const got = await engine({ ...(effort ? { effort } : {}), ...(natural ? { natural: true } : {}), model: testModel, notice, bare: stripped || leanMail, system, note: engineNote, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: recorded, onText: gate?.push, }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
     });

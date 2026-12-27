@@ -237,7 +237,8 @@ export const WALKS = {
   },
 
   async bounce(w) {
-    const nobody = `fg-nobody-${w.tag}@agentmail.to`;
+    // AgentMail 对不存在的地址照单全收、不退信；example.com 声明了不收信，一定退（2026-12-27）。
+    const nobody = `fg-nobody-${w.tag}@example.com`;
     const mail = await draftTo(w, nobody);
     await w.io.reply(OWNER, mail.message_id, 'yes');
     const note = await w.wait('退信通知', OWNER, (m) => fromUs(m) && has(m, 'Not delivered:') && textOf(m).includes(nobody), { seconds: 900 });

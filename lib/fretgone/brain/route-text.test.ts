@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { clean, routeText } from "./route-text";
-import { pickRoutes } from "./similar-routes";
 
 assert.equal(clean("书面批准设计，引 Fla. Stat. 720.3075(4) 和定义"), "书面批准设计，引 和定义");
 assert.ok(!/\d|§|Civ|5200/.test(clean("限期交账本（加州 Civ 5200 记录查阅与罚则，原文本帖没读）")));
@@ -13,7 +12,4 @@ assert.equal(r?.steps, "业主→董事会：书面撤销；然后：答复\n业
 assert.equal(routeText("经验帖，无具体纠纷", [{ asks: "a" }, { asks: "b" }]), undefined);
 assert.equal(routeText("完", [{ asks: "只有一步" }]), undefined);
 
-const f = (d: number, steps: string, v: number[]) => ({ d, steps, v, endsWhen: "e" });
-assert.deepEqual(pickRoutes([f(0.3, "a", [1, 0]), f(0.31, "a2", [1, 0.01]), f(0.4, "b", [0, 1]), f(0.9, "far", [1, 1])]).map((x) => x.steps), ["a", "b"]);
-assert.deepEqual(pickRoutes([f(0.7, "far", [1, 0])]), []);
 console.log("route-text ok");

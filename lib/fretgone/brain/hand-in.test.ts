@@ -3,7 +3,6 @@ import { endsAt, handIn, LETTER_TOOL } from "./hand-in";
 import { gateLetters, letterSentences } from "./letter-gate";
 import { noBlanks } from "./no-blanks";
 import { letterAt, letterSpan, letterWatch, ownLetter, sealed, sealLetter, unsealed } from "./own-letter";
-import { joinReplies } from "./selfstep";
 import { talkMatchesLetter } from "./talk-letter";
 import { mailLetter } from "./web-path";
 
@@ -58,8 +57,6 @@ const reply = (text: string) => ({ text, state: state(text), steps: [] as string
   assert.ok(letterSentences(whole).every((s) => !/\u2063/.test(s)));
   assert.ok(sealed(gateLetters(whole, "The gate is broken.", "", new Set()).text));
   assert.equal(mailLetter(whole).talk, "It is ready.\n\nSend it today.");
-  assert.equal(joinReplies("Ask for it.", odd).split("\u2063\u2063\u2063").length, 2);
-  assert.ok(sealed(joinReplies("Ask for it.", odd)));
   assert.ok(sealed(talkMatchesLetter(reply(whole), 1).text));
   const filled = await noBlanks(reply(`It is ready.\n\n${sealLetter("Subject: Gate\n\nDear Board,\n\nPlease fix the gate that [describe the problem] near [location].\n\nThank you,\nBo")}\n\nSend it today.`), 1, "The gate is broken.", async () => ({ text: "Subject: Gate\n\nDear Board,\n\nPlease fix the gate.\n\nThank you,\nBo", usd: 0 }) as never);
   assert.ok(sealed(filled.text) && filled.text.endsWith("Send it today."), filled.steps.join());

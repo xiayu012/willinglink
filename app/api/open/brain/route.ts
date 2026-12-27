@@ -1,21 +1,11 @@
 import { after } from "next/server";
 import postgres from "postgres";
-import { WHOLE_MATTER } from "@/lib/fretgone/brain/own-words";
-import { caseFileOn, caseTurn, fileFinalLetter, fileOf, timed } from "@/lib/fretgone/brain/case-file";
-import { relay, relayAnswer, relayOn } from "@/lib/fretgone/brain/relay";
-import { findPoint, pointsOn, wholeMatter } from "@/lib/fretgone/brain/turning-point";
+import { caseFileOn, caseTurn, fileFinalLetter, fileOf, keepInFile, timed, type CaseTurn } from "@/lib/fretgone/brain/case-file";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
-import { answerFirst, heldStream } from "@/lib/fretgone/brain/answer-first";
-import { selfstep } from "@/lib/fretgone/brain/selfstep";
 import { noBlanks } from "@/lib/fretgone/brain/no-blanks";
-import { ownPlace } from "@/lib/fretgone/brain/own-place";
-import { hisWords, gateReply, mayAsk, maySelfstep, newInMail, onlyThanks, mailLetter, mailWatch, mailCame, mailRelated, mailThread, fixedReply, recentTalk, takesCaseFile } from "@/lib/fretgone/brain/web-path";
+import { hisWords, gateReply, newInMail, mailLetter, mailWatch, mailCame, mailRelated, mailThread, fixedReply, recentTalk, takesCaseFile } from "@/lib/fretgone/brain/web-path";
 import { letterAt, letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
-import { needsRecall } from "@/lib/fretgone/brain/first-step";
-import { linkwheel } from "@/lib/fretgone/brain/linkwheel";
-import { fillCard } from "@/lib/fretgone/card/fill";
-import { ownSurveyHref } from "@/lib/fretgone/owner-survey/own-draft";
 import { noteSurveyTap, startSurvey } from "@/lib/fretgone/owner-survey/actions";
 import { askHomes } from "@/lib/fretgone/brain/ask-homes";
 import { REPLACED } from "@/lib/fretgone/brain/beyond-letter";
@@ -26,11 +16,11 @@ import { inviteOn, sendInvited, withoutYesLine } from "@/lib/fretgone/brain/invi
 import { handIn } from "@/lib/fretgone/brain/hand-in";
 import { fillAsks } from "@/lib/fretgone/brain/letter-blanks";
 import { ownerVote } from "@/lib/fretgone/brain/owner-vote";
-import { activeNow, urgentHandoff } from "@/lib/fretgone/brain/urgent";
+import { urgentHandoff } from "@/lib/fretgone/brain/urgent";
 import { linesInLetter } from "@/lib/fretgone/brain/check-list";
 import { talkMatchesLetter } from "@/lib/fretgone/brain/talk-letter";
 import { answersWords, lastLetter, claimDue, dueWords, finishDue, keepsLive, newerState, photoWords, queueFiling, remindOn, replyLive, replyWords, resumeFor, saveTrialState, trialState, mailFile, mailFileFor, saveMailFile } from "@/lib/fretgone/brain/due-step";
-import { cleanBrainState, letterDone, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
+import { cleanBrainState, talk, stateFromLetters } from "@/lib/fretgone/brain/brain";
 import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/plate";
 import { hashIp, signWho } from "@/workers/gmail/who.mjs";
 import { buildNote, buildStatuses, signedBuild, startBuild } from "@/lib/fretgone/brain/builds";
@@ -114,7 +104,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; reply?: unknown; test?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; selfstep?: unknown; noRoutes?: unknown; noHand?: unknown; thinkFirst?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown;  old?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; reply?: unknown; test?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown;  old?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -144,10 +134,13 @@ export async function POST(request: Request) {
   let down = false;
   let usd = 0;
   let note: (() => Promise<unknown>) | undefined;
+  // 卷宗那一轮失败过几次（flow='brain'）：case_retry 重跑了一步，case_fallback 重跑也没成、直接回答。detail 是哪一步。
+  const marks: [string, string][] = [];
   after(async () => {
     if (usd > 0) await recordPaid("brain", usd);
     if (down) await alertDown();
     await note?.();
+    for (const [step, detail] of marks) await recordStep("brain", step, null, `${detail}${team ? "|team" : ""}`, vid);
   });
   const stream = new ReadableStream({
     async start(controller) {
@@ -217,18 +210,13 @@ export async function POST(request: Request) {
       const known = notice || resumed ? "" : await recall(key, where, channel, !before, on);
       const bare = channel === "web";
       const inviting: string[] = [];
-      const options: Parameters<typeof talk>[2] = { ...(asking && !notice && body.outsider !== true ? { invite: inviteOn(asking, inviting) } : {}), /* 只给团队测试：这一次不给走法、不把功能放到手边，好拿来和给了的比。 */ ...(team && body.test === true && body.noRoutes === true ? { routes: async () => [] } : {}), ...(team && body.test === true && body.noHand === true ? { nearTools: async () => [] } : {}), ...(team && body.test === true && (body.effort === "medium" || body.effort === "high") ? { effort: body.effort } : {}), status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs && !mailDue ? startBuild : undefined, channel: mailDue ? "email" : channel, background: resumed ? "" : background, attached, notice: Boolean(letter), /* 带着别人写的话进来的（对方回信、大家写的回答）：这一轮只给查资料的工具。 */ inbound: Boolean(theirs) || claimed.words, testModel: stronger(body.model), outsider: channel === "email" && body.outsider === true, mayBuild: !theirs && !mailDue && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), ...(key && !notice && body.outsider !== true ? { remind: remindOn(key), hands: hands({ key, ip, team, court: before?.matter?.court }), holdVote: (ask: Record<string, unknown>, said: string) => ownerVote(ask, key.startsWith("email:") ? `${said}\n${who}` : said, (b) => startAssessment(b, ip, team)), askEvery: (ask: Record<string, unknown>, said: string) => askHomes(ask, key.startsWith("email:") ? `${said}\n${who}` : said, async (b) => { const ref = await startSurvey(b, ip, team); if (vid) await noteSurveyTap(ref, vid); return ref; }) } : {}), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
+      const options: Parameters<typeof talk>[2] = { ...(asking && !notice && body.outsider !== true ? { invite: inviteOn(asking, inviting) } : {}), ...(team && body.test === true && (body.effort === "medium" || body.effort === "high") ? { effort: body.effort } : {}), status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs && !mailDue ? startBuild : undefined, channel: mailDue ? "email" : channel, background: resumed ? "" : background, attached, notice: Boolean(letter), /* 带着别人写的话进来的（对方回信、大家写的回答）：这一轮只给查资料的工具。 */ inbound: Boolean(theirs) || claimed.words, testModel: stronger(body.model), outsider: channel === "email" && body.outsider === true, mayBuild: !theirs && !mailDue && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), ...(key && !notice && body.outsider !== true ? { remind: remindOn(key), hands: hands({ key, ip, team, court: before?.matter?.court }), holdVote: (ask: Record<string, unknown>, said: string) => ownerVote(ask, key.startsWith("email:") ? `${said}\n${who}` : said, (b) => startAssessment(b, ip, team)), askEvery: (ask: Record<string, unknown>, said: string) => askHomes(ask, key.startsWith("email:") ? `${said}\n${who}` : said, async (b) => { const ref = await startSurvey(b, ip, team); if (vid) await noteSurveyTap(ref, vid); return ref; }) } : {}), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
       const ownMail = channel === "email" && body.outsider !== true;
       const earlier = before ?? (ownMail && related ? stateFromLetters(await lettersBefore(key)) : undefined);
       const start = filed ? { ...(earlier ?? { messages: [], drafts: [] }), matter: filed } : earlier;
       const began = Date.now();
-      // 罢免董事要的是签名链接（下面 linkwheel 递上），不替他追加那一句：写出来的常是没要的信。
-      // 邮件也追问、也起自写信（小区外的人不走）。邮件没有购物车，签名链接那条只管网页。
-      // 邮件不因以前出过信就不追加：旧事的信挡掉了新事的信，回信里补了新情况也要重出整封（2026-12-24 邮件实测两封都只说不写）。只有道谢不追加。
       const mail = channel === "email" && body.outsider !== true;
-      const signing = !mail && process.env.FRETGONE_LINKWHEEL !== "0" && needsRecall(said);
-      // 网页：先答他的话，没出信再另走一轮，只取信（selfstep.ts）。FRETGONE_SELF_ONCE=1 回到一轮答完（那一句跟他的话一起发，提问会被当成要信）。
-      // 邮件只看这次新写的话；道谢不追问，这条线上已经给过信的也不追问。
+      // 邮件只看这次新写的话。
       const fresh = mail ? newInMail(said) : said;
       // 整句只是道谢、打招呼（英文、中文）：固定回一句，不调模型。
       const fixed = channel !== "sms" && body.outsider !== true && !notice && !options.attached && !files.length ? fixedReply(fresh, channel === "web") : undefined;
@@ -241,19 +229,7 @@ export async function POST(request: Request) {
       }
       // 只给团队测试：天然的 AI 加轮子（brain.ts NATURAL_TOOLS）。不替他补问话、不催信、不摆功能和走法。
       const natural = bare && team && body.test === true && (body.natural === true || body.natural === "features") ? body.natural : false;
-      const mayStep = !natural && !notice && (bare || mail) && !signing && !(mail && onlyThanks(fresh));
-      const twice = !mail && process.env.FRETGONE_SELF_ONCE !== "1";
-      // 网页：开口就说购物车的，答案挪到前面（answer-first.ts）。FRETGONE_ANSWER_FIRST=0 可关。
-      const ordered = !natural && bare && !notice && process.env.FRETGONE_ANSWER_FIRST !== "0";
-      const held = ordered && options.onText ? heldStream(options.onText) : undefined;
-      // 先想再递（2026-12-26 斧头案：功能一摆到眼前，它递上两个就开口，不想这里谁破了哪条规矩；不摆就想得到）。
-      // 第一次说一件事：答的那一轮不摆功能、多想一档，写信那一轮再摆。两样少一样都不管用（各问三次比过）。
-      // 正在漏水这类急事、明说要换董事的，照旧直接摆。FRETGONE_THINK_FIRST=0 可关；团队测试带 thinkFirst: false 也不走。
-      const thinkFirst = !natural && bare && !mail && !notice && !signing && !activeNow([said]) && process.env.FRETGONE_THINK_FIRST !== "0" && !(team && body.test === true && body.thinkFirst === false) && !start?.messages.some((m) => m.role === "user");
-      // 答之前它先对自己说一句：整件事的扭转点在哪（turning-point.ts）。
-      const whole = thinkFirst && pointsOn() && wholeMatter(said);
-      // 接力：找点、写信、说话（relay.ts）。带了文件的、有往来背景的不走。没成就带着想好的点走原来的路。
-      // 一条路：网页和邮件都走卷宗（case-file.ts），长短都走。哪几种不走见 web-path.ts takesCaseFile。没成退回下面的接力和原来的路。
+      // 一条路：网页和邮件都走卷宗（case-file.ts），长短都走。哪几种不走见 web-path.ts takesCaseFile。哪一步没成重跑一次，再不成用短说明直接回答。
       const filedAlready = Boolean(fileOf(start));
       const talked = related || Boolean(start?.messages.some((m) => m.role === "user"));
       const road = caseFileOn() && (bare || mail) && !natural && takesCaseFile({ said, fresh, filed: filedAlready, talked, done: Boolean(done) });
@@ -264,20 +240,19 @@ export async function POST(request: Request) {
       const ms: Record<string, number> = {};
       let firstText = false;
       const hear = options.onText && ((piece: string) => { if (!firstText) { firstText = true; ms.firstText = Date.now() - began; } options.onText?.(piece); });
-      const turned = road ? await timed(ms, "case", caseTurn(talk, start, said, came, { ...options, onText: hear }, undefined, about)) : { usd: 0 };
-      const inner: { reply?: NonNullable<Awaited<ReturnType<typeof talk>>>; point: string; usd: number } = turned.reply ? { reply: turned.reply, point: "", usd: turned.usd } : theirs && before && relayOn() ? /* 对方回信了 */ await relayAnswer(before, { letter, theirs, notice: said }) : whole && relayOn() && !options.attached && !options.background ? await relay(said) : whole ? await findPoint(said) : { point: "", usd: 0 };
-      const relayed = inner.reply;
-      if (relayed && !firstText) hear?.(relayed.text.split("\u2063")[0].trim());
+      const turned: CaseTurn = road ? await timed(ms, "case", caseTurn(talk, start, said, came, { ...options, onText: hear }, undefined, about)) : { usd: 0 };
+      for (const step of turned.retried ?? []) marks.push(["case_retry", step]);
+      if (turned.failed) marks.push(["case_fallback", turned.failed]);
       // 话已经在屏幕上了，后面还在核对信：让页面接着显示“在写信”。
       if (turned.reply && ownLetter(turned.reply.text)) options.onStep?.("check_letter");
-      // 填处境卡（给 linkwheel 用）只看他自己说过的话，和把关互不相干：同时做。
-      const carding = relayed && bare && process.env.FRETGONE_LINKWHEEL !== "0" && (signing || ownLetter(relayed.text)) ? timed(ms, "card", fillCard(theirLines(relayed.state.messages))).catch(() => undefined) : undefined;
-      let reply: Awaited<ReturnType<typeof talk>> = relayed ?? await talk(start, said, { ...options, ...(natural ? { natural, nearTools: async () => [], routes: async () => [] } : {}), ...(thinkFirst ? { nearTools: async () => [], effort: "high" as const, ...(process.env.FRETGONE_WHOLE_MATTER !== "0" ? { frame: WHOLE_MATTER } : {}), ...(inner.point ? { point: inner.point } : {}) } : { letterTool: (bare || mail) && !notice }), ...(held ? { onText: held.write } : {}), askLine: ordered && !inner.point && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
-      held?.end();
+      let reply: Awaited<ReturnType<typeof talk>> = turned.reply ?? await talk(start, said, { ...options, ...(natural ? { natural } : {}), letterTool: (bare || mail) && !notice }).catch(() => null);
       if (reply && !turned.reply && turned.usd) reply = { ...reply, usd: reply.usd + turned.usd };
-      if (reply && inner.usd && !relayed) reply = { ...reply, usd: reply.usd + inner.usd };
-      if (reply && ordered && !relayed) { const text = answerFirst(reply.text); if (text !== reply.text) reply = { ...reply, text, steps: [...reply.steps, "answer-first"] }; }
-      if (reply && !relayed && bare && mayStep && twice && !reply.steps.includes("ask_homes:draft") && !reply.steps.includes("owner_vote:draft") && !ownPlace(reply.offers, said) && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say, open) => talk(state, say, { ...options, open, letterTool: true, askEvery: undefined, invite: undefined, holdVote: undefined, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null));
+      // 发给大家的那一份已经起好、正等他点头：这句不能跟着丢。
+      if (reply && turned.line) {
+        const last = reply.state.messages.at(-1);
+        reply = { ...reply, text: `${reply.text}\n\n${turned.line}` };
+        if (last?.role === "assistant") reply.state.messages[reply.state.messages.length - 1] = { ...last, content: `${String(last.content ?? "")}\n\n${turned.line}` };
+      }
       // 信没用工具单独交、还写在话里的：把头尾标死，后面每一步照它认（hand-in.ts）。
       if (reply && (bare || mail) && !notice) reply = await handIn(reply, start?.messages.length ?? 0).catch(() => reply);
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
@@ -300,6 +275,7 @@ export async function POST(request: Request) {
           reply = { ...reply, text };
         }
       }
+      if (reply && turned.kept) reply = keepInFile(reply, turned.kept);
       if (reply) reply = fileFinalLetter(reply);
       // 这段对话的编号在存底稿、起草之前定好：到期那一步、换渠道回话、改过的信都接着记在同一件事上。
       if (reply) reply.state.cid ??= crypto.randomUUID().replace(/-/g, "").slice(0, 12);
@@ -312,19 +288,11 @@ export async function POST(request: Request) {
       const ownFound = mailed ? mailed.own : reply && bare ? ownLetter(reply.text) : undefined;
       // 只给团队测试：回话定稿后代码把第一样的信起好（lib/fretgone/brain/autodraft.ts）。出错不影响回话。
       if (reply && team && body.test === true && body.autodraft === true) await autodraft(reply, channel).catch((e) => console.warn("autodraft failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"));
-      // 新路里默认开（FRETGONE_LINKWHEEL=0 可关）：这一轮出了信就补填一次处境，多户的事把“问每一户”放进车里（lib/fretgone/brain/linkwheel.ts）。
-      let filled: Awaited<ReturnType<typeof linkwheel>>["card"] | undefined;
-      if (reply && bare && !mailDue && process.env.FRETGONE_LINKWHEEL !== "0" && (signing || ownFound || letterDone(reply.steps, reply.drafts))) ({ reply, card: filled } = await timed(ms, "linkwheel", linkwheel(reply, theirLines(reply.state.messages), async (s) => (await carding) ?? fillCard(s))));
       // 几只手已经能办的旧页面，卷宗这条路上不再递。
       if (reply?.steps.includes("case-file") && reply.offers?.some((o) => REPLACED.includes(o.id))) reply = { ...reply, offers: reply.offers.filter((o) => !REPLACED.includes(o.id)) };
-      // 这一轮递上了“问每一户”、又有自写信：按钮直接打开按信的主题预填好的发起页。
-      if (reply && ownFound && reply.steps.includes("linkwheel:ask-owners")) {
-        const href = await ownSurveyHref(ownFound.subject, ownFound.body);
-        if (href) reply = { ...reply, offers: reply.offers?.map((o) => (o.id === "ask-owners" ? { ...o, href } : o)) };
-      }
       // 自写信的发信按钮要不要直接抄送带案号：看称呼行和卡上的对方是谁。
       const theirs0 = reply ? theirLines(reply.state.messages).join("\n") : "";
-      const own = ownFound ? { ...ownFound, blanks, ...(check.length ? { check: linesInLetter(check, ownFound.body) } : {}), ...(unchecked ? { unchecked } : {}), watch: mailed ? mailWatch(ownFound.body, mailed.talk, filled?.cards?.[0]?.other, theirs0) : letterWatch(ownFound.body, filled?.cards?.[0]?.other, theirs0) } : undefined;
+      const own = ownFound ? { ...ownFound, blanks, ...(check.length ? { check: linesInLetter(check, ownFound.body) } : {}), ...(unchecked ? { unchecked } : {}), watch: mailed ? mailWatch(ownFound.body, mailed.talk, undefined, theirs0) : letterWatch(ownFound.body, undefined, theirs0) } : undefined;
       // 它要请人进来：发给谁、说什么、对方会看到什么，由代码原样写在回话最后，等他点头。
       if (reply && inviting.length) {
         const tail = inviting.join("\n\n"), last = reply.state.messages.at(-1);
@@ -336,7 +304,7 @@ export async function POST(request: Request) {
       // 正在漏水这类处境：代码把催维修和紧急维修放进车里，热线跟着这段对话走（lib/fretgone/brain/urgent.ts）。
       let urgent = false;
       if (reply && channel === "web" && !notice) ({ reply, urgent } = urgentHandoff(reply, theirLines(reply.state.messages)));
-      usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + (filled?.usd ?? 0);
+      usd = (reply?.usd ?? 0) + (read?.usd ?? 0);
       down = !reply;
       const dueCase = letter ? await finishDue(dueKey, due, reply?.text ?? "", nextMailed) : undefined;
       // 团队测试的网页对话在服务器上留一份底稿，到期那一步要用。
@@ -347,7 +315,7 @@ export async function POST(request: Request) {
       // 它自己记了提醒的，不再按字面猜一遍。
       if (reply && vid && bare && !notice && !reply.steps.some((x) => x.startsWith("reminder:"))) await queueFiling(`web:${vid}`, words, theirLines(reply.state.messages).join("\n"));
       // 邮件这一轮走了卷宗的，按寄件人加标题存下；我们起的信另有标题的，对方照那个标题回来也认得。接着网页对话的那种记回原对话（下面）。
-      if (reply && ownMail && key && !resumed && reply.state.matter && reply.steps.includes("case-file")) {
+      if (reply && ownMail && key && !resumed && reply.state.matter && reply.steps.some((x) => x.startsWith("case-file"))) {
         for (const thread of new Set([mailThread(subject), ...(own?.subject ? [mailThread(own.subject)] : [])])) await saveMailFile(key, thread, reply.state.matter);
       }
       // 邮件代寄的信走完这一步，卷宗照样存回去：原来的标题、下一封的标题都认得。
@@ -363,9 +331,7 @@ export async function POST(request: Request) {
         // 只有团队测试本人的一轮开新行；到期那一步和换渠道回话只往已有的行追加（它们也可能是真用户的）。
         const target = { conversation: path, cid: reply.state.cid, open: !letter && !resumed, ...(dueCase ? { ref: dueCase } : {}) };
         const messages = reply.state.messages;
-        // 这一轮已经填过卡就直接用那张，不再叫一次模型（花费也已经记过）。
-        const card = filled;
-        after(() => notePath(target, happened, messages, card ? async () => ({ ...card, usd: 0 }) : undefined));
+        after(() => notePath(target, happened, messages));
       }
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。
