@@ -1,0 +1,167 @@
+// 第四只手：用本人给的事实填好官方的法院表格，交给他自己核对、签字、递交（jimmy 2026-12-27 同意把一页页功能融成几只手）。
+// 表从现成功能来：禁止令申请（加州一套 + 有可填原件的各州，defs/harassment-order.ts）、加州查账小额诉讼（court-forms.mjs 的 SC-100 一套）。
+// 这里只管三件事：缺什么如实退回去让 AI 问；他没打过的名字、地址、数字、引号里的话一律不写上表；我们从不替人递交。
+// 表格在他自己的浏览器里填（app/court-forms.tsx），这里只给“哪张表、哪一格写什么”，不发信、不写库。
+import { harassmentOrder } from "@/lib/fretgone/features/defs/harassment-order";
+import type { Answers, CourtForm, FeatureField } from "@/lib/fretgone/features/types";
+import { addBusinessDays, californiaToday } from "@/workers/gmail/court-records.mjs";
+import { filingFormValues } from "@/workers/gmail/court-forms.mjs";
+import { formFor } from "@/workers/gmail/harassment-forms.mjs";
+import { PARTNER_NOTE, partnerCase } from "@/workers/gmail/harassment-order.mjs";
+import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
+import { stateNamed } from "../states";
+
+/** 说明是 jimmy 2026-12-27 批准的原句。 */
+export const DESCRIPTION = "Fill in an official court or government form for this person from the facts they gave. Say which form. They check it, sign it and file it themselves.";
+
+export const fillFormTool = {
+  type: "function" as const,
+  function: {
+    name: "fill_form",
+    description: DESCRIPTION,
+    parameters: {
+      type: "object",
+      properties: { form: { type: "string", enum: ["protection_order", "records_small_claims"] }, facts: { type: "object" } },
+      required: ["form", "facts"],
+    },
+  },
+};
+
+export type HandContext = { key: string; said: string; ip?: string; team?: boolean };
+export type FillArgs = { form?: unknown; facts?: unknown };
+type Result = Record<string, unknown>;
+
+const flat = (x: string) => ` ${x.toLowerCase().replace(/(\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana})/gu, " $1 ").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+const typed = (said: string, value: string) => flat(said).includes(flat(value));
+const digits = (x: string) => x.replace(/(\d),(?=\d)/g, "$1").replace(/\D+/g, " ").trim();
+
+/** 一段要写上表的话里，有什么是他没打过的：引号里的原话、三位以上的数字。 */
+function invented(said: string, value: string): string | undefined {
+  for (const m of value.matchAll(/["“]([^"“”]{3,})["”]/g)) if (!typed(said, m[1])) return `"${m[1]}"`;
+  const heard = new Set(digits(said).split(" "));
+  return digits(value).split(" ").find((n) => n.length >= 3 && !heard.has(n));
+}
+
+/** 这一格能不能照填；不能就说为什么。法院的表只收英文。 */
+function wrong(said: string, key: string, value: string, exact: boolean): string | undefined {
+  const blank = /\[[^\]\n]{1,60}\]/.exec(value)?.[0];
+  if (blank) return `${key} still has a blank: ${blank}`;
+  if (/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(value)) return `${key} has to be in English`;
+  if (exact) {
+    // 家里人一行一个“姓名, 年龄, 关系”：只要求姓名和数字是他打过的。
+    const parts = key === "others" ? value.split("\n").map((l) => l.split(",")[0]) : [value];
+    const unheard = key === "phone" ? !digits(said).replace(/ /g, "").includes(digits(value).replace(/ /g, "")) : parts.some((p) => p.trim() && !typed(said, p));
+    if (unheard) return `they never typed this ${key}`;
+  }
+  const made = invented(said, value);
+  return made ? `${key} has something they never typed: ${made}` : undefined;
+}
+
+const DIGITS_ONLY = new Set(["age", "otherAge", "yards"]);
+
+function read(field: FeatureField, raw: unknown): string | boolean | string[] | undefined {
+  if (field.kind === "check") return raw === true ? true : undefined;
+  if (field.kind === "choices" || field.kind === "choice") {
+    const pick = (v: unknown) => field.options.find((o) => [o.id, o.label].some((x) => x.toLowerCase() === String(v).trim().toLowerCase()))?.id;
+    if (field.kind === "choice") return pick(raw);
+    const got = (Array.isArray(raw) ? raw : []).map(pick).filter((x): x is string => Boolean(x));
+    return got.length ? got : undefined;
+  }
+  const text = typeof raw === "string" || typeof raw === "number" ? String(raw).trim() : "";
+  return text ? text.slice(0, 3000) : undefined;
+}
+
+const PROTECTION_REQUIRED = ["state", "incidents", "name", "other", "asks"];
+
+function protectionOrder(facts: Record<string, unknown>, said: string, now: Date): Result {
+  const m = harassmentOrder;
+  const named = stateNamed(said);
+  const asked = String(facts.state ?? "").trim().toLowerCase();
+  const state = (MEETING_STATES as readonly string[]).find((s) => s.toLowerCase() === asked);
+  if (state && named.length && !named.includes(state.toLowerCase())) return { sent: false, error: `they named ${named.join(" and ")}, not ${state}` };
+
+  const answers: Answers = state && named.length ? { state } : {};
+  for (const f of m.fields) {
+    if (f.key === "state") continue;
+    const v = read(f, facts[f.key]);
+    if (v !== undefined) answers[f.key] = v;
+  }
+  // 只在某些答案下才有的格子（别的州、没勾紧急保护）不带。
+  for (const f of m.fields) if (f.when && !f.when(answers)) delete answers[f.key];
+  const problems: string[] = [];
+  for (const f of m.fields) {
+    const v = answers[f.key];
+    if (f.key === "state" || typeof v !== "string" || f.kind !== "text") continue;
+    const why = DIGITS_ONLY.has(f.key) ? (digits(said).split(" ").includes(digits(v)) ? undefined : `they never gave this number: ${f.key}`) : wrong(said, f.key, v, Boolean(f.exact));
+    if (why) problems.push(why);
+  }
+  if (problems.length) return { sent: false, error: problems.join("; ") };
+
+  if (partnerCase(String(answers.relation ?? ""), String(answers.incidents ?? ""))) return { sent: false, error: PARTNER_NOTE };
+  const open = m.fields.filter((f) => answers[f.key] === undefined && (!f.when || f.when(answers))).map((f) => ({ key: f.key, about: f.about, ...(f.kind === "choice" || f.kind === "choices" ? { options: f.options.map((o) => o.id) } : {}) }));
+  const missing = PROTECTION_REQUIRED.filter((k) => answers[k] === undefined);
+  if (missing.length) return { sent: false, missing, fields: open };
+
+  const forms = m.forms?.(answers) ?? [];
+  const official = state === "California" ? null : (formFor(state ?? "") as { form: string; url: string; sign: string; note?: string } | null);
+  const filing = m.filing?.(answers, californiaToday(now)) ?? null;
+  return {
+    filled: forms.length > 0,
+    // 没有能电子填写的原件的州：给陈述和官方表格的地址，照实说没填成表。
+    ...(forms.length ? { forms } : { statement: m.letter(answers), ...(official ? { official_form: { name: official.form, url: official.url } } : {}) }),
+    ...(official?.sign ? { sign: [official.note, official.sign].filter(Boolean).join(" ") } : {}),
+    ...(filing ? { filing } : {}),
+    not_filled: open,
+    ticked_for_them: m.fields.filter((f) => f.kind === "check" && answers[f.key] === true).map((f) => f.label),
+    filed_by_us: false,
+  };
+}
+
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+/** 他说过这个日子没有："May 2"、"2 May"、"5/2"、"2026-05-02"、"5月2日"。 */
+export function saidDate(said: string, iso: string): boolean {
+  const [, y, mm, dd] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso) ?? [];
+  if (!y) return false;
+  const month = MONTHS[Number(mm) - 1], d = Number(dd), m = Number(mm);
+  if (!month) return false;
+  const name = `(?:${month}|${month.slice(0, 3)}\\.?)`;
+  return [`\\b${name}\\s+0?${d}(?!\\d)`, `(?<!\\d)0?${d}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${name}(?![a-z])`, `(?<!\\d)0?${m}[/-]0?${d}(?!\\d)`, iso, `(?<!\\d)0?${m}月0?${d}[日号號]`].some((re) => new RegExp(re, "i").test(said));
+}
+
+const TODO: Record<string, string> = {
+  sc100: "Your claim. Add your name, address and phone, the association's street address and agent for service, the court and item 9, then sign page 4.",
+  sc107: "Makes the association bring the records. Add your name and phone, then sign page 2. The clerk fills in the hearing date and issues it.",
+  mc025: "The rest of your records list. Staple it behind SC-107 and add the case number once you have it.",
+  sc104: "For whoever serves the association with your claim (not you). They fill in page 2 and sign it, then you file it.",
+  fw001: "Blank. Only if you want the court to waive the filing fee.",
+};
+
+function recordsClaim(facts: Record<string, unknown>, said: string, now: Date): Result {
+  const named = stateNamed(said);
+  if (named.length && !named.includes("california")) return { sent: false, error: `these forms are California's; they named ${named.join(" and ")}` };
+  const text = (k: string) => String(facts[k] ?? "").trim().slice(0, 300);
+  const records = (Array.isArray(facts.records) ? facts.records : []).map((r) => String(r).trim().slice(0, 300)).filter(Boolean).slice(0, 20);
+  const c = { hoa_name: text("hoaName"), records, request_sent_on: text("first_request_on"), final_sent_on: text("final_request_on"), final_due: text("final_due") };
+  const missing = [!named.length && "state", !c.hoa_name && "hoaName", !records.length && "records", !c.request_sent_on && "first_request_on"].filter(Boolean);
+  if (missing.length) return { sent: false, missing };
+  const problems = [wrong(said, "hoaName", c.hoa_name, true), ...records.map((r) => wrong(said, "records", r, false))].filter(Boolean) as string[];
+  for (const [k, day] of [["first_request_on", c.request_sent_on], ["final_request_on", c.final_sent_on], ["final_due", c.final_due]]) if (day && !saidDate(said, day)) problems.push(`they never gave this date: ${k}`);
+  if (problems.length) return { sent: false, error: [...new Set(problems)].join("; ") };
+  // 协会还在法定期限内就不能说它“不给”（Civ. Code §5210：最短十个工作日）。
+  const earliest = addBusinessDays(new Date(`${c.request_sent_on}T00:00:00Z`), 10).toISOString().slice(0, 10);
+  if (californiaToday(now) <= earliest) return { sent: false, error: `the association still has until ${earliest} to answer, so there is no claim yet` };
+
+  const v = filingFormValues(c) as Record<string, Record<string, string | boolean> | null>;
+  const forms: CourtForm[] = (["sc100", "sc107", "mc025", "sc104", "fw001"] as const)
+    .filter((k) => k === "fw001" || v[k])
+    .map((k) => ({ file: `${k}.pdf`, name: `${k.toUpperCase()}.pdf`, title: `${k.toUpperCase().replace(/(\d)/, "-$1")}`, values: v[k] ?? {}, todo: TODO[k] }));
+  return { filled: true, forms, filed_by_us: false };
+}
+
+/** 只返回事实：缺什么、为什么不能填，或者填好的表。 */
+export async function run(args: FillArgs, ctx: HandContext, now = new Date()): Promise<Result> {
+  const facts = (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>;
+  if (args.form === "protection_order") return protectionOrder(facts, ctx.said, now);
+  if (args.form === "records_small_claims") return recordsClaim(facts, ctx.said, now);
+  return { sent: false, missing: ["form"] };
+}
