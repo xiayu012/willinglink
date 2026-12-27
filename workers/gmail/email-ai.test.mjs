@@ -16,10 +16,28 @@ const boxes = {
   viaService: mail('Ana <ana@x.com>', 'contact@fretgone.com', 'Question', 'Is there a fee?', { headers: [{ name: 'List-Unsubscribe', value: '<mailto:u@x.com>' }] }),
   promo: { ...mail('news@shop.com', 'contact@fretgone.com', 'Big sale', 'Hire now'), labelIds: ['CATEGORY_PROMOTIONS'] },
 };
+// 存回答那张表（funnel_event 里 ai_email_answer 那几行）的假实现。
+const answers = () => {
+  const rows = [];
+  const handle = (q, v) => {
+    if (q.startsWith('insert') && v[0] === 'ai_email_answer') { rows.push({ id: rows.length + 1, ref: v[1], detail: v[2], step: 'ready' }); return []; }
+    if (q.includes("set step = 'sending'")) { const r = rows.find((x) => x.ref === v[1] && x.step === 'ready'); if (!r) return []; r.step = 'sending'; return [r]; }
+    if (q.includes("set step = 'sent' where id")) { rows.find((x) => x.id === v[0]).step = 'sent'; return []; }
+    if (q.includes('set step = ?, detail = ?')) { Object.assign(rows.find((x) => x.id === v[2]), { step: v[0], detail: v[1] }); return []; }
+    if (q.startsWith('select ref') && v[0] === 'ai_email_answer') return rows.filter((x) => x.step === 'ready');
+    if (q.startsWith('select 1 as had')) return rows.some((x) => x.ref === v[1]) ? [{ had: 1 }] : [];
+    return null;
+  };
+  return { rows, handle };
+};
+
 const run = async (ids, content, site = null, known = false, { n = 0, told = false } = {}) => {
   const sent = [], asked = [], logged = [], siteAsked = [], built = [];
+  const store = answers();
   const sql = (strings, ...v) => {
     const q = strings.join('?').replace(/\s+/g, ' ');
+    const stored = store.handle(q, v);
+    if (stored) return Promise.resolve(stored);
     if (q.startsWith('update fretgone.intake_message')) return Promise.resolve(ids.map((id, i) => ({ id: i, source_ref: id, sender: boxes[id].payload.headers[0].value, created_at: new Date(i) })));
     if (q.includes('count(*)::int as n')) return Promise.resolve([{ n }]);
     if (q.includes("step = 'over_limit'")) return Promise.resolve(told ? [{}] : []);
@@ -47,8 +65,10 @@ const run = async (ids, content, site = null, known = false, { n = 0, told = fal
 // 收信程序重启打断的回答：重来一次；正常走完的先记完成再寄，不寄两遍。
 {
   const steps = [];
-  const sqlFor = (lost) => async (strings, ...v) => {
+  const sqlFor = (lost) => { const store = answers(); return async (strings, ...v) => {
     const q = strings.join('?').replace(/\s+/g, ' ');
+    const stored = store.handle(q, v);
+    if (stored) return stored;
     if (q.includes("set step = 'retried'")) return lost.map((ref) => ({ ref }));
     if (q.includes('set ai_checked_at = null')) { steps.push(`again ${v[0]}`); return []; }
     if (q.startsWith('update fretgone.intake_message')) return [{ id: 5, source_ref: 'in1', sender: 'ana@x.com', created_at: new Date() }];
@@ -56,7 +76,7 @@ const run = async (ids, content, site = null, known = false, { n = 0, told = fal
     if (q.includes("set step = 'finished'")) { steps.push(`finished ${v[1]}`); return []; }
     if (q.includes('count(*)::int as n')) return [{ n: 6 }];
     return [];
-  };
+  }; };
   const go = (lost, send) => emailAiClock({ sql: sqlFor(lost), api: async () => boxes.in1, bodyOf: async () => 'Is there a fee?', send, apiKey: 'k', mailbox: 'contact@fretgone.com', waits: [0] });
   await go(['3'], async () => { steps.push('sent'); });
   assert.deepEqual(steps.slice(0, 4), ['again 3', 'started 5', 'finished 5', 'sent']);
@@ -165,3 +185,75 @@ console.log('ok: email-ai own letter');
 
 // 网站构建会打包到 email-ai.mjs 和收信程序以外的东西：它不许直接 import 用 pdfjs-dist 的填表模块（2026-12-27 上线构建因此失败）。
 assert.doesNotMatch(readFileSync(new URL('./email-ai.mjs', import.meta.url), 'utf8'), /^import .*hand-forms/m);
+
+// 部署重启那几种情形（2026-12-27：回信写好了，部署重启，没寄出去；同一发件人又回了个 YES，也就没人补）。
+{
+  const { emailAiClock: tick, releaseEmailAi } = await import('./email-ai.mjs');
+  boxes.ask2 = mail('Ana <ana@x.com>', 'contact@fretgone.com', 'Forms', 'Please send me the forms.');
+  boxes.yes = mail('Ana <ana@x.com>', 'contact@fretgone.com', 'Re: Please check: Gate [FG-SL-0123456789]', 'yes\n\n> Here is your letter.');
+  const world = ({ rows = [], lost = [], newer = [] } = {}) => {
+    const store = answers(), log = [], sent = [];
+    let asked = 0, hang;
+    const sql = async (strings, ...v) => {
+      const q = strings.join('?').replace(/\s+/g, ' ');
+      const stored = store.handle(q, v);
+      if (stored) return stored;
+      if (q.includes("set step = 'retried'")) return lost.splice(0).map((ref) => ({ ref }));
+      if (q.startsWith('select n.source_ref')) return newer.map((source_ref) => ({ source_ref }));
+      if (q.includes('set ai_checked_at = null')) { log.push(`back ${v[0]}`); return []; }
+      if (q.startsWith('update fretgone.intake_message')) return rows.splice(0);
+      if (q.includes("set step = 'released'")) return [{ id: 1 }];
+      if (q.includes('count(*)::int as n')) return [{ n: 0 }];
+      return [];
+    };
+    sql.unsafe = async () => [];
+    const request = async () => {
+      asked++;
+      if (hang) await hang;
+      return { ok: true, text: async () => JSON.stringify({ t: 'done', drafts: [], text: 'Here is the answer.' }) };
+    };
+    const go = (more = {}) => tick({ sql, api: async (path) => (path.startsWith('/messages?q=') ? { messages: [] } : boxes[path.split('/')[2].split('?')[0]]), bodyOf: async (p) => Buffer.from(p.body.data, 'base64url').toString(), send: async (to, m) => { sent.push({ to, ...m }); }, apiKey: 'k', mailbox: 'contact@fretgone.com', waits: [0], request, formAttachments, ...more });
+    return { store, log, sent, sql, go, asked: () => asked, hold: (p) => { hang = p; } };
+  };
+  const row = (id, source_ref, at) => ({ id, source_ref, sender: 'Ana <ana@x.com>', created_at: new Date(at) });
+  // 最新那封是回 YES（邮件 AI 不接）：前面那封照样答。
+  const two = world({ rows: [row(1, 'ask2', 1), row(2, 'yes', 2)] });
+  await two.go();
+  assert.equal(two.sent.length, 1);
+  assert.equal(two.sent[0].subject, 'Re: Forms');
+  // 被打断的那封：后来只有不归它的信，照样补；后来有它会接的信，就不补。
+  const lost = world({ lost: ['1'], newer: ['yes'] });
+  await lost.go();
+  assert.deepEqual(lost.log, ['back 1']);
+  const covered = world({ lost: ['1'], newer: ['ask2'] });
+  await covered.go();
+  assert.deepEqual(covered.log, []);
+  // 明确没寄出去：回答留着，下一轮照寄，不再问；寄成以后不寄第二遍。
+  const fail = world({ rows: [row(1, 'ask2', 1)] });
+  await fail.go({ send: async () => { throw Object.assign(new Error('no'), { outcome: 'rejected' }); } });
+  assert.equal(fail.store.rows[0].step, 'ready');
+  await fail.go();
+  await fail.go();
+  assert.deepEqual([fail.asked(), fail.sent.length, fail.store.rows[0].step], [1, 1, 'sent']);
+  // 寄没寄到说不准：不重寄。
+  const unsure = world({ rows: [row(1, 'ask2', 1)] });
+  await unsure.go({ send: async () => { throw Object.assign(new Error('?'), { outcome: 'unknown' }); } });
+  await unsure.go();
+  assert.deepEqual([unsure.asked(), unsure.sent.length, unsure.store.rows[0].step], [1, 0, 'sending']);
+  // 正要停：手上认领了还没开始的放回去，不开新的。
+  boxes.other = mail('Li <li@x.com>', 'contact@fretgone.com', 'Forms too', 'Please send me the forms.');
+  const stop = world({ rows: [row(7, 'ask2', 2), { id: 8, source_ref: 'other', sender: 'Li <li@x.com>', created_at: new Date(1) }] });
+  await stop.go({ stopping: () => stop.asked() > 0 });
+  assert.deepEqual([stop.asked(), stop.log], [1, ['back 8']]);
+  // 主机不给时间了：正在问的那封放回去。
+  const slow = world({ rows: [row(9, 'ask2', 1)] });
+  let done;
+  slow.hold(new Promise((r) => { done = r; }));
+  const running = slow.go();
+  while (!slow.asked()) await new Promise((r) => setTimeout(r, 1));
+  await releaseEmailAi(slow.sql);
+  assert.deepEqual(slow.log, ['back 9']);
+  done();
+  await running;
+  console.log('ok: email-ai restart');
+}
