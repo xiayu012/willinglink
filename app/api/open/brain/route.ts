@@ -257,9 +257,9 @@ export async function POST(request: Request) {
       const ms: Record<string, number> = {};
       let firstText = false;
       const hear = options.onText && ((piece: string) => { if (!firstText) { firstText = true; ms.firstText = Date.now() - began; } options.onText?.(piece); });
-      // 招的药房：只给团队测试开（levers/connect.ts）。线索只当猜测。
+      // 招的药房（levers/connect.ts）：2026-12-27 起给所有人开，不带“他可能在哪”的线索；线索和别的接法只有团队测试带 levers 才有。
       const mode = road ? leversOn(team, body) : undefined;
-      const levers = mode ? { ...(mode.find ? { find: findLevers } : {}), after: mode.after, clues: await cluesFor({ channel, headers: request.headers, key, fromName: typeof body.fromName === "string" ? body.fromName : undefined, text: mail ? said : undefined, hoaName: knownFacts(start?.drafts ?? []).hoaName, said: [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, said].join("\n") }).catch(() => []) } : undefined;
+      const levers = mode ? { ...(mode.find ? { find: findLevers } : {}), after: mode.after, clues: await cluesFor({ channel, headers: request.headers, key, fromName: typeof body.fromName === "string" ? body.fromName : undefined, text: mail ? said : undefined, hoaName: knownFacts(start?.drafts ?? []).hoaName, said: [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, said].join("\n") }).catch(() => []) } : road && body.levers !== false ? { find: findLevers, clues: [] } : undefined;
       const turned: CaseTurn = road ? await timed(ms, "case", caseTurn(talk, start, said, came, { ...options, onText: hear, ...(levers ? { levers } : {}) }, undefined, about)) : { usd: 0 };
       for (const step of turned.retried ?? []) marks.push(["case_retry", step]);
       if (turned.failed) marks.push(["case_fallback", turned.failed]);

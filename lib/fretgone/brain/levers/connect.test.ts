@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { talk } from "../brain";
-import { caseTurn, doWork, FIND_POINT, NEXT_WORK } from "../case-file";
+import { caseTurn, doWork, FIND_POINT, NEXT_WORK, WORTH } from "../case-file";
 import { FIND_LEVER, leversOn, type FindLevers } from "./connect";
 
 const slots = (x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "a", type: "function", function: { name: "put_in_file", arguments: JSON.stringify(x) } }] }, usd: 0 });
@@ -30,6 +30,8 @@ const lever = (read: boolean): FindLevers => async () => ({ usd: 0.001, levers: 
   const on = model([ask("find_lever", { want: "make them hand over records" }), slots({ point: "P", facts: [], letter })]);
   const got = await doWork(undefined, came, { tools, use: async () => ({}), known, call: on.call, about: "earlier", levers: { find, clues: ["Guess, from the request: in Nevada."] }, steps });
   assert.deepEqual(names(on.asked[0]), ["read_law", FIND_LEVER.function.name, "search_web", "put_in_file"]);
+  // 有招可找，才说哪样最有价值；没有就不提。
+  assert.ok(on.asked[0].messages[0].content!.startsWith(WORTH) && !off.asked[0].messages[0].content!.includes(WORTH));
   assert.ok(on.asked[0].messages[0].content!.includes('earlier\nGuess, from the request: in Nevada.'));
   // 认州只认他说的，不认线索。
   assert.deepEqual(wants, [["make them hand over records", "arizona"]]);
