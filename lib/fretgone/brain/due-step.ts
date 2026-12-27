@@ -94,6 +94,16 @@ export const saveMailFile = (key: string, thread: string, file: CaseFile) =>
     await sql`insert into fretgone.funnel_event (flow, step, detail) values ('case_file', ${`${key} ${thread}`}, ${JSON.stringify(file)})`;
   });
 
+/** 邮件代寄的信到了下一步时找它的卷宗：先按信的标题，没有就找这个人名下写过这封信的那份。 */
+export const mailFileFor = (key: string, thread: string, letter: string) =>
+  withDb<CaseFile | undefined>(undefined, async (sql) => {
+    const head = JSON.stringify(letter.trim().slice(0, 60)).slice(1, -1);
+    const [r] = await sql`select detail from fretgone.funnel_event where flow = 'case_file' and created_at > now() - interval '60 days'
+      and (step = ${`${key} ${thread}`} or (starts_with(step, ${`${key} `}) and strpos(detail, ${head}) > 0))
+      order by (step = ${`${key} ${thread}`}) desc, id desc limit 1`;
+    return r ? cleanCaseFile(parse(r.detail)) : undefined;
+  });
+
 /** 几份底稿（新的在前）里挑写过这封信的那段；认不出就用最新的。 */
 export function pickState(rows: unknown[], letter: string): unknown {
   const head = letter.trim().slice(0, 60);
@@ -123,10 +133,10 @@ export const newerState = (key: string, mine: Told) =>
 
 /** 认领一条（只认这个浏览器自己的，同时只走一次），返回信的原文；回信那一步连回信一起。 */
 export const claimDue = (key: string, id: number) =>
-  withDb({ case: "", letter: "", reply: "", photos: "", answers: "", words: false, days: 14 }, async (sql) => {
+  withDb({ case: "", letter: "", reply: "", photos: "", answers: "", thread: "", words: false, days: 14 }, async (sql) => {
     const [r] = await sql`update fretgone.funnel_event set ref = 'told' where flow = 'due_step' and step = ${key} and ref = 'waiting' and id = ${id} returning detail`;
-    const got = parse<{ case: string; letter: string; reply: string; photos: string; answers: string; words: boolean; days: number }>(r?.detail);
-    return { case: String(got.case ?? ""), letter: String(got.letter ?? ""), reply: String(got.reply ?? ""), photos: String(got.photos ?? ""), answers: String(got.answers ?? ""), words: got.words === true, days: Number(got.days) || 14 };
+    const got = parse<{ case: string; letter: string; reply: string; photos: string; answers: string; thread: string; words: boolean; days: number }>(r?.detail);
+    return { case: String(got.case ?? ""), letter: String(got.letter ?? ""), reply: String(got.reply ?? ""), photos: String(got.photos ?? ""), answers: String(got.answers ?? ""), thread: String(got.thread ?? ""), words: got.words === true, days: Number(got.days) || 14 };
   });
 
 /** 给一段网页对话记一条待办（到期、回信以外的事件用；收信程序里的两条在 escalation.mjs，同一张表）。回待办号。 */
