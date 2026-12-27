@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import type { BrainState, Draft } from "@/lib/fretgone/brain/brain";
 import type { BuildRef } from "@/lib/fretgone/brain/builds";
 import { GuideLetters, OwnLetter } from "./guide-letters";
+import { MANIFESTS } from "@/lib/fretgone/features/defs";
 import styles from "./home.module.css";
 import { withLang } from "./owner-survey/zh";
 import { stateNamed } from "@/lib/fretgone/brain/states";
@@ -370,6 +371,17 @@ export function BrainChat() {
   // 这一轮信没变（只是在追问）就把信收成一行，新问题才看得见；信新写好或改了就展开。
   const lettersKey = JSON.stringify(letters);
   const [fresh, setFresh] = useState(true);
+  // 回答里的信先收成一行，点了才开（2026-12-27：没要信的人别被一大封信糊脸）。回答数据里没有“他要过信”的可靠标记，一律收起。信换了就重新收起。
+  const written = letters.filter((d) => {
+    const m = MANIFESTS.find((x) => x.id === d.id);
+    if (!m) return false;
+    const answers = { ...m.defaults, ...d.values };
+    const gate = m.fields.find((f) => f.kind === "state" && ((f.required && (!f.requiredWhen || f.requiredWhen(answers))) || f.gate));
+    return !(gate && !answers[gate.key]) && Boolean(m.letter(answers) || d.lawNote);
+  });
+  const others = letters.filter((d) => !MANIFESTS.some((x) => x.id === d.id));
+  const letterKey = JSON.stringify([written, chat.own?.body ?? ""]);
+  const [opened, setOpened] = useState("");
   const last = useRef({ key: lettersKey, lines: chat.lines.length });
   useEffect(() => {
     if (busy || chat.lines.length === last.current.lines) return;
@@ -410,7 +422,16 @@ export function BrainChat() {
         </label>
       )}
       {/* 信紧跟在回话下面，购物车排在信后面（2026-12-26 手机挑刺：说“信在下面的框里”，中间却隔着购物车）。 */}
-      <div style={letters.length || chat.own ? { marginBottom: 20 } : undefined}><GuideLetters home={home} zh={zh} fresh={fresh} items={letters} onOpen={(id) => beacon("chat_letter", id)} />{chat.own && <OwnLetter key={chat.own.body} zh={zh} fresh={Boolean(chat.lines.findLast((l) => l.who === "ai")?.fold)} {...chat.own} onOpen={() => beacon("chat_letter", "own")} />}</div>
+      <div style={letters.length || chat.own ? { marginBottom: 20 } : undefined}>
+        {Boolean(written.length || chat.own) && (
+          <details className={`${styles.idrDraftWrap} ${styles.letterCard}`} open={opened === letterKey} onToggle={(e) => { if (e.target === e.currentTarget) setOpened(e.currentTarget.open ? letterKey : ""); }}>
+            <summary style={{ minHeight: 48, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 700, fontSize: 16 }}>{zh ? "信写好了，点开看。" : "The letter is written. Open it."}</summary>
+            <GuideLetters home={home} zh={zh} items={written} onOpen={(id) => beacon("chat_letter", id)} />
+            {chat.own && <OwnLetter key={chat.own.body} zh={zh} {...chat.own} onOpen={() => beacon("chat_letter", "own")} />}
+          </details>
+        )}
+        <GuideLetters home={home} zh={zh} fresh={fresh && !written.length} items={others} onOpen={(id) => beacon("chat_letter", id)} />
+      </div>
       {/* AI 自己填好的法院表格：在他浏览器里生成，不经过我们。 */}
       {Boolean(chat.forms?.length) && !busy && <div style={{ marginBottom: 20 }}><CourtForms forms={chat.forms ?? []} blanks={[]} zh={zh} /></div>}
       {/* 购物车（2026-12-21 jimmy：“我没有看到购物车呀”）：要一眼认得出是购物车——有名字、有件数，一样一行。 */}
