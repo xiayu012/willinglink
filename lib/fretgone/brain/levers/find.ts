@@ -9,6 +9,7 @@ import rowsB from "./rows/b";
 import rowsC from "./rows/c";
 import sweeps from "./rows/sweeps";
 import { withFlorida } from "./florida";
+import { SAME_LEVERS } from "./same";
 import { type Lever, STATES, type State } from "./types";
 
 /** rows/ 里的招。每加一个文件在这里接一行。 */
@@ -17,8 +18,18 @@ export const LEVERS: Lever[] = withFlorida([...rowsA, ...rowsB, ...rowsC, ...swe
 const MOST = 5;
 /** 两条招像到这个程度就当同一招。 */
 const SAME = 0.9;
-/** 相似度低于这个就不给。还没用真向量量过：拿 scripts/levers-check.ts 的 20 句量了再改。 */
-export const NEAR = 0.45;
+/** 按 2026-12-27 的 20 句实测定：低于这个不给；比第一名低出 DROP 的也不给。 */
+export const NEAR = 0.5;
+const DROP = 0.1;
+/** 第一名都不到这个，多半没有对题的：实测胡话 0.489，也有错的到过 0.7，所以只能提醒。 */
+const SURE = 0.65;
+/** AI 说得笼统时（“找他们上面的人”“让他越拖越吃亏”）靠这一句对上招的类别。和招的文字一起算向量。 */
+const KIND: Record<Lever["kind"], string> = {
+  silence: "If they keep ignoring it or stalling, the delay itself costs them: something counts as approved, a charge or lien fails, or a penalty builds up.",
+  around: "A way around them that needs no reply or agreement from them: go straight to an insurer, an office or the other owners, or do it yourself.",
+  above: "Someone above them who can make them answer or act: a court, a government office, the owners' vote or an insurer.",
+};
+const searched = (l: Lever) => `${l.text}\n${KIND[l.kind]}`;
 /** 网关最贵那家的嵌入价（美元/字符，四个字符算一个词元）。 */
 const USD_PER_CHAR = 1e-7 / 4;
 
@@ -56,10 +67,10 @@ const kept = new Map<string, number[]>();
 
 /** 每条招一个向量：先看内存，再看库，都没有才算，算完存上。 */
 export async function leverVectors(levers: Lever[], { near = embed, store = saved }: Deps = {}): Promise<{ vectors: number[][]; chars: number }> {
-  const hashes = levers.map((l) => hashOf(l.text));
+  const hashes = levers.map((l) => hashOf(searched(l)));
   const missing = () => hashes.filter((h) => !kept.has(h));
   if (missing().length) for (const [h, v] of await store.get(missing())) kept.set(h, v);
-  const fresh = levers.filter((_, i) => !kept.has(hashes[i])).map((l) => l.text);
+  const fresh = levers.filter((_, i) => !kept.has(hashes[i])).map(searched);
   if (fresh.length) {
     const got = await near(fresh);
     const rows = fresh.map((text, i) => [hashOf(text), got[i]] as [string, number[]]);
@@ -73,6 +84,7 @@ type Row = Omit<NonNullable<Found["law"]>, "state" | "warning">;
 const dot = (a: number[], b: number[]) => a.reduce((n, x, i) => n + x * b[i], 0);
 /** 法条扫描那一行（sweep:主题）和从用了这个扫描的功能里摘的行，是同一招。 */
 export const sameLever = (a: Lever, b: Lever) => {
+  if (SAME_LEVERS.some((row) => { const ids = row.split(" "); return ids.includes(a.id) && ids.includes(b.id); })) return true;
   const of = (x: Lever, y: Lever) => x.id.startsWith("sweep:") && !y.id.startsWith("sweep:") && y.from.includes(x.id.slice(6));
   return of(a, b) || of(b, a);
 };
@@ -82,7 +94,7 @@ const ASKS_HOME = /condo|single[- ]family|town ?(?:house|home)|detached|home typ
 const SAID_HOME = /condo|single[- ]family|town ?(?:house|home)|detached|独栋|公寓|联排/i;
 
 /** want：AI 用自己的话说想要什么招；state：他的州（全名，大小写都行）；said：他说过的话。不抛错。 */
-export async function findLevers(want: string, { state, said = "" }: { state?: string; said?: string }, deps: Deps = {}): Promise<{ levers: Found[]; none?: string; usd: number }> {
+export async function findLevers(want: string, { state, said = "" }: { state?: string; said?: string }, deps: Deps = {}): Promise<{ levers: Found[]; none?: string; weak?: string; usd: number }> {
   const at = stateOf(state), words = want.trim().slice(0, 800);
   const possible = deps.levers ?? LEVERS;
   if (!words || !possible.length) return { levers: [], none: "No lever on file fits this.", usd: 0 };
@@ -91,8 +103,8 @@ export async function findLevers(want: string, { state, said = "" }: { state?: s
     const [{ vectors, chars }, [q]] = await Promise.all([leverVectors(possible, deps), near([words])]);
     const ranked = possible
       .map((l, i) => ({ l, v: vectors[i], score: dot(vectors[i], q) }))
-      .filter((x) => x.score >= NEAR)
-      .sort((a, b) => b.score - a.score);
+      .sort((a, b) => b.score - a.score)
+      .filter((x, _, all) => x.score >= NEAR && x.score >= all[0].score - DROP);
     // 四份招之间有重复：同一招只占一个位子。留排在前面的那条，它缺本州法条时用被并掉那条的。
     const picked: { l: Lever; v: number[]; score: number; here?: Row }[] = [];
     for (const x of ranked) {
@@ -110,7 +122,8 @@ export async function findLevers(want: string, { state, said = "" }: { state?: s
       ...(l.holds === "anywhere" ? {} : !at ? { depends: "depends on the state" } : here ? {} : { depends: `not found for ${at} in our research; that does not mean it is absent` }),
       score: +score.toFixed(3),
     }));
-    return { levers, ...(levers.length ? {} : { none: "No lever on file is close enough to this." }), usd: (chars + words.length) * USD_PER_CHAR };
+    const weak = levers.length && levers[0].score < SURE ? { weak: "None of these is a close match; they may not fit. Say what you want more concretely, or do not rely on them." } : {};
+    return { levers, ...weak, ...(levers.length ? {} : { none: "No lever on file is close enough to this." }), usd: (chars + words.length) * USD_PER_CHAR };
   } catch (e) {
     console.warn("find levers failed", e instanceof Error ? e.message.slice(0, 200) : "unknown");
     return { levers: [], none: "The lever list could not be searched just now.", usd: 0 };

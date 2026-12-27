@@ -37,7 +37,7 @@ export function leverHand(find: FindLevers, said: string, known: string[], steps
         // 网址打头的一段算原文（letter-law.ts originalEntries）。
         if (ok) known.push(`${law.url}\n${law.cite} ${law.note ?? ""}`);
       }
-      return { out: { levers: got.levers, ...(got.none ? { none: got.none } : {}) }, usd: got.usd };
+      return { out: { levers: got.levers, ...(got.none ? { none: got.none } : {}), ...(got.weak ? { weak: got.weak } : {}) }, usd: got.usd };
     },
     /** 信里第一条不能当他州法律用的招带来的条号；没有就空。 */
     wrong: (letter: string) => [...laws].find(([cite, x]) => !x.ok && used(letter, cite))?.[0] ?? "",

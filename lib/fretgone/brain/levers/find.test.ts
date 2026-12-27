@@ -38,9 +38,9 @@ async function main() {
   assert.match(tx.levers[0].depends ?? "", /not found for Texas/);
 
   const twins = await findLevers("tow", { state: "Ohio", said: "" }, { near, store, levers: [
-    { ...lever("towed", "Get the tow money back."), from: ["towing"] },
-    lever("sweep:towing", "A tow without signs.", { Ohio: { cite: "R.C. 1", url: "u", read: true } }),
-    lever("other", "Another tow idea about a fee."),
+    { ...lever("towed", "Get the tow money back, way 2."), from: ["towing"] },
+    lever("sweep:towing", "A tow without signs, way 2.", { Ohio: { cite: "R.C. 1", url: "u", read: true } }),
+    lever("other", "Another tow idea, way 1."),
   ] });
   assert.deepEqual(twins.levers.map((l) => l.id), ["towed", "other"]);
   assert.equal(twins.levers[0].law?.cite, "R.C. 1");
@@ -53,6 +53,12 @@ async function main() {
   assert.equal(unknown.levers[0].unknown.length, 3);
 
   assert.equal((await findLevers("remove this fee", { said: "" }, deps)).levers.length, 5);
+
+  const real = (await import("./find")).LEVERS.map((l) => l.id);
+  for (const row of (await import("./same")).SAME_LEVERS) for (const id of row.split(" ")) assert.ok(real.includes(id), `same.ts 里的 ${id} 不在招里`);
+
+  assert.match((await findLevers("solar fee tow", { said: "" }, deps)).weak ?? "", /may not fit/);
+  assert.equal((await findLevers("my solar request is ignored", { said: "" }, deps)).weak, undefined);
 
   const before = computed;
   await findLevers("fence", { said: "" }, deps);
