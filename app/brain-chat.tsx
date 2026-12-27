@@ -1,5 +1,6 @@
 "use client";
 
+import { repairFacts } from "@/lib/fretgone/emergency/board-letter";
 import type { CourtForm } from "@/lib/fretgone/features/types";
 import { CourtForms } from "./court-forms";
 import { EARLY, takeEarly } from "./brain-early";
@@ -89,7 +90,7 @@ const rich = (text: string) => text.split(/((?:^[ \t]*>.*(?:\n|$))+)/m).map((par
 
 // 购物车的 Start 直接打开那件功能的页面（2026-12-26：原来是替他发一句话，AI 再答一遍、放回同一张卡，绕圈）。
 // 页面自己认的预填办法（use-prefill.ts）：存一份，页面已经挂着的再喊一声。
-function openFeature(href: string, drafts: Draft[], home?: string) {
+function openFeature(href: string, drafts: Draft[], said: string, home?: string) {
   const slug = /^\/(?:#)?([\w-]+?)(?:-preview)?$/.exec(href)?.[1];
   if (!slug) return;
   const known: Record<string, string> = {};
@@ -98,6 +99,8 @@ function openFeature(href: string, drafts: Draft[], home?: string) {
     for (const [k, at] of [["name", "fg.name"], ["home", "fg.unit"]]) { const v = localStorage.getItem(at); if (v && !known[k]) known[k] = v; }
   } catch {}
   if (home && !known.state) known.state = home;
+  // 紧急维修页的小区名、修理公司、上限从他说过的话里认（2026-12-27）。
+  if (slug === "emergency-plan") { const { community, ...rest } = repairFacts(said); Object.assign(known, rest, community && !known.hoaName ? { hoaName: community } : {}); }
   if (!Object.keys(known).length) return;
   try {
     const old = JSON.parse(sessionStorage.getItem(`fg-prefill:${slug}`) ?? "{}");
@@ -415,7 +418,7 @@ export function BrainChat() {
                   return <a href={withLang(href, zh)} {...(x.href ? { target: "_blank", rel: "noopener" } : {})} style={look} onClick={(e) => {
                     beacon("cart_start", x.id);
                     if (x.href) return;
-                    openFeature(href, chat.drafts, home);
+                    openFeature(href, chat.drafts, saidBy(chat.lines), home);
                     // 首页上的弹层只换 # 后面：整页不重新装，对话原样在。
                     if (href.startsWith("/#") && window.location.pathname === "/") { e.preventDefault(); openHere(href.slice(2), e.currentTarget); }
                   }}>{zh ? "开始" : "Start"}</a>;

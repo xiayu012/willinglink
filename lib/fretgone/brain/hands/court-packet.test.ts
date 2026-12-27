@@ -57,3 +57,28 @@ const clean = (d: unknown) => {
   assert.match(JSON.stringify(down.court), /could not look up/);
   console.log("court-packet ok");
 })();
+
+// 以前收到的签名：只算签过这一句的。
+(async () => {
+  const said = "I am Priya Raman, 12 Alder Court, Fernhill Community Association, California.";
+  const record = { ref: "r1", text: "We ask the board to repair the drainage behind Alder Court.\nThank you.", lines: ["We ask the board to repair the drainage behind Alder Court.", "Thank you."], signed: [{ name: "Ann Lee", home: "Unit 4" }, { name: "Bo Cruz", home: "" }], homes: 2 };
+  const asked: string[] = [];
+  const signatures = async (key: string) => (asked.push(key), [record]);
+  const call = (orders: string[]) => run("injunctive_relief", { state: "California", hoaName: "Fernhill Community Association", name: "Priya Raman", orders }, { said, key: "web:v1" }, (s, k, v) => (v.includes("drainage") ? "they never typed this" : undefined), { now: new Date("2026-12-27T18:00:00Z"), signatures });
+
+  const hit = await call(["Repair the drainage behind Alder Court"]);
+  assert.match(String(hit.document), /2 homes signed the text below\. It includes item 1 above\./);
+  assert.match(String(hit.document), /Signed: Ann Lee \(Unit 4\); Bo Cruz/);
+  assert.doesNotMatch(String(hit.document), /asked the board for this/);
+  assert.equal(hit.other_signatures, undefined);
+  assert.deepEqual(asked, ["web:v1"]);
+
+  const other = await call(["Hold the annual election."]);
+  assert.doesNotMatch(String(other.document), /Ann Lee|SIGNATURES/);
+  assert.equal((other.other_signatures as unknown[]).length, 1);
+  assert.doesNotMatch(JSON.stringify(other.other_signatures), /Ann Lee/);
+
+  const down = await run("injunctive_relief", { state: "California", hoaName: "Fernhill Community Association", name: "Priya Raman", orders: ["Fix the gate."] }, { said, key: "web:v1" }, () => undefined, { signatures: async () => { throw new Error("db down"); } });
+  assert.match(String(down.document), /Fix the gate/);
+  console.log("court-packet signatures ok");
+})();
