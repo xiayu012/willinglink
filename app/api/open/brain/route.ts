@@ -5,7 +5,7 @@ import { ANSWERED } from "@/lib/fretgone/brain/own-words";
 import { keepAdded, secondOn, secondThought } from "@/lib/fretgone/brain/second-thought";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { smsCaseTurn } from "@/lib/fretgone/sms-case";
-import { hisWords, newInMail, mailLetter, mailWatch, mailCame, mailRelated, mailThread, fixedReply, recentTalk, takesCaseFile } from "@/lib/fretgone/brain/web-path";
+import { hisWords, wroteThemselves, newInMail, mailLetter, mailWatch, mailCame, mailRelated, mailThread, fixedReply, recentTalk, takesCaseFile } from "@/lib/fretgone/brain/web-path";
 import { holdLetter } from "@/lib/fretgone/brain/letter-gate";
 import { letterAt, letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
@@ -256,12 +256,14 @@ export async function POST(request: Request) {
       const came = theirs ? `${ANSWERED}\n${theirs.slice(0, 4000)}` : [mail ? mailCame(said, filedAlready) : said, options.attached].filter(Boolean).join("\n\n");
       // 每一步花多久（毫秒）：团队测试回给页面，也打进服务器日志。
       const ms: Record<string, number> = {};
+      // 认“他说过没有”的证据：他这次写的全文和传的文件。别人的回信、系统通知不算他的。
+      const evidence = notice || theirs ? [] : [mail ? wroteThemselves(said) : said, options.attached ?? ""].filter(Boolean);
       let firstText = false;
       const hear = options.onText && ((piece: string) => { if (!firstText) { firstText = true; ms.firstText = Date.now() - began; } options.onText?.(piece); });
       // 招的药房（levers/connect.ts）：只有团队测试带 levers 才有，访客没有。
       const mode = road ? leversOn(team, body) : undefined;
       const levers = mode ? { ...(mode.find ? { find: findLevers } : {}), clues: await cluesFor({ channel, headers: request.headers, key, fromName: typeof body.fromName === "string" ? body.fromName : undefined, text: mail ? said : undefined, hoaName: knownFacts(start?.drafts ?? []).hoaName, said: [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, said].join("\n") }).catch(() => []) } : undefined;
-      const turned: CaseTurn = road ? await timed(ms, "case", caseTurn(talk, start, said, came, { ...options, settle: settler(start, said), onText: hear, ...(levers ? { levers } : {}) }, undefined, about)) : { usd: 0 };
+      const turned: CaseTurn = road ? await timed(ms, "case", caseTurn(talk, start, said, came, { ...options, settle: settler(start, said, undefined, undefined, evidence[1] ?? ""), onText: hear, ...(levers ? { levers } : {}) }, undefined, about)) : { usd: 0 };
       for (const step of turned.retried ?? []) marks.push(["case_retry", step]);
       if (turned.failed) marks.push(["case_fallback", turned.failed]);
       // 话已经在屏幕上了，后面还在核对信：让页面接着显示“在写信”。
@@ -279,7 +281,7 @@ export async function POST(request: Request) {
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
       let blanks = 0, unchecked = false, check: string[] = [], removed: string[] = [];
       // 只有回话里真有信才会问判断模型；开口前核过、没再变的信不问第二遍（settle-letter.ts）。
-      if (reply && (bare || mail)) ({ reply, blanks, unchecked, check, removed } = await timed(ms, "gate", exitCheck(reply, start?.messages.length ?? 0, turned.reply ? turned.settled : undefined)));
+      if (reply && (bare || mail)) ({ reply, blanks, unchecked, check, removed } = await timed(ms, "gate", exitCheck(reply, start?.messages.length ?? 0, turned.reply ? turned.settled : undefined, undefined, undefined, evidence)));
       // 回话里讲信的话和信对齐（lib/fretgone/brain/talk-letter.ts）。
       if (reply && (bare || mail)) reply = talkMatchesLetter(reply, start?.messages.length ?? 0);
       // 这一步的话直接寄到他邮箱：信里要对方答复的日子先填好。

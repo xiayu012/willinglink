@@ -1,5 +1,6 @@
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { ENGINE_MODEL, plain } from "./engine";
+import { stateCode } from "./law-search";
 import { gateway } from "./gateway";
 import { NEED as MEETING_NEED, OFFER as MEETING } from "./hands/call-board-meeting";
 import { NEED as CLAIM_NEED, OFFER as CLAIM } from "./hands/open-claim";
@@ -49,21 +50,47 @@ export const HANDS = [
   MEETING,
   CLAIM,
 ] as const;
+/** 认出问过没有用的那一截：每种说法里都有它（case-file.ts askedFor）。整句由 need 现拼。 */
 export const NEEDS = {
-  call_board_meeting: MEETING_NEED,
-  open_claim: CLAIM_NEED,
-  ask_people: { en: "To start it, just say so, with the unit, name and email of each home, and your own if you have not given them yet. If you only have your own, that works too: neighbors can add themselves from a link you pass on.", zh: "要开始的话说一声就行，附上每一户的门牌、名字、邮箱；您自己的还没说过，也一起告诉我们。只有您自己的也行：您把一条链接转给邻居，他们自己加进来。" },
-  photo_record: { en: "To start it, just say so, and we email you the camera link. If you have not given your name, email and state yet, add them.", zh: "要开始的话说一声就行，拍照的链接会寄给您。名字、邮箱、在哪个州还没说过的，一起告诉我们。" },
+  call_board_meeting: { en: MEETING_NEED.en.split(",").slice(0, 2).join(","), zh: MEETING_NEED.zh.split("，")[0] },
+  open_claim: { en: CLAIM_NEED.en.split(",").slice(0, 2).join(","), zh: CLAIM_NEED.zh.split("，")[0] },
+  ask_people: { en: "neighbors can add themselves from a link you pass on", zh: "您把一条链接转给邻居" },
+  photo_record: { en: "and we email you the camera link", zh: "拍照的链接会寄给您" },
 };
 
+const CODES = " AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC PR GU VI MP AS ";
+/** 他自己的话里已经给过什么。只认有把握的写法；认不出的照旧问。 */
+export function given(words: string, byMail = false) {
+  const w = words.replace(/[^A-Za-z]+/g, " ").trim().split(" ");
+  const state = w.some((_, i) => [1, 2, 3].some((n) => { const x = w.slice(i, i + n).join(" "); return x.length > 2 && Boolean(stateCode(x)); }))
+    || /\bD\.C\.|\bDC\b/.test(words) || [...words.matchAll(/(?:\[|,\s*|\b[Ii]n\s+)([A-Z]{2})\b/g)].some((m) => CODES.includes(` ${m[1]} `))
+    || /(阿拉巴马|阿拉斯加|亚利桑那|阿肯色|加州|加利福尼亚|科罗拉多|康涅狄格|特拉华|佛罗里达|佛州|佐治亚|夏威夷|爱达荷|伊利诺|印第安纳|爱荷华|堪萨斯|肯塔基|路易斯安那|缅因|马里兰|麻省|马萨诸塞|密歇根|明尼苏达|密西西比|密苏里|蒙大拿|内布拉斯加|内华达|新罕布什尔|新泽西|新墨西哥|纽约|北卡|北达科他|俄亥俄|俄克拉荷马|俄勒冈|宾夕法尼亚|宾州|罗德岛|南卡|南达科他|田纳西|德州|得州|德克萨斯|犹他|佛蒙特|弗吉尼亚|华盛顿|西弗吉尼亚|威斯康星|怀俄明)/.test(words);
+  return {
+    email: byMail || /[\w.+%-]+@[\w-]+(?:\.[\w-]+)+/.test(words),
+    state,
+    name: /\b[Mm]y name is [A-Z]|我叫|我的名字/.test(words) || /(?:^|\n)\s*(?:Sincerely|Thanks|Thank you|Regards|Best),?[ \t]*\n\s*[A-Z][a-z]+/.test(words),
+  };
+}
+const listed = (x: string[]) => (x.length > 1 ? `${x.slice(0, -1).join(", ")} and ${x.at(-1)}` : x[0] ?? "");
+/** 开办那一句：只点名真缺的。 */
+export function need(id: keyof typeof NEEDS, has: ReturnType<typeof given>, zh: boolean): string {
+  if (id === "call_board_meeting") return !has.email ? MEETING_NEED[zh ? "zh" : "en"] : zh ? "要开这个会的话说一声，附上其他董事的邮箱；时间可以不说。您确认之前，不会联系任何董事。" : "To set up the meeting, just say so, with the other directors' emails. A time is optional. No director hears from us until you confirm.";
+  const miss = (id === "open_claim" ? (["email", "state"] as const) : (["name", "email", "state"] as const)).filter((k) => !has[k]);
+  const en = listed(miss.map((k) => k)), cn = miss.map((k) => ({ name: "名字", email: "邮箱", state: "在哪个州" })[k]).join("、");
+  if (id === "open_claim") return zh ? `要开索赔案的话说一声${cn ? `，附上${cn}` : ""}。您点头之前不会联系协会。` : `To open the claim file, just say so${en ? `, with your ${en}` : ""}. The association hears nothing until you approve it.`;
+  if (id === "photo_record") return zh ? `要开始的话说一声就行，拍照的链接会寄给您。${cn ? `请一起告诉我们${cn}。` : ""}` : `To start it, just say so, and we email you the camera link.${en ? ` Add your ${en}.` : ""}`;
+  const own = [!has.name && "name", !has.email && "email"].filter(Boolean) as string[];
+  return zh ? `要开始的话说一声就行，附上每一户的门牌、名字、邮箱${own.length ? `，还有您自己的${own.map((k) => (k === "name" ? "名字" : "邮箱")).join("、")}` : ""}。没有别家的也行：您把一条链接转给邻居，他们自己加进来。` : `To start it, just say so, with the unit, name and email of each home${own.length ? `, and your own ${listed(own)}` : ""}. Without theirs it works too: neighbors can add themselves from a link you pass on.`;
+}
+
 type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
-type Ask = { point: string; facts: string[]; letter: string; zh: boolean; /** 以前递过的，不再递。 */ had: string[]; canRemind: boolean; today: string; use: Use; call?: typeof gateway };
+type Ask = { point: string; facts: string[]; letter: string; zh: boolean; /** 以前递过的，不再递。 */ had: string[]; canRemind: boolean; today: string; use: Use; call?: typeof gateway; /** 他这一轮自己的话。 */ wrote?: string; /** 他以前几轮说的。 */ earlier?: string[]; /** 邮件来的：邮箱不用再问。 */ byMail?: boolean };
 const oneLine = (x: unknown) => plain(String(x ?? "")).replace(/\s+/g, " ").trim().slice(0, 300);
 /** 太长的一句不拦腰截断：退到最后一个说完的句子，一句都没说完就不递（2026-12-27 草坪案：“failed to satisfy a To start it”）。 */
 export const wholeLine = (x: unknown) => { const t = plain(String(x ?? "")).replace(/\s+/g, " ").trim(); return t.length <= 300 ? t : (/^.*[.!?。！？]/.exec(t.slice(0, 300))?.[0] ?? ""); };
 
 /** 挑好、放好、提醒设好，返回要接在回话后面的几句。什么都没挑就是空的；出错也当没挑，不影响回话。 */
-export async function beyondLetter({ point, facts, letter, zh, had, canRemind, today, use, call = gateway }: Ask): Promise<{ lines: string[]; /** 其中还要他开口的几句（提醒是已经设好的，不算）。 */ asks?: string[]; usd: number }> {
+export async function beyondLetter({ point, facts, letter, zh, had, canRemind, today, use, call = gateway, wrote = "", earlier = [], byMail }: Ask): Promise<{ lines: string[]; /** 其中还要他开口的几句（提醒是已经设好的，不算）。 */ asks?: string[]; usd: number }> {
   const left = DOING.filter((f) => !had.includes(f.id)), free = HANDS.filter((h) => !had.includes(h.id));
   // 栏位名就是全部说明：每样一句话，用他的语言。
   const why = zh ? "one_sentence_to_them_in_chinese" : "one_sentence_to_them";
@@ -71,7 +98,8 @@ export async function beyondLetter({ point, facts, letter, zh, had, canRemind, t
   const tool = { type: "function" as const, function: { name: "answer", description: "", parameters: { type: "object", properties: { features: { type: "array", maxItems: MOST, items: { type: "object", properties: { id: { type: "string", enum: [...free, ...left].map((f) => f.id) }, [why]: text }, required: ["id", why] } }, ...(canRemind ? { reminder: { type: "object", properties: { on: { type: "string", format: "date" }, about: text, [why]: text }, required: ["on", "about", why] } } : {}) }, required: ["features"] } } };
   const list = [...free.map((h) => `- ${h.id}: ${h.what}`), ...left.map((f) => `- ${f.id}: ${f.title}. ${f.what}`), ...(canRemind ? [`- reminder: On that day we write to them here or by email. Today is ${today}.`] : [])].join("\n");
   const done = [...facts.map((x) => `- ${x}`), ...(letter ? [`\n${letter}`] : [])].join("\n");
-  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `Someone's matter turns on this:\n\n${point}\n\nThis was done for them:\n\n"""\n${done}\n"""\n\nAlso at hand:\n${list}\n\n${BEYOND}` }], tools: [tool] as never, model: ENGINE_MODEL, effort: "high", timeout: 50_000, maxTokens: 5000 }).catch(() => null);
+  const theirs = wrote.trim().slice(0, 8000);
+  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${theirs ? `"""\n${theirs}\n"""\n\n` : ""}Someone's matter turns on this:\n\n${point}\n\nThis was done for them:\n\n"""\n${done}\n"""\n\nAlso at hand:\n${list}\n\n${BEYOND}` }], tools: [tool] as never, model: ENGINE_MODEL, effort: "high", timeout: 50_000, maxTokens: 5000 }).catch(() => null);
   const usd = r?.usd ?? 0, asked = r?.message.tool_calls?.find((c) => c.function.name === "answer");
   if (!asked) return { lines: [], usd };
   let got: { features?: Record<string, unknown>[]; reminder?: Record<string, unknown> } = {};
@@ -80,7 +108,7 @@ export async function beyondLetter({ point, facts, letter, zh, had, canRemind, t
   for (const f of (Array.isArray(got.features) ? got.features : []).slice(0, MOST)) {
     const id = String(f?.id ?? ""), line = wholeLine(f?.[why]);
     const hand = free.find((h) => h.id === id);
-    if (hand && line && !taken.has(id)) { taken.add(id); lines.push(`${line} ${NEEDS[hand.id][zh ? "zh" : "en"]}`); continue; }
+    if (hand && line && !taken.has(id)) { taken.add(id); lines.push(`${line} ${need(hand.id, given([...earlier, wrote].join("\n"), byMail), zh)}`); continue; }
     if (!line || taken.has(id) || !left.some((x) => x.id === id)) continue;
     // 州不对、身份不对的，那边会挡下来，这句话也就不说。
     const put = (await use("offer_feature", { id }).catch(() => null)) as { shown?: boolean } | null;

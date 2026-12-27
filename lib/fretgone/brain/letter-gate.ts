@@ -7,6 +7,7 @@
 // 其余是“附上通知”“已抄送房东”这类；删成空反倒要他重写。jimmy 12-18：拿不准就向本人确认）。
 // 日期、钱数、门牌这类核不上的仍只换那个词。
 // 法条条号和期限不归这里（法条闸管）。
+import { LEANS, POINTS_BACK } from "./applies";
 import { sentences } from "./cited";
 import { pointsBack, unsaidDuesStop, unsaidEvidence, unsaidPromise } from "./letter-promises";
 import { letterSpan } from "./own-letter";
@@ -64,6 +65,36 @@ function fromChinese(said: string): string {
 
 const digits = (s: string) => s.replace(/[^\d]/g, "");
 
+// 日子按日子比，不按字面比：他写 1/1/22，信里写 January 1, 2022，是同一天（2026-12-27 线上挖成了 [date]）。
+type Day = { m: number; d?: number; y?: number };
+const monthOf = (name: string) => EN_MONTHS.findIndex((x) => x.toLowerCase().startsWith(name.toLowerCase().slice(0, 3))) + 1;
+const year = (y?: string) => (y ? (y.length === 2 ? 2000 + Number(y) : Number(y)) : undefined);
+const DAY_FORMS: [RegExp, (m: RegExpMatchArray) => Day][] = [
+  [/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/g, (m) => ({ y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) })],
+  [/\b(\d{1,2})[/](\d{1,2})(?:[/](\d{4}|\d{2}))?\b/g, (m) => ({ m: Number(m[1]), d: Number(m[2]), y: year(m[3]) })],
+  [/\b(\d{1,2})-(\d{1,2})-(\d{4}|\d{2})\b/g, (m) => ({ m: Number(m[1]), d: Number(m[2]), y: year(m[3]) })],
+  [new RegExp(`\\b(${MONTH})\\.? (\\d{1,2})(?:st|nd|rd|th)?\\b(?:,? (\\d{4}))?`, "gi"), (m) => ({ m: monthOf(m[1]), d: Number(m[2]), y: year(m[3]) })],
+  [new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${MONTH})\\b\\.?(?:,? (\\d{4}))?`, "gi"), (m) => ({ m: monthOf(m[2]), d: Number(m[1]), y: year(m[3]) })],
+  [new RegExp(`\\b(${MONTH})\\.?,? (\\d{4})\\b`, "gi"), (m) => ({ m: monthOf(m[1]), y: year(m[2]) })],
+];
+const daysIn = (s: string): Day[] => DAY_FORMS.flatMap(([re, read]) => [...s.matchAll(re)].map(read));
+/** 他说过的日子；他说了 today / 今天，当天也算。 */
+function saidDays(said: string, now: Date): Day[] {
+  if (!/\btoday\b|今天/i.test(said)) return daysIn(said);
+  const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(now).split("-").map(Number);
+  return [...daysIn(said), { y, m, d }];
+}
+/** 信里的日子他说过没有：月日要对上；两边都写了年份，年份也要对上。只写月和年的，要月、年都对上。 */
+const saidThat = (written: string, days: Day[]) => daysIn(written).some((w) => days.some((s) => s.m === w.m && (w.d ? s.d === w.d && (!w.y || !s.y || s.y === w.y) : s.y === w.y)));
+
+/** 删掉几条以后编号接上：1. 2. 4. → 1. 2. 3.，(a) (b) (d) → (a) (b) (c)。 */
+export function renumber(text: string): string {
+  let num = 0, letter = 96;
+  return text.split("\n").map((line) => line
+    .replace(/^([ \t>*]*)(\d{1,2})([.)][ \t])/, (_, lead: string, n: string, tail: string) => { /* 比刚才小的是套在里面的小清单完了、回到外面那层：照原来的号。 */ num = n === "1" ? 1 : Number(n) > num ? num + 1 : Number(n); return `${lead}${num}${tail}`; })
+    .replace(/^([ \t>*]*\(?)([a-h])(\)[ \t])/, (_, lead: string, c: string, tail: string) => { letter = c.charCodeAt(0) > letter && c !== "a" ? letter + 1 : 97; return `${lead}${String.fromCharCode(letter)}${tail}`; })).join("\n");
+}
+
 /** 讲规矩的金额（法定上限之类）：这一轮读到的材料里有这个数就留（2026-12-24 轻测：佛州“每次最多 $100”被挖掉）。 */
 const CAP = /\b(?:(?:may|shall|can|must) ?not exceed|cannot exceed|not to exceed|no more than|not more than|up to|maximum|capped|per violation|in the aggregate|limit(?:s|ed)?\b[^.]{0,40}\bto)\b/i;
 
@@ -84,8 +115,9 @@ const longMonths = (s: string) => s.replace(/\b(jan|feb|mar|apr|jun|jul|aug|sept
 const REQUEST = /^\W*(?:if\b|please\b|tell me\b|send\b|provide\b|let me\b|reply\b|i(?:['’]d| would)? (?:appreciate|request|like)\b|i(?: a|['’])m (?:writing to ask|asking)\b|we (?:request|ask)\b|请)/i;
 
 /** 一段信：逐行逐句看。judge 说他没说过的句子记进 check，一个字不动；代码核不上的日期、钱、称呼只换那个词。 */
-function gateText(text: string, said: string, law: string, flagged: Set<string>, own = said): { text: string; blanks: number; check: string[]; removed: string[] } {
+function gateText(text: string, said: string, law: string, flagged: Set<string>, own = said, now = new Date()): { text: string; blanks: number; check: string[]; removed: string[] } {
   const low = longMonths(said.toLowerCase());
+  const days = saidDays(said, now);
   const theyWrote = (x: string) => low.includes(longMonths(x.toLowerCase()));
   const numbers = new Set((said.match(/\d[\d,]*/g) ?? []).map(digits));
   const value = (x: string) => Number(x.replace(/[^\d.]/g, ""));
@@ -102,7 +134,7 @@ function gateText(text: string, said: string, law: string, flagged: Set<string>,
   // 方括号里是留给他填的空（“[14/30] days”），不当日期和钱数核。
   const facts = (s: string) => s.split(/(\[[^\]\n]*\])/).map((part, i) => (i % 2 ? part : outside(part, s))).join("");
   const outside = (part: string, s: string) => part
-    .replace(DATE, (m) => (theyWrote(m) || theyWrote(m.replace(/,? \d{4}$/, "")) ? m : blank("[date]")))
+    .replace(DATE, (m) => (theyWrote(m) || saidThat(m, days) ? m : blank("[date]")))
     .replace(MONEY, (m) => (amounts.has(value(m)) || fromLaw(s, m) || shared(m) ? m : blank("[amount]")))
     .replace(EMAIL, (m) => (theyWrote(m) ? m : blank("[email]")))
     .replace(PHONE, (m) => (digits(said).includes(digits(m)) ? m : blank("[phone]")))
@@ -125,7 +157,7 @@ function gateText(text: string, said: string, law: string, flagged: Set<string>,
       removed.push(tail.replace(/^,? /, ""));
       return x.replace(tail, "");
     }).filter((x) => {
-      gone = unsaidEvidence(x, own) || (gone && pointsBack(x));
+      gone = unsaidEvidence(x, own) || (gone && (pointsBack(x) || LEANS.test(x))) || (removed.length > 0 && POINTS_BACK.test(x));
       if (gone) removed.push(x.trim());
       return !gone && !unsaidDuesStop(x, said);
     });
@@ -137,7 +169,7 @@ function gateText(text: string, said: string, law: string, flagged: Set<string>,
     });
     return made.join("").trim() ? [lead + made.join("").trimEnd()] : [];
   });
-  const out = removed.length ? lines.join("\n").replace(/\n{3,}/g, "\n\n") : lines.join("\n");
+  const out = removed.length ? renumber(lines.join("\n").replace(/\n{3,}/g, "\n\n")) : lines.join("\n");
   return { text: out, blanks, check, removed };
 }
 
@@ -172,12 +204,12 @@ export const letterSentences = (reply: string): string[] =>
   letters(reply).flatMap((at) => reply.slice(at.start, at.end).split("\n").flatMap((line) => (lineParts(line).judged ?? []).map((s) => s.trim()).filter((s) => asked(s) && longEnough(s))));
 
 /** 把关。words 只放他自己说过的话；flagged 是判断模型认定他没说过的句子（letter-judge.ts），没核对成就传空的。check 是请他核对的句子、removed 是删掉的句子，按信里的先后。 */
-export function gateLetters(reply: string, words: string, law = "", flagged: Set<string> = new Set(), /** 只有他本人说的话（不含对方的回信）：手里有什么证据只认这个。 */ own = words): { text: string; blanks: number; check: string[]; removed: string[] } {
+export function gateLetters(reply: string, words: string, law = "", flagged: Set<string> = new Set(), /** 只有他本人说的话（不含对方的回信）：手里有什么证据只认这个。 */ own = words, now = new Date()): { text: string; blanks: number; check: string[]; removed: string[] } {
   const said = fromChinese(words);
   let text = reply, blanks = 0;
   const check: string[] = [], removed: string[] = [];
   for (const at of letters(reply).reverse()) {
-    const got = gateText(reply.slice(at.start, at.end), said, law, flagged, own);
+    const got = gateText(reply.slice(at.start, at.end), said, law, flagged, own, now);
     text = text.slice(0, at.start) + got.text + text.slice(at.end);
     blanks += got.blanks;
     check.unshift(...got.check.filter((x) => !check.includes(x)));

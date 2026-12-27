@@ -54,10 +54,46 @@ const RANGE = /\[(?:date,? )?(?:about |approximately )?\d{1,3}\s*[–-]\s*(\d{1,
 /** 他没说过门牌、单元号（说过的 brain.ts 已经填上了）：信里写 my home、my unit，落款那处才留格子。 */
 const HOME = "\\[(?:your )?(?:(?:property|home|street) )?address(?:,? (?:and |or )?unit(?: number)?)?\\]";
 const UNIT = "\\[(?:your )?unit(?: number| #)?\\]";
-const myPlace = (s: string) => s
-  .replace(new RegExp(`\\bthe (?:property|home|house|unit) (?:located )?at (?:${HOME}|${UNIT})`, "gi"), "my home")
-  .replace(new RegExp(HOME, "gi"), "\u0001my home")
-  .replace(new RegExp(`(?:\\bunit )?${UNIT}`, "gi"), "\u0001my unit");
+// 整行是“Property: [address]”这类栏目：没有地址就整行不要。
+const PLACE_FIELD = new RegExp(`^[ \\t>*]*(?:property|property address|address|home|unit|lot)\\*{0,2}[ \\t]*[:#][ \\t*]*(?:(?:unit|lot)[ \\t]*#?[ \\t]*)?(?:${HOME}|${UNIT})[ \\t*.]*$`, "i");
+// 这一句说的可能是别人家：不能写成 my home。
+const OTHERS = /\bneighbou?r|\banother\b|\bother (?:owner|unit|home|resident)|\b(?:their|his|her)\b|violat|next door/i;
+const placeIn = (s: string) => {
+  const theirs = OTHERS.test(s) || !/\b(?:I|I['’]m|my|we|our|me)\b/.test(s) && !/\[your /i.test(s);
+  // “I am an owner at [address]”：at 这半截没用，去掉。
+  let out = s.replace(new RegExp(`(\\b(?:an?|one of the) (?:\\w+ )?(?:owner|homeowner|resident|member))[ \\t]+(?:at|of|residing at)[ \\t]+(?:${HOME}|${UNIT})`, "gi"), "$1");
+  if (theirs) return out.replace(new RegExp(`,?[ \\t]+(?:located |residing )?(?:at|of|on|for)[ \\t]+(?:(?:unit|lot)[ \\t]*#?[ \\t]*)?(?:${HOME})`, "gi"), "");
+  return out
+    .replace(new RegExp(`\\bthe (?:property|home|house|unit) (?:located )?at (?:${HOME}|${UNIT})`, "gi"), "my home")
+    .replace(new RegExp(HOME, "gi"), "\u0001my home")
+    .replace(new RegExp(`(?:\\bunit )?${UNIT}`, "gi"), "\u0001my unit");
+};
+const myPlace = (line: string) => line.split(/(?<=[.!?][ \t])/).map(placeIn).join("");
+
+const CLOSING = /^([ \t>*]*(?:sincerely(?: yours)?|(?:best|kind|warm) regards|regards|best|respectfully(?: submitted)?|cordially|thank you|thanks),)[ \t]+(\S.{0,60})$/i;
+const NOBODY = /^[ \t*]*(?:(?:a|an|the|your) )?(?:(?:concerned|home|unit|property) )?(?:owner|homeowner|resident|member|neighbou?r)(?: (?:in|of) (?:the )?(?:community|association))?[ \t.*]*$/i;
+const OFFICE = /^[ \t*]*(?:(?:board )?(?:president|vice president|secretary|treasurer|director|member|chair(?:person)?)|property manager)\b[^\n]{0,40}$/i;
+const SIGN_HERE = "[Your name and unit]";
+/** 落款处没有签名的地方就给一行；只写了“Owner”的换掉，职务留着、上面加名字。 */
+function placeToSign(text: string): string {
+  const lines = text.split("\n").flatMap((l) => { const m = CLOSING.exec(l); return m ? [m[1], m[2]] : [l]; });
+  const word = lines.findLastIndex((l) => SIGN_WORDS.test(l));
+  if (word < 0) {
+    // 没有落款语：有称呼、结尾又是整句话的信才补。
+    const end = lines.findLast((l) => l.trim()) ?? "";
+    return lines.some((l) => /^[ \t>*]*(?:dear|hi|hello)\b/i.test(l)) && /[.!?]$/.test(end.trim()) && !end.includes("[") && !/thank/i.test(end) ? `${text.trimEnd()}\n\n${SIGN_HERE}` : text;
+  }
+  const after = lines.slice(word + 1);
+  // 后面什么都没有的 “Thanks,” 常是正文末句，不动。
+  if (/thank/i.test(lines[word]) && !after.some((l) => l.trim())) return lines.join("\n");
+  const named = after.some((l) => l.trim() && !NOBODY.test(l) && !OFFICE.test(l));
+  if (named) return lines.join("\n");
+  const office = after.findIndex((l) => OFFICE.test(l));
+  if (office >= 0) after.splice(office, 0, "[Your name]");
+  const rest = after.filter((l) => !NOBODY.test(l));
+  if (office < 0) rest.splice(0, rest.length, SIGN_HERE);
+  return [...lines.slice(0, word + 1), ...(lines[word + 1]?.trim() === "" ? [""] : []), ...rest.filter((l, i) => l.trim() || i)].join("\n");
+}
 
 const SIGN_WORDS = /^[ \t>*]*(?:sincerely(?: yours)?|(?:best|kind|warm) regards|regards|best|respectfully(?: submitted)?|cordially|thank you|thanks)[,.]?[ \t*]*$/i;
 const SIG_BLANK = /^\[(?:your |owner(?:['’]s)? )?(?:full |printed )?(?:name|role|unit|apartment|lot|(?:property |mailing |home )?address|phone|e-?mail|date|title|contact)\b[^\]\n]*\]$/i;
@@ -155,6 +191,7 @@ export function askDates(text: string, fill: (days: number, business?: boolean) 
 /** 正文：先拿掉可有可无的和说事实的日期，再填期限和门牌，合并落款。fill 是把几天后算成日期。 */
 export function shorten(letter: string, fill: (days: number, business?: boolean) => string, now = new Date()): string {
   let text = letter.split("\n").flatMap((l) => {
+    if (PLACE_FIELD.test(l)) return [];
     const out = l.replace(OPTIONAL, "");
     return out !== l && !out.replace(/[\s,.;:()*#>-]/g, "") ? [] : CC.test(out) && out.includes("[") ? [] : [out];
   }).join("\n");
@@ -169,7 +206,7 @@ export function shorten(letter: string, fill: (days: number, business?: boolean)
   const from = signedFrom(lines);
   // 寄信人那几行整行是空的，不改成 my home。
   const body = cap(lines.slice(0, from).map((l) => (sigLine(l) ? l : myPlace(l))).join("\n"));
-  return oneSignature([...(from ? body.split("\n") : []), ...lines.slice(from)], from ? body.split("\n").length : 0).join("\n")
+  return placeToSign(oneSignature([...(from ? body.split("\n") : []), ...lines.slice(from)], from ? body.split("\n").length : 0).join("\n"))
     // 拿掉空以后多出来的空格（“for $2,300 .”）。
     // 开头的 Re: 行和标题重复。
     .replace(/^\s*\*{0,2}re\*{0,2}[ \t]*:[^\n]*\n(?=\s*dear\b)/i, "")

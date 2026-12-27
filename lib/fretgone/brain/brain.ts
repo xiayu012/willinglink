@@ -874,6 +874,22 @@ const codeDrafts = (text: string) => {
   return Boolean(f && (!m || hasBlocks(m)));
 };
 
+/** 只动信外面的话：信里的条号由 dropUnreadLaw 管，信里向对方要的期限不是法条，不能换掉删掉。我们自己那句“信里拿掉了什么”也不动。
+ *  前后的空行原样留着：信的头尾记号要在行首才认得。 */
+export function besideLetters(text: string): { outside: string; letters: string; fix: (change: (talk: string) => string) => string } {
+  const parts: { t: string; ours: boolean }[] = [];
+  const talk = (t: string) => { for (const [i, x] of t.split(/(^(?:I left out of the letter|信里引 ).*$)/m).entries()) parts.push({ t: x, ours: i % 2 === 1 }); };
+  let rest = text, letters = "";
+  for (let at = letterSpan(rest); at && at.end > at.start; at = letterSpan(rest)) {
+    talk(rest.slice(0, at.start));
+    parts.push({ t: rest.slice(at.start, at.end), ours: true });
+    letters += `${rest.slice(at.start, at.end)}\n`;
+    rest = rest.slice(at.end);
+  }
+  talk(rest);
+  return { letters, outside: parts.filter((x) => !x.ours).map((x) => x.t).join("\n"), fix: (change) => parts.map(({ t, ours }) => (ours || !t.trim() ? t : `${/^\s*/.exec(t)![0]}${change(t).trim()}${/\s*$/.exec(t)![0]}`)).join("") };
+}
+
 export async function talk(before: BrainState | undefined, text: string, { channel = "web", background = "", call = gateway, model, testModel, onText, onStep, saveFeedback, passOn, attached = "", mayBuild = false, outsider = false, urgent = false, engine = process.env.VERCEL && process.env.FRETGONE_ENGINE !== "0" ? runEngine : undefined, startBuild, status = "", notice = false, inbound = false, effort, remind, hands, askEvery, invite, holdVote, known, letterTool = false, shelf = false, natural = false }: { /** 开口前用多大力气想（engine.ts）。 */ effort?: Effort; /** 见 NATURAL_TOOLS。 */ natural?: boolean | "features"; /** 见 SHELF_TOOLS。 */ shelf?: boolean; /** 信用 write_letter 单独交，不写在话里（hand-in.ts）。 */ letterTool?: boolean; /** 卷宗里记着、这一轮翻过的原文（case-file.ts）：核条号时算读过，也不叫它重答（重答是照聊天记录答的，会跑偏）。 */ known?: string[]; /** 替董事会办业主表决：只写好草稿、给董事本人发信（owner-vote.ts）。 */ holdVote?: (ask: Record<string, unknown>, said: string) => Promise<Record<string, unknown>>; /** 请一个人加入这件事：只记成等他点头。 */ invite?: (ask: Record<string, unknown>, said: string) => Promise<Record<string, unknown>>; /** 替这个人问每一户：建好草稿，只发给他自己等他点头。 */ /** 寄信、拍照、填表几只手（hands/connect.ts）。 */ hands?: Record<string, Hand>; askEvery?: (ask: Record<string, unknown>, said: string) => Promise<Record<string, unknown>>; /** 替这个人记一个提醒；认不出是谁时不给。 */ remind?: (ask: { on?: unknown; about?: unknown }) => Promise<Record<string, unknown>>; /** 这一轮的话是系统通知，不是他写的：原样进模型，不截断、不挂“他刚写的”标签。 */ notice?: boolean; /** 这一轮带着别人写来的字（对方回信）：只给 INBOUND_TOOLS。 */ inbound?: boolean; /** 只给测试：减到底（见 BARE_TOOLS），代码不挑功能、不放车、不在回话后追加话。 */ /** 只给带 team 标记的测试请求用：换引擎模型。 */ testModel?: string; /** 它开始做一步时（查资料、写信……），好让人知道在干什么。 */ onStep?: (tool: string) => void; engine?: typeof runEngine; /** 网页聊天：当场把开发需求交出去，拿回凭条。 */ startBuild?: (b: Build) => Promise<BuildRef | null>; /** 替他开发的东西现在到哪了。 */ status?: string; /** 报修时把话带给另一方。 */ passOn?: (words: string) => void; /** 这个人发来的文件抄成的文字（workers/gmail/read-files.mjs），接在他的话后面。 */ attached?: string; /** 这个人的小区认得出来，可以交去开发。 */ mayBuild?: boolean; /** 对方是小区以外的人。 */ outsider?: boolean; /** 紧急报修：不受每日上限管。 */ urgent?: boolean; /** 这个渠道自己带来的往来和已知情况（邮件的历史就是信箱本身，不用另存会话）。 */ background?: string; /** 渠道能存反馈才给它这个动作。 */ saveFeedback?: (f: Feedback) => Promise<void>; channel?: Channel; call?: typeof gateway; model?: string; onText?: (piece: string) => void } = {}): Promise<BrainReply | null> {
   const typed = [notice ? text : text.slice(0, 6000), attached.slice(0, 16_000)].filter(Boolean).join("\n\n");
   /** 网页和自家人的来信走现在这条路（回话后的把关按它开）；小区外的人和短信不走。 */
@@ -951,11 +967,10 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       else if (name === "state_office") out = stateOffice(String(args.state ?? ""));
       // 这个案子的法条我们已经读过原文：它第一次要搜时先把原文递给它，不真的去搜；上面没有的，再搜一次就放行。
       // 2026-12-21 实测：它拿着原文还去搜，搜到打不开的网页，就叫业主“自己核对”。顺带省一次搜索的钱和几秒钟。
-      else if (name === "search_web" && !outsider && !ownLawShown && ownLaw(String(args.query ?? ""))) {
-        ownLawShown = true;
-        out = { notSearchedYet: true, alreadyRead: ownLaw(String(args.query ?? "")), say: "Our own notes for this state, read from the statutes themselves, not from a web search. If they answer the question, answer from them and state it plainly, with the deadline, and say which kind of community each one covers when there are two. Do not say that it needs checking. If your question is about something it does not cover, call search_web again and it will run." };
-      }
       else if (name === "search_web" && !outsider) {
+        // 照搜。我们读过的本州笔记第一次附在旁边（原来顶替搜索结果，常常答非所问）。
+        const notes = ownLawShown ? "" : ownLaw(String(args.query ?? ""));
+        if (notes) ownLawShown = true;
         if (searches++ >= MAX_SEARCHES) out = { error: "no more searches in this reply" };
         else {
           const found = await searchWeb(String(args.query ?? ""));
@@ -963,6 +978,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
           out = found.out;
           seen += JSON.stringify(found.out);
         }
+        if (notes) out = { ...(out as object), own_notes: notes };
       }
       else if (name === "open_page" && !outsider) {
         const url = String(args.url ?? "");
@@ -980,7 +996,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         // 56：本州最多约 52 段（点名的条号至多 12 段在最前），联邦的 4 段排在最后，少了就先丢它们。
         // 切蛋糕（2026-12-21 jimmy）：让一个只看得到问题和这几段的小模型读，不背网站那四万字说明。
         // 实测同一道题：干净上下文 6 次两种情况全讲清；网站里直接读常漏掉第二个条件。
-        const read = passages.length ? await call({ system: LAW_READER, note: "", messages: [{ role: "user", content: `${passages.slice(0, 56).map((p) => named(p.url, p.text)).join("\n---\n")}\n\nState: ${stateCode(String(args.state ?? "")) ? String(args.state) : "not given; these passages are federal law"}\nQuestion: ${String(args.question ?? "")}` }], tools: [], timeout: 25_000, maxTokens: 4000, effort: "low" }) : null;
+        const read = passages.length && !passages.unknownState ? await call({ system: LAW_READER, note: "", messages: [{ role: "user", content: `${passages.slice(0, 56).map((p) => named(p.url, p.text)).join("\n---\n")}\n\nState: ${stateCode(String(args.state ?? "")) ? String(args.state) : "not given; these passages are federal law"}\nQuestion: ${String(args.question ?? "")}` }], tools: [], timeout: 25_000, maxTokens: 4000, effort: "low" }) : null;
         usd += read?.usd ?? 0;
         let reading = String(read?.message.content ?? "").trim();
         // 读法交了空卷（2026-12-24 线上罢免：6 次查法条有 6 次把 4.5 到 5.9 万字原文整包喂给主模型，每次白等一趟）。
@@ -995,7 +1011,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         // 读法没提到、标题却对得上的条文原样附上：读短了也不至于说“没有这条法”。
         const aside = reading ? unmentioned(passages, reading) : [];
         if (aside.length) steps.push(`law-aside:${aside.map((t) => t.slice(0, 24).replace(/\s+/g, " ")).join("|")}`);
-        out = !passages.length ? { passages: [], how: lost ? "The look-up failed, so this says nothing about whether the law is there. Call read_law once more." : "Nothing found in our library for this state; search the web." }
+        out = passages.unknownState ? { error: passages[0].text } : !passages.length ? { passages: [], how: lost ? "The look-up failed, so this says nothing about whether the law is there. Call read_law once more." : "Nothing found in our library for this state; search the web." }
           : reading ? { ...(aside.length ? { passages: aside.map((t) => named(passages.find((p) => p.text.startsWith(t))?.url ?? "", t)) } : {}), reading, sources: [...new Set(passages.map((p) => p.url).filter(Boolean))].slice(0, 4), how: "A careful reading of this state's statute passages from our own library for this question. State it plainly: do not call it a web summary or say you could not open the text. Keep every condition and exception it names, and each case it splits into, even in a short reply. Add no rule it does not give. If it says the passages do not settle the question, search the web." }
           : { passages: passages.slice(0, 12).map((p) => ({ ...p, text: named(p.url, p.text) })), how: "Passages from our copy of this state's law; rely on the statute wording and give its section." };
       }
@@ -1206,13 +1222,15 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (reply !== said) steps.push("misapplied");
     // 删掉的原句记下来，查删得对不对用（只进 steps 和服务器日志）。
     for (const s of cut) { steps.push(`cut:${s.slice(0, 300)}`); console.warn("sentence cut", s.slice(0, 300)); }
-    if (!unread(reply, "").length) return countyFooter(reply);
-    const read = material();
-    const missing = unread(reply, read);
+    const { outside, letters, fix } = besideLetters(reply);
+    if (!unread(outside, "").length) return countyFooter(reply);
+    // 信里写着的（要对方几天内答复之类），话里照着讲可以。
+    const read = `${material()}\n${letters}`;
+    const missing = unread(outside, read);
     if (!missing.length) return countyFooter(reply);
     steps.push(`unread:${missing.join("+").slice(0, 120)}`);
     console.warn("unread citation held back", missing.join(", ").slice(0, 200));
-    return countyFooter(onlyRead(reply, read));
+    return countyFooter(fix((t) => onlyRead(t, read)));
   };
   /** 回话里反问他一样自己拿得到的东西时，把拿它的那一步递出来并放进车（obtain.ts）。返回要接在回话后面的话。 */
   const handOver = (reply: string) => {
@@ -1287,7 +1305,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       }
       return "";
     };
-    const got = await engine({ ...(effort ? { effort } : {}), ...(natural ? { natural: true } : {}), model: testModel, notice, bare: stripped || leanMail, system, note: engineNote, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: recorded, onText: gate?.push, }).catch((e) => {
+    // original：只含原文的材料，卷宗那条路开口前就用它拿掉信里没读到的条文（settle-letter.ts）。
+    const got = await engine({ ...({ original } as object), ...(effort ? { effort } : {}), ...(natural ? { natural: true } : {}), model: testModel, notice, bare: stripped || leanMail, system, note: engineNote, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: recorded, onText: gate?.push, }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
     });
@@ -1385,7 +1404,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     return bulky.has(kept.tool_call_id ?? "") && (kept.content?.length ?? 0) > 1500 ? { ...kept, content: `${kept.content?.slice(0, 1500)} …(cut)` } : kept;
   });
   // 记进会话的也是查过的那版，下一轮不带着没读到的条号走。
-  state.messages = state.messages.map((m, i) => (i >= first && m.role === "assistant" && m.content ? { ...m, content: ((mine) => markCases(unread(mine, "").length ? onlyRead(mine, material()) : mine, () => material(), homeState()))(onlyHis(dropUnreadLaw(m.content, original).text, theirWords(state))) } : m));
+  state.messages = state.messages.map((m, i) => (i >= first && m.role === "assistant" && m.content ? { ...m, content: ((mine) => markCases(unread(mine, "").length ? besideLetters(mine).fix((t) => onlyRead(t, `${material()}\n${besideLetters(mine).letters}`)) : mine, () => material(), homeState()))(onlyHis(dropUnreadLaw(m.content, original).text, theirWords(state))) } : m));
   spoken = checked(spoken);
   const more = outsider || stripped || !spoken ? "" : nuisanceAsk(spoken, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
   if (more) {

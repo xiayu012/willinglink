@@ -17,7 +17,7 @@ export function withImages<M extends { content: string | null; images?: string[]
 }
 
 /** 逐字流回：onText 每收到一小段就叫一次，人不用对着空白等。 */
-export async function gateway({ system, note, messages, tools, model = BRAIN_MODEL, onText, urgent = false, json = false, timeout = 50_000, maxTokens = 4000, effort, toolChoice }: { /** 思考力度。 */ effort?: string; urgent?: boolean; json?: boolean; timeout?: number; maxTokens?: number; system: string; note: string; messages: GatewayMessage[]; tools: unknown[]; model?: string; onText?: (piece: string) => void; /** 指定必须调的那个工具。 */ toolChoice?: string }): Promise<{ message: GatewayMessage; usd: number } | null> {
+export async function gateway({ system, note, messages, tools, model = BRAIN_MODEL, onText, urgent = false, json = false, timeout = 50_000, maxTokens = 4000, effort, toolChoice }: { /** 思考力度。 */ effort?: string; urgent?: boolean; json?: boolean; timeout?: number; maxTokens?: number; system: string; note: string; messages: GatewayMessage[]; tools: unknown[]; model?: string; onText?: (piece: string) => void; /** 指定必须调的那个工具。 */ toolChoice?: string }): Promise<{ message: GatewayMessage; usd: number; /** “length”：写到上限被截断了。 */ finish?: string } | null> {
   const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
   if (!key) return null;
   try {
@@ -89,7 +89,7 @@ export async function gateway({ system, note, messages, tools, model = BRAIN_MOD
     if (!content && !tool_calls.length && !finish) throw new Error("empty reply");
     const usd = Number(usage.cost ?? 0);
     charge(usd, true);
-    return { usd, message: { role: "assistant", content: content || null, ...(tool_calls.length ? { tool_calls } : {}), ...(thought.length && tool_calls.length ? { reasoning_details: thought.filter(Boolean) } : {}) } };
+    return { usd, ...(finish ? { finish } : {}), message: { role: "assistant", content: content || null, ...(tool_calls.length ? { tool_calls } : {}), ...(thought.length && tool_calls.length ? { reasoning_details: thought.filter(Boolean) } : {}) } };
   } catch (error) {
     console.warn("Brain model failed", error instanceof Error ? error.message.slice(0, 260) : "unknown");
     return null;
