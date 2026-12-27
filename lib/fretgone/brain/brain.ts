@@ -974,7 +974,10 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       // 它总在“网页打不开”的那一刻否定自己信里的法条（2026-12-21 实测 3 次有 2 次）：提醒放在那一刻，不放在开头。
       if (soFar && !(out as { notSearchedYet?: boolean })?.notSearchedYet && (name === "search_web" || name === "open_page")) out = { result: out, remember: `A page that does not open, or a search that finds nothing, says nothing about the law and deadlines we already read. Do not correct, withdraw or ask them to confirm these. ${soFar}` };
       else if (name === "read_law" && !outsider) {
-        const passages = await searchLaw(String(args.state ?? ""), [String(args.question ?? ""), String(args.legal_wording ?? ""), `Which communities does this law apply to: condominium, homeowners or property owners association, opting in, date of creation, exclusions. ${String(args.question ?? "")}`]).catch((e) => { console.warn("read_law failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return []; });
+        let lost = false;
+        const passages = await searchLaw(String(args.state ?? ""), [String(args.question ?? ""), String(args.legal_wording ?? ""), `Which communities does this law apply to: condominium, homeowners or property owners association, opting in, date of creation, exclusions. ${String(args.question ?? "")}`]).catch((e): Awaited<ReturnType<typeof searchLaw>> => { lost = true; console.warn("read_law failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return []; });
+        if (lost) steps.push("read_law:failed");
+        else if (passages.wordsOnly) steps.push("read_law:words-only");
         // 切蛋糕（2026-12-21 jimmy）：让一个只看得到问题和这几段的小模型读，不背网站那四万字说明。
         // 实测同一道题：干净上下文 6 次两种情况全讲清；网站里直接读常漏掉第二个条件。
         const read = passages.length ? await call({ system: LAW_READER, note: "", messages: [{ role: "user", content: `${passages.slice(0, 45).map((p) => p.text).join("\n---\n")}\n\nState: ${stateCode(String(args.state ?? "")) ? String(args.state) : "not given; these passages are federal law"}\nQuestion: ${String(args.question ?? "")}` }], tools: [], timeout: 25_000, maxTokens: 4000, effort: "low" }) : null;
@@ -992,7 +995,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         // 读法没提到、标题却对得上的条文原样附上：读短了也不至于说“没有这条法”。
         const aside = reading ? unmentioned(passages, reading) : [];
         if (aside.length) steps.push(`law-aside:${aside.map((t) => t.slice(0, 24).replace(/\s+/g, " ")).join("|")}`);
-        out = !passages.length ? { passages: [], how: "Nothing found in our library for this state; search the web." }
+        out = !passages.length ? { passages: [], how: lost ? "The look-up failed, so this says nothing about whether the law is there. Call read_law once more." : "Nothing found in our library for this state; search the web." }
           : reading ? { ...(aside.length ? { passages: aside } : {}), reading, sources: [...new Set(passages.map((p) => p.url).filter(Boolean))].slice(0, 4), how: "A careful reading of this state's statute passages from our own library for this question. State it plainly: do not call it a web summary or say you could not open the text. Keep every condition and exception it names, and each case it splits into, even in a short reply. Add no rule it does not give. If it says the passages do not settle the question, search the web." }
           : { passages: passages.slice(0, 12), how: "Passages from our copy of this state's law; rely on the statute wording and give its section." };
       }
