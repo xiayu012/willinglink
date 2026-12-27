@@ -23,4 +23,6 @@ assert.equal(features[0].id, "a");
 const file = JSON.parse(fit({ from: 1, to: 200, text: `${'"'.repeat(80)}\n`.repeat(200) }));
 assert.equal(file.to, file.text.split("\n").length - 2 + 1);
 assert.match(cutText("One. Two. Three is long enough to be cut off here.", 48), /^One\.\n\[\d+ characters left out\]$/);
+// 一个句末都没有的（扫描件）：切在字上，不整段丢掉。
+assert.ok(cutText("scanned words without an end ".repeat(60), 1000).length > 900);
 console.log("ok: fit");

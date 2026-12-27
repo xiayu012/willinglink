@@ -9,7 +9,9 @@ export function cutText(text: string, keep: number): string {
   if (text.length <= keep) return text;
   const head = text.slice(0, Math.max(0, keep - 40));
   const end = [...head.matchAll(/\n|[.!?](?=\s)|[。！？]/g)].at(-1);
-  const kept = head.slice(0, end ? end.index + end[0].length : 0).trimEnd();
+  // 没有句末、或最后一个句末太靠前（扫描件常这样），就切在字上，不把大半段都丢掉。
+  const at = end ? end.index + end[0].length : 0;
+  const kept = head.slice(0, at * 4 > head.length ? at : head.length).trimEnd();
   return `${kept}\n[${text.length - kept.length} characters left out]`;
 }
 

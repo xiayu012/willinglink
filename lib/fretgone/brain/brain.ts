@@ -977,9 +977,10 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         const passages = await searchLaw(String(args.state ?? ""), [String(args.question ?? ""), String(args.legal_wording ?? ""), `Which communities does this law apply to: condominium, homeowners or property owners association, opting in, date of creation, exclusions. ${String(args.question ?? "")}`]).catch((e): Awaited<ReturnType<typeof searchLaw>> => { lost = true; console.warn("read_law failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return []; });
         if (lost) steps.push("read_law:failed");
         else if (passages.wordsOnly) steps.push("read_law:words-only");
+        // 56：本州最多约 52 段（点名的条号至多 12 段在最前），联邦的 4 段排在最后，少了就先丢它们。
         // 切蛋糕（2026-12-21 jimmy）：让一个只看得到问题和这几段的小模型读，不背网站那四万字说明。
         // 实测同一道题：干净上下文 6 次两种情况全讲清；网站里直接读常漏掉第二个条件。
-        const read = passages.length ? await call({ system: LAW_READER, note: "", messages: [{ role: "user", content: `${passages.slice(0, 45).map((p) => p.text).join("\n---\n")}\n\nState: ${stateCode(String(args.state ?? "")) ? String(args.state) : "not given; these passages are federal law"}\nQuestion: ${String(args.question ?? "")}` }], tools: [], timeout: 25_000, maxTokens: 4000, effort: "low" }) : null;
+        const read = passages.length ? await call({ system: LAW_READER, note: "", messages: [{ role: "user", content: `${passages.slice(0, 56).map((p) => p.text).join("\n---\n")}\n\nState: ${stateCode(String(args.state ?? "")) ? String(args.state) : "not given; these passages are federal law"}\nQuestion: ${String(args.question ?? "")}` }], tools: [], timeout: 25_000, maxTokens: 4000, effort: "low" }) : null;
         usd += read?.usd ?? 0;
         let reading = String(read?.message.content ?? "").trim();
         // 读法交了空卷（2026-12-24 线上罢免：6 次查法条有 6 次把 4.5 到 5.9 万字原文整包喂给主模型，每次白等一趟）。
