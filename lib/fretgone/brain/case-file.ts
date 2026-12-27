@@ -143,12 +143,12 @@ export function saidBefore(file: CaseFile | undefined): string {
   return later.join("\n\n").slice(-8000);
 }
 /** 转过身告诉他。第一次说事时不把原话再摆给它看：原帖一到眼前，回话就被最吓人的那件事牵走。 */
-export async function tell(work: Work, letter: string, came: string, first: boolean, earlier: string, lang: string, call: typeof gateway, forms: CourtForm[] = []) {
+export async function tell(work: Work, letter: string, came: string, first: boolean, earlier: string, lang: string, call: typeof gateway, forms: CourtForm[] = [], onText?: (piece: string) => void) {
   const names = filledNames(forms);
   const done = [...(names ? [`- Court forms ${names} are already filled in and handed to them. Say how to file them first; do not push them to send another demand letter.`] : []), ...work.facts.map((x) => `- ${x}`), ...(letter ? [`\n${letter}`] : [])].join("\n");
   // 后面几句是 2026-12-27 加的：线上两回，回话把帮忙的业主当成董事、对着本人说“Olivia 和 Ned”；查到的要紧话（通知要提前几天、只有业主能罢免他）留在笔记里没告诉他。
   const why = `${letter ? sayWhy(lang) : sayWhy(lang).replace("what this letter does", "what this work does")}${first ? "" : " Begin with what the thing that just came in means for them."} Pass on any finding that changes what they should do next. Talk to them as "you".`;
-  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${work.who ? `Who you are talking to: ${work.who}\n\n` : ""}Someone's matter turns on this:\n\n${work.point}\n\n${earlier ? `${earlier}\n\n` : ""}${first ? "" : `What just came in:\n\n${quoted(came)}\n\n`}This was done for them:\n\n${quoted(done)}\n\n${why}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000 }).catch(() => null);
+  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${work.who ? `Who you are talking to: ${work.who}\n\n` : ""}Someone's matter turns on this:\n\n${work.point}\n\n${earlier ? `${earlier}\n\n` : ""}${first ? "" : `What just came in:\n\n${quoted(came)}\n\n`}This was done for them:\n\n${quoted(done)}\n\n${why}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000, onText }).catch(() => null);
   return { said: plain(String(r?.message.content ?? "")).trim(), usd: r?.usd ?? 0 };
 }
 
@@ -199,11 +199,14 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       const lang = `${before?.messages.find((m) => m.role === "user")?.content ?? ""}\n${came}`;
       const zh = /[\u4e00-\u9fff]/.test(lang);
       const parts = (said: string) => [formsLine(forms, zh, options.channel === "email"), said, waitingLine(waiting, zh, Boolean(letter)), photoLine(photos, zh)];
-      // 说话和挑功能同时做。话一好就先给他看（过同一道条号核对），信、挑功能、把关在后面接着做。
+      // 说话和挑功能同时做。话边生成边给他看（过同一道条号核对），信、挑功能、把关在后面接着做。
+      const early = (line: string) => { if (line) a.onText?.(`${line}\n\n`); };
+      early(parts("")[0]);
       // 他不在场的那几种（对方回信、到期通知）不挑。
       const [t, more] = await Promise.all([
-        timed(ms, "tell", tell(got.work, letter, came, !file, saidBefore(file), lang, call, forms)).then((t) => {
-          if (t.said) a.onText?.(`${parts(t.said).filter(Boolean).join("\n\n")}\n`);
+        timed(ms, "tell", tell(got.work, letter, came, !file, saidBefore(file), lang, call, forms, a.onText)).then((t) => {
+          // 换行让扣着的最后一句也出来，再接代码写的那两句。
+          if (t.said) { a.onText?.("\n\n"); parts("").slice(2).forEach(early); }
           return t;
         }),
         beyondOn() && !options.notice && !options.inbound ? timed(ms, "beyond", beyondLetter({ ...got.work, letter, zh, had: [...(before?.cart ?? []), ...(waiting.some((x) => x.sent_to) || askedFor("ask_people") ? ["ask_people"] : []), ...(photos.some((x) => x.sent_to) || askedFor("photo_record") ? ["photo_record"] : []), ...(forms.length ? ["harassment-order", "court-records"] : [])], canRemind: a.tools.some((x) => x.function.name === "set_reminder"), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 },
