@@ -1206,13 +1206,24 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (reply !== said) steps.push("misapplied");
     // 删掉的原句记下来，查删得对不对用（只进 steps 和服务器日志）。
     for (const s of cut) { steps.push(`cut:${s.slice(0, 300)}`); console.warn("sentence cut", s.slice(0, 300)); }
-    if (!unread(reply, "").length) return countyFooter(reply);
-    const read = material();
-    const missing = unread(reply, read);
+    // 只核信外面的话：信里的条号已经由 dropUnreadLaw 管了，信里向对方要的期限不是法条，不能换掉删掉。
+    const parts: string[] = [], letters: string[] = [];
+    let rest = reply;
+    for (let at = letterSpan(rest); at && at.end > at.start; at = letterSpan(rest)) { parts.push(rest.slice(0, at.start)); letters.push(rest.slice(at.start, at.end)); rest = rest.slice(at.end); }
+    parts.push(rest);
+    // 我们自己那句“信里拿掉了什么”里的条号也不换。
+    const ourNote = (t: string) => t.split(/(^(?:I left out of the letter|信里引 ).*$)/m);
+    const talk = parts.map(ourNote);
+    const outside = talk.flatMap((x) => x.filter((_, i) => i % 2 === 0)).join("\n");
+    if (!unread(outside, "").length) return countyFooter(reply);
+    // 信里写着的（要对方几天内答复之类），话里照着讲可以。
+    const read = `${material()}\n${letters.join("\n")}`;
+    const missing = unread(outside, read);
     if (!missing.length) return countyFooter(reply);
     steps.push(`unread:${missing.join("+").slice(0, 120)}`);
     console.warn("unread citation held back", missing.join(", ").slice(0, 200));
-    return countyFooter(onlyRead(reply, read));
+    const held = talk.map((x) => x.map((t, i) => (i % 2 || !t.trim() ? t : onlyRead(t, read))).join(""));
+    return countyFooter(held.map((t, i) => t + (letters[i] ?? "")).join(""));
   };
   /** 回话里反问他一样自己拿得到的东西时，把拿它的那一步递出来并放进车（obtain.ts）。返回要接在回话后面的话。 */
   const handOver = (reply: string) => {
@@ -1287,7 +1298,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       }
       return "";
     };
-    const got = await engine({ ...(effort ? { effort } : {}), ...(natural ? { natural: true } : {}), model: testModel, notice, bare: stripped || leanMail, system, note: engineNote, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: recorded, onText: gate?.push, }).catch((e) => {
+    // original：只含原文的材料，卷宗那条路开口前就用它拿掉信里没读到的条文（settle-letter.ts）。
+    const got = await engine({ ...({ original } as object), ...(effort ? { effort } : {}), ...(natural ? { natural: true } : {}), model: testModel, notice, bare: stripped || leanMail, system, note: engineNote, history: before?.messages ?? [], message: String(state.messages.at(-1)?.content ?? ""), tools, use: recorded, onText: gate?.push, }).catch((e) => {
       console.warn("engine failed", e instanceof Error ? e.message.slice(0, 300) : "unknown");
       return null;
     });

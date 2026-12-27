@@ -318,7 +318,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       letter = ready || (/^\W*NONE\b/i.test(got.work.letter) ? "" : onlyTheLetter(got.work.letter) || plain(got.work.letter).trim());
       // 先改定信，再开口（settle-letter.ts）。
       let cut = "";
-      if (letter && !ready && options.settle) { const done = await timed(ms, "settle", options.settle(letter)); letter = done.letter; cut = done.note; usd += done.usd; if ("removed" in done) settled = done; }
+      if (letter && !ready && options.settle) { const done = await timed(ms, "settle", options.settle(letter, (a as { original?: () => string }).original)); letter = done.letter; cut = done.note; usd += done.usd; if ("removed" in done) settled = done; }
       if (got.work.send && letter) send = ((await a.use("send_letter", got.work.send).catch(() => null)) as { ready?: SendAsk } | null)?.ready;
       // 上几回合已经问过要不要用这只手的，不再问。
       const askedFor = (id: keyof typeof NEEDS) => (before?.messages ?? []).some((m) => m.role === "assistant" && Object.values(NEEDS[id]).some((x) => String(m.content ?? "").includes(x)));

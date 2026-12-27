@@ -10,11 +10,12 @@ import { isPleading, letterSpan, letterWatch, ownLetter } from "./own-letter";
 /** 给用户看的：这封没核对过。 */
 export const UNCHECKED = { en: "I could not check the facts in the letter below this time. Please read them over before you send it.", zh: "下面这封信里的事实这次没能核对，寄出前请您自己看一遍。" };
 
-/** 把关时认的证据：他自己打的话和传的文件。代码替他说的那句、系统通知都不算。 */
-export const hisWords = (state: BrainState) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages)].join("\n\n");
+/** 把关时认的证据：他自己打的话和传的文件。代码替他说的那句、系统通知都不算。
+ *  会话里那条只留了前 6000 字、不带文件：这一轮的全文和文件由 more 给，以前几轮的在卷宗里（ownCameIn）。 */
+export const hisWords = (state: BrainState, more: string[] = []) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages), ...ownCameIn(state.matter), ...more].join("\n\n");
 
 /** 他本人说的话加他照片记录里添的东西；对方回信里提到照片，不等于他有照片。 */
-export const ownFacts = (state: BrainState) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages).filter((x) => x.startsWith(PHOTO_LABEL)), ...ownCameIn(state.matter)].join("\n\n");
+export const ownFacts = (state: BrainState, more: string[] = []) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages).filter((x) => x.startsWith(PHOTO_LABEL)), ...ownCameIn(state.matter), ...more].join("\n\n");
 
 const MARK = "\nWhat they just wrote:\n";
 
@@ -92,12 +93,12 @@ export const removedNote = (removed: string[], zh: boolean) => {
 /** 回话和会话里这一轮的回话一起过信出口把关：下一轮和记录里不带着编出来的事走。from 是这一轮开始前会话里的条数。
  *  “他说过没有”一次问判断模型（letter-judge.ts）；问不成信照出，前面加一句没核对过（unchecked）。
  *  判断模型认为他没说过的句子留在信里，放进 check 交给页面请他核对。 */
-export async function gateReply<R extends { text: string; state: BrainState; steps: string[]; usd?: number; law?: string; lawOriginal?: string }>(reply: R, from: number, judge = judgeSentences): Promise<{ reply: R; blanks: number; unchecked: boolean; check: string[]; removed: string[] }> {
-  const said = hisWords(reply.state);
+export async function gateReply<R extends { text: string; state: BrainState; steps: string[]; usd?: number; law?: string; lawOriginal?: string }>(reply: R, from: number, judge = judgeSentences, more: string[] = []): Promise<{ reply: R; blanks: number; unchecked: boolean; check: string[]; removed: string[] }> {
+  const said = hisWords(reply.state, more);
   const mine = reply.state.messages.filter((m, i) => i >= from && m.role === "assistant" && m.content);
   const list = [...new Set([reply.text, ...mine.map((m) => String(m.content))].flatMap(letterSentences))];
   const verdict = await judge(said, list);
-  const own = ownFacts(reply.state);
+  const own = ownFacts(reply.state, more);
   // 信里引了没读到原文的条文（回话自己说没核实的也算），整句拿掉（letter-law.ts）。
   const gate = (t: string) => {
     const got = gateLetters(t, said, reply.law, verdict.flagged, own);
