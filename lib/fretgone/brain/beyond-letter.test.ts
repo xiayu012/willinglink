@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { BEYOND, beyondLetter, DOING, NEEDS, wholeLine } from "./beyond-letter";
+import { BEYOND, beyondLetter, DOING, given, need, NEEDS, wholeLine } from "./beyond-letter";
 import { talk } from "./brain";
 import { caseTurn } from "./case-file";
 
@@ -35,7 +35,20 @@ const base = { point: "Is the extension real?", facts: ["Fines need a hearing."]
   // 手：不递页面，说一句，再由代码问缺什么。
   used.length = 0;
   const hand = await beyondLetter({ ...base, zh: false, use, call: call({ features: [{ id: "photo_record", [en]: "Photos show progress." }] }) });
-  assert.deepEqual([hand.lines, used], [[`Photos show progress. ${NEEDS.photo_record.en}`], []]);
+  assert.deepEqual([hand.lines, used], [[`Photos show progress. ${need("photo_record", given(""), false)}`], []]);
+  // 这一步看得到他这一轮写的话，放在笔记前面，最多八千字。
+  const wrote = `[IL] They asked my state again. ${"x".repeat(9000)}`;
+  const told = await beyondLetter({ ...base, zh: false, use, wrote, earlier: ["I am me@example.com"], call: call({ features: [{ id: "photo_record", [en]: "Photos show progress." }] }) });
+  const sent = seen!.messages[0].content;
+  assert.ok(sent.indexOf(wrote.slice(0, 8000)) >= 0 && sent.indexOf(wrote.slice(0, 8000)) < sent.indexOf("Someone's matter") && !sent.includes(wrote.slice(0, 8001)));
+  // 给过的不再问。
+  assert.deepEqual(told.lines, ["Photos show progress. To start it, just say so, and we email you the camera link. Add your name."]);
+  const all = given("My name is Ann, ann@x.com, I live in Florida.");
+  assert.equal(need("photo_record", all, false), "To start it, just say so, and we email you the camera link.");
+  assert.equal(need("open_claim", all, false), "To open the claim file, just say so. The association hears nothing until you approve it.");
+  assert.ok(!given("The HOA board is in NO hurry.").state && given("在德州").state);
+  // 认出问过没有的那一截，哪种说法里都在。
+  for (const id of Object.keys(NEEDS) as (keyof typeof NEEDS)[]) for (const who of [all, given("")]) for (const z of [true, false]) assert.ok(need(id, who, z).includes(NEEDS[id][z ? "zh" : "en"]), `${id} ${z}`);
   const lost = await beyondLetter({ ...base, zh: false, use: async () => ({ error: "x" }), call: call({ features: [], reminder: { on: "2027-01-05", about: "x", [en]: "x" } }) });
   assert.deepEqual(lost.lines, []);
   assert.deepEqual((await beyondLetter({ ...base, zh: false, use, call: (async () => null) as never })).lines, []);
