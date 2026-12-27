@@ -225,7 +225,7 @@ export const signedBy = (from, sender) => {
 };
 
 /** 收到带标签的邮件：业主发出的信 → 记个案；业主回 DONE → 关。返回 true 表示这封邮件归我们处理。 */
-export async function handleEscalationMail({ db, send, subject, body, sender, recipients, mailbox = 'contact@fretgone.com', today = fineToday(), signed = false, auto: autoHeader = false, from = '', step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
+export async function handleEscalationMail({ db, send, subject, body, sender, recipients, mailbox = 'contact@fretgone.com', today = fineToday(), signed = false, auto: autoHeader = false, told = false, from = '', step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
   const ref = escalationReference(subject);
   if (!ref || !sender || sender === mailbox) return false;
   const [existing] = await db`select reference, owner_email, stage, recipients, subject, letter from fretgone.escalation_case where reference=${ref}`;
@@ -250,7 +250,7 @@ export async function handleEscalationMail({ db, send, subject, body, sender, re
           if (addressee) await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('escalation', 'answered', ${ref}, ${kind})`.catch(() => {});
           const after = stepsAfterReply(kind, { to: [sender], subject: existing.subject || '' });
           // AI 已经接手在写下一步的，不再另发这封固定的：同一封回信，业主一分钟里收到两封，说法还不一样（2026-12-26 走一遍时看到）。
-          if (!taken) await send(existing.owner_email, answeredNote(ref, sender, today, after)).catch((e) => console.error('Escalation answered note failed:', e.message));
+          if (!taken && !told) await send(existing.owner_email, answeredNote(ref, sender, today, after)).catch((e) => console.error('Escalation answered note failed:', e.message));
         }
       }
       return true;
