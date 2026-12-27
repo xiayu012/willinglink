@@ -36,6 +36,9 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   // 工具真的摆到了它面前（2026-12-27 线上：接是接了，先被另一份保留名单筛掉，它说“我不能发邮件”）。
   assert.ok(JSON.stringify(seen[0].tools).includes("send_to") && !seen[0].tools.some((t) => t.function.name === "send_letter"));
   for (const n of ["photo_record", "fill_form"]) assert.ok(seen[0].tools.some((t) => t.function.name === n), n);
+  // 填了表：回话开头由代码点出来，说话那一步也知道。
+  assert.match(turn.text, /^We filled in your court forms \(SC-100\); they are right below\./);
+  assert.ok(seen.some((a) => a.messages[0].content.includes("Court forms SC-100 are already filled in")));
   // 表里填的内容不给模型看，只给表名；说话那一步知道对面是谁。
   const all = JSON.stringify(seen);
   assert.ok(!all.includes("zzprivate") && all.includes("SC-100"));
