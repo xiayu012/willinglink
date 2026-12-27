@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { talk } from "../brain";
-import { caseTurn, doWork, FIND_POINT, NEXT_WORK, WORTH } from "../case-file";
+import { caseTurn, doWork, WORTH } from "../case-file";
 import { FIND_LEVER, leversOn, type FindLevers } from "./connect";
 
 const slots = (x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "a", type: "function", function: { name: "put_in_file", arguments: JSON.stringify(x) } }] }, usd: 0 });
@@ -15,7 +15,8 @@ const lever = (read: boolean): FindLevers => async () => ({ usd: 0.001, levers: 
 
 (async () => {
   // 开关三样都要，缺一样就是普通访客。
-  for (const [levers, find, after] of [[true, true, false], ["shelf", false, false], ["levers-after", true, true], ["shelf-after", false, true]] as const) assert.deepEqual(leversOn(true, { test: true, levers }), { find, after });
+  for (const [levers, find] of [[true, true], ["shelf", false]] as const) assert.deepEqual(leversOn(true, { test: true, levers }), { find });
+  assert.ok(!leversOn(true, { test: true, levers: "levers-after" }));
   for (const [team, body] of [[false, { test: true, levers: true }], [true, { levers: true }], [true, { test: true }], [true, { test: true, levers: "true" }], [false, { test: true, levers: "shelf" }]] as const) assert.ok(!leversOn(team, body));
 
   // 没开：工具、给模型的话一个字不差。
@@ -75,21 +76,5 @@ const lever = (read: boolean): FindLevers => async () => ({ usd: 0.001, levers: 
   assert.ok(pharmacy.includes("find_lever") && four.every((n) => !pharmacy.includes(n)), pharmacy.join());
   assert.ok(!shelf.includes("find_lever") && four.every((n) => shelf.includes(n)), shelf.join());
   assert.deepEqual(shelf.filter((n) => !four.includes(n)), plain);
-  // 先想后给：第一步只有两格、没有别的工具；第二步工具和书架一样，关键点摆最前、改不了。后面的回合照旧。
-  const think = { message: { role: "assistant", content: null, tool_calls: [{ id: "p", type: "function", function: { name: "put_in_file", arguments: JSON.stringify({ who: "Owner", point: "Is it in writing?" }) } }] }, usd: 0.01 };
-  const log: string[] = [];
-  const two = model([think, slots({ point: "Something else", facts: [], letter })]);
-  const done = await doWork(undefined, came, { tools, use: async () => ({}), known: [], call: two.call, levers: { clues: ["Guess: in Nevada."], after: true }, steps: log });
-  assert.deepEqual(names(two.asked[0]), ["put_in_file"]);
-  assert.deepEqual(Object.keys((two.asked[0].tools[0] as never as { function: { parameters: { properties: object } } }).function.parameters.properties), ["who", "point"]);
-  const [one, then] = [two.asked[0].messages[0].content!, two.asked[1].messages[0].content!];
-  assert.ok(one.includes("Guess: in Nevada.") && one.includes(came) && one.endsWith(FIND_POINT) && !one.includes(NEXT_WORK));
-  assert.equal(then, `The turning point: Is it in writing?\n\n${one}\n\n${NEXT_WORK}`);
-  assert.deepEqual(names(two.asked[1]), ["read_law", "search_web", "put_in_file"]);
-  assert.deepEqual([done.work?.point, done.work?.who, done.usd], ["Is it in writing?", "Owner", 0.01]);
-  assert.deepEqual(log, ["lever:tools-1:put_in_file", "lever:point:Is it in writing?", "lever:tools:read_law+search_web+put_in_file"]);
-  const later = model([slots({ point: "New point", facts: [], letter })]);
-  const next = await doWork({ point: "Is it in writing?", entries: [] }, came, { tools, use: async () => ({}), known: [], call: later.call, levers: { clues: [], after: true } });
-  assert.deepEqual([later.asked.length, next.work?.point], [1, "New point"]);
   console.log("ok: levers connect");
 })();

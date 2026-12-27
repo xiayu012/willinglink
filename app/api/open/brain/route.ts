@@ -4,9 +4,8 @@ import { cleanCaseFile, caseFileOn, caseTurn, fileFinalLetter, fileOf, keepInFil
 import { ANSWERED } from "@/lib/fretgone/brain/own-words";
 import { keepAdded, secondOn, secondThought } from "@/lib/fretgone/brain/second-thought";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
-import { noBlanks } from "@/lib/fretgone/brain/no-blanks";
 import { smsCaseTurn } from "@/lib/fretgone/sms-case";
-import { hisWords, gateReply, newInMail, mailLetter, mailWatch, mailCame, mailRelated, mailThread, fixedReply, recentTalk, takesCaseFile } from "@/lib/fretgone/brain/web-path";
+import { hisWords, newInMail, mailLetter, mailWatch, mailCame, mailRelated, mailThread, fixedReply, recentTalk, takesCaseFile } from "@/lib/fretgone/brain/web-path";
 import { holdLetter } from "@/lib/fretgone/brain/letter-gate";
 import { letterAt, letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
@@ -25,7 +24,7 @@ import { linesInLetter } from "@/lib/fretgone/brain/check-list";
 import { talkMatchesLetter } from "@/lib/fretgone/brain/talk-letter";
 import { answersWords, lastLetter, claimDue, dueWords, finishDue, keepsLive, newerState, photoWords, queueFiling, remindOn, replyLive, replyWords, resumeFor, saveTrialState, trialState, mailFile, mailFileFor, saveMailFile } from "@/lib/fretgone/brain/due-step";
 import { cleanBrainState, talk, stateFromLetters, knownFacts } from "@/lib/fretgone/brain/brain";
-import { settler } from "@/lib/fretgone/brain/settle-letter";
+import { exitCheck, settler } from "@/lib/fretgone/brain/settle-letter";
 import { leversOn } from "@/lib/fretgone/brain/levers/connect";
 import { findLevers } from "@/lib/fretgone/brain/levers/find";
 import { cluesFor } from "@/lib/fretgone/brain/levers/clues";
@@ -259,9 +258,9 @@ export async function POST(request: Request) {
       const ms: Record<string, number> = {};
       let firstText = false;
       const hear = options.onText && ((piece: string) => { if (!firstText) { firstText = true; ms.firstText = Date.now() - began; } options.onText?.(piece); });
-      // 招的药房（levers/connect.ts）：只有团队测试带 levers 才有。2026-12-27 给所有人开过半小时就撤了：用网站同款 Sonnet 5.5 考斧头案，带药房和那句“什么最有价值” 3 次对 1 次，不带 2 次对 2 次。
+      // 招的药房（levers/connect.ts）：只有团队测试带 levers 才有，访客没有。
       const mode = road ? leversOn(team, body) : undefined;
-      const levers = mode ? { ...(mode.find ? { find: findLevers } : {}), after: mode.after, clues: await cluesFor({ channel, headers: request.headers, key, fromName: typeof body.fromName === "string" ? body.fromName : undefined, text: mail ? said : undefined, hoaName: knownFacts(start?.drafts ?? []).hoaName, said: [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, said].join("\n") }).catch(() => []) } : undefined;
+      const levers = mode ? { ...(mode.find ? { find: findLevers } : {}), clues: await cluesFor({ channel, headers: request.headers, key, fromName: typeof body.fromName === "string" ? body.fromName : undefined, text: mail ? said : undefined, hoaName: knownFacts(start?.drafts ?? []).hoaName, said: [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, said].join("\n") }).catch(() => []) } : undefined;
       const turned: CaseTurn = road ? await timed(ms, "case", caseTurn(talk, start, said, came, { ...options, settle: settler(start, said), onText: hear, ...(levers ? { levers } : {}) }, undefined, about)) : { usd: 0 };
       for (const step of turned.retried ?? []) marks.push(["case_retry", step]);
       if (turned.failed) marks.push(["case_fallback", turned.failed]);
@@ -279,18 +278,8 @@ export async function POST(request: Request) {
       if (reply && (bare || mail) && !notice) reply = await handIn(reply, start?.messages.length ?? 0).catch(() => reply);
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
       let blanks = 0, unchecked = false, check: string[] = [], removed: string[] = [];
-      // 只有回话里真有信才会问判断模型。
-      if (reply && (bare || mail)) ({ reply, blanks, unchecked, check, removed } = await timed(ms, "gate", gateReply(reply, start?.messages.length ?? 0)));
-      // 把关会把核不上的日期、钱数挖成空，所以去填空（no-blanks.ts）放在它后面；改过的信再过一次把关，它改出来的话也要核。
-      if (reply && (bare || mail) && !unchecked) {
-        const before = reply.text, next = await timed(ms, "noBlanks", noBlanks(reply, start?.messages.length ?? 0, hisWords(reply.state)));
-        if (next.text === before) reply = next;
-        else {
-          const again = await timed(ms, "gate", gateReply(next, start?.messages.length ?? 0));
-          ({ reply, blanks, unchecked, check } = again);
-          removed = [...removed, ...again.removed];
-        }
-      }
+      // 只有回话里真有信才会问判断模型；开口前核过、没再变的信不问第二遍（settle-letter.ts）。
+      if (reply && (bare || mail)) ({ reply, blanks, unchecked, check, removed } = await timed(ms, "gate", exitCheck(reply, start?.messages.length ?? 0, turned.reply ? turned.settled : undefined)));
       // 回话里讲信的话和信对齐（lib/fretgone/brain/talk-letter.ts）。
       if (reply && (bare || mail)) reply = talkMatchesLetter(reply, start?.messages.length ?? 0);
       // 这一步的话直接寄到他邮箱：信里要对方答复的日子先填好。
