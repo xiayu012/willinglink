@@ -7,12 +7,14 @@ import { courtBook, type Court } from "./hands/photo-record";
 import { meetingLine } from "./hands/call-board-meeting";
 import { phoneLine } from "./hands/phone-call";
 import { claimLine } from "./hands/open-claim";
+import { sentences } from "./cited";
 import { lastLetter } from "./due-step";
+import { ANSWERED, CAME, ownCameIn, WHOLE_MATTER } from "./own-words";
+import { unsaidEvidence } from "./letter-promises";
 import { LOOK, photosFor } from "@/lib/fretgone/violation/photo-look";
 import { ENGINE_MODEL, plain } from "./engine";
 import { gateway, type GatewayMessage } from "./gateway";
 import { LETTER_STARTS, letterSpan, ownLetter, sealLetter } from "./own-letter";
-import { WHOLE_MATTER } from "./own-words";
 import { pageParts } from "./page-parts";
 import { scrub } from "@/workers/gmail/brain.mjs";
 
@@ -69,7 +71,6 @@ export function cleanCaseFile(raw: unknown): CaseFile | undefined {
   const court: Court | undefined = c?.book === "harassment" || c?.book === "urgent-stop" ? { book: c.book, ...(typeof c.other === "string" && c.other ? { other: c.other.slice(0, 100) } : {}) } : undefined;
   return trimmed({ ...(court ? { court } : {}), point: r.point.slice(0, 3000), entries: r.entries.filter((x): x is string => typeof x === "string").map((x) => (x.startsWith(OLD_LETTER) ? LETTER + x.slice(OLD_LETTER.length) : x)) });
 }
-const CAME = "Came in:\n";
 /** 太长时先丢最早的信和查到的事实，他自己说的话最后才丢，原帖永远留着。
  *  2026-12-27 北卡案：第四回合存完，最先被丢掉的正是原帖，再聊下去就真的忘了。 */
 function trimmed(f: CaseFile): CaseFile {
@@ -145,7 +146,10 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
         const facts = (Array.isArray(args.facts) ? args.facts : []).map((x) => String(x).trim()).filter(Boolean), letter = String(args.letter ?? "").trim(), point = String(args.point ?? "").trim();
         // 格子没填好就退回去，只退一次；第二次多的条不要，太长的截短。
         const choice = /\[(?=[^\[\]\n]*(?:\s\/\s|\bconfirm before\b))[^\[\]\n]{8,}\]/i.exec(letter)?.[0];
-        const wrong = !point ? "point is empty" : !letter ? "letter is empty: put the letter in, or NONE: and the reason" : choice ? `letter: it leaves a choice in brackets: ${choice.slice(0, 160)}. Settle it from what they said, or leave that sentence out` : facts.some((x) => x.length > 400) ? "facts: at most 6, each under 260 characters" : "";
+        // 说他手里有某样证据、他没提过的，退回去改一次；改过还在的，出口把关整句删掉（letter-gate.ts）。
+        const own = [...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came]), past ?? ""].join("\n");
+        const proof = letter.split("\n").flatMap((l) => sentences(l)).find((x) => unsaidEvidence(x, own));
+        const wrong = !point ? "point is empty" : !letter ? "letter is empty: put the letter in, or NONE: and the reason" : choice ? `letter: it leaves a choice in brackets: ${choice.slice(0, 160)}. Settle it from what they said, or leave that sentence out` : facts.some((x) => x.length > 400) ? "facts: at most 6, each under 260 characters" : proof ? `letter: it says they have something they never said they have: ${proof.trim().slice(0, 160)}. Say they will gather it, or leave that out` : "";
         if (wrong && !(sentBack && point)) { sentBack = true; out = { error: wrong }; }
         else { work = { who: String(args.who ?? "").trim().slice(0, 300), point, facts: facts.slice(0, 6).map((x) => x.slice(0, 600)), letter, ...(Array.isArray(args.send_to) && args.send_to.length ? { send: { to: args.send_to, their_name: args.their_name, their_email: args.their_email } } : {}) }; out = "ok"; }
       } else out = await (early[n] ?? run(one));

@@ -71,6 +71,15 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.match(waitingLine([{ missing: ["list"] }, ready], false, true), /^We emailed what they will get to a@example\.com, for you to check\. .*YES and it goes to 2 people\. .*Hold the letter below/);
   assert.match(waitingLine([ready], true, false), /a@example\.com.*YES.*2 个人.*结果会回到这里。$/);
   assert.equal(waitingLine([{ error: "x" }], false, true), "");
+  // 信里说他有照片、他没说过：退回去改一次；他说过的不退。
+  const proof = { point: "P", facts: [], letter: letter.replace("Please answer in writing,", "I have dated photographs and will send them on request. Please answer in writing,") };
+  const again = model([slots(proof), slots({ point: "P", facts: [], letter })]);
+  await doWork(undefined, "The gate is broken.", { tools: [], use: async () => ({}), known: [], call: again.call });
+  assert.equal(again.asked.length, 2);
+  assert.ok(again.asked[1].messages.at(-1)!.content!.includes("never said they have"));
+  const has = model([slots(proof)]);
+  assert.ok((await doWork(undefined, "The gate is broken, I took pictures.", { tools: [], use: async () => ({}), known: [], call: has.call })).work?.letter.includes("dated photographs"));
+  assert.equal(has.asked.length, 1);
   // 没交成：退回，不留半截。
   assert.equal((await caseTurn(talk, kept, "x y z", "x y z", quiet, model([]).call)).reply, undefined);
   // 哪一步挂一次就只重跑那一步。按问的是什么分别回：做事、说话，别的（挑功能）不理。
