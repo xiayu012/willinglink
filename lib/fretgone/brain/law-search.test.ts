@@ -34,6 +34,7 @@ assert.ok(!onlyContents("5551. (a) The association shall inspect."));
   const starts = (n: string, body: string) => new RegExp(startsHere(n)).test(body);
   assert.ok(starts("5551", "pursuant to Section 4775. § 5551 (a) For purposes of this section") && starts("42-1903.10", "§ 42-1901.01 . § 42–1903.10. Insurance obtained by association"));
   assert.ok(!starts("5551", "compiled pursuant to Section 5551. (b) This") && !starts("42-1903.10", "This section is referenced in § 42-1903.10 . Temporary Legislation"));
+  assert.equal(source("https://texas.public.law/statutes/tex._occ._code_section_2308.252"), "Texas Occupations Code");
   console.log("ok: law-search");
 })();
 

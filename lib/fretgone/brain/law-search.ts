@@ -68,6 +68,8 @@ const CALIFORNIA: Record<string, string> = { BPC: "Business and Professions Code
 export function source(url: string): string {
   const tx = /\btexas\.gov\/.*?(?:\/|docName=)([A-Z]{2})\.\d+[A-Z]?\.(?:htm|pdf)/i.exec(url)?.[1]?.toUpperCase();
   if (tx && TEXAS[tx]) return `Texas ${TEXAS[tx]}`;
+  const mirror = ({ "bus._orgs": "BO", occ: "OC", prop: "PR", transp: "TN", "loc._gov't": "LG", water: "WA" } as Record<string, string>)[/texas\.public\.law\/statutes\/tex\._(.+?)\._code/i.exec(url)?.[1]?.toLowerCase() ?? ""];
+  if (mirror) return `Texas ${TEXAS[mirror]}`;
   const ca = /leginfo\.legislature\.ca\.gov\/.*[?&]lawCode=([A-Z]+)/i.exec(url)?.[1]?.toUpperCase();
   if (ca && CALIFORNIA[ca]) return `California ${CALIFORNIA[ca]}`;
   // hopb.co 的网址里写着法的名字。
