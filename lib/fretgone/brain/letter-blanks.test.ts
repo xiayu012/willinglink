@@ -1,10 +1,16 @@
 // npx tsx lib/fretgone/brain/letter-blanks.test.ts
 import assert from "node:assert/strict";
-import { rightYear, blanksIn, fillBlankSlots, fillDates, fillHis, tidyBlanks } from "./letter-blanks";
+import { rightYear, blanksIn, fillBlankSlots, fillDates, fillHis, takeNotes, tidyBlanks } from "./letter-blanks";
 import { ownLetter } from "./own-letter";
 
 // 2026-12-26 是周六（太平洋时间），UTC 已经是 27 号。
 const now = new Date("2026-12-27T03:00:00Z");
+{
+  // 句子中间的二选一被拿走时，不留半句。
+  const t = takeNotes('It must give a deadline to cure. I do not [CONFIRM BEFORE SENDING: "recall receiving" / "have a record of receiving"] a notice like that before the fine. Please send me every notice.\nThe board owes it [Counsel to confirm: the amount].');
+  assert.equal(t.body, "It must give a deadline to cure. Please send me every notice.\nThe board owes it.");
+  assert.equal(t.notes.length, 2);
+}
 assert.equal(fillDates("by [date, about 14 days out].", now), "by January 11, 2027.");
 assert.equal(fillDates("by [date, 10 business days out]", now), "by January 8, 2027");
 assert.equal(fillDates("[today's date]", now), "December 26, 2026");
