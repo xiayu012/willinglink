@@ -162,7 +162,10 @@ function recordsClaim(facts: Record<string, unknown>, said: string, now: Date): 
   const missing = [!named.length && "state", !c.hoa_name && "hoaName", !records.length && "records", !c.request_sent_on && "first_request_on"].filter(Boolean);
   if (missing.length) return { sent: false, missing };
   const problems = [wrong(said, "hoaName", c.hoa_name, true), ...records.map((r) => wrong(said, "records", r, false))].filter(Boolean) as string[];
-  for (const [k, day] of [["first_request_on", c.request_sent_on], ["final_request_on", c.final_sent_on], ["final_due", c.final_due]]) if (day && !saidDate(said, day)) problems.push(`they never gave this date: ${k}`);
+  if (!saidDate(said, c.request_sent_on)) problems.push(`they never gave this date: first_request_on ${c.request_sent_on}`);
+  // 第二封和它的期限可有可无：他没说过（模型常自己算一个）就不上表，别因此整套不填。
+  if (c.final_sent_on === c.request_sent_on || !saidDate(said, c.final_sent_on)) c.final_sent_on = "";
+  if (!saidDate(said, c.final_due)) c.final_due = "";
   if (problems.length) return { sent: false, error: [...new Set(problems)].join("; ") };
   // 协会还在法定期限内就不能说它“不给”（Civ. Code §5210：最短十个工作日）。
   const earliest = addBusinessDays(new Date(`${c.request_sent_on}T00:00:00Z`), 10).toISOString().slice(0, 10);
