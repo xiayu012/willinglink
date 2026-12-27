@@ -86,7 +86,7 @@ export function mailLetter(text: string): { own?: { subject: string; body: strin
 /** 删了哪几句告诉他；开头的 “I left out ” 让把关认得这行不是信。 */
 export const removedNote = (removed: string[], zh: boolean) => {
   const lines = removed.map((x) => `“${x}”`).join(" ");
-  return zh ? `信里删掉了这几个字句，因为您没跟我们说过手里有这样东西：${lines} 要是确实有，告诉我们，我们加回去。` : `I left out of the letter what you had not told us you have: ${lines} If you do have it, say so and we will put it back.`;
+  return zh ? `信里删掉了这几个字句，因为您没跟我们说过：${lines} 要是确有其事，告诉我们，我们加回去。` : `I left out of the letter what you had not told us: ${lines} If it is true, say so and we will put it back.`;
 };
 
 /** 回话和会话里这一轮的回话一起过信出口把关：下一轮和记录里不带着编出来的事走。from 是这一轮开始前会话里的条数。
