@@ -23,12 +23,19 @@ export const settler = (state: BrainState | undefined, said: string, gate: typeo
     const written = rightYear(fillHis(fromSaid(letter, words), selfFacts(words)), words);
     asIs = { ...asIs, letter: written };
     const first = await gate({ text: sealLetter(written), state: temp, steps: [] as string[], usd: 0 as number | undefined }, messages.length);
-    const kept = { check: first.check, removed: first.removed };
+    let kept = { check: first.check, removed: first.removed };
     if (first.unchecked) return { ...asIs, ...kept, usd: first.reply.usd ?? 0, unchecked: true, steps: first.reply.steps };
-    const filled = await fill(first.reply, messages.length, hisWords(temp));
+    let filled = await fill(first.reply, messages.length, hisWords(temp)), unchecked = false;
+    // 填空改写过的信再核一次：它新写的话也可能是他没说过的。
+    if (filled.text !== first.reply.text) {
+      const again = await gate(filled, messages.length);
+      kept = { check: again.check, removed: [...first.removed, ...again.removed] };
+      unchecked = again.unchecked;
+      filled = unchecked ? { ...filled, usd: again.reply.usd } : again.reply;
+    }
     const own = ownLetter(filled.text), at = filled.text.indexOf("\u2063\u2063\u2063");
     if (!own) return { ...asIs, usd: filled.usd ?? 0 };
-    return { ...kept, letter: `Subject: ${own.subject}\n\n${own.body}`, note: at > 0 ? filled.text.slice(0, at).trim() : "", usd: filled.usd ?? 0, unchecked: false, steps: filled.steps };
+    return { ...kept, letter: `Subject: ${own.subject}\n\n${own.body}`, note: at > 0 ? filled.text.slice(0, at).trim() : "", usd: filled.usd ?? 0, unchecked, steps: filled.steps };
   } catch { return asIs; }
 };
 

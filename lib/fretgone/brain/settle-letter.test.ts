@@ -6,7 +6,7 @@ import { gateReply } from "./web-path";
 
 const letter = "Subject: Fence\n\nDear Board,\n\nPlease fix the fence by [date].\n\nSincerely,\n[Your name]";
 type Reply = { text: string; usd?: number };
-const gate = (unchecked = false) => (async (r: Reply) => ({ reply: { ...r, text: `I left out one thing.\n\n${r.text}`, usd: 0.01 }, blanks: 1, unchecked, check: [], removed: [] })) as never;
+const gate = (unchecked = false) => (async (r: Reply) => ({ reply: { ...r, text: r.text.startsWith("I left out") ? r.text : `I left out one thing.\n\n${r.text}`, usd: 0.01 }, blanks: 1, unchecked, check: [], removed: [] })) as never;
 const fill = (async (r: Reply) => ({ ...r, text: r.text.replace(" by [date]", " soon") })) as never;
 
 (async () => {
@@ -33,6 +33,12 @@ const fill = (async (r: Reply) => ({ ...r, text: r.text.replace(" by [date]", " 
   calls = 0;
   await turn(" and weekend");
   assert.equal(calls, 2, "核过以后又变了的信重新核");
+  // 填空改写了信：改写的话再问一次，它编的那句要列出来。
+  calls = 0;
+  const invents = (async (r: Reply) => ({ ...r, text: r.text.replace("continues every night.", "continues every night. I have filed a report with the police.") })) as never;
+  const rewritten = (await settler(undefined, "The noise continues.", counted, invents)(long.replace(" I have filed a complaint with the county.", ""))) as Settled;
+  assert.equal(calls, 2);
+  assert.ok(rewritten.letter.includes("report with the police") && rewritten.check.includes("I have filed a report with the police.") && rewritten.removed.includes("I have photos of it."));
   calls = 0; ok = false;
   out = await turn();
   assert.equal(calls, 1);
