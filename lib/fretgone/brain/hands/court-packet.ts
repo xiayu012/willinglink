@@ -1,5 +1,6 @@
 // 填表那只手的另一半：没有官方电子表的法院、机关材料，出成一份能改的文字，让本人核对、签字、自己递交；再附他所在县的递交窗口清单。
-// 做成现有 fill_form 的几种 form 值，不另开工具（总管 2026-12-27 派，接 jimmy 同意的“把一页页功能融成几只手”）。fill-form.ts 接上之前没人调用。
+// 做成现有 fill_form 的几种 form 值，不另开工具（总管 2026-12-27 派，接 jimmy 同意的“把一页页功能融成几只手”）。
+// 材料由代码原样放到回话里（case-file.ts 调 shownText），不靠模型照抄。
 // 文字全部来自现成页面的代码：urgent-stop、binding-order、injunctive-relief、tow-notice；窗口清单走现成的 /api/open/court-trip。这里不新写法条。
 // 规矩：缺什么退回去让 AI 问；他没打过的名字、地址、数字不写进材料（核对用 fill-form 传进来的那一个）；不替人递交、不寄；不做被起诉后的答辩（jimmy 2026-12-23）。
 import { towNotice } from "@/lib/fretgone/features/defs/tow-notice";
@@ -7,6 +8,7 @@ import { urgentStop } from "@/lib/fretgone/features/defs/urgent-stop";
 import type { Answers, FeatureField, FeatureManifest } from "@/lib/fretgone/features/types";
 import { buildBindingPacket } from "@/workers/gmail/binding-order.mjs";
 import { californiaToday } from "@/workers/gmail/court-records.mjs";
+import { TOW_DAYS } from "@/workers/gmail/tow-notice.mjs";
 import { buildCaseFile } from "@/workers/gmail/injunctive-relief.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { stateNamed } from "../states";
@@ -16,7 +18,7 @@ export type PacketForm = (typeof PACKET_FORMS)[number];
 export const isPacket = (form: unknown): form is PacketForm => (PACKET_FORMS as readonly unknown[]).includes(form);
 
 /** 接线时拼在 fill_form 的 facts 说明后面（给模型读的）。 */
-export const PACKET_FACTS = "urgent_stop (only when something that cannot be undone happens within days): state, act, facts (as I, with dates), next, harm, asked, reasons, proof, witnesses, place (county), hoaName, name, home. binding_order (the HOA still breaks the law after written requests): state, hoaName, issues (list), fix, name, home, tried, discovered. injunctive_relief (written requests or mediation already failed): state, hoaName, orders (list), name, home, tried. tow_report, tow_card_dispute, tow_court, tow_letter: state, when, where, company, amount, whose, name, home, phone, and true only if they said it: noSign, noNotice, noAuth, nobodyThere, notReleased. court_window (where to file): state, county, kind (harassment or urgent-stop).";
+export const PACKET_FACTS = "Papers: lists are arrays, one item each; write dates as they said them and ask for any you lack. urgent_stop (only when something that cannot be undone happens within days): state, act, facts (as I, with dates), next, harm, asked, reasons, proof, witnesses, place (county), hoaName, name, home. binding_order (the HOA still breaks the law after written requests): state, hoaName, issues (list), fix, name, home, tried, discovered. injunctive_relief (written requests or mediation already failed): state, hoaName, orders (list), name, home, tried. tow_report, tow_card_dispute, tow_court, tow_letter: state, when, where, company, amount, whose, name, home, phone, and true only if they said it: noSign, noNotice, noAuth, nobodyThere, notReleased. court_window (where to file): state, county, kind (harassment or urgent-stop).";
 
 /** fill-form 里的那一个：这一格能不能照填，不能就说为什么。 */
 export type Wrong = (said: string, key: string, value: string, exact: boolean) => string | undefined;
@@ -44,7 +46,7 @@ function read(field: FeatureField, raw: unknown): string | boolean | string[] | 
     const got = (Array.isArray(raw) ? raw : []).map(pick).filter((x): x is string => Boolean(x));
     return got.length ? got : undefined;
   }
-  return text(raw) || undefined;
+  return (Array.isArray(raw) ? list(raw).join("\n") : text(raw)) || undefined;
 }
 
 /** 州必须是他自己说过的那个。 */
@@ -117,7 +119,9 @@ async function towPapers(form: PacketForm, facts: Record<string, unknown>, said:
   const p = fromPage(towNotice, facts, said, wrong, { path, ...(s.state ? { state: s.state } : {}) }, required);
   if (p.missing.length) return { sent: false, missing: p.missing, fields: p.open };
   if (p.problems.length) return { sent: false, error: p.problems.join("; ") };
-  return done(towNotice.letter!(p.answers), {
+  const written = towNotice.letter!(p.answers);
+  // 这封要当正文信寄出去。代码算的答复日期他没说过，出口把关会挖成空、寄不出去：改说“几天内”。
+  return done(path === "letter" ? written.replace(/by \d{4}-\d{2}-\d{2}/g, `within ${TOW_DAYS} days of the date of this letter`) : written, {
     steps: stepsOf(towNotice, p.answers).slice(1).map((x) => `${x.title}. ${x.text}`),
     ...(path === "court" ? { court: { not_looked_up: NOT_LOOKED } } : {}),
     ticked_for_them: p.ticked,
@@ -131,6 +135,7 @@ function hoaPapers(form: "binding_order" | "injunctive_relief", facts: Record<st
   if (s.error) return { sent: false, error: s.error };
   const binding = form === "binding_order";
   const key = binding ? "issues" : "orders";
+  if (facts[key] && !Array.isArray(facts[key])) return { sent: false, error: `${key} has to be a list, one item each` };
   const items = list(facts[key]);
   const one = (k: string, most = 600) => text(facts[k], most);
   const p = { state: s.state ?? "", hoaName: one("hoaName", 200), name: one("name", 100), home: one("home", 150), tried: one("tried"), fix: one("fix"), discovered: one("discovered", 100) };
@@ -146,6 +151,17 @@ function hoaPapers(form: "binding_order" | "injunctive_relief", facts: Record<st
   if (binding) return done(inChat(buildBindingPacket("", { ...p, issues: items }).body));
   const file = buildCaseFile("", { ...p, orders: items, earlier: null, earlierText: "" }, null, californiaToday(now)).body;
   return done(inChat(file), { court: { not_looked_up: NOT_LOOKED } });
+}
+
+type Sheet = { title?: string; head?: string; rows?: { label: string; text: string }[]; ask?: string[]; sources?: string[]; checked?: string; not_looked_up?: string };
+/** 放到他眼前的那一整段：步骤、去哪个窗口、材料原文。 */
+export function shownText(out: Result): string {
+  const steps = Array.isArray(out.steps) ? (out.steps as string[]) : [];
+  const c = (out.court ?? {}) as Sheet;
+  const court = c.not_looked_up
+    ? [c.not_looked_up]
+    : [c.title, c.head, ...(c.rows ?? []).map((r) => `${r.label}: ${r.text}`), ...(c.ask?.length ? ["Ask:", ...c.ask.map((q) => `- ${q}`)] : []), ...(c.sources?.length ? [`Read ${c.checked ?? ""} from: ${c.sources.join(" ")}`] : [])].filter(Boolean);
+  return [steps.length ? ["What to do:", ...steps.map((x, i) => `${i + 1}. ${x}`)].join("\n") : "", court.join("\n"), text(out.document, 40_000)].filter(Boolean).join("\n\n");
 }
 
 async function windowOf(state: string, county: string, kind: "harassment" | "urgent-stop", ip: string, lookup: Lookup) {

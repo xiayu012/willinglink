@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { CourtForm } from "@/lib/fretgone/features/types";
 import { fillForm } from "@/workers/gmail/court-forms.mjs";
-import { isoDate, run, saidDate } from "./fill-form";
+import { isoDate, run, saidDate, madeUpDate } from "./fill-form";
 
 // 交出去的每一格都要真能写进官方原件（文件在 public/forms，浏览器取的就是这些）。
 async function fillable(forms: CourtForm[]) {
@@ -80,6 +80,16 @@ const now = new Date("2026-12-27T18:00:00Z");
   assert.match(String(named[0].values["SC-100[0].Page3[0].List3[0].Lic[0].FillField1[0]"]), /made 1 written request \(/);
   await fillable(named);
   assert.match(String((await rec({ ...rfacts, name: "Tim Sorensen" }, rsaid2)).error), /never typed this name/);
+  // 材料包那几种：清单按条给；日子只写他说过的、发生过的。
+  const packetFacts = { state: "Arizona", hoaName: "Sunset HOA", issues: ["refused records"], fix: "release them", name: "Jane Roe" };
+  const packetCtx = { key: "vid:t", said: "Arizona. Sunset HOA refused records, release them. I am Jane Roe." };
+  const paper = await run({ form: "binding_order", facts: packetFacts }, packetCtx);
+  assert.ok(String(paper.document).includes("Sunset HOA"));
+  assert.match(String((await run({ form: "binding_order", facts: { ...packetFacts, issues: "refused records and fined me" } }, packetCtx)).error), /one item each/);
+  assert.match(String((await run({ form: "binding_order", facts: { ...packetFacts, issues: ["refused records on May 2"] } }, packetCtx)).error), /never gave/);
+  assert.equal(madeUpDate("towed on December 10", "when", "December 10", "2026-12-27"), undefined);
+  assert.match(String(madeUpDate("it is 2027-03-01", "when", "2027-03-01", "2026-12-27")), /has not come/);
+  assert.equal(madeUpDate("open 24/7", "facts", "open 24/7", "2026-12-27"), undefined);
   console.log("fill-form ok");
 })().catch((e) => {
   console.error(e);

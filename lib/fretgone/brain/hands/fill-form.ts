@@ -10,9 +10,10 @@ import { formFor } from "@/workers/gmail/harassment-forms.mjs";
 import { PARTNER_NOTE, partnerCase } from "@/workers/gmail/harassment-order.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { stateNamed } from "../states";
+import { isPacket, PACKET_FACTS, PACKET_FORMS, run as packet } from "./court-packet";
 
-/** 说明是 jimmy 2026-12-27 批准的原句。 */
-export const DESCRIPTION = "Fill in an official court or government form for this person from the facts they gave. Say which form. They check it, sign it and file it themselves.";
+/** 前两句是 jimmy 2026-12-27 批准的原句；最后一句是接上材料包时加的。 */
+export const DESCRIPTION = "Fill in an official court or government form for this person from the facts they gave. Say which form. They check it, sign it and file it themselves. Where no official form fits, it writes the papers.";
 
 export const fillFormTool = {
   type: "function" as const,
@@ -21,7 +22,7 @@ export const fillFormTool = {
     description: DESCRIPTION,
     parameters: {
       type: "object",
-      properties: { form: { type: "string", enum: ["protection_order", "records_small_claims"] }, facts: { type: "object", description: "Only what they said. protection_order: state, name, other, relation, incidents (as I, English), asks (contact, away, family, property). records_small_claims: name, hoaName, records (list), first_request_on and, if sent, final_request_on and final_due (YYYY-MM-DD)." } },
+      properties: { form: { type: "string", enum: ["protection_order", "records_small_claims", ...PACKET_FORMS] }, facts: { type: "object", description: "Only what they said. protection_order: state, name, other, relation, incidents (as I, English), asks (contact, away, family, property). records_small_claims: name, hoaName, records (list), first_request_on and, if sent, final_request_on and final_due (YYYY-MM-DD). " + PACKET_FACTS } },
       required: ["form", "facts"],
     },
   },
@@ -186,10 +187,27 @@ function recordsClaim(facts: Record<string, unknown>, said: string, now: Date): 
   return { filled: true, forms, filed_by_us: false };
 }
 
+const MONTH = `(?:${MONTHS.join("|")}|${MONTHS.map((x) => x.slice(0, 3)).join("|")})`;
+const DATES = new RegExp(`\\b${MONTH}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?!\\d)(?:,?\\s+\\d{4})?|\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b|\\b\\d{4}-\\d{2}-\\d{2}\\b|\\b\\d{1,2}/\\d{1,2}(?:/\\d{4})?\\b`, "gi");
+/** 已经发生的那几格，日子不能在今天以后。 */
+const PAST = new Set(["when", "discovered", "tried"]);
+/** 材料里写的日子得是他说过的（模型常自己编一个）。 */
+export function madeUpDate(said: string, key: string, value: string, today: string): string | undefined {
+  for (const [raw] of value.matchAll(DATES)) {
+    const iso = isoDate(raw, today);
+    if (!typed(said, raw) && !saidDate(said, iso)) return `${key} has a date they never gave: ${raw}; leave it out or ask`;
+    if (PAST.has(key) && /^\d{4}-/.test(iso) && iso > today) return `${key} has a date that has not come yet: ${raw}`;
+  }
+}
+
 /** 只返回事实：缺什么、为什么不能填，或者填好的表。 */
 export async function run(args: FillArgs, ctx: HandContext, now = new Date()): Promise<Result> {
   const facts = (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>;
   if (args.form === "protection_order") return protectionOrder(facts, ctx.said, now);
   if (args.form === "records_small_claims") return recordsClaim(facts, ctx.said, now);
+  if (isPacket(args.form)) {
+    const check: typeof wrong = (said, key, value, exact) => wrong(said, key, value, exact) ?? madeUpDate(said, key, value, californiaToday(now));
+    return packet(args.form, facts, ctx, check, { now });
+  }
   return { sent: false, missing: ["form"] };
 }

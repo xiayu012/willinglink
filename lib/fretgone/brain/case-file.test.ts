@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { hands as liveHands } from "./hands/connect";
+import { shownText } from "./hands/court-packet";
+import { run } from "./hands/fill-form";
 import { cleanBrainState, talk } from "./brain";
 import { waitingLine, caseTurn, cleanCaseFile, doWork, fileFinalLetter, fileOf, NEXT_WORK, saidBefore } from "./case-file";
 import { ownLetter } from "./own-letter";
@@ -108,5 +111,21 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   const long = Array.from({ length: 12 }, (_, i) => `${i} ${"word ".repeat(250)}`).join("\n\n");
   const cut = await pageParts("https://x.example.com", ["seven"], { open: async (_u, from) => (from ? long.slice(12_000) : `${long.slice(0, 12_000)}\n[more: call again with from_char 12000]`), near: async (t) => t.map((x) => (x === "seven" || x.startsWith("7 ") ? [1, 0] : [0, 1])) });
   assert.ok(cut.whole.length === long.length && cut.parts.includes("7 word") && cut.parts.length < long.length / 2);
+  // 材料包原样到他眼前（不经模型照抄，talk 的改写也碰不到）。
+  {
+    const said = "Florida. Sunset HOA refused records and I emailed the board. I am Jane Roe.";
+    const form = { form: "binding_order", facts: { state: "Florida", hoaName: "Sunset HOA", issues: ["refused records"], fix: "release them", name: "Jane Roe", tried: "I emailed the board" } };
+    let asked = false;
+    const model = (async (a: { tools: { function: { name: string } }[] }) => {
+      const tc = (name: string, x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: name, type: "function", function: { name, arguments: JSON.stringify(x) } }] }, usd: 0 });
+      const names = a.tools.map((t) => t.function.name);
+      if (names.includes("put_in_file")) return asked ? tc("put_in_file", { point: "P", facts: ["F"], letter: "NONE: the papers cover it" }) : ((asked = true), tc("fill_form", form));
+      return names.includes("answer") ? tc("answer", { features: [] }) : { message: { role: "assistant", content: "Here are your papers." }, usd: 0 };
+    }) as never;
+    const got = (await caseTurn(talk, undefined, said, said, { channel: "web", pick: async () => [], fill: async () => ({}), hands: liveHands({ key: "vid:t", ip: "t", team: true }) } as never, model)).reply!;
+    const packet = await run(form, { key: "vid:t", said });
+    assert.ok(got.text.includes(String(shownText(packet))), got.text);
+    assert.ok(got.steps.includes("papers"));
+  }
   console.log("ok: case-file");
 })();
