@@ -22,6 +22,7 @@ import { handleRecordsReplyMail, recordsReplyClock, recordsReplyReference } from
 import { handlePublicRecordsMail, publicRecordsClock, publicRecordsReference } from './public-records.mjs';
 import { handleHazardMail, hazardClock, hazardReference } from './report-hazard.mjs';
 import { courtDateClock, courtDateReference, handleCourtDateMail, storedBody } from './court-date.mjs';
+import { forwardHandReply, handLetterReference, handleHandLetterMail } from './hand-letter.mjs';
 import { autoReplyHeader, escalationClock, escalationReference, handleEscalationMail } from './escalation.mjs';
 import { signedBySender } from './binding.mjs';
 import { askDueStep, retryDueSteps } from './due-step-call.mjs';
@@ -241,7 +242,7 @@ async function confirmPendingMeetings() {
 
 // ---- 全程邮件引导的董事会会议（jimmy 2026-12-09）：意愿、投票、秘书确认都靠回信，最后邮件附 PDF ----
 const meetingBase = () => (process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '');
-const sendPlain = (recipient, mail, attachments) => sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mailDates(mail.subject), body: mailDates(mail.body), senderName: mail.senderName, html: mail.html, attachments }, { accessToken, request: fetch });
+const sendPlain = (recipient, mail, attachments) => sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mailDates(mail.subject), body: mailDates(mail.body), senderName: mail.senderName, html: mail.html, attachments, cc: mail.cc, alsoTo: mail.alsoTo }, { accessToken, request: fetch });
 // 紧急维修：打电话 / 发短信来的业主没有邮箱，同样的通知改成短信（标题 + 正文前几行）。
 const sendAny = (to, mail) => String(to).startsWith('+')
   ? sendOwnerText(to, [mail.subject.replace(/\s*\[FG-[^\]]+\]/g, ''), ...mail.body.split('\n').filter(l => l.trim() && !/^(FretGone|Reply here)/.test(l))].join('\n').slice(0, 320))
@@ -469,6 +470,7 @@ async function meetingClock() {
 
 // 收信事务里记下的“让 AI 走一步”（对方回信到了）。网站要读到已提交的待办，所以等事务提交后再叫。
 const pendingSteps = [];
+const pendingHandMail = [];
 async function saveMessage(db, id, enableReply = false) {
   let m;
   try { m = await api(`/messages/${encodeURIComponent(id)}?format=full`); } catch (e) { if (e.status === 404) { console.warn('Message no longer available', id); return; } throw e; }
@@ -680,12 +682,20 @@ async function saveMessage(db, id, enableReply = false) {
       handle: (send) => handleGroupMail({ db, send, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday(), signed: signedBySender(m, parseMailboxAddress(h.get('from'))), step: (due) => pendingSteps.push(due) }) }).catch(e => console.error('Group mail failed:', e.message));
     return null;
   }
+  // 第二只手代寄的信 [FG-SL]：寄信人回 YES 才寄（hand-letter.mjs）。这里只排队，收信事务提交以后在事务外处理：
+  // 认领当场提交，事务回滚重来也不会把信寄第二遍。
+  if (handLetterReference(h.get('subject'))) {
+    if (!enableReply || !inserted.length) return null;
+    pendingHandMail.push({ send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: autoReplyHeader(h), mailbox, today: fineToday() });
+    return null;
+  }
   // 升级接力 [FG-ES]：业主发出的信抄送我们 → 记个案，14 天后给他一封写好的第二封；业主回 DONE 就停。
   const esRef = escalationReference(h.get('subject'));
   if (esRef) {
     if (!enableReply || !inserted.length) return null;
     const recips = String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [];
-    await handleEscalationMail({ db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday(), signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: autoReplyHeader(h), from: h.get('from'), step: (due) => pendingSteps.push(due) }).catch(e => console.error('Escalation mail failed:', e.message));
+    const told = await forwardHandReply({ db, send: sendPlain, caseRef: esRef, body, sender: parseMailboxAddress(h.get('from')), recipients: recips, auto: autoReplyHeader(h), mailbox }).catch(e => (console.error('Hand letter reply not forwarded:', e.message), false));
+    await handleEscalationMail({ told, db, send: sendPlain, subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients: recips, mailbox, today: fineToday(), signed: signedBySender(m, parseMailboxAddress(h.get('from'))), auto: autoReplyHeader(h), from: h.get('from'), step: (due) => pendingSteps.push(due) }).catch(e => console.error('Escalation mail failed:', e.message));
     return null;
   }
   // 让物业回话 [FG-FU]：业主发起、物业回信、业主 DONE。
@@ -1018,6 +1028,7 @@ async function tick() {
   // Transaction-scoped locking also works with transaction-mode connection pools.
   const replies = [];
   pendingSteps.length = 0;
+  pendingHandMail.length = 0;
   await sql.begin(async db => {
     const [{ locked }] = await db`select pg_try_advisory_xact_lock(hashtext('fretgone-gmail-poller'), hashtext(${mailbox})) as locked`;
     if (!locked) return;
@@ -1052,6 +1063,7 @@ async function tick() {
     await db`update fretgone.gmail_poll_state set history_id=${newest},updated_at=now() where mailbox=${mailbox}`;
     if (ids.size) console.log(`Gmail processed ${ids.size} changed messages`);
   });
+  for (const mail of pendingHandMail.splice(0)) await handleHandLetterMail({ db: sql, ...mail }).catch(e => console.error('Hand letter mail failed:', e.message));
   // 不等它答完：收信别被一次长回答卡住。
   for (const due of pendingSteps.splice(0)) void askDueStep(due).catch(e => console.error('Reply step not run:', due.id, e.message));
   await confirmPendingMeetings();
