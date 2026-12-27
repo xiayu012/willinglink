@@ -35,11 +35,17 @@ import vermont from "./vermont";
 import hawaii from "./hawaii";
 import utah from "./utah";
 import districtOfColumbia from "./district-of-columbia";
+import kansas from "./kansas";
+import nebraska from "./nebraska";
+import newHampshire from "./new-hampshire";
+import idaho from "./idaho";
+import montana from "./montana";
+import iowa from "./iowa";
 
 export type Read = { cite: string; url: string; note?: string };
 export type StateRead = { state: State; table: Record<string, Read | null> };
 
-export const STATE_READS: StateRead[] = [] = [florida, california, texas, illinois, northCarolina, washington, colorado, georgia, arizona, virginia, newJersey, newYork, massachusetts, nevada, oregon, minnesota, maryland, pennsylvania, ohio, michigan, southCarolina, tennessee, indiana, missouri, wisconsin, alabama, louisiana, connecticut, delaware, vermont, hawaii, utah, districtOfColumbia];
+export const STATE_READS: StateRead[] = [] = [florida, california, texas, illinois, northCarolina, washington, colorado, georgia, arizona, virginia, newJersey, newYork, massachusetts, nevada, oregon, minnesota, maryland, pennsylvania, ohio, michigan, southCarolina, tennessee, indiana, missouri, wisconsin, alabama, louisiana, connecticut, delaware, vermont, hawaii, utah, districtOfColumbia, kansas, nebraska, newHampshire, idaho, montana, iowa];
 
 export const withStates = (levers: Lever[], reads: StateRead[] = STATE_READS): Lever[] => {
   const done = reads.filter((r) => Object.keys(r.table).length);
