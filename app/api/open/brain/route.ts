@@ -111,7 +111,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; reply?: unknown; test?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; caseFile?: unknown; old?: unknown; /** 页面说它接得住回话之后补的那一句。 */ more?: unknown; /** 团队测试开招的药房或书架，见 levers/connect.ts leversOn。 */ levers?: unknown; /** 收信程序带来的发件人名字。 */ fromName?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; reply?: unknown; test?: unknown; model?: unknown; same?: unknown; autodraft?: unknown; bare?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; caseFile?: unknown; old?: unknown; /** 页面说它接得住回话之后补的那一句。 */ more?: unknown; /** 团队测试开招的药房或书架，见 levers/connect.ts leversOn。 */ levers?: unknown; /** 收信程序带来的发件人名字。 */ fromName?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -261,7 +261,7 @@ export async function POST(request: Request) {
       // 招的药房（levers/connect.ts）：只有团队测试带 levers 才有，访客没有。
       const mode = road ? leversOn(team, body) : undefined;
       const levers = mode ? { ...(mode.find ? { find: findLevers } : {}), clues: await cluesFor({ channel, headers: request.headers, key, fromName: typeof body.fromName === "string" ? body.fromName : undefined, text: mail ? said : undefined, hoaName: knownFacts(start?.drafts ?? []).hoaName, said: [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, said].join("\n") }).catch(() => []) } : undefined;
-      const turned: CaseTurn = road ? await timed(ms, "case", caseTurn(talk, start, said, came, { ...options, settle: settler(start, said), onText: hear, ...(levers ? { levers } : {}) }, undefined, about)) : { usd: 0 };
+      const turned: CaseTurn = road ? await timed(ms, "case", caseTurn(talk, start, said, came, { ...options, settle: settler(start, said), onText: hear, ...(team && body.test === true && body.same === true ? { same: true } : {}), ...(levers ? { levers } : {}) }, undefined, about)) : { usd: 0 };
       for (const step of turned.retried ?? []) marks.push(["case_retry", step]);
       if (turned.failed) marks.push(["case_fallback", turned.failed]);
       // 话已经在屏幕上了，后面还在核对信：让页面接着显示“在写信”。
