@@ -5,6 +5,9 @@
 const STATES = ("alabama:阿拉巴马:Ala\\.;alaska:阿拉斯加:Alaska;arizona:亚利桑那:Ariz\\.;arkansas:阿肯色:Ark\\.;california:加利福尼亚:Cal\\.;colorado:科罗拉多:Colo\\.;connecticut:康涅狄格:Conn\\.;delaware:特拉华:Del\\.;florida:佛罗里达:Fla\\.;georgia:佐治亚:Ga\\.;hawaii:夏威夷:Haw\\.;idaho:爱达荷:Idaho;illinois:伊利诺伊:Ill\\.;indiana:印第安纳:Ind\\.;iowa:爱荷华:Iowa;kansas:堪萨斯:Kan\\.;kentucky:肯塔基:Ky\\.;louisiana:路易斯安那:La\\.;maine:缅因:Me\\.;maryland:马里兰:Md\\.;massachusetts:马萨诸塞:Mass\\.;michigan:密歇根:Mich\\.;minnesota:明尼苏达:Minn\\.;mississippi:密西西比:Miss\\.;missouri:密苏里:Mo\\.;montana:蒙大拿:Mont\\.;nebraska:内布拉斯加:Neb\\.;nevada:内华达:Nev\\.;new hampshire:新罕布什尔:N\\.H\\.;new jersey:新泽西:N\\.J\\.;new mexico:新墨西哥:N\\.M\\.;new york:纽约:N\\.Y\\.;north carolina:北卡罗来纳:N\\.C\\.;north dakota:北达科他:N\\.D\\.;ohio:俄亥俄:Ohio;oklahoma:俄克拉荷马:Okla\\.;oregon:俄勒冈:Or\\.;pennsylvania:宾夕法尼亚:Pa\\.;rhode island:罗德岛:R\\.I\\.;south carolina:南卡罗来纳:S\\.C\\.;south dakota:南达科他:S\\.D\\.;tennessee:田纳西:Tenn\\.;texas:得克萨斯:Tex\\.;utah:犹他:Utah;vermont:佛蒙特:Vt\\.;virginia:弗吉尼亚:Va\\.;washington:华盛顿州:Wash\\.;west virginia:西弗吉尼亚:W\\. ?Va\\.;wisconsin:威斯康星:Wis\\.;wyoming:怀俄明:Wyo\\.;district of columbia:华盛顿特区:D\\.C\\.")
   .split(";").map((x) => x.split(":")).map(([name, zh, abbr]) => ({ name, zh, abbr, title: name.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(" Of ", " of ") }));
 
+/** 州的中文名；没有就用英文名。 */
+export const stateZh = (name: string) => STATES.find((s) => s.name === name.toLowerCase())?.zh ?? name;
+
 type State = (typeof STATES)[number];
 /** 联邦法院、适用哪州法没认出来是 "federal"；联邦最高法院是 "us"（全国都管，不用注）。 */
 type Court = { state: State; federal?: boolean } | "federal" | "us";

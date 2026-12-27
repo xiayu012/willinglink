@@ -19,7 +19,7 @@ import { talk, lawHow } from "./brain";
   }) as never });
   const tool = (n: string) => tools.find((t) => t.function.name === n)!.function;
   assert.deepEqual(tool("read_law").parameters.required, ["question", "legal_wording"]);
-  assert.equal(tool("read_law").parameters.properties.state.description, "US state, if known. Without it you get federal law only.");
+  assert.equal(tool("read_law").parameters.properties.state.description, "US state, if known. Without it you get federal law only: then also search the web for what states commonly require.");
   assert.equal(tool("read_law").description, "Read the statute passages closest to a question, from our own library of state and federal law. The first place to look for any point of law, before the web.");
   assert.equal(tool("read_sample_documents").description, "Read passages from other communities' declarations, CC&Rs, bylaws and rules closest to a question, to see how such documents usually put it. They are never this person's own documents.");
   assert.ok(JSON.stringify(found).includes(tail.trim()), JSON.stringify(found));
