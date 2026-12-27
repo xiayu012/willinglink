@@ -22,6 +22,8 @@ export const REPLACED = ["ask-owners", "set-monthly-dues", "petition", "amendmen
   "neighbor-rules", "financial-obligations", "reverse-rule", "hold-meeting", "hold-election", "reject-budget", "hoa-audit",
   // 发给每一户的署名短说明（ask_people 的 none；要打印塞门，它的页面上有原文）。
   "every-home-note",
+  // 损坏索赔（open_claim 直接开案，页面只接着办）。
+  "damage",
   // 对照他给的规则看照片（photo_record 的照片回到那件事时 AI 看得到，2026-12-27 线上走过）。
   "inspection",
   // 加州那套小额诉讼表 fill_form 能填，别的州这页只讲步骤。

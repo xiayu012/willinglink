@@ -46,7 +46,7 @@ import { filingWatchClock } from './filing-watch.mjs';
 import { reminderClock } from './reminder.mjs';
 import { handleInviteMail, inviteReference } from './invite.mjs';
 import { ownWords } from './reply-steps.mjs';
-import { outboxClock } from './outbox.mjs';
+import { earlierMail, outboxClock } from './outbox.mjs';
 import { memoryClock } from './memory.mjs';
 import { refreshProductNotes } from './brain.mjs';
 import { communityFor } from './intake.mjs';
@@ -252,7 +252,9 @@ async function confirmPendingMeetings() {
 
 // ---- 全程邮件引导的董事会会议（jimmy 2026-12-09）：意愿、投票、秘书确认都靠回信，最后邮件附 PDF ----
 const meetingBase = () => (process.env.AMENDMENT_BASE_URL || 'https://fretgone.com').replace(/\/$/, '');
-const sendPlain = (recipient, mail, attachments) => sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mailDates(mail.subject), body: mailDates(mail.body), senderName: mail.senderName, html: mail.html, attachments, cc: mail.cc, alsoTo: mail.alsoTo }, { accessToken, request: fetch });
+const sendPlain = (recipient, mail, attachments) => sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mailDates(mail.subject), body: mailDates(mail.body), senderName: mail.senderName, html: mail.html, attachments, cc: mail.cc, alsoTo: mail.alsoTo, reply: mail.reply }, { accessToken, request: fetch });
+// 发件表寄出的跟进：之前有同一件事的邮件就接在那一串里。找不到或读不了照新信寄。
+const sendFollowUp = async (to, mail) => sendPlain(to, { ...mail, ...(await earlierMail(api, to, mail.subject).catch(() => null)) });
 // 紧急维修：打电话 / 发短信来的业主没有邮箱，同样的通知改成短信（标题 + 正文前几行）。
 const sendAny = (to, mail) => String(to).startsWith('+')
   ? sendOwnerText(to, [mail.subject.replace(/\s*\[FG-[^\]]+\]/g, ''), ...mail.body.split('\n').filter(l => l.trim() && !/^(FretGone|Reply here)/.test(l))].join('\n').slice(0, 320))
@@ -1153,7 +1155,7 @@ while (!stopping) {
   // 送达层：主动要说的话挑渠道发，回了话才算送达（自己限一分钟一次）。
   if (!outboxBusy) {
     outboxBusy = true;
-    void outboxClock({ sql, send: sendPlain, text: sendOwnerText, apiKey: process.env.AI_GATEWAY_API_KEY?.trim() })
+    void outboxClock({ sql, send: sendFollowUp, text: sendOwnerText, apiKey: process.env.AI_GATEWAY_API_KEY?.trim() })
       .catch(e => console.error('Outbox clock failed:', e.message)).finally(() => { outboxBusy = false; });
   }
   // 小区档案：听到的事记下来，变了就重读、交动作。也不挡收信。
