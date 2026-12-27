@@ -66,16 +66,33 @@ function network(headers: Headers): string[] {
   return [`Guess from their network: ${city ? `around ${city}, ` : ""}${state}. Often wrong (phone networks, VPN, travel, or they do not live at the property).`];
 }
 
+/** 猜的州和凭什么猜的（case-file.ts guessLine 照实告诉他）。 */
+export type Guess = { state: string; by: "connection" | "signature" | "area code" };
+/** 邮件：州只出现在他自己的签名里（可能是公司地址），话里没说过。话里说了的不算猜。 */
+export function mailGuess(mail: string, words: string): Guess | undefined {
+  const at = signedAt(mail);
+  return at && !stateNamed(words.split(at.line).join("\n")).length ? { state: at.state, by: "signature" } : undefined;
+}
+/** 短信：区号是哪个州的。人搬了号码不换，话里说了的不猜。 */
+export function phoneGuess(phone: string, words: string): Guess | undefined {
+  const state = AREA_STATE.get(/^\+1(\d{3})\d{7}$/.exec(phone)?.[1] ?? "");
+  return state && !stateNamed(words).length ? { state, by: "area code" } : undefined;
+}
+
 /** 签名里的“城市, 州”。只要这两样，街道和邮编不带。 */
 function signature(text: string): string[] {
+  const at = signedAt(text);
+  return at ? [`Guess from their email signature: ${at.city}, ${at.state}. It may be a work address.`] : [];
+}
+function signedAt(text: string): { line: string; city: string; state: string } | undefined {
   const own = text.split(/\n\s*(?:On .{5,80}wrote:|-{3,}\s*(?:Original|Forwarded)|>)/)[0];
   for (const line of own.split("\n").map((l) => l.trim()).filter(Boolean).slice(-6).reverse()) {
     const m = /(?:^|[,|•]\s*)([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+){0,2}),\s*([A-Z]{2})(\s+\d{5}(?:-\d{4})?)?\s*$/.exec(line);
     // “Thanks, OK”不是地名：这几个缩写本身是词，后面有邮编才认。
     const state = m && (m[3] || !/^(?:OK|ME|IN|OR|HI|ID|LA)$/.test(m[2])) && stateOf(m[2]);
-    if (m && state) return [`Guess from their email signature: ${m[1]}, ${state}. It may be a work address.`];
+    if (m && state) return { line, city: m[1], state };
   }
-  return [];
+  return undefined;
 }
 
 function mail(key: string, fromName: string): string[] {

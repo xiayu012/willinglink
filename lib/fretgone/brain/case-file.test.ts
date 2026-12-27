@@ -25,7 +25,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.ok(first, "第一次说一件事就立卷宗");
   assert.ok(one.asked[0].messages[0].content!.includes(post) && one.asked[0].messages[0].content!.endsWith(`${FIND_POINT}\n\n${NEXT_WORK}`));
   // 转过身说话那一步，他的原话整段摆着。
-  assert.ok(one.asked[1].messages[0].content!.includes(post) && one.asked[1].messages[0].content!.includes(SAY_WHY) && !one.asked[1].messages[0].content!.includes("Begin with") && one.asked[1].tools.length === 0);
+  assert.ok(one.asked[1].messages[0].content!.includes(post) && one.asked[1].messages[0].content!.includes(SAY_WHY) && !one.asked[1].messages[0].content!.includes("Begin with") && one.asked[1].tools.map((t) => t.function.name).join() === "correct_letter");
   assert.match(first.text, /^It turns on his authority\.\n{2,}\u2063{3}\nSubject: Authority/);
   assert.equal(first.state.messages[0].content, post);
   assert.deepEqual([first.state.matter?.point, first.state.matter?.entries.length, first.offers], ["Has he any authority?", 3, []]);

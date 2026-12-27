@@ -35,5 +35,16 @@ const named = (...n: string[]) => n.map((name) => ({ function: { name } }));
   assert.ok(two.asked[0].messages[0].content.includes(SAY_WHY.replace("what this letter is for", "what this work is for")));
   assert.equal(SAY_WHY, "In a few sentences, tell them what to do now and, in one sentence, what this letter is for.");
   assert.ok(sayWhy("门坏了").startsWith("In a few sentences, in Chinese, tell them what to do now"));
+  // 说话那一步看出信里的错就当场改；谁都没说过的数字换不进去，信里没有的句子不动。
+  const mine = "Dear Board,\n\n1. The gate is broken.\n2. The lawyers were asked a general question.\n3. Please fix it by Friday.\n\nSincerely,\n[Your name]";
+  const fix = (changes: object[]) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "f", type: "function", function: { name: "correct_letter", arguments: JSON.stringify({ changes }) } }] }, usd: 0 });
+  const three = model([fix([{ sentence: "The lawyers were asked a general question.", instead: "" }, { sentence: "Please fix it by Friday.", instead: "Please fix it within 45 days." }, { sentence: "Not in the letter at all.", instead: "x" }]), { message: { role: "assistant", content: "The letter asks them to fix the gate." }, usd: 0 }]);
+  const told = await tell(got.work!, mine, "The gate is broken.", true, "", "en", three.call);
+  assert.equal(told.letter, "Dear Board,\n\n1. The gate is broken.\n2. Please fix it by Friday.\n\nSincerely,\n[Your name]");
+  assert.ok(told.said === "The letter asks them to fix the gate." && three.asked[0].tools.length === 1 && three.asked[1].tools.length === 0);
+  // 没有信、短信、照表原样放的信：没有这只笔。
+  const four = model([{ message: { role: "assistant", content: "ok" }, usd: 0 }]);
+  await tell(got.work!, mine, "x", true, "", "en", four.call, [], undefined, false, false);
+  assert.equal(four.asked[0].tools.length, 0);
   console.log("ok: prompt-a");
 })();

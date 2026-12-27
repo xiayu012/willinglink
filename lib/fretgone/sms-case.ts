@@ -3,6 +3,7 @@
 import { talk } from "@/lib/fretgone/brain/brain";
 import { cameIn, caseTurn, fileFinalLetter, filedLetter, keepInFile, type CaseFile } from "@/lib/fretgone/brain/case-file";
 import { gateway } from "@/lib/fretgone/brain/gateway";
+import type { Guess } from "@/lib/fretgone/brain/levers/clues";
 import { noBlanks } from "@/lib/fretgone/brain/no-blanks";
 import { gateReply, hisWords, UNCHECKED } from "@/lib/fretgone/brain/web-path";
 
@@ -28,7 +29,7 @@ export async function mailFiled(text: string, file: CaseFile | undefined, send: 
   return zh ? `信已经寄到 ${to}。没看到的话看一下垃圾邮件箱。` : `We emailed the letter to ${to}. If you do not see it, check your spam folder.`;
 }
 
-type Options = NonNullable<Parameters<typeof talk>[2]>;
+type Options = NonNullable<Parameters<typeof talk>[2]> & { /** 按区号猜的州。 */ guess?: Guess };
 /** 一条短信走一个回合。没成返回的 words 是空的，外面退回老办法。 */
 export async function smsCaseTurn(said: string, file: CaseFile | undefined, options: Options = {}, call: typeof gateway = gateway): Promise<{ words: string; file?: CaseFile; usd: number }> {
   const before = file ? { messages: cameIn(file), drafts: [], matter: file } : undefined, from = before?.messages.length ?? 0;
