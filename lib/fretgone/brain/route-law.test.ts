@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { excerpt, headingAt, parseCites, pickPassage } from "./route-law";
-import { routeLines } from "./similar-routes";
 
 const got = (s: string, known = "") => parseCites(s, known).map((c) => `${c.state} ${c.act ? `${c.act} ` : ""}${c.sec}`);
 assert.deepEqual(got("加州民法典5900起"), ["CA 5900"]);
@@ -27,11 +26,6 @@ assert.equal(headingAt(text.replace("209.006.", "209.0061."), "209.006"), -1);
 assert.equal(pickPassage({ state: "TX", sec: "209.006" }, [p("mention", "See Section 209.006 for notice rules that apply to these actions."), p("own", text)])?.id, "own");
 assert.ok(excerpt(text + " More words follow here.".repeat(60), "209.006", "cure period").length <= 600);
 
-const f = { endsWhen: "撤销", steps: "业主→董事会：要听证\n业主→账户：停计费", cites: [{ line: 0, state: "TX", sec: "209.006", id: "own" }] };
-const shown = routeLines(f, "TX", [p("own", text)], "fine notice");
-assert.ok(shown.includes("要听证 (§ 209.006)") && shown.includes("Text of § 209.006"), shown);
-assert.ok(!routeLines(f, "FL", [p("own", text)]).includes("209.006"));
-assert.ok(!routeLines(f, "", [p("own", text)]).includes("209.006"));
 // 佛州整章页（2026-12-26：720.305 出现 95 次，全被当成库里没有）。
 const fl = `s. 6, ch. 2024-221. 720.305&#x2003; Obligations of members; levy of fines. &#x2014; (1)&#x2003; ${"Each member must comply with this chapter. ".repeat(8)}`;
 assert.equal(headingAt(fl, "720.305"), 20);

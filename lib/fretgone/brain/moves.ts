@@ -1,7 +1,7 @@
 import postgres from "postgres";
 import { scrub } from "@/workers/gmail/brain.mjs";
 import { BOOK } from "./move-book";
-import { nearNotes } from "./similar-routes";
+import { nearNotes } from "./near-notes";
 
 // 招数库（jimmy 2026-12-20 同意“每次想到的好招，核实后存下来，下次直接用”）。借用 fretgone.funnel_event（flow = 'move'），不改表结构：
 // step 是州（或 any），ref 是来源网址，detail 是“什么局面：什么招”。只收带得出来源的招；访客能间接影响它，所以读出来时注明是参考资料、要重新核对。

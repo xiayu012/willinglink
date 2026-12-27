@@ -5,28 +5,6 @@ import { gateLetters, letterSentences } from "./letter-gate";
 import { judgeSentences } from "./letter-judge";
 import { eventFacts, personTurns, PHOTO_LABEL } from "./own-words";
 import { isPleading, letterSpan, letterWatch, ownLetter } from "./own-letter";
-import { holdsLetter } from "./selfstep";
-
-/** 他在问，或者已经说了要什么：用不着替他补问话。 */
-const ASKS = /[?？]|\b(?:how (?:do|can|should|much|long)|what (?:can|do|should|are|is|now|if)|can (?:i|we|they|you)|could you|do (?:i|we) have|is (?:it|this|that) (?:legal|allowed|ok)|should (?:i|we)|please|help me|(?:i|we) (?:want|need|would like|'d like|’d like) (?:to|you|a|an|the|help)|write|draft|looking for|any (?:advice|ideas?|suggestions?))\b/i;
-const ASKS_ZH = /怎么|如何|吗|呢|能不能|可不可以|可以.{0,6}么|什么|哪|该不该|是否|多少|帮我|帮忙|请|给我|我想|我要|想要|写一?封|写信/;
-/** 第一次说这件事、只讲遭遇没有问：代码替他补一句问话（own-words.ts ASK_LINE，2026-12-26 jimmy 点赞批准）。
- *  不补时它常常只说“信放进购物车了”再反问一句：16 次里 11 次讲到法，补了 16 次都讲到。此刻正在出事的不补，先救急。FRETGONE_ASK_FIRST=0 可关。 */
-export function mayAsk(before: BrainState | undefined, words: string): boolean {
-  const zh = /[\u4e00-\u9fff]/.test(words);
-  if (process.env.FRETGONE_ASK_FIRST === "0" || words.trim().length < (zh ? 12 : 40)) return false;
-  if (before?.messages.some((m) => m.role === "user")) return false;
-  return !(zh ? ASKS_ZH.test(words) || /[?？]/.test(words) : ASKS.test(words)) && !onlyThanks(words) && !activeNow([words]);
-}
-
-/** 要不要替他追加那一句：打招呼和短应答不追加；这段对话里已经出过信的不再追加；第一轮已经很久的不追加（整个请求有时限）。 */
-export function maySelfstep(before: BrainState | undefined, words: string, spentMs: number): boolean {
-  // 中文一个字顶好几个字母：二十来个字就能把事说清，按另一个门槛算。
-  const enough = /[\u4e00-\u9fff]/.test(words) ? 12 : 40;
-  if (words.trim().length < enough || spentMs > 120_000) return false;
-  if (before?.drafts?.length) return false;
-  return !before?.messages.some((m) => m.role === "assistant" && holdsLetter(String(m.content ?? "")));
-}
 
 /** 给用户看的：这封没核对过。 */
 export const UNCHECKED = { en: "I could not check the facts in the letter below this time. Please read them over before you send it.", zh: "下面这封信里的事实这次没能核对，寄出前请您自己看一遍。" };
@@ -57,8 +35,6 @@ export function wroteThemselves(content: string): string {
 /** 来信里这次新写的部分：第一段是标题（email-ai.mjs 拼的），引用的旧信和签名不算。 */
 export const newInMail = (text: string) => unquoted(text.split("\n\n").slice(1).join("\n\n").split(/\n[ \t]*On .{5,120}wrote:|\n-- ?\n|\n[ \t]*-{3,}[ \t]*Original Message/)[0]).replace(/^sent from my .*$/gim, "").trim();
 
-/** 只是道谢、说收到了：不替他追加那一句。 */
-export const onlyThanks = (t: string) => t.length < 200 && !/[?？]/.test(t) && /\b(thanks?|thank you|got it|received|sounds good|will do|perfect|great|ok(ay)?)\b|谢谢|收到|好的/i.test(t) && !/\b(but|still|again|however|need|want|can you|please)\b|但是|还是|帮我/i.test(t);
 
 /** 整句只是打招呼（英文、中文）：回一句固定话，不调模型。 */
 export const onlyHello = (t: string) => /^\s*(?:(?:hi|hello|hey|good (?:morning|afternoon|evening))(?:\s+there)?|你好|您好|在吗|在么)[\s!,.?~！，。？～]*$/i.test(t);
