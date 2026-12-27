@@ -27,7 +27,10 @@ function world({ forms = made.attachments, silent = false } = {}) {
     get: async (inbox, mid) => boxes[inbox].find((m) => m.message_id === mid),
     send: async (inbox, subject) => {
       if (silent) return;
-      if (subject.startsWith('Photo record')) {
+      if (subject.startsWith('Broken side gate latch')) {
+        asked.set('last', VENDOR); asked.set('vendor', VENDOR);
+        confirm(VENDOR, 'Gate latch');
+      } else if (subject.startsWith('Photo record')) {
         put(OWNER, 'Your photo record is open [FG-VC-x]', 'Take a photo: https://fretgone.com/violation/KEY123/photo');
         put(OWNER, `Re: ${subject}`, 'Your photo record is open.');
         photo = () => put(OWNER, `Re: ${subject}`, 'We added your photo.');
