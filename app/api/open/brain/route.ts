@@ -1,9 +1,10 @@
 import { after } from "next/server";
 import postgres from "postgres";
-import { caseFileOn, caseTurn, fileFinalLetter, fileOf, keepInFile, timed, type CaseTurn } from "@/lib/fretgone/brain/case-file";
+import { cleanCaseFile, caseFileOn, caseTurn, fileFinalLetter, fileOf, keepInFile, timed, type CaseTurn } from "@/lib/fretgone/brain/case-file";
 import { keepAdded, secondOn, secondThought } from "@/lib/fretgone/brain/second-thought";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { noBlanks } from "@/lib/fretgone/brain/no-blanks";
+import { smsCaseTurn } from "@/lib/fretgone/sms-case";
 import { hisWords, gateReply, newInMail, mailLetter, mailWatch, mailCame, mailRelated, mailThread, fixedReply, recentTalk, takesCaseFile } from "@/lib/fretgone/brain/web-path";
 import { letterAt, letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
@@ -105,7 +106,7 @@ async function noteNotTriggered(text: string) {
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; reply?: unknown; test?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown;  old?: unknown; /** 页面说它接得住回话之后补的那一句。 */ more?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; reply?: unknown; test?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; caseFile?: unknown; old?: unknown; /** 页面说它接得住回话之后补的那一句。 */ more?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -152,6 +153,15 @@ export async function POST(request: Request) {
           controller.enqueue(encoder.encode(`${JSON.stringify(x)}\n`));
         } catch {}
       };
+      // 只给团队抽查：短信走卷宗那条路（开关没开也能试）。只回文字，不发短信、不发邮件、不存库。
+      if (channel === "sms" && body.caseFile === true) {
+        const turn = await smsCaseTurn(text, cleanCaseFile((body.state as { matter?: unknown } | undefined)?.matter));
+        usd = turn.usd;
+        down = !turn.words;
+        send(turn.words ? { t: "done", text: turn.words, offers: [], drafts: [], state: { messages: [], drafts: [], matter: turn.file }, steps: ["case-file"], usd } : { t: "failed" });
+        controller.close();
+        return;
+      }
       // 到期那一步：认领待办，用服务器上存的那段对话底稿。没有底稿不调模型。
       // 从邮件对话里寄出的信：没有浏览器，认签过名的寄件地址；AI 读的是那份邮件卷宗，下一封由 sendNext 寄给他本人。
       const dueWho = due && typeof body.who === "string" && body.whoSig && body.whoSig === signWho(body.who) ? body.who : "";

@@ -905,7 +905,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   const told = outsider ? [] : Object.entries(knownFacts(before?.drafts ?? []));
   const alreadyTold = told.length ? ` They already told us, so never ask for these again: ${told.map(([k, v]) => `${k === "hoaName" ? "association" : k} = ${v}`).join("; ")}.` : "";
   const tools = [
-    ...(outsider ? [] : channel === "email" ? TOOLS.filter((t) => t.function.name !== "offer_feature") : channel === "sms" ? TOOLS.filter((t) => !/^(offer_|draft_|read_letter|open_page|recall_|save_|state_)/.test(t.function.name)) : TOOLS),
+    ...(outsider ? [] : channel === "email" ? TOOLS.filter((t) => t.function.name !== "offer_feature") : channel === "sms" && !natural ? TOOLS.filter((t) => !/^(offer_|draft_|read_letter|open_page|recall_|save_|state_)/.test(t.function.name)) : TOOLS),
     ...(saveFeedback && !(natural && outsider) ? [FEEDBACK_TOOL] : []),
     ...(remind && !outsider ? [REMIND_TOOL] : []),
     ...(askEvery && !outsider ? [ASK_HOMES_TOOL] : []),
