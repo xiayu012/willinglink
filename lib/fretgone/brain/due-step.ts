@@ -4,6 +4,7 @@
 // 借用 fretgone.funnel_event，step 都是 web:<浏览器号>：
 //   flow='due_step'：ref 是 waiting（待走）/ told（正在走）/ said（话得出来了），detail 是 {case, letter, days?, reply?, photos?, words?}。
 //   flow='trial_state' / 'trial_state_live'：团队测试 / 真用户对话的底稿（整段 state）。
+import { cleanCaseFile, type CaseFile } from "./case-file";
 import { setReminder } from "@/workers/gmail/reminder.mjs";
 import postgres from "postgres";
 import { datesToWatch } from "@/workers/gmail/filing-watch.mjs";
@@ -80,6 +81,17 @@ export const saveTrialState = (key: string, state: unknown, live = false) =>
       ${live ? "trial_state_live" : null}::text,
       (select flow from fretgone.funnel_event where flow in ('trial_state', 'trial_state_live') and step = ${key} order by id desc limit 1),
       'trial_state'), ${key}, ${JSON.stringify(state)})`;
+  });
+
+// 邮件每封单独来，不带会话：按寄件人存一份卷宗（case-file.ts），下一封接着它。只读 60 天以内的。
+export const mailFile = (key: string) =>
+  withDb<CaseFile | undefined>(undefined, async (sql) => {
+    const [r] = await sql`select detail from fretgone.funnel_event where flow = 'case_file' and step = ${key} and created_at > now() - interval '60 days' order by id desc limit 1`;
+    return r ? cleanCaseFile(parse(r.detail)) : undefined;
+  });
+export const saveMailFile = (key: string, file: CaseFile) =>
+  withDb(undefined, async (sql) => {
+    await sql`insert into fretgone.funnel_event (flow, step, detail) values ('case_file', ${key}, ${JSON.stringify(file)})`;
   });
 
 /** 几份底稿（新的在前）里挑写过这封信的那段；认不出就用最新的。 */
