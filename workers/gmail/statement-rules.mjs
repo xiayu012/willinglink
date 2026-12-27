@@ -2,7 +2,8 @@
 // 依据逐条读过（网址在每一项里）。只列“普通人写的陈述可以用这句代替公证”的；下面情形一律不列，页面给公证栏：
 // 只对身在美国境外的人（AL、AR、CT、DE ch.53A）、要法院规则另行授权（DE §3927）、只限律师（NE）、只限电子递交（NH、NC）、
 // 公证人不在场才行（AK）、不能代替 affidavit（MI）、只说诉状（MO）、只说州要求报送的文件（WV、OH 报税）、
-// 没读到一般规定（GA、KY、LA、ME、MS、OH、RI、SC、PR、美属萨摩亚）。公证过的陈述哪里都收，所以拿不准就给公证栏，也不对那个州作任何法律断言。
+// 没查到一般规定（GA、KY、LA、ME、MS、OH、RI、SC、PR、美属萨摩亚）——只是我们没查到，不是查实了那里需要公证。
+// NY、OR、VT 有免公证写法，但要交法院的原句暂不由我们印（2026-12-27 决定先给公证栏），不是那里需要公证。公证过的陈述哪里都收，所以拿不准就给公证栏，也不对那个州作任何法律断言。
 // cite 进 law-sweeps/witness-statements.mjs；form 是签名上面那句，quote 是那次读到的原句。
 const PERJURY = 'I declare under penalty of perjury that the foregoing is true and correct.';
 const under = (law) => `I declare under penalty of perjury under ${law} that the foregoing is true and correct.`;
@@ -28,25 +29,22 @@ export const STATEMENT_RULES = {
   Nevada: rule('NRS § 53.045', 'https://www.leg.state.nv.us/nrs/NRS-053.html', under('the law of the State of Nevada')),
   'New Jersey': rule('N.J. Ct. R. 1:4-4(b)', 'https://www.njcourts.gov/sites/default/files/forms/12908_cert_service.pdf', 'I certify that the foregoing statements made by me are true. I am aware that if any of the foregoing statements made by me are willfully false, I am subject to punishment.', 'I certify that the foregoing statements made by me are true'),
   'New Mexico': rule('NMRA 1-011(B)', 'https://www.courtrules.net/new_mexico/new-mexico-civil-procedure/rule-1-011', 'I affirm under penalty of perjury under the laws of the State of New Mexico that the foregoing is true and correct.', 'a written affirmation under penalty of perjury under the laws of the State of New Mexico'),
-  'New York': rule('N.Y. CPLR § 2106', 'https://www.nycourts.gov/LegacyPDFS/COURTS/nyc/directives/DRP/DRP225A.pdf', 'I affirm, under the penalties of perjury under the laws of New York, which may include a fine or imprisonment, that the foregoing is true, and I understand that this document may be filed in an action or proceeding in a court of law.', 'under the penalties of perjury under the laws of New York'),
   'North Dakota': rule('N.D. Cent. Code § 31-15-05', 'https://ndlegis.gov/cencode/t31c15.pdf', 'I declare, under penalty of perjury under the law of North Dakota, that the foregoing is true and correct.'),
   'Northern Mariana Islands': rule('7 CMC § 3305', 'https://cnmilaw.gov/docs/cmc_section/T7/3305.pdf', PERJURY),
   Oklahoma: rule('Okla. Stat. tit. 12, § 426', 'https://www.courtrules.net/oklahoma/oklahoma-civil-procedure/section-426', 'I state under penalty of perjury under the laws of Oklahoma that the foregoing is true and correct.'),
-  Oregon: rule('ORCP 1 E', 'https://www.courtrules.net/oregon/oregon-civil-procedure/rule-1', 'I hereby declare that the above statement is true to the best of my knowledge and belief, and that I understand it is made for use as evidence in court and is subject to penalty for perjury.', 'I hereby declare that the above statement is true to the best of my knowledge and belief'),
   Pennsylvania: rule('18 Pa.C.S. § 4904', 'https://www.law.cornell.edu/regulations/pennsylvania/231-Pa-Code-r-76', 'I verify that the statements in this document are true and correct. I understand that false statements in it are subject to the penalties of 18 Pa.C.S. § 4904 relating to unsworn falsification to authorities.', '18 Pa.C.S. § 4904 relating to unsworn falsification to authorities'),
   'South Dakota': rule('S.D. Codified Laws § 18-7-4.1', 'https://sdlegislature.gov/api/Statutes/18-7-4.html?all=true', under('the law of South Dakota')),
   Tennessee: rule('Tenn. R. Civ. P. 72', 'https://ruledex.com/tennessee/tennessee-rules-of-civil-procedure/rule-72/rule-72-declarations-made-under-penalty-of-perjury/', PERJURY, 'under penalty of perjury that the foregoing is true and correct'),
   Texas: rule('Tex. Civ. Prac. & Rem. Code § 132.001', 'https://codes.findlaw.com/tx/civil-practice-and-remedies-code/civ-prac-rem-sect-132-001/', PERJURY),
   'U.S. Virgin Islands': rule('V.I. R. Civ. P. 84', 'https://www.courtrules.net/us_virgin_islands/virgin-islands-civil-procedure/rule-84', under('the laws of the United States Virgin Islands'), 'under penalty of perjury that the foregoing is true and correct'),
   Utah: rule('Utah Code § 78B-18a-106', 'https://le.utah.gov/xcode/Title78B/Chapter18A/C78B-18a_2018050820180508.pdf', 'I declare under criminal penalty under the law of Utah that the foregoing is true and correct.'),
-  Vermont: rule('V.R.C.P. 43(h)', 'https://www.courtrules.net/vermont/changes/2025-02-03-declarations-in-place-of-affidavits', 'I declare that the above statement is true and accurate to the best of my knowledge and belief. I understand that if the above statement is false, I will be subject to the penalty of perjury or other sanctions in the discretion of the court.', 'I declare that the above statement is true and accurate to the best of my knowledge and belief'),
   Virginia: rule('Va. Code § 8.01-4.3', 'https://law.lis.virginia.gov/vacode/8.01-4.3', PERJURY, 'under penalty of perjury that the foregoing is true and correct'),
   Washington: rule('RCW 5.50.050', 'https://app.leg.wa.gov/rcw/default.aspx?cite=5.50&full=true', under('the law of Washington')),
   Wisconsin: rule('Wis. Stat. § 887.015', 'https://docs.legis.wisconsin.gov/statutes/statutes/887/015/4', 'I declare under penalty of false swearing under the law of Wisconsin that the foregoing is true and correct.'),
   Wyoming: rule('Wyo. Stat. § 1-2-104', 'https://codes.findlaw.com/wy/title-1-code-of-civil-procedure/wy-st-sect-1-2-104/', 'I certify under penalty of false swearing that the foregoing is true and correct.', 'I certify under penalty of false swearing that the foregoing is true'),
 };
 
-/** 没有上面那种规定的州给公证栏，这是依据（读过的页面）。 */
+/** 给公证栏的州和当时读过的页面。这只表示我们不印免公证的声明句，不是查实了那里需要公证。 */
 export const NOTARY_SOURCES = {
   Alabama: 'https://law.justia.com/codes/alabama/2014/title-12/chapter-21/section-12-21-85/',
   Alaska: 'https://touchngo.com/lglcntr/akstats/Statutes/Title09/Chapter63/Section020.htm',
@@ -62,11 +60,14 @@ export const NOTARY_SOURCES = {
   Missouri: 'https://revisor.mo.gov/main/OneSection.aspx?section=509.030',
   Nebraska: 'https://nebraskalegislature.gov/laws/statutes.php?statute=49-1808',
   'New Hampshire': 'https://gc.nh.gov/rsa/html/I/21/21-52.htm',
+  'New York': 'https://newyork.public.law/laws/n.y._civil_practice_law_and_rules_section_2106',
   'North Carolina': 'https://ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_7A/GS_7A-98.html',
   Ohio: 'https://codes.ohio.gov/ohio-revised-code/section-5703.25',
+  Oregon: 'https://www.oregonlegislature.gov/bills_laws/lawsstatutes/2025OrLawORCP.pdf',
   'Puerto Rico': 'https://rulesofcivilprocedure.com/pr/rule-36.5/',
   'Rhode Island': 'https://webserver.rilegislature.gov/Statutes/TITLE9/9-5/9-5-22.htm',
   'South Carolina': 'https://www.scstatehouse.gov/code/t26c001.php',
+  Vermont: 'https://www.courtrules.net/vermont/vermont-civil-procedure/rule-43',
   'West Virginia': 'https://code.wvlegislature.gov/39-1-10a/',
 };
 
