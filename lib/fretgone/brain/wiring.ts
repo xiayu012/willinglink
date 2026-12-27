@@ -1,5 +1,5 @@
 // 把卡和第二层小表填出的格子接到功能信的栏位上（2026-12-24：信是空白默认版，根子是格子没接到栏位）。
-// 离线实验 scripts/slim-ideal.ts 和团队测试开关 autodraft.ts 共用。填表只给格子名、选项和功能里现成的栏位说明。
+// 团队测试开关 autodraft.ts 用。填表只给格子名、选项和功能里现成的栏位说明。
 import { gateway } from "./gateway";
 import { stateCode } from "./law-search";
 import { stateNamed } from "./states";

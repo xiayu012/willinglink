@@ -75,7 +75,7 @@ const script = (...replies: Partial<GatewayMessage>[]): typeof gateway => async 
   assert.equal(again?.text, quoting);
   // 德州公寓垃圾桶罚款：30 天在我们自己的罚款功能里早读过原文，车里有这个功能就算读到，不许拦。
   const texas = "Texas law gives you a right to a hearing before a fine can stand. You have 30 days after the notice to ask for it (Tex. Prop. Code §82.102(d)).";
-  const fine = await talk(undefined, "Texas condo. I was fined $200 for my trash can and there was no hearing. What do I do?", { pick: (async () => ({ ok: true, ids: ["fine-dispute"], usd: 0, top: "fine-dispute" })) as never, engine: (async () => ({ text: texas, usd: 0 })) as never });
+  const fine = await talk(undefined, "Texas condo. I was fined $200 for my trash can and there was no hearing. What do I do?", { engine: (async (a: { use: (n: string, x: object) => Promise<unknown> }) => { await a.use("offer_feature", { id: "fine-dispute" }); return { text: texas, usd: 0 }; }) as never });
   assert.equal(fine?.text, texas);
   console.log("cited ok");
 })();

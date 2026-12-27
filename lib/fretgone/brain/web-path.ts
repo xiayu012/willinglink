@@ -1,5 +1,4 @@
-// 网页聊天走哪条路（2026-12-24 起默认“减到底”：bare + 自己接着写 + 自写信框 + 信出口把关）。
-// 回退：环境变量 FRETGONE_BARE=0 整个网页回原来的路；团队带 old 只让这一个请求走原来的路。邮件、短信不变。
+// 网页和邮件这条路上的小判断：走不走卷宗、要不要追问、固定回话、信出口把关。
 import { activeNow } from "./urgent";
 import type { BrainState } from "./brain";
 import { gateLetters, letterSentences } from "./letter-gate";
@@ -7,23 +6,6 @@ import { judgeSentences } from "./letter-judge";
 import { eventFacts, personTurns, PHOTO_LABEL } from "./own-words";
 import { isPleading, letterSpan, letterWatch, ownLetter } from "./own-letter";
 import { holdsLetter } from "./selfstep";
-
-type Flags = { test?: unknown; old?: unknown; bare?: unknown };
-
-export function webBare(channel: string, team: boolean, body: Flags, env = process.env.FRETGONE_BARE): boolean {
-  if (channel !== "web") return false;
-  const trying = team && body.test === true;
-  if (team && body.old === true) return false;
-  if (trying && body.bare === true) return true;
-  return env !== "0";
-}
-
-/** 邮件读入走不走新路（只换目录和工具，见 brain.ts 的 leanMail；不开追问、自写信）。小区外的人不走。
- * 默认开（2026-12-24 三封仿真来信新旧各跑一遍，功能都找对了）。FRETGONE_EMAIL_BARE=0 整个关掉；团队测试带 old 走原来的路。 */
-export function mailBare(channel: string, team: boolean, body: Flags & { outsider?: unknown }, env = process.env.FRETGONE_EMAIL_BARE): boolean {
-  if (channel !== "email" || body.outsider === true || env === "0") return false;
-  return !(team && body.old === true);
-}
 
 /** 他在问，或者已经说了要什么：用不着替他补问话。 */
 const ASKS = /[?？]|\b(?:how (?:do|can|should|much|long)|what (?:can|do|should|are|is|now|if)|can (?:i|we|they|you)|could you|do (?:i|we) have|is (?:it|this|that) (?:legal|allowed|ok)|should (?:i|we)|please|help me|(?:i|we) (?:want|need|would like|'d like|’d like) (?:to|you|a|an|the|help)|write|draft|looking for|any (?:advice|ideas?|suggestions?))\b/i;

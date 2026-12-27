@@ -7,7 +7,6 @@ import "./near-features.test";
 import "./claimed.test";
 import { lettersIn } from "./plate";
 import { ourLaw } from "./our-law";
-import { pickFeatures } from "./picker";
 import { countyFooter, isBill, legalBasis, withScope } from "./law-search";
 import { cleanBrainState, stateFromLetters, ownStory, knownFacts, talk, addedContacts, wrongState } from "./brain";
 import { isEngineError, streamer, alreadySaid, notAgain, unsaid, plain, record } from "./engine";
@@ -38,12 +37,8 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(a.drafts.length, 0);
   assert.match(String(a.state.messages.find((m) => m.role === "tool")?.content), /The letter it writes/);
 
-  // 它放进购物车的，没写成信就留到下一轮；写成信就撤；认不得的编号带不进来
+  // 认不得的编号带不进来
   assert.deepEqual(cleanBrainState({ ...a.state, cart: ["tow-notice", "nope"] })?.cart, ["tow-notice"]);
-  const stays = await talk(a.state, "What else?", { call: script({ content: "Tell me the date." }) });
-  assert.ok(stays?.offers?.some((o) => o.id === "tow-notice"));
-  const wrote = await talk(a.state, "Write it", { call: script({ tool_calls: [call("draft_letter", { id: "tow-notice", facts: { state: "Texas", amount: "$480" } })] }, { content: "Ready." }) });
-  assert.ok(!(await talk(wrote?.state, "Thanks", { call: script({ content: "Sure." }) }))?.offers?.some((o) => o.id === "tow-notice"));
   const { fineDispute } = await import("../features/defs/fine-dispute");
   const notice = fineDispute.letter({ state: "Oregon", noticeOnly: true, fines: "no fine charged yet; a violation notice by email about a second car in our driveway" });
   assert.match(notice, /- a violation notice by email/);
@@ -78,7 +73,7 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(ownStory([{ role: "user", content: "She threatened me. Yes." }]), "");
 
   // 网页新路点“开始”：写信类的代码不起模板信，交给 AI；自带页面的功能照旧递出页面
-  const press = async (title: string) => (await talk(a.state, `Yes, please: ${title}`, { bare: true, call: script({ content: "Ok." }) }))!;
+  const press = async (title: string) => (await talk(a.state, `Yes, please: ${title}`, { call: script({ content: "Ok." }) }))!;
   const typed = await press(ALL_FEATURES.find((f) => f.id === "tow-notice")!.title);
   assert.ok(typed.steps.includes("cartstart:tow-notice"));
   assert.equal(typed.drafts.length, 0);
@@ -107,15 +102,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(toNeighbor?.cc, undefined);
   let mailTools: string[] = [];
   await talk(undefined, "hi", { channel: "email", call: async ({ tools }) => { mailTools = (tools as { function: { name: string } }[]).map((t) => t.function.name); return { usd: 0, message: { role: "assistant", content: "Hi." } }; } });
-  assert.ok(mailTools.includes("draft_letter") && !mailTools.includes("offer_feature"));
-  // 罚款信的听证期限必须交给它说；下一轮它看得到自己信里的法条
+  assert.ok(!mailTools.includes("draft_letter") && !mailTools.includes("offer_feature"));
+  // 罚款信的听证期限必须交给它说
   const sentToModel: string[] = [];
   const spy = (steps: Parameters<typeof script>) => { const inner = script(...steps); return async (x: Parameters<typeof inner>[0]) => { sentToModel.push(JSON.stringify(x)); return inner(x); }; };
   const fine = await talk(undefined, "Ohio HOA fined me $100 for a trash bin", { call: spy([{ tool_calls: [call("draft_letter", { id: "fine-dispute", facts: { state: "Ohio", fines: "$100, trash bin" } })] }, { content: "Ready." }]) });
   assert.match(sentToModel.join(""), /mustTellThem[^}]*10 days/);
   sentToModel.length = 0;
-  await talk(fine?.state, "They refused a hearing", { call: spy([{ content: "Next." }]) });
-  assert.match(sentToModel[0], /Letters already written here[^|]*5312\.11/);
   // 读过法条的案子，第一次搜索先递回我们读过的原文，不联网
   sentToModel.length = 0;
   await talk(fine?.state, "They refused a hearing", { call: spy([{ tool_calls: [call("search_web", { query: "Ohio HOA fine hearing refused" })] }, { content: "The board may not levy the charge before the hearing." }]) });
@@ -158,14 +151,13 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(wrongState(undefined, "Arizona", [], undefined), "");
   const az = await talk(undefined, "My HOA in Arizona refuses my records request", { call: script({ tool_calls: [call("draft_letter", { id: "virginia-records", facts: { stage: "again" } })] }, { content: "ok" }) });
   assert.equal(az?.drafts.length, 0);
-  // 前一封信里的姓名、住址、小区、州，后面的信自动带上，也告诉它别再问；对方那户的地址不带
+  // 前一封信里的姓名、住址、小区、州，后面的信自动带上；对方那户的地址不带
   const who = { state: "Arizona", hoaName: "Desert Crest", name: "Jo Park", home: "8 Crest Way" };
   assert.deepEqual(knownFacts([{ id: "records", values: who }]), who);
   assert.equal(knownFacts([{ id: "entry-request", values: { home: "4C" } }]).home, undefined);
   const first = await talk(undefined, "Records please. Desert Crest, Arizona. I am Jo Park, 8 Crest Way.", { call: script({ tool_calls: [call("draft_letter", { id: "records", facts: who })] }, { content: "ok" }) });
   sentToModel.length = 0;
   const next = await talk(first?.state, "They added a late fee", { call: spy([{ tool_calls: [call("draft_letter", { id: "account-dispute", facts: { problems: ["fees"] } })] }, { content: "ok" }]) });
-  assert.match(sentToModel[0], /never ask for these again[^"]*name = Jo Park/);
   assert.match(next?.drafts.at(-1)?.body ?? "", /Jo Park/);
   // 没说过的联系方式写不进信里；说过的、换了说法的照收
   assert.deepEqual(addedContacts("No answer today, by phone, text and email.", "Unit 4C will not answer us"), ["phone calls", "text messages", "emails"]);
@@ -207,12 +199,6 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   assert.equal(plain("1. **Ask** them."), "1. Ask them.");
   assert.ok(record([{ role: "assistant", content: "word ".repeat(300) }]).length < 260);
   assert.equal(plain("A.\n\n[开始](offer_feature: damage)\n\nB."), "A.\n\nB.");
-  {
-    const reply = (async () => new Response(JSON.stringify({ answers: [{ name: "idr", probability: 0.2 }, { name: "inspection", probability: 0.75 }, { name: "damage", probability: 0.9 }] }))) as never;
-    const got = await pickFeatures("my window broke", [{ id: "damage", title: "d", what: "w" }], { request: reply, key: "k" });
-    assert.deepEqual(got.ids, ["damage", "inspection"]);
-    assert.deepEqual((await pickFeatures("x", [], { request: (async () => new Response("no", { status: 402 })) as never, key: "k" })).ids, []);
-  }
   {
     // 每个能进购物车的功能都有中文短字，新功能漏写这里会报
     const { ALL_FEATURES } = await import("@/lib/fretgone/features/registry");
@@ -787,9 +773,6 @@ assert.equal(withScope("NH", [{ url: "u", text: "RSA 356-B:40-a management" }]).
 // 几户邻居后来自己成立的协会：不写“请改车辆规矩”，通知在“凭什么管我”那封里争，另有一封给每一户（2026-12-23，wh8w0q）
 {
   const said = "I have owned my house for 25 years and there was never any HOA here. In 2019 a few neighbors set one up as a nonprofit. Nobody voted for the board. They want $700 from every home and threaten fines over my boat, which has been in my driveway for 13 years.";
-  const cart = async () => ({ ok: true, ids: ["vehicle-rule"], usd: 0, top: "vehicle-rule" });
-  const plain = await talk(undefined, said, { pick: cart as never, engine: (async () => ({ text: "Ask first.", usd: 0 })) as never });
-  assert.deepEqual(plain?.offers?.map((o) => o.id), ["authority-request"]);
   const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "vehicle-rule", facts: { kind: "boat", vehicle: "boat" } }), call("draft_letter", { id: "authority-request", facts: { amount: "$700", rule: "a boat in my driveway", since: "13 years" } })] }, { content: "Ready." }) });
   assert.equal(made?.drafts.some((x) => x.id === "vehicle-rule"), false);
   assert.match(made?.drafts.find((x) => x.id === "authority-request")?.body ?? "", /notice about a boat in my driveway[\s\S]*elected them/);
@@ -806,9 +789,6 @@ assert.equal(withScope("NH", [{ url: "u", text: "RSA 356-B:40-a management" }]).
 // 还没成交的买家担心储备金：不写“我是业主”的查账信，改问协会，另请经纪人延期（2026-12-23，1dvnhi5）
 {
   const said = "I'm under contract to buy a condo in Colorado and have until tomorrow to get my earnest money back. The 2017 reserve study shows $2M; at the end of 2023 the reserve fund was $286K.";
-  const cart = async () => ({ ok: true, ids: ["reserve-study", "records"], usd: 0, top: "reserve-study" });
-  const plain = await talk(undefined, said, { pick: cart as never, engine: (async () => ({ text: "Ask first.", usd: 0 })) as never });
-  assert.deepEqual(plain?.offers?.map((o) => o.id), ["before-you-buy"]);
   const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "records", facts: { state: "Colorado", need: ["financial"] } })] }, { content: "Ready." }) });
   assert.deepEqual(made?.drafts.map((d) => d.id), ["before-you-buy"]);
   assert.equal(made?.drafts[0]?.values.stage, "contract");
@@ -825,19 +805,6 @@ assert.equal(withScope("NH", [{ url: "u", text: "RSA 356-B:40-a management" }]).
   assert.match(body("change-request"), /my son's medical records/);
   assert.equal(made?.drafts.find((x) => x.id === "change-request")?.subject, "Your request for medical records");
 }
-// “全部帮我办”时，排第一的罢免页由代码备好并点名；没说全办就不动（2026-12-23，13ll87n）
-{
-  const cart = async () => ({ ok: true, ids: ["petition", "records"], usd: 0, top: "petition" });
-  const reply = async () => ({ text: "Both letters are ready to review.", usd: 0 });
-  const said = "New Mexico condo. Over half the owners signed a petition for the president to step down, and the vote was cancelled for lack of quorum.";
-  const run = (text: string) => talk(undefined, text, { pick: cart as never, engine: reply as never });
-  const all = await run(`${said} Handle all of it.`);
-  assert.equal(all?.drafts.find((d) => d.id === "petition")?.values.mode, "remove");
-  assert.equal(all?.drafts.find((d) => d.id === "petition")?.values.state, "New Mexico");
-  assert.match(all?.text ?? "", /The step that decides this is also below[^\n]*Remove directors or call a vote\./);
-  assert.equal(all?.offers?.some((o) => o.id === "petition"), false);
-  assert.equal((await run(said))?.drafts.length, 0);
-}
 // 年会要到了、五个人已经报名：信不说“来不及报名”，备好的是赢下选举那一页（2026-12-23，si745k）
 {
   const said = "Florida HOA. We want to vote out the whole board at the annual meeting on March 3. Five candidates already turned in their forms and we are collecting proxies. Ballots will be mailed February 21. Quorum is 30 percent.";
@@ -845,9 +812,6 @@ assert.equal(withScope("NH", [{ url: "u", text: "RSA 356-B:40-a management" }]).
   const body = made?.drafts.find((x) => x.id === "board-election")?.body ?? "";
   assert.match(body, /Owners have signed up to run/);
   assert.doesNotMatch(body, /little real chance|not given a fair way/);
-  const all = await talk(undefined, `${said} Handle all of it.`, { pick: (async () => ({ ok: true, ids: ["petition"], usd: 0, top: "petition" })) as never, engine: (async () => ({ text: "Ready.", usd: 0 })) as never });
-  const v = all?.drafts.find((d) => d.id === "petition")?.values;
-  assert.deepEqual([v?.mode, v?.meetingDate, v?.quorum], ["election", "March 3", "30"]);
 }
 // 得州水压帖（2026-12-23）：活在别人院子里，不写停工信；报修信要量水压、查阀门；“Unknown” 不进信；换了说法的重复请求不收；不相干的条文不附。
 {
@@ -906,15 +870,6 @@ assert.equal(withScope("NH", [{ url: "u", text: "RSA 356-B:40-a management" }]).
   assert.match(two?.body ?? "", /I dispute this debt and request verification under 15 U\.S\.C\. §1692g\(b\)/);
   assert.equal(m.second?.({ state: "Connecticut", problems: ["fees"], details: "x" }), null);
   assert.equal(m.second?.({ state: "Connecticut", problems: ["collection"], sendTo: "collector", details: "x" }), null);
-}
-{
-  const { alsoReady } = await import("./brain");
-  const d = (id: string, title: string, subject: string, body = "x") => ({ id, title, subject, body, missing: [] as string[] });
-  const four = [d("reserve-study", "The board will not plan for big repairs", "Request: the reserve study, funding plan and budget"), d("records", "Get HOA financial records", "HOA records request"), d("petition", "Remove directors or call a vote", "", "")];
-  assert.equal(alsoReady("The reserve study letter is ready on screen.", four), "Also ready below: Get HOA financial records. Also below, to open when you are ready: Remove directors or call a vote.");
-  assert.equal(alsoReady("The reserve letter, the records request and the page to remove directors are ready.", four), "");
-  assert.equal(alsoReady("Your letter is ready.", four.slice(0, 1)), "");
-  assert.equal(alsoReady("They are all on your screen.", four), "");
 }
 // 2026-12-23 读帖 x4kyaz：业主会人数不够，董事会说自己可以定，问归谁定，另给全体业主一封凑人数
 {
@@ -1011,16 +966,10 @@ assert.equal(withScope("NH", [{ url: "u", text: "RSA 356-B:40-a management" }]).
   const { handsOn, policeSaid } = await import("./brain");
   assert.equal(handsOn("The board hit me with a fine"), false);
   assert.equal(policeSaid("Should I call the police?"), "");
-  const { needsInquiry } = await import("./first-step");
-  assert.equal(needsInquiry(said), true);
-  assert.equal(needsInquiry("I live in an HOA of single-family homes in Florida and the board never answers my emails"), false);
-  assert.equal(needsInquiry("Our HOA in Washington ignores my letters"), true);
 }
 // 协会注销二十年，自己这边在重办，有一户说是自愿的（2026-12-23，tilk0u）：写给每一户，另一封给律师
 {
   const said = "Our 22-home neighborhood in Ohio has CC&Rs, but the HOA was inactive and administratively dissolved 20 years ago. One investor owns 13 homes. The HOA is being reformed and papers are filed. One homeowner tells everyone the new HOA is totally voluntary and has no powers.";
-  const { needsRestart } = await import("./first-step");
-  assert.equal(needsRestart(said), true);
   const made = await talk(undefined, said, { call: script({ tool_calls: [call("draft_letter", { id: "good-standing", facts: { state: "Ohio", side: "board", status: "administratively dissolved 20 years ago", bigOwner: "One investor owns 13 homes" } })] }, { content: "The letter is on your screen." }) });
   const d = made?.drafts.find((x) => x.id === "good-standing");
   assert.match(d?.body ?? "", /^To every owner[\s\S]*administratively dissolved 20 years ago[\s\S]*One investor owns 13 homes, so/);
@@ -1048,14 +997,9 @@ assert.equal(withScope("NH", [{ url: "u", text: "RSA 356-B:40-a management" }]).
   assert.match(d?.body ?? "", /road base and the drainage/);
   assert.match(JSON.stringify(d), /The township will not take over the roads until they are up to code/);
 }
-// 好几户不交会费，明天开大会（2026-12-23，u9fidx）：购物车里由代码放进“对每一户同一套办法”；自己欠费的人不放
+// 好几户不交会费（2026-12-23，u9fidx）认得出来；自己欠费的人不算
 {
-  const { needsDuesPlan } = await import("./first-step");
   const said = "Two neighbors told me there are some houses that straight up refuse to pay dues ($700/Year). Others pay the dues but not the annual assessment for the pool. The annual meeting is tomorrow. Should I bring it up?";
-  assert.equal(needsDuesPlan(said), true);
-  assert.equal(needsDuesPlan("I refuse to pay my HOA dues until they fix the roof"), false);
-  const made = await talk(undefined, said, { call: script({ content: "Yes, bring it up, without names." }) });
-  assert.ok(JSON.stringify(made?.offers ?? made).includes("dues-for-all"));
 }
 // 一投诉就发通知、从不核实，邻居还进后院（2026-12-23，wynsao）：它只填了事由，代码照原话补勾，另出一张给邻居
 {
@@ -1082,87 +1026,4 @@ assert.equal(withScope("NH", [{ url: "u", text: "RSA 356-B:40-a management" }]).
   assert.match(d?.body ?? "", /ballot has already gone out[\s\S]*Who counts as family[\s\S]*Withdraw this ballot[\s\S]*neutral wording/);
 }
 console.log("brain ok");
-})();
-
-// 卡什么都没给时照旧办法；卡认出来时车只按卡放，不问挑功能，聊天 AI 也加不进去。
-(async () => {
-  process.env.FRETGONE_CARD_FIRST = "1";
-  let asked = 0;
-  let toolNames: string[] = [];
-  const spy = script({ content: "Ok.", tool_calls: [call("offer_feature", { id: "ask-owners" })] }, { content: "Done." });
-  const r = await talk(undefined, "My Texas HOA will not fix the roof leak", {
-    call: (async (args: { tools: { function: { name: string } }[] }) => { toolNames = args.tools.map((t) => t.function.name); return (spy as unknown as (a: unknown) => unknown)(args); }) as never,
-    pick: (async () => { asked++; return { ok: true, ids: ["public-records"], top: "", usd: 0 }; }) as never,
-    fill: (async () => ({ cards: [{}], now: ["written-answer", "no-such-feature", "repair"], usd: 0.001, ms: 5 })) as never,
-  });
-  assert.equal(asked, 0);
-  assert.deepEqual(r!.offers!.map((o) => o.id), ["repair"]);
-  assert.ok(!toolNames.includes("offer_feature"));
-  assert.ok(r!.steps.includes("route:card"));
-  const empty = await talk(undefined, "HOA is too much", { call: script({ content: "What happened?" }), pick: (async () => ({ ok: true, ids: ["repair"], top: "", usd: 0 })) as never, fill: (async () => ({ cards: [{}], now: [], usd: 0, ms: 0 })) as never });
-  assert.deepEqual(empty!.offers!.map((o) => o.id), ["repair"]);
-  assert.ok(empty!.steps.includes("route:fallback"));
-  delete process.env.FRETGONE_CARD_FIRST;
-  console.log("ok: card decides the cart when switched on");
-})();
-
-// 旧办法（默认）：卡上查出来的步进车，最多三样；车里已有写给协会的具体请求信时，通用的书面答复不再放。
-(async () => {
-  delete process.env.FRETGONE_CARD_FIRST;
-  const r = await talk(undefined, "My Texas HOA will not fix the roof leak", {
-    call: script({ content: "I hear you." }),
-    pick: (async () => ({ ok: true, ids: ["repair", "public-records", "ask-owners"], top: "", usd: 0 })) as never,
-    fill: (async () => ({ cards: [{}], now: ["written-answer", "no-such-feature", "repair"], usd: 0.001, ms: 5 })) as never,
-  });
-  assert.deepEqual(r!.offers!.slice(0, 3).map((o) => o.id), ["repair", "public-records", "ask-owners"]);
-  assert.equal(r!.offers!.length, 3);
-  delete process.env.FRETGONE_CARD_FIRST;
-  console.log("ok: card cart merged (default)");
-})();
-
-// 连问三轮：车里的东西位置不变，新的排后面，写成信的才离开。
-(async () => {
-  const turn = (ids: string[]) => ({ call: script({ content: "Ok." }), pick: (async () => ({ ok: true, ids, top: "", usd: 0 })) as never, fill: (async () => ({ cards: null, now: [], usd: 0, ms: 0 })) as never });
-  const one = await talk(undefined, "My Texas HOA fined me $100", turn(["fine-dispute", "photo-log"]));
-  assert.deepEqual(one!.offers!.map((o) => o.id), ["fine-dispute", "photo-log"]);
-  const two = await talk(cleanBrainState(one!.state), "What else?", turn(["violation-response", "photo-log"]));
-  assert.deepEqual(two!.offers!.map((o) => o.id), ["fine-dispute", "photo-log", "violation-response"]);
-  const three = await talk(cleanBrainState(two!.state), "Anything more?", turn(["idr", "violation-response", "fine-dispute"]));
-  assert.deepEqual(three!.offers!.map((o) => o.id), ["fine-dispute", "photo-log", "violation-response"]);
-  console.log("ok: cart order stable");
-})();
-
-// 2026-12-24 线上二十题的四个毛病。
-(async () => {
-  const quiet = (ids: string[], now: string[] = []) => ({ call: script({ content: "Ok." }), pick: (async () => ({ ok: true, ids, top: "", usd: 0 })) as never, fill: (async () => ({ cards: now.length ? [{}] : null, now, usd: 0, ms: 0 })) as never });
-  const cart = async (said: string, ids: string[], now?: string[]) => (await talk(undefined, said, quiet(ids, now)))!.offers!.map((o) => o.id);
-  // 1. 万能项不顶替具体的信。
-  assert.ok(!(await cart("My Texas HOA will not answer", ["written-answer", "public-records"], ["written-answer"])).includes("written-answer"));
-  // 2. 罢免：联名在最前，接管通知不放。
-  const recall = await cart("We want to remove our entire HOA board. I'm in Florida.", ["ask-owners"], ["receiver-notice", "board-seats"]);
-  assert.equal(recall[0], "petition");
-  assert.ok(!recall.includes("receiver-notice"));
-  // 3. 起草了的一定在车里。
-  const solar = await talk(undefined, "I applied to my Arizona HOA to install solar panels 60 days ago, no answer.", { ...quiet([]), call: script({ tool_calls: [call("draft_letter", { id: "change-request", facts: { state: "Arizona" } })] }, { content: "Ready." }) });
-  assert.equal(solar!.offers![0]?.id, "change-request");
-  // 4. 董事催欠费、多年不开年会。
-  assert.equal((await cart("I'm a director on our HOA board in Colorado. One owner hasn't paid dues in eight months.", ["written-answer"]))[0], "board-dues-notice");
-  assert.equal((await cart("Our HOA in Georgia hasn't held an annual meeting or an election in four years.", ["open-meetings"]))[0], "hold-meeting");
-  console.log("ok: four faults seen live");
-})();
-
-// 补位的不挤掉卡加的拍照；没提法院不放禁令。
-(async () => {
-  const ask = async (said: string, ids: string[], now: string[]) => (await talk(undefined, said, { call: script({ content: "Ok." }), pick: (async () => ({ ok: true, ids, top: "", usd: 0 })) as never, fill: (async () => ({ cards: [{}], now, usd: 0, ms: 0 })) as never }))!.offers!.map((o) => o.id);
-  const leak = await ask("I rent a condo in Florida and the ceiling leaks, the manager will not answer.", ["third-party-note", "owner-request", "water-start"], ["written-answer", "third-party-note", "photo-log"]);
-  assert.ok(leak.includes("photo-log"), leak.join());
-  const roof = await ask("My roof leaks and the HOA does not answer. Arizona.", ["injunctive-relief", "repair", "photo-log"], ["repair", "photo-log"]);
-  assert.ok(!roof.includes("injunctive-relief") && roof[0] === "repair", roof.join());
-  console.log("ok: card adds outrank fill");
-})();
-
-(async () => {
-  const r = await talk(undefined, "I'm a director on our HOA board in Colorado. One owner hasn't paid dues in eight months.", { call: script({ content: "Ok." }), pick: (async () => ({ ok: true, ids: ["board-dues-notice"], top: "", usd: 0 })) as never, fill: (async () => ({ cards: [{}], now: ["board-dues-notice", "ask-owners"], usd: 0, ms: 0 })) as never });
-  assert.deepEqual(r!.offers!.map((o) => o.id), ["board-dues-notice"]);
-  console.log("ok: no every-home survey for one owner's dues");
 })();
