@@ -1,4 +1,5 @@
 import type { BrainReply, BrainState, talk } from "./brain";
+import { beyondLetter, beyondOn } from "./beyond-letter";
 import { lastLetter } from "./due-step";
 import { ENGINE_MODEL, plain } from "./engine";
 import { gateway, type GatewayMessage } from "./gateway";
@@ -54,7 +55,8 @@ type Work = { point: string; facts: string[]; letter: string };
 /** 想、翻、做，直到把三格交回来。没交成返回空，由外面退回原来的走法。 */
 export async function doWork(file: CaseFile | undefined, came: string, { tools, use, known, call = gateway, pages = pageParts, now = Date.now }: { tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; known: string[]; call?: typeof gateway; pages?: typeof pageParts; now?: () => number }): Promise<{ work?: Work; usd: number }> {
   const began = now();
-  const hands = tools.filter((t) => t.function.name !== "write_letter");
+  // 提醒放在写完信以后那一步设（beyond-letter.ts），免得两处各设一次。
+  const hands = tools.filter((t) => t.function.name !== "write_letter" && !(beyondOn() && t.function.name === "set_reminder"));
   const messages: GatewayMessage[] = [{ role: "user", content: `${file ? `The file on this matter.\n\nThe turning point: ${file.point}\n\n${file.entries.join("\n\n")}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${FIND_POINT}\n\n${NEXT_WORK}` }];
   let usd = 0, sentBack = false, asked: string[] = [];
   for (let i = 0; i < STEPS; i++) {
@@ -111,9 +113,14 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
     usd += got.usd;
     if (got.work) {
       letter = /^\W*NONE\b/i.test(got.work.letter) ? "" : onlyTheLetter(got.work.letter) || plain(got.work.letter).trim();
-      const t = await tell(got.work, letter, came, !file, `${before?.messages.find((m) => m.role === "user")?.content ?? ""}\n${came}`, call);
-      usd += t.usd;
-      told = t.said;
+      const lang = `${before?.messages.find((m) => m.role === "user")?.content ?? ""}\n${came}`;
+      // 说话和挑功能同时做，不多等。他不在场的那几种（对方回信、到期通知）不挑。
+      const [t, more] = await Promise.all([
+        tell(got.work, letter, came, !file, lang, call),
+        beyondOn() && !options.notice && !options.inbound ? beyondLetter({ ...got.work, letter, zh: /[\u4e00-\u9fff]/.test(lang), had: before?.cart ?? [], canRemind: a.tools.some((x) => x.function.name === "set_reminder"), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], usd: 0 })) : { lines: [] as string[], usd: 0 },
+      ]);
+      usd += t.usd + more.usd;
+      told = t.said && [t.said, ...more.lines].join("\n\n");
       if (told) work = got.work;
     }
     // 没成也交一个字，免得 talk 再走一遍它的老循环。

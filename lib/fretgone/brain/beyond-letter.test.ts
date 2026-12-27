@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { BEYOND, beyondLetter, DOING } from "./beyond-letter";
+import { talk } from "./brain";
+import { caseTurn } from "./case-file";
+
+const answer = (x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "a", type: "function", function: { name: "answer", arguments: JSON.stringify(x) } }] }, usd: 0.02 });
+type Asked = { messages: { content: string }[]; tools: { function: { name: string; parameters: unknown } }[] };
+const base = { point: "Is the extension real?", facts: ["Fines need a hearing."], letter: "Dear Board,", had: [] as string[], canRemind: true, today: "2026-12-26" };
+
+(async () => {
+  const ids = DOING.map((f) => f.id);
+  // 能办事的都在；一封信就办完的、纯目录的不在。
+  for (const id of ["photo-log", "petition", "harassment-order", "court-records", "ask-owners"]) assert.ok(ids.includes(id), id);
+  for (const id of ["letters", "fine-dispute", "violation-response", "records"]) assert.ok(!ids.includes(id), id);
+
+  const used: [string, unknown][] = [];
+  const use = async (name: string, args: Record<string, unknown>) => { used.push([name, args]); return name === "set_reminder" ? { set: true } : args.id === "petition" ? { error: "wrong state" } : { shown: true }; };
+  let seen: Asked | undefined;
+  const call = (x: object) => (async (a: Asked) => { seen = a; return answer(x); }) as never;
+  const zh = "one_sentence_to_them_in_chinese";
+  const got = await beyondLetter({ ...base, zh: true, use, call: call({ features: [{ id: "photo-log", [zh]: "拍照能证明草坪每天的样子。" }, { id: "petition", [zh]: "换董事。" }], reminder: { on: "2027-01-05", about: "Ask the board again", [zh]: "业委会还不回就催。" } }) });
+  assert.deepEqual(got.lines, ["拍照能证明草坪每天的样子。", "提醒已经设好，2027-01-05 会来找您：业委会还不回就催。"]);
+  assert.deepEqual(used.map((u) => u[0]), ["offer_feature", "offer_feature", "set_reminder"]);
+  assert.ok(seen!.messages[0].content.endsWith(BEYOND) && seen!.messages[0].content.includes("- photo-log: "));
+
+  // 递过的不再摆；过去的日子不设；没存下就不说；什么都不挑就是空的。
+  used.length = 0;
+  const en = "one_sentence_to_them";
+  const again = await beyondLetter({ ...base, zh: false, had: ["photo-log"], use, call: call({ features: [{ id: "photo-log", [en]: "x" }], reminder: { on: "2026-12-01", about: "x", [en]: "x" } }) });
+  assert.deepEqual([again.lines, used], [[], []]);
+  assert.ok(!seen!.messages[0].content.includes("- photo-log: "));
+  const lost = await beyondLetter({ ...base, zh: false, use: async () => ({ error: "x" }), call: call({ features: [], reminder: { on: "2027-01-05", about: "x", [en]: "x" } }) });
+  assert.deepEqual(lost.lines, []);
+  assert.deepEqual((await beyondLetter({ ...base, zh: false, use, call: (async () => null) as never })).lines, []);
+
+  // 整条路走一遍：话在前、挑的在后、信在最后，按钮真的递上了。
+  const post = "The board wants my lawn fixed and I do not know how long I have to do it. ".repeat(3).trim();
+  const slots = { message: { role: "assistant", content: null, tool_calls: [{ id: "s", type: "function", function: { name: "put_in_file", arguments: JSON.stringify({ point: "P", facts: ["F"], letter: "Subject: Lawn\n\nDear Members of the Board,\n\nPlease tell me in writing the date by which the lawn must be compliant, and what the association counts as compliant. I will send you photos as the work goes on.\n\nSincerely,\n[Your name]" }) } }] }, usd: 0.01 };
+  const model = (async (a: Asked) => { const names = a.tools.map((t) => t.function.name); return names.includes("put_in_file") ? slots : names.includes("answer") ? answer({ features: [{ id: "photo-log", [en]: "Dated photos show progress." }] }) : { message: { role: "assistant", content: "It turns on the date." }, usd: 0.01 }; }) as never;
+  const turn = (await caseTurn(talk, undefined, post, post, { channel: "web", pick: async () => [], fill: async () => ({}) } as never, model)).reply!;
+  assert.match(turn.text, /^It turns on the date\.\n\nDated photos show progress\.\n{2,}\u2063{3}\nSubject: Lawn/);
+  assert.deepEqual([turn.offers?.map((o) => o.id), turn.state.cart], [["photo-log"], ["photo-log"]]);
+  console.log("ok: beyond-letter");
+})();
