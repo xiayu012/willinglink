@@ -85,12 +85,11 @@ for (const s of ["Send this:\n\nSubject: Roof leak\n\nI have sent photos before.
 // 2026-12-27：信里只写他说过的事。
 {
   const only = (body: string, words: string, flagged: string[] = []) => gateLetters(`Dear Board,\n\n${body}\n\nSincerely,\nPat`, words, "", new Set(flagged));
-  const filed = "I have filed a formal nuisance complaint with the county.";
-  assert.ok(!only(`The noise continues. ${filed}`, "Today I decided to file", [filed]).text.includes("filed"));
+  // 判断模型点名的留在信里，列出来请他核对；它会看错，他说过的要紧话不能跟着没了。
+  const filed = "I have filed a formal nuisance complaint with the county.", told = "I received no notice of this increase.";
+  for (const x of [filed, told]) { const got = only(`The noise continues. ${x}`, "Today I decided to file", [x]); assert.ok(got.text.includes(x) && got.check.includes(x) && !got.removed.length); }
   const paid = only("The repair was needed, supported by the enclosed receipts/invoices.", "The repair was needed");
   assert.ok(paid.text.includes("The repair was needed.") && !/receipts/.test(paid.text));
-  const parked = "I have not parked in it myself.";
-  assert.ok(!only(`The space is mine. ${parked}`, "The space is mine", [parked]).text.includes("parked"));
   // 判断模型没点名的留着；点名但只是请求或打算的不删。
   assert.ok(only(filed, "I filed it").text.includes("filed"));
   const ask = "I need a written reply.";
