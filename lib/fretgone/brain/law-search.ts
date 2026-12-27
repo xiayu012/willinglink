@@ -96,52 +96,104 @@ export function unmentioned(passages: { text: string; head?: boolean }[], readin
 /** 他没说在哪个州（或认不出）：联邦法哪个州都管，照样能查（2026-12-26 斧头案：不许孩子在公共区域玩，公平住房法就在库里，没说州就一段也拿不到）。 */
 export const lawCode = (state: string) => stateCode(state) || "US";
 
-export async function searchLaw(state: string, questions: string[]): Promise<{ url: string; text: string; head?: boolean }[]> {
+/** 问法里点名的条号（“Civil Code 5551”“765 ILCS 605/14.5”“42-1903.10”）。光秃秃的整数（10 days、20 percent、2025）不算。 */
+export function sectionNumbers(questions: string[]): string[] {
+  const text = questions.join("\n");
+  const found: { at: number; n: string }[] = [];
+  // 跟在 § / Section / Code 这类记号后面的：三个字以上就算（“Section 8”不算）。
+  for (const m of text.matchAll(/(?<!\b(?:zip|area|postal|dress|building) )(?:§+|\b(?:sections?|sec\.|code|stat(?:\.|utes?)|rcw|nrs|ors|ilcs|rsmo|mcl))\s*(?:§+\s*)?(\d+[A-Za-z]?(?:[.:/\-]\d+[A-Za-z]?)*)/gi))
+    if (m[1].length >= 3) found.push({ at: m.index + m[0].length - m[1].length, n: m[1] });
+  // 没有记号的：得是带 . : / - 的写法，且不是日期、区间、钱数、小数。
+  for (const m of text.matchAll(/(?<![\w$.,:/\-])\d+[A-Za-z]?(?:[.:/\-]\d+[A-Za-z]?)+(?![\w%]|[.:/\-]\d|\s*(?:percent|days?|months?|years?|hours?|weeks?|times)\b)/g)) {
+    const parts = m[0].split(/[.:/\-]/);
+    if ((parts.every((p) => p.length <= 2) && !/^\d{2}\.\d{2}$/.test(m[0])) || parts.every((p) => /^(?:19|20)\d\d$/.test(p))) continue;
+    if (/^\d{4}-\d\d-\d\d$|^\d\d?\/\d\d?\/\d{2,4}$/.test(m[0]) || /^\d\.\d+$/.test(m[0])) continue;
+    found.push({ at: m.index, n: m[0] });
+  }
+  return [...new Set(found.sort((a, b) => a.at - b.at).map((x) => x.n))].slice(0, 4);
+}
+
+const reText = (n: string) => n.replace(/[.]/g, "\\.");
+/** 整个号出现（5551 不认 55512、5551.2）。写给 Postgres 的正则。 */
+const whole = (n: string) => `(^|[^0-9A-Za-z.:/-])${reText(n)}($|[^0-9A-Za-z.:/-]|[.:/-]($|[^0-9]))`;
+
+/** 只是目录的段落：一串条号加标题，没有一句规定。 */
+export const onlyContents = (text: string) => (text.match(/(?:^|\s)(?:§\s*)?\d{1,5}[A-Za-z]?(?:[\-.:]\d+)*\.?\s+[A-Z]/g)?.length ?? 0) >= 5 && !/\b(?:shall|may|must|means)\b/i.test(text);
+
+type Passage = { url: string; text: string; head?: boolean; old?: boolean };
+export type LawFound = { url: string; text: string; head?: boolean }[] & { /** 向量接口没通，只靠标题和词面找的。 */ wordsOnly?: boolean };
+
+/** 找过、没找到返回空；没查成（哪一路出错而什么都没拿到）就抛错，让外面照实说“没查成”。 */
+export async function searchLaw(state: string, questions: string[], { sql, request = fetch }: { sql?: ReturnType<typeof postgres>; request?: typeof fetch } = {}): Promise<LawFound> {
   const code = lawCode(state);
   const asked = questions.map((q) => q.trim().slice(0, 800)).filter(Boolean).slice(0, 3);
   const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
   const url = process.env.POSTGRES_URL?.trim();
-  if (!asked.length || !key || !url) return [];
-  // 网关的向量接口时常超过 8 秒没回（2026-12-24 线上日志半天里十几次），一超时这次查法条就整个落空，回话里说“库里没找到”。再试一次，等久一点。
-  const embed = (ms: number) => fetch("https://ai-gateway.vercel.sh/v1/embeddings", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: asked }), signal: AbortSignal.timeout(ms) });
-  const res = await embed(8000).catch(() => embed(15_000));
-  if (!res.ok) throw new Error(`law embed ${res.status}`);
-  const { data } = (await res.json()) as { data: { embedding: number[] }[] };
-  db ??= postgres(url, { max: 1, idle_timeout: 5, prepare: false });
-  const found = new Map<string, { url: string; text: string; head?: boolean; old?: boolean }>();
-  // 标题一路，排在最前（2026-12-24 线上罢免：读法说“没有这条法”，库里有 Bus. Orgs. Code §22.211 REMOVAL OF DIRECTOR，
+  if (!asked.length || (!sql && !url)) return [];
+  const failed: string[] = [];
+  const miss = (part: string) => (e: unknown): never[] => { failed.push(part); console.warn("law search part failed", part, e instanceof Error ? e.message.slice(0, 200) : "unknown"); return []; };
+  // 网关的向量接口时常超过 8 秒没回（2026-12-24 线上日志半天里十几次）。再试一次，等久一点；还不成就只用不要向量的两路。
+  const embed = (ms: number) => request("https://ai-gateway.vercel.sh/v1/embeddings", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: asked }), signal: AbortSignal.timeout(ms) });
+  let data: { embedding: number[] }[] = [];
+  try {
+    if (!key) throw new Error("no gateway key");
+    const res = await embed(8000).catch(() => embed(15_000));
+    if (!res.ok) throw new Error(`law embed ${res.status}`);
+    data = ((await res.json()) as { data: typeof data }).data;
+  } catch (e) {
+    miss("embedding")(e);
+  }
+  const conn = sql ?? (db ??= postgres(url!, { max: 1, idle_timeout: 5, prepare: false }));
+  const found = new Map<string, Passage>();
+  const add = (r: Record<string, unknown>, head?: boolean) => {
+    const had = found.get(r.id as string);
+    if (had) { if (!head) had.old = true; }
+    else found.set(r.id as string, { url: r.url as string, text: (r.body as string).slice(0, 1800), ...(head ? { head } : {}) });
+  };
+  // 点名的条号最先：很多段落是从条文中间切开的、没有抬头，光靠意思找不到。段首写着这个号的排前面。
+  for (const n of sectionNumbers(asked.slice(0, 2))) {
+    // “605/19” 是 605 号法的第 19 条。
+    const [, act, part] = /^(\d+)\/(.+)$/.exec(n) ?? [];
+    const re = whole(n);
+    const own = act ? `^\\s*(\\[§\\s*|Sec\\.\\s*|Section\\s+|§\\s*)${reText(part)}($|[^0-9A-Za-z.]|\\.($|[^0-9]))` : re;
+    const rows = await conn`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and (body ~ ${re} or (${Boolean(act)} and body ~ ${own} and (coalesce(url, '') || ' ' || body) ~ ${`(^|[^0-9])${reText(act ?? n)}($|[^0-9])`})) order by (left(body, 90) ~ ${re} or left(body, 90) ~ ${own}) desc, id limit 8`.catch(miss(`section ${n}`));
+    for (const r of [...rows].sort((a, b) => Number(onlyContents(a.body as string)) - Number(onlyContents(b.body as string))).slice(0, 3)) add(r, true);
+  }
+  // 标题一路（2026-12-24 线上罢免：读法说“没有这条法”，库里有 Bus. Orgs. Code §22.211 REMOVAL OF DIRECTOR，
   // 按全文词面它排第 60）。只看段首是条号抬头的段落，问法里的词对前 90 个字符。
   for (const q of asked.slice(0, 2)) {
     const words = headWords(q);
     if (!words.length) continue;
     const tq = words.join(" | ");
-    const rows = await db`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and body ~ '^\\s*(Sec\\.|Section|§|[0-9])' and to_tsvector('english', left(body, 90)) @@ to_tsquery('english', ${tq}) order by ts_rank(to_tsvector('english', left(body, 90)), to_tsquery('english', ${tq})) desc, length(body) limit 4`.catch(() => [] as never);
-    for (const r of rows) found.set(r.id as string, { url: r.url as string, text: (r.body as string).slice(0, 1800), head: true });
+    const rows = await conn`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and body ~ '^\\s*(Sec\\.|Section|§|[0-9])' and to_tsvector('english', left(body, 90)) @@ to_tsquery('english', ${tq}) order by ts_rank(to_tsvector('english', left(body, 90)), to_tsquery('english', ${tq})) desc, length(body) limit 4`.catch(miss("headings"));
+    for (const r of rows) add(r, true);
   }
   const federal: { id: string; url: string; body: string; dist: number }[] = [];
-  for (const d of data) {
-    const v = d.embedding.slice(0, DIM), n = Math.hypot(...v) || 1;
-    const vq = `[${v.map((x) => (x / n).toFixed(4)).join(",")}]`;
-    const byVec = await db`select id, url, body, (v <=> ${vq}::halfvec)::float8 as dist from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) order by v <=> ${vq}::halfvec limit 20`;
-    const us = await db`select id, url, body, (v <=> ${vq}::halfvec)::float8 as dist from fretgone.law_passage where state = 'US' order by v <=> ${vq}::halfvec limit ${FEDERAL_MAX}`;
-    federal.push(...federalPick(byVec.map((r) => r.dist as number), us as unknown as typeof federal));
+  for (const [i, q] of asked.entries()) {
+    let byVec: Record<string, unknown>[] = [];
+    if (data[i]) {
+      const v = data[i].embedding.slice(0, DIM), n = Math.hypot(...v) || 1;
+      const vq = `[${v.map((x) => (x / n).toFixed(4)).join(",")}]`;
+      byVec = await conn`select id, url, body, (v <=> ${vq}::halfvec)::float8 as dist from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) order by v <=> ${vq}::halfvec limit 20`.catch(miss("meaning"));
+      const us = await conn`select id, url, body, (v <=> ${vq}::halfvec)::float8 as dist from fretgone.law_passage where state = 'US' order by v <=> ${vq}::halfvec limit ${FEDERAL_MAX}`.catch(miss("federal"));
+      federal.push(...federalPick(byVec.map((r) => r.dist as number), us as unknown as typeof federal));
+    }
     // 词面一路：问题里的英文词（法条腔那种问法）用 OR 查全文；语义抓意思，词面抓条文里的原话。
     // 2026-12-22 用 200 道“已核对原句的条号能不能找回”的题测：每问取语义前 6 段 56%，前 12 段 71%，前 20 段 80%，前 30 段 84%；再补 3 段词面几乎不加分（73%）。所以取 12 段加 3 段词面，三个问法合并后更多；多取比换排序更有用。
-    const words = [...new Set(asked[data.indexOf(d)].toLowerCase().match(/[a-z]{4,}/g) ?? [])].slice(0, 24);
-    let byWord: typeof byVec = [] as never;
+    const words = [...new Set(q.toLowerCase().match(/[a-z]{4,}/g) ?? [])].slice(0, 24);
+    let byWord: Record<string, unknown>[] = [];
     if (words.length >= 3) {
       const tq = words.join(" | ");
-      byWord = await db`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and to_tsvector('english', body) @@ to_tsquery('english', ${tq}) order by ts_rank_cd(to_tsvector('english', body), to_tsquery('english', ${tq})) desc limit 12`.catch(() => [] as never);
+      byWord = await conn`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and to_tsvector('english', body) @@ to_tsquery('english', ${tq}) order by ts_rank_cd(to_tsvector('english', body), to_tsquery('english', ${tq})) desc limit 12`.catch(miss("words"));
     }
-    const rows = [...byVec, ...byWord.slice(0, 3)];
-    for (const r of rows) {
-      const had = found.get(r.id as string);
-      if (had) had.old = true;
-      else found.set(r.id as string, { url: r.url as string, text: (r.body as string).slice(0, 1800) });
-    }
+    // 语义那一路没拿到时，词面就是主力，多取几段。
+    for (const r of [...byVec, ...byWord.slice(0, byVec.length ? 3 : 12)]) add(r);
   }
   const extra = [...new Map(federal.sort((a, b) => a.dist - b.dist).map((r) => [r.id, r])).values()].filter((r) => !found.has(r.id)).slice(0, FEDERAL_MAX);
-  return [...withScope(code, [...found.values()]), ...extra.map((r) => ({ url: r.url, text: r.body.slice(0, 1800) }))];
+  const out: LawFound = [...withScope(code, [...found.values()]), ...extra.map((r) => ({ url: r.url, text: r.body.slice(0, 1800) }))];
+  if (!out.length && failed.length) throw new Error(`law search failed: ${failed.join(", ")}`);
+  if (failed.includes("embedding")) out.wordsOnly = true;
+  return out;
 }
 
 /** 别的小区的章程样本（2026-12-22 jimmy：“就跟那些法律法条一样”接上）。同州几段、外州几段，一份文件最多一段，免得一家的写法占满。 */

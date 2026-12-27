@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import { onlyContents, searchLaw, sectionNumbers } from "./law-search";
+
+for (const [q, n] of [["Civil Code 5551 balcony inspection", "5551"], ["Property Code 2308.354", "2308.354"], ["765 ILCS 605/19 records", "605/19"], ["765 ILCS 605/14.5", "605/14.5"], ["D.C. 42-1903.10", "42-1903.10"], ["La. R.S. 9:1123.108", "9:1123.108"], ["A.R.S. 33-1803 fines", "33-1803"], ["what does 83.53 require", "83.53"], ["Section 14.5 of the act", "14.5"]] as const)
+  assert.deepEqual(sectionNumbers([q]), [n], q);
+for (const q of ["notice 10 days before", "a 20 percent increase", "the 2025 budget", "2025-2026 dues", "10-14 days", "1.5 times", "$12.50 fee", "on 12/27/2026", "24/7 access", "Section 8 tenants", "zip code 33101", "5.5 percent"]) assert.deepEqual(sectionNumbers([q]), [], q);
+assert.equal(sectionNumbers(["§ 100 § 200 § 300 § 400 § 500"]).length, 4);
+assert.ok(onlyContents("5550. Intent 5551. Inspection 5552. Records 5553. Fees 5554. Scope 5555. Dates"));
+assert.ok(!onlyContents("5551. (a) The association shall inspect."));
+
+(async () => {
+  process.env.AI_GATEWAY_API_KEY = "test";
+  const rows = { number: [{ id: "toc", url: "u0", body: "5550. A 5551. B 5552. C 5553. D 5554. E" }, { id: "n", url: "u1", body: "5551. The board shall inspect." }], head: [{ id: "h", url: "u2", body: "Sec. 1. Inspection." }], word: [{ id: "w", url: "u3", body: "balconies inspection rule" }] };
+  const sql = (broken: string[] = [], empty = false) => ((strings: TemplateStringsArray) => {
+    const q = strings.join("?");
+    const part = q.includes("order by (left(body, 90)") ? "number" : q.includes("ts_rank_cd") ? "word" : q.includes("ts_rank(") ? "head" : "vec";
+    return broken.includes(part) ? Promise.reject(new Error(`${part} down`)) : Promise.resolve(empty || part === "vec" ? [] : rows[part]);
+  }) as never;
+  const down = (async () => { throw new Error("timeout"); }) as never;
+  const up = (async () => new Response(JSON.stringify({ data: [{ embedding: [1, 0] }] }))) as never;
+  const ask = ["Civil Code 5551 balcony inspection rules"];
+  // 向量接口没通：标题、词面照查；点名的条号排最前，目录排最后。
+  const words = await searchLaw("California", ask, { sql: sql(), request: down });
+  assert.equal(words.wordsOnly, true);
+  assert.deepEqual(words.map((p) => p.url), ["u1", "u0", "u2", "u3"]);
+  // 一路查询坏了不连累别的。
+  assert.deepEqual((await searchLaw("California", ask, { sql: sql(["head", "number"]), request: down })).map((p) => p.url), ["u3"]);
+  // 全坏了：抛错，不当成“没有”。查过没有：空。
+  await assert.rejects(searchLaw("California", ask, { sql: sql(["number", "head", "word"]), request: down }), /failed/);
+  await assert.rejects(searchLaw("California", ask, { sql: sql(["number", "head", "word", "vec"]), request: up }), /failed/);
+  const none = await searchLaw("California", ask, { sql: sql([], true), request: up });
+  assert.deepEqual([none.length, none.wordsOnly], [0, undefined]);
+  console.log("ok: law-search");
+})();
