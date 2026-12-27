@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL, ASK_LINE, ownWords, withAskLine, withSelfLine } from "./own-words";
 import { gateLetters } from "./letter-gate";
 import { SELF_LINE } from "./selfstep";
-import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, newInMail, onlyThanks, webBare, mailLetter, mailWatch, wroteThemselves, mayAsk, mailCame, onlyHello } from "./web-path";
+import { gateReply, hisWords, UNCHECKED, mailBare, maySelfstep, newInMail, onlyThanks, webBare, mailLetter, mailWatch, wroteThemselves, mayAsk, mailCame, onlyHello, mailRelated, mailThread } from "./web-path";
 
 
 // 真用户默认走新路；回退开关和 old 各管各的；邮件短信不动。
@@ -78,6 +78,8 @@ assert.deepEqual(ASK_LINE, { en: "What are my rights, and what should I do first
 for (const said of [post, "物业收了我两次滞纳金。"]) assert.equal(ownWords(withAskLine(said)), said);
 assert.equal(hisWords({ drafts: [], messages: [{ role: "user", content: withAskLine(post) }] }), post);
 {
+  assert.deepEqual([["Fine", false], ["Fine", true], ["Re: Fine", false], ["回复：罚款", false]].map(([s, h]) => mailRelated(s as string, h as boolean)), [false, true, true, true]);
+  assert.equal(mailThread("Re: Fwd: Fine for my  fence [FG-ES-4zi18sai]"), mailThread("fine for my fence"));
   const first = "Leak\n\nThe roof leaks into my unit.";
   const next = "Re: Leak\n\nThey said no.\n\nOn Mon, Dec 1, 2026 FretGone wrote:\n> old letter";
   assert.equal(mailCame(first, false), first);
