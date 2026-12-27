@@ -3,7 +3,7 @@ import { activeNow } from "./urgent";
 import type { BrainState } from "./brain";
 import { gateLetters, letterSentences } from "./letter-gate";
 import { judgeSentences } from "./letter-judge";
-import { eventFacts, personTurns, PHOTO_LABEL } from "./own-words";
+import { eventFacts, ownCameIn, personTurns, PHOTO_LABEL } from "./own-words";
 import { isPleading, letterSpan, letterWatch, ownLetter } from "./own-letter";
 
 /** 给用户看的：这封没核对过。 */
@@ -13,7 +13,7 @@ export const UNCHECKED = { en: "I could not check the facts in the letter below 
 export const hisWords = (state: BrainState) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages)].join("\n\n");
 
 /** 他本人说的话加他照片记录里添的东西；对方回信里提到照片，不等于他有照片。 */
-export const ownFacts = (state: BrainState) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages).filter((x) => x.startsWith(PHOTO_LABEL))].join("\n\n");
+export const ownFacts = (state: BrainState) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages).filter((x) => x.startsWith(PHOTO_LABEL)), ...ownCameIn(state.matter)].join("\n\n");
 
 const MARK = "\nWhat they just wrote:\n";
 
@@ -82,25 +82,37 @@ export function mailLetter(text: string): { own?: { subject: string; body: strin
   return { own: found, talk: tidy(`${before}\n\n${after}`) };
 }
 
+/** 删了哪几句告诉他；开头的 “I left out ” 让把关认得这行不是信。 */
+export const removedNote = (removed: string[], zh: boolean) => {
+  const lines = removed.map((x) => `“${x}”`).join(" ");
+  return zh ? `信里删掉了这几个字句，因为您没跟我们说过手里有这样东西：${lines} 要是确实有，告诉我们，我们加回去。` : `I left out of the letter what you had not told us you have: ${lines} If you do have it, say so and we will put it back.`;
+};
+
 /** 回话和会话里这一轮的回话一起过信出口把关：下一轮和记录里不带着编出来的事走。from 是这一轮开始前会话里的条数。
  *  “他说过没有”一次问判断模型（letter-judge.ts）；问不成信照出，前面加一句没核对过（unchecked）。
  *  判断模型认为他没说过的句子留在信里，放进 check 交给页面请他核对。 */
-export async function gateReply<R extends { text: string; state: BrainState; steps: string[]; usd?: number; law?: string }>(reply: R, from: number, judge = judgeSentences): Promise<{ reply: R; blanks: number; unchecked: boolean; check: string[] }> {
+export async function gateReply<R extends { text: string; state: BrainState; steps: string[]; usd?: number; law?: string }>(reply: R, from: number, judge = judgeSentences): Promise<{ reply: R; blanks: number; unchecked: boolean; check: string[]; removed: string[] }> {
   const said = hisWords(reply.state);
   const mine = reply.state.messages.filter((m, i) => i >= from && m.role === "assistant" && m.content);
   const list = [...new Set([reply.text, ...mine.map((m) => String(m.content))].flatMap(letterSentences))];
   const verdict = await judge(said, list);
   const own = ownFacts(reply.state);
   const gate = (t: string) => gateLetters(t, said, reply.law, verdict.flagged, own);
-  const { text, blanks, check } = gate(reply.text);
+  const { text, blanks, check, removed } = gate(reply.text);
   const unchecked = !verdict.ok;
   const changed = text !== reply.text;
   if (changed) reply.state.messages = reply.state.messages.map((m, i) => (i >= from && m.role === "assistant" && m.content ? { ...m, content: gate(m.content).text } : m));
-  if (!changed && !unchecked && !verdict.usd) return { reply, blanks, unchecked, check };
-  const steps = [...reply.steps, ...(blanks ? [`letter-gate:${blanks}`] : []), ...(check.length ? [`letter-check:${check.length}`] : []), ...(unchecked ? ["letter-unchecked"] : [])];
+  if (!changed && !unchecked && !verdict.usd) return { reply, blanks, unchecked, check, removed };
+  const steps = [...reply.steps, ...(blanks ? [`letter-gate:${blanks}`] : []), ...(check.length ? [`letter-check:${check.length}`] : []), ...(removed.length ? [`letter-cut:${removed.length}`] : []), ...(unchecked ? ["letter-unchecked"] : [])];
   // 提示放在信前面，免得被当成信的一部分带走。
-  const shown = unchecked ? `${/[\u4e00-\u9fff]/.test(said) ? UNCHECKED.zh : UNCHECKED.en}\n\n${text}` : text;
-  return { reply: { ...reply, text: shown, steps, usd: (reply.usd ?? 0) + verdict.usd }, blanks, unchecked, check };
+  const zh = /[\u4e00-\u9fff]/.test(said);
+  const noted = removed.length ? `${removedNote(removed, zh)}\n\n${text}` : text;
+  if (removed.length) {
+    const last = reply.state.messages.at(-1);
+    if (last?.role === "assistant") reply.state.messages = [...reply.state.messages.slice(0, -1), { ...last, content: `${removedNote(removed, zh)}\n\n${last.content ?? ""}` }];
+  }
+  const shown = unchecked ? `${zh ? UNCHECKED.zh : UNCHECKED.en}\n\n${noted}` : noted;
+  return { reply: { ...reply, text: shown, steps, usd: (reply.usd ?? 0) + verdict.usd }, blanks, unchecked, check, removed };
 }
 
 /** 邮件里的自写信常常没有称呼行，收信人写在信外面那句“Send this to your manager”里（上线抽问）。

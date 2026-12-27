@@ -47,3 +47,11 @@ export const personTurns = <M extends Message>(messages: M[]): M[] =>
   messages.filter((m) => m.role === "user" && !isSelfLine(m.content) && !isNotice(m.content)).map((m) => (typeof m.content === "string" && ownWords(m.content) !== m.content ? { ...m, content: ownWords(m.content) } : m));
 
 export const personSaid = (messages: Message[]) => personTurns(messages).map((m) => String(m.content ?? "")).join("\n");
+
+/** 卷宗里他发来的话那一段的开头（case-file.ts）。 */
+export const CAME = "Came in:\n";
+/** 对方回信那一段的开头（api/open/brain 拼的）。 */
+export const ANSWERED = "The answer that came back to the letter:";
+/** 卷宗里他本人发来的话，不含对方的回信：手里有什么证据认这个。 */
+export const ownCameIn = (matter: { entries: string[] } | undefined): string[] =>
+  (matter?.entries ?? []).filter((e) => e.startsWith(CAME)).map((e) => e.slice(CAME.length).replace(/^"""\n|\n"""$/g, "")).filter((t) => !t.startsWith(ANSWERED));

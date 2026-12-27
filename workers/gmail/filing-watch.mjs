@@ -4,10 +4,10 @@
 // 不叫模型。借用 fretgone.funnel_event：flow='filing_watch'，step=web:<浏览器号>，ref 是 waiting / asked。
 import { stateOffice } from './state-office.mjs';
 
-const FILED = /\b(?:i|we)(?:['’]ve| have)?\s+(?:(?:just|already|finally|also)\s+)*(?:filed|submitted|lodged|mailed in|sent in)\b[^.!?\n]{0,60}\b(?:complaints?|petition|affidavit|dispute form|request for (?:assistance|mediation|investigation))\b/i;
+const FILED = /\b(?:i|we)(?:['’]ve| have)?\s+(?:(?:just|already|finally|also)\s+)*(?:filed|submitted|lodged|mailed in|sent in)\b[^.!?\n]{0,60}\b(?:complaints?|petition|affidavit|dispute form|request for (?:assistance|mediation|investigation))\b|\b(?:i|we)(?:['’]ve| have)?\s+(?:(?:just|already|finally|also)\s+)*reported\b[^.!?\n]{0,80}\bto\b[^.!?\n]{0,30}\b(?:code enforcement|animal control|fire|building|health|county|city|town|township)\b/i;
 const FILED_ZH = /(?:我|我们)(?:已经|刚刚?|今天|昨天|也)*(?:向|给|在|跟)?[^。！？\n]{0,20}(?:递|提交|递交|交)了?[^。！？\n]{0,12}(?:投诉|申诉|申请书)|(?:投诉|申诉)[^。！？\n]{0,6}(?:已经)?(?:递|提交|递交|交)(?:上去)?了/;
 // 交给协会自己的不算：那有信和电话两条线跟着。
-const OFFICIAL = /\b(?:state|division|department|attorney general|ombudsman|commission|agency|county|city|hud|real estate|cfpb|bbb)\b|州|政府|部门|检察长|监察|委员会|市里|县里|HUD/i;
+const OFFICIAL = /\b(?:state|division|department|attorney general|ombudsman|commission|agency|county|city|town|township|code enforcement|animal control|fire (?:department|marshal|prevention)|building department|health department|inspector|hud|real estate|cfpb|bbb)\b|州|政府|部门|检察长|监察|委员会|市里|县里|消防|城管|动物管理|建管|卫生局|HUD/i;
 const NUMBER = /\b(?:confirmation|case|reference|complaint|file|tracking|ticket)\s*(?:number|no\.?|#|id)?\s*(?:is|was|:|#)?\s*#?\s*([A-Z0-9][A-Z0-9-]{3,24})\b|(?:编号|案号|回执号|确认号)[^A-Za-z0-9\n]{0,6}([A-Za-z0-9][A-Za-z0-9-]{3,24})/gi;
 const plusDays = (ymd, n) => new Date(Date.parse(`${ymd}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 
