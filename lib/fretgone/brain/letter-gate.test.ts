@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { honest } from "./claimed";
-import { gateLetters, letterSentences } from "./letter-gate";
+import { gateLetters, holdLetter, letterSentences } from "./letter-gate";
 import cases from "./letter-judge.cases.json";
 import { judgeSentences } from "./letter-judge";
 import { ownLetter } from "./own-letter";
@@ -95,4 +95,12 @@ for (const s of ["Send this:\n\nSubject: Roof leak\n\nI have sent photos before.
   assert.ok(only(filed, "I filed it").text.includes("filed"));
   const ask = "I need a written reply.";
   assert.ok(only(ask, "please answer", [ask]).text.includes(ask));
+}
+
+// 边写边显示：信头起往后不送。
+{
+  const shown: string[] = [];
+  const hear = holdLetter((x) => shown.push(x));
+  for (const x of ["Here is what I did. ", "It is ready.\n\nDear Board,\n", "I have filed a complaint.\n"]) hear(x);
+  assert.equal(shown.join(""), "Here is what I did. It is ready.\n\n");
 }
