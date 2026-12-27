@@ -220,7 +220,7 @@ export async function POST(request: Request) {
       // 和开发好了的通知一样：不是他说的话，不找记录、不记进他的记录。
       const notice = Boolean(done) || Boolean(letter) || (channel === "email" && text.includes("\nThis is an automatic notice, not typed by the person: they have added photos"));
       const said = letter ? (theirs ? replyWords(letter, theirs) : claimed.answers ? answersWords(lastLetter(before?.messages ?? []) || letter, claimed.answers) : claimed.photos ? photoWords(letter, claimed.photos) : dueWords(letter, claimed.days)) : words;
-      const known = notice || resumed ? "" : await recall(key, where, channel, !before, on);
+      const known = notice || resumed ? "" : await recall(key, where, channel, !before, on, before?.cid);
       const bare = channel === "web";
       const inviting: string[] = [];
       const options: Parameters<typeof talk>[2] = { ...(asking && !notice && body.outsider !== true ? { invite: inviteOn(asking, inviting) } : {}), ...(team && body.test === true && (body.effort === "medium" || body.effort === "high") ? { effort: body.effort } : {}), status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs && !mailDue ? startBuild : undefined, channel: mailDue ? "email" : channel, background: resumed ? "" : background, attached, notice: Boolean(letter), /* 带着别人写的话进来的（对方回信、大家写的回答）：这一轮只给查资料的工具。 */ inbound: Boolean(theirs) || claimed.words, testModel: stronger(body.model), outsider: channel === "email" && body.outsider === true, mayBuild: !theirs && !mailDue && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: (piece) => send({ t: "text", piece }), onStep: (tool) => send({ t: "doing", tool }), ...(key && !notice && body.outsider !== true ? { remind: remindOn(key), hands: hands({ key, ip, team, court: before?.matter?.court }), holdVote: (ask: Record<string, unknown>, said: string) => ownerVote(ask, key.startsWith("email:") ? `${said}\n${who}` : said, (b) => startAssessment(b, ip, team)), askEvery: (ask: Record<string, unknown>, said: string) => askHomes(ask, key.startsWith("email:") ? `${said}\n${who}` : said, async (b) => { const ref = await startSurvey(b, ip, team); if (vid) await noteSurveyTap(ref, vid); return ref; }) } : {}), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
@@ -369,7 +369,7 @@ export async function POST(request: Request) {
             const [kind, fork] = x.split(":");
             if (kind === "fork" || kind === "forkstart") await recordFork(kind === "fork" ? "cart" : "start", cid, fork, vid);
           }
-          if (!notice) await remember(key, where, channel, text || words, [reply.text, added].filter(Boolean).join("\n\n"), on, { letters: reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)), team });
+          if (!notice) await remember(key, where, channel, text || words, [reply.text, added].filter(Boolean).join("\n\n"), on, { letters: reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)), team, cid });
         };
         // 说过的就记下，页面不再催第二遍。
         for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing" && (!ready || x.id === ready))) b.told = true;

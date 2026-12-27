@@ -5,7 +5,7 @@ import postgres from "postgres";
 // 认人不写匹配规则：把事实给 AI（靠什么认出来的、网络和设备变没变），要不要随口核一句由它自己判断（jimmy 2026-12-20：
 // “抽查这个事情……我不是叫你一定要执行，只是告诉你身上有什么能力”）。只守一条：只是“可能是他”的记录，没把握前不能讲给眼前这个人。
 // l：这一轮写的信（事后观察要看得到信写成了什么）；t：我们自己的浏览器；x：事后给这个人发过的更正（scripts/watch-chats.mjs 写入）。
-type Turn = { c: string; u: string; a: string; d?: string; l?: { id: string; body: string; v?: unknown }[]; t?: 1; x?: string };
+type Turn = { c: string; u: string; a: string; d?: string; l?: { id: string; body: string; v?: unknown }[]; t?: 1; x?: string; /** 哪一段对话（state.cid）。 */ k?: string };
 
 /** 从浏览器自报的字符串里认出大概是什么设备。 */
 export const device = (ua: string | null) => (/iPhone|iPad|Android|Windows|Macintosh|Linux/.exec(ua ?? "")?.[0] ?? "");
@@ -24,11 +24,11 @@ async function withDb<T>(fallback: T, run: (sql: ReturnType<typeof postgres>) =>
   }
 }
 
-export const remember = (key: string, ip: string, channel: string, said: string, answered: string, on = "", more: { letters?: { id: string; body?: string; values?: unknown }[]; team?: boolean } = {}) =>
+export const remember = (key: string, ip: string, channel: string, said: string, answered: string, on = "", more: { letters?: { id: string; body?: string; values?: unknown }[]; team?: boolean; cid?: string } = {}) =>
   withDb(undefined, async (sql) => {
     if (!key || !said.trim()) return;
     const l = (more.letters ?? []).slice(0, 4).map((x) => ({ id: x.id, body: (x.body ?? JSON.stringify(x.values ?? {})).slice(0, 5000), v: x.values ?? {} }));
-    const turn: Turn = { c: channel, u: said.slice(0, 3000), a: answered.slice(0, 6000), ...(on ? { d: on } : {}), ...(l.length ? { l } : {}), ...(more.team ? { t: 1 as const } : {}) };
+    const turn: Turn = { c: channel, u: said.slice(0, 3000), a: answered.slice(0, 6000), ...(on ? { d: on } : {}), ...(l.length ? { l } : {}), ...(more.team ? { t: 1 as const } : {}), ...(more.cid ? { k: more.cid } : {}) };
     await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values ('plate', ${key}, ${ip || null}, ${JSON.stringify(turn)})`;
   });
 
@@ -67,12 +67,24 @@ export const lines = (rows: { detail: string | null; created_at: Date }[], whole
 // 只认他自己的键（浏览器、写信来的地址、打来的号码）。话里打出来的邮箱和电话谁都打得出，也不去翻（jimmy 2026-12-26 同意）。
 // 只靠“同一个网络”找来的记录不再给 AI 看（2026-12-26）：公寓楼、手机网络常常几十上百人共用一个地址。
 // 原来只叮嘱它“没把握别透露”，线上照样把另一段对话里的姓名和经过写进了眼前这个人的信。不给它看，才不会漏。
-/** channel 是这次从哪儿来；fresh 是这次会话里还没有记录（有就不重复给本渠道的）。 */
-export const recall = (key: string, ip: string, channel: string, fresh: boolean, on = "") =>
+/** 眼前这段对话已经在会话里的那几轮不重复给，别的对话照给。fresh 是这一段还没有记录；
+ *  没记对话编号的旧行认不出是哪一段，照旧按渠道去掉。
+ *  2026-12-27 线上：原来整个渠道都去掉，新开的对话第二句起就忘了他以前说过什么。 */
+export const elsewhere = <R extends { detail: string | null }>(rows: R[], channel: string, fresh: boolean, cid?: string): R[] =>
+  fresh ? [...rows] : rows.filter((r) => {
+    try {
+      const t = JSON.parse(r.detail ?? "") as Turn;
+      return t.k && cid ? t.k !== cid : t.c !== channel;
+    } catch {
+      return false;
+    }
+  });
+/** channel 是这次从哪儿来。 */
+export const recall = (key: string, ip: string, channel: string, fresh: boolean, on = "", cid?: string) =>
   withDb("", async (sql) => {
     const own = key ? await sql<{ detail: string | null; ref: string | null; created_at: Date }[]>`select detail, ref, created_at from fretgone.funnel_event where flow = 'plate' and step = ${key}
       and created_at > now() - interval '180 days' order by created_at desc limit 14` : [];
-    const mine = lines((fresh ? [...own] : own.filter((r) => !String(r.detail).startsWith(`{"c":"${channel}"`))).reverse(), true);
+    const mine = lines(elsewhere(own, channel, fresh, cid).reverse(), true);
     const how = key.startsWith("email:") ? "their own email address" : key.startsWith("sms:") ? "their own phone number" : "the same web browser as before";
     const last = own[0];
     let before = "";
