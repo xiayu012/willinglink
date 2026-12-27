@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { findLevers, type Vectors } from "./find";
+import type { Lever } from "./types";
+
+// 假向量：几个词各占一维。只测挡州、条数、门槛、算一次；找得准不准用 scripts/levers-check.ts 量。
+const WORDS = ["fence", "fee", "record", "solar", "tow"];
+let computed = 0;
+const near = async (texts: string[]) => {
+  computed += texts.length;
+  return texts.map((t) => {
+    const v = WORDS.map((w) => (t.toLowerCase().includes(w) ? 1 : 0)), n = Math.hypot(...v) || 1;
+    return v.map((x) => x / n);
+  });
+};
+const held = new Map<string, number[]>();
+const store: Vectors = {
+  get: async (hashes) => new Map(hashes.flatMap((h) => (held.has(h) ? [[h, held.get(h) as number[]] as const] : []))),
+  put: async (rows) => { for (const [h, v] of rows) held.set(h, v); },
+};
+const lever = (id: string, text: string, holds: Lever["holds"] = "anywhere"): Lever => ({ id, text, kind: "silence", needs: ["which state", "condo or single-family home", "the date you applied"], holds, from: ["test"] });
+const levers = [
+  lever("solar-silence", "A solar application left unanswered.", { California: { cite: "Civ. Code 714", url: "u", read: false } }),
+  lever("fence-silence", "A fence application left unanswered."),
+  ...Array.from({ length: 7 }, (_, i) => lever(`fee-${i}`, `Challenge a fee, way ${i}.`)),
+];
+const deps = { levers, near, store };
+
+async function main() {
+  const ca = await findLevers("my solar request is ignored", { state: "california", said: "I own a condo" }, deps);
+  assert.equal(ca.levers[0].id, "solar-silence");
+  assert.deepEqual(ca.levers[0].law, { state: "California", cite: "Civ. Code 714", url: "u", read: false });
+  assert.deepEqual(ca.levers[0].unknown, ["the date you applied"]);
+  assert.ok(ca.usd > 0);
+
+  const tx = await findLevers("my solar request is ignored", { state: "Texas", said: "" }, deps);
+  assert.equal(tx.levers.length, 0);
+  assert.match(tx.none ?? "", /close enough/);
+
+  const unknown = await findLevers("solar", { said: "" }, deps);
+  assert.equal(unknown.levers[0].depends, "depends on the state");
+  assert.equal(unknown.levers[0].law, undefined);
+  assert.equal(unknown.levers[0].unknown.length, 3);
+
+  assert.equal((await findLevers("remove this fee", { said: "" }, deps)).levers.length, 5);
+
+  const before = computed;
+  await findLevers("fence", { said: "" }, deps);
+  assert.equal(computed, before + 1, "招的向量只算一次");
+
+  const broken = await findLevers("fence", { said: "" }, { ...deps, near: async () => { throw new Error("down"); } });
+  assert.equal(broken.levers.length, 0);
+  assert.match(broken.none ?? "", /could not/);
+  console.log("levers find ok");
+}
+void main();
