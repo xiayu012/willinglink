@@ -5,7 +5,7 @@
 // 日期、钱数、门牌这类核不上的仍只换那个词。
 // 法条条号和期限不归这里（法条闸管）。
 import { sentences } from "./cited";
-import { unsaidDuesStop, unsaidPromise } from "./letter-promises";
+import { unsaidDuesStop, unsaidEvidence, unsaidPromise } from "./letter-promises";
 import { letterSpan } from "./own-letter";
 
 const MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
@@ -78,7 +78,7 @@ const longMonths = (s: string) => s.replace(/\b(jan|feb|mar|apr|jun|jul|aug|sept
 const REQUEST = /^\W*(?:if\b|please\b|tell me\b|send\b|provide\b|let me\b|reply\b|i(?:['’]d| would)? (?:appreciate|request|like)\b|i(?: a|['’])m (?:writing to ask|asking)\b|we (?:request|ask)\b|请)/i;
 
 /** 一段信：逐行逐句看。judge 说他没说过的句子记进 check，一个字不动；代码核不上的日期、钱、称呼只换那个词。 */
-function gateText(text: string, said: string, law: string, flagged: Set<string>): { text: string; blanks: number; check: string[] } {
+function gateText(text: string, said: string, law: string, flagged: Set<string>, own = said): { text: string; blanks: number; check: string[] } {
   const low = longMonths(said.toLowerCase());
   const theyWrote = (x: string) => low.includes(longMonths(x.toLowerCase()));
   const numbers = new Set((said.match(/\d[\d,]*/g) ?? []).map(digits));
@@ -116,7 +116,7 @@ function gateText(text: string, said: string, law: string, flagged: Set<string>)
     // 清单里放挖过空之后的那句，和信里对得上。
     const made = kept.map((x) => {
       const out = facts(x), line = out.trim();
-      if ((unsaidPromise(x, said) || (flagged.has(x.trim()) && !(/\[[^\]\n]*\]/.test(x) && REQUEST.test(x)))) && !check.includes(line)) check.push(line);
+      if ((unsaidPromise(x, said) || unsaidEvidence(x, own) || (flagged.has(x.trim()) && !(/\[[^\]\n]*\]/.test(x) && REQUEST.test(x)))) && !check.includes(line)) check.push(line);
       return out;
     });
     return made.join("").trim() ? [lead + made.join("").trimEnd()] : [];
@@ -144,12 +144,12 @@ export const letterSentences = (reply: string): string[] =>
   letters(reply).flatMap((at) => reply.slice(at.start, at.end).split("\n").flatMap((line) => (lineParts(line).judged ?? []).map((s) => s.trim()).filter((s) => asked(s) && longEnough(s))));
 
 /** 把关。words 只放他自己说过的话；flagged 是判断模型认定他没说过的句子（letter-judge.ts），没核对成就传空的。check 是请他核对的句子，按信里的先后。 */
-export function gateLetters(reply: string, words: string, law = "", flagged: Set<string> = new Set()): { text: string; blanks: number; check: string[] } {
+export function gateLetters(reply: string, words: string, law = "", flagged: Set<string> = new Set(), /** 只有他本人说的话（不含对方的回信）：手里有什么证据只认这个。 */ own = words): { text: string; blanks: number; check: string[] } {
   const said = fromChinese(words);
   let text = reply, blanks = 0;
   const check: string[] = [];
   for (const at of letters(reply).reverse()) {
-    const got = gateText(reply.slice(at.start, at.end), said, law, flagged);
+    const got = gateText(reply.slice(at.start, at.end), said, law, flagged, own);
     text = text.slice(0, at.start) + got.text + text.slice(at.end);
     blanks += got.blanks;
     check.unshift(...got.check.filter((x) => !check.includes(x)));
