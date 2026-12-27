@@ -1,12 +1,12 @@
 import "server-only";
 
-import { queueDue, testLetter, trialState } from "@/lib/fretgone/brain/due-step";
+import { queueDue, RECORD_ABOUT, testLetter, trialState } from "@/lib/fretgone/brain/due-step";
 import { askDueStep } from "@/workers/gmail/due-step-call.mjs";
 import { noteEvent } from "@/workers/gmail/note-event.mjs";
 import { type Case, photosOf, withDb } from "./store";
 
 // 照片记录添了照片：记一条事件，让 AI 在开这本记录的那段网页对话里走一步，把记录接进它写过的信（走到期那一步同一条路）。
-// 只接得上开记录时那个浏览器的对话；对话里没写过信就不叫模型。连拍几张半小时只走一次。
+// 只接得上开记录时那个浏览器的对话；服务器上没有这段对话的底稿就不叫模型。对话里没写过信，原信的位置放记录是关于什么的。连拍几张半小时只走一次。
 
 const textOf = (content: unknown) => Array.isArray(content) ? content.map((p) => (p as { text?: string }).text ?? "").join("") : String(content ?? "");
 
@@ -25,6 +25,9 @@ export const recordLines = (photos: { at: Date | string; note?: string | null }[
 export const firstOfRun = (photos: { id: string; at: Date | string }[], photoId: string, now = Date.now()) =>
   !photos.some((p) => p.id !== photoId && now - new Date(p.at).getTime() < 30 * 60_000);
 
+/** 接回对话时原信的位置放什么；没有底稿回 undefined。 */
+export const carried = (state: unknown, about: string) => (state ? letterIn(state) || `${RECORD_ABOUT} ${about}` : undefined);
+
 export async function photoStep(c: Case, personId: string, photoId: string) {
   const vid = c.data.vid;
   if (!vid) return;
@@ -33,7 +36,7 @@ export async function photoStep(c: Case, personId: string, photoId: string) {
   // 半小时里前面已经拍过的，那一张走过了。
   if (!firstOfRun(photos, photoId)) return;
   await withDb((sql) => noteEvent(sql, "photos_added", c.ref, { photos: photos.length }, key));
-  const letter = letterIn(await trialState(key, ""));
+  const letter = carried(await trialState(key, ""), c.data.observed);
   if (!letter) return;
   const id = await queueDue(key, { case: c.ref, letter, photos: recordLines(photos) });
   if (id) await askDueStep({ vid, id });

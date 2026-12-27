@@ -1,15 +1,13 @@
 // 第三只手：为一件事开一份带日期的照片记录（jimmy 2026-12-27：把一页页功能融成几只手，AI 自己拿起来用）。
 // 底下是现成的证据册（lib/fretgone/violation/evidence.ts，kind: record）：私人链接、取景框、文件指纹；旧页面 /photo-log 和已有的记录都留着。
 // 只给本人自己发一封带拍照链接的信，不联系别人，所以不用等他点头。链接只进他的邮箱：聊天里填了别人地址的人拿不到。
-// 网页对话开的记录记下浏览器号：添了照片由现成的 photo-step.ts 接回这段对话（PHOTO_NOTICE）。
-// 现在只有那段对话里写过信才接得回来（那句通知说的是“信和记录在下面”）；邮件渠道开的接不回来。所以结果里不许诺“会回来”。
+// 网页对话开的记录记下浏览器号：添了照片由现成的 photo-step.ts 接回这段对话（写过信没写过都接）。
+// 邮件渠道开的接不回来。所以结果里不另外许诺“会回来”。
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 
-/** 给模型读的话，要 jimmy 本人同意：等电脑串发来批准的原文。批准前这只手不接进网站。 */
-export const DESCRIPTION = "TODO: waiting for the owner's approved wording";
-
 export const name = "photo_record";
-export const description = DESCRIPTION;
+/** jimmy 2026-12-27 看过并同意的原句。 */
+export const description = "Keep a dated photo record for this matter. Say what to photograph and how often. This person adds photos from their phone, each saved with its time, and the record comes back to this matter.";
 export const parameters = {
   type: "object",
   properties: { about: { type: "string" }, state: { type: "string" }, association: { type: "string" }, home: { type: "string" }, their_name: { type: "string" }, their_email: { type: "string" } },

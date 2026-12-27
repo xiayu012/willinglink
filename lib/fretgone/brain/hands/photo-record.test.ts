@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { name, parameters, photoRecord, type Ctx, type Deps } from "./photo-record";
+import { description, name, parameters, photoRecord, type Ctx, type Deps } from "./photo-record";
 
 (async () => {
   const started: unknown[][] = [];
@@ -11,6 +11,7 @@ import { name, parameters, photoRecord, type Ctx, type Deps } from "./photo-reco
   const ctx: Ctx = { key: "web:v1", said: "I am Ana, ana@example.com. A truck keeps blocking my driveway, Florida.", ip: "1.2.3.4", team: false };
   const ask = { about: "A truck blocking my driveway", state: "florida", association: "Palm HOA", their_name: "Ana", their_email: "Ana@example.com" };
   assert.equal(name, "photo_record");
+  assert.match(description, /^Keep a dated photo record/);
   assert.deepEqual([...parameters.required], ["about"]);
 
   assert.deepEqual((await photoRecord({}, ctx, deps)).missing, ["about", "state", "their_name", "their_email"]);
