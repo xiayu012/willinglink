@@ -50,6 +50,8 @@ export async function run(args: Record<string, unknown>, ctx: Ctx, deps: Deps = 
   if (letter.length > 5800) return { sent: false, error: "the letter is too long to send" };
   const blank = /\[[^\]\n]{1,60}\]|_{4,}/.exec(`${subject}\n${letter}`)?.[0];
   if (blank) return { sent: false, error: `the letter still has a blank: ${blank}` };
+  // 董事填表的链接只在他从自己邮箱发、抄送我们时才有用（收信程序不处理我们发出去的信）。
+  if (/fretgone\.com\/board\//i.test(letter)) return { sent: false, error: "that form link only works when they send it from their own email, on the emergency repairs page" };
   if (isPleading(`${subject}\n${letter}`)) return { sent: false, error: "we do not send court papers" };
   const heard = new Set((ctx.said.match(MAIL) ?? []).map((x) => x.toLowerCase()));
   // 邮件渠道的键就是核验过的寄件地址。
