@@ -39,6 +39,18 @@ export async function createMeeting(emails: string[], meetingAt: Date, tz: strin
   }
 }
 
+/** 同一发起人、同一批邮箱，已经有一场还没开、没失败的会。emails 第一个是发起人。 */
+export async function hasOpenMeeting(emails: string[]) {
+  const sql = db();
+  try {
+    const rows = await sql`select 1 from fretgone.board_meeting b where b.initiator_email=${emails[0]} and b.status <> 'failed' and b.meeting_at > now()
+      and (select string_agg(m.email, ' ' order by m.email collate "C") from fretgone.board_meeting_member m where m.meeting_id=b.id) = ${[...emails].sort().join(" ")} limit 1`;
+    return rows.length > 0;
+  } finally {
+    await sql.end();
+  }
+}
+
 /** 发起人确认：pending → sending 原子切换，同时为每位董事生成新的个人口令（只在内存里返回一次）。 */
 export async function claimMeeting(id: string, verifyToken: string) {
   const sql = db();
