@@ -10,7 +10,7 @@ import { run as sendLetter } from "./send-letter";
 
 export type Hand = { tool: { type: "function"; function: { name: string; description: string; parameters: unknown } }; use: (args: Record<string, unknown>, said: string) => Promise<Record<string, unknown>> };
 export type SendAsk = { to: string[]; name: string; email: string };
-type Who = { key: string; ip: string; team: boolean; web: boolean };
+type Who = { key: string; ip: string; team: boolean };
 
 const line = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, most);
 const MAIL = /[\w.+%-]+@[\w-]+(?:\.[\w-]+)+/g;
@@ -30,13 +30,13 @@ export function sendAsk(args: Record<string, unknown>, said: string, key: string
   return { sent: false, ready: { to, name, email } satisfies SendAsk, goes_out: "after their yes, with the letter you put in the file" };
 }
 
-/** 这一轮能用的几只手。填表的结果要在浏览器里画，邮件渠道不给。 */
-export function hands({ key, ip, team, web }: Who): Record<string, Hand> {
+/** 这一轮能用的几只手。填好的表：网页在他浏览器里画，邮件渠道由收信程序填成附件（workers/gmail/hand-forms.mjs）。 */
+export function hands({ key, ip, team }: Who): Record<string, Hand> {
   const ctx = (said: string) => ({ key, said, ip, team });
   return {
     send_letter: { tool: SEND_TOOL, use: async (args, said) => sendAsk(args, said, key) },
     [photoName]: { tool: { type: "function", function: { name: photoName, description: photoWords, parameters: photoArgs } }, use: (args, said) => photoRecord(args, ctx(said)) },
-    ...(web ? { fill_form: { tool: fillFormTool, use: (args: Record<string, unknown>, said: string) => fillForm(args, ctx(said)) } } : {}),
+    fill_form: { tool: fillFormTool, use: (args, said) => fillForm(args, ctx(said)) },
   };
 }
 

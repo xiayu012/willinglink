@@ -38,7 +38,7 @@ const run = async (ids, content, site = null, known = false, { n = 0, told = fal
       return site ? { ok: true, text: async () => `${JSON.stringify({ t: 'text', piece: 'x' })}\n${JSON.stringify({ t: 'done', drafts: [], ...site })}\n` } : { ok: false, status: 503 };
     }
     asked.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ choices: [{ message: { content } }], usage: {} }) }; };
-  await emailAiClock({ sql, api, bodyOf: async (p) => Buffer.from(p.body.data, 'base64url').toString(), send: async (to, m) => sent.push({ to, ...m }), apiKey: 'k', mailbox: 'contact@fretgone.com', waits: [0], request });
+  await emailAiClock({ sql, api, bodyOf: async (p) => Buffer.from(p.body.data, 'base64url').toString(), send: async (to, m, files) => sent.push({ to, ...m, files }), apiKey: 'k', mailbox: 'contact@fretgone.com', waits: [0], request });
   return { sent, asked, siteAsked, built };
 };
 
@@ -118,6 +118,13 @@ assert.equal((await run(['promo'], '', { text: 'x' })).siteAsked.length, 0);
   assert.equal(told.siteAsked.length, 0);
   assert.equal(told.sent.length, 0);
   assert.equal((await run(['ask'], '', { text: 'Ask them to put it in writing.' })).sent.length, 1);
+}
+// 它填了表：原件在这里填好作附件，信里说明是在我们服务器上填的；它没另外说话也照寄。
+{
+  const form = { file: 'fw001.pdf', name: 'FW-001.pdf', title: 'FW-001', values: {}, todo: 'Blank.' };
+  const [one] = (await run(['in1'], '', { text: '', forms: [form] })).sent;
+  assert.match(one.body, /^Your forms are below\.\n\nFretGone AI assistant\n\nAttached are the official forms, filled in on our server[\s\S]*- FW-001\.pdf \(FW-001\): Blank\.$/);
+  assert.deepEqual(one.files.map((f) => [f.filename, f.contentType, f.bytes.subarray(0, 5).toString()]), [['FW-001.pdf', 'application/pdf', '%PDF-']]);
 }
 // 它觉得不用回就不回；有人危险先写 911
 assert.equal((await run(['in1'], '', { text: 'NOTHING' })).sent.length, 0);
