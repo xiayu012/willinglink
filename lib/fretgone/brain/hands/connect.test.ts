@@ -44,7 +44,7 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   // 表里填的内容不给模型看，只给表名；说话那一步知道对面是谁。
   const all = JSON.stringify(seen);
   assert.ok(!all.includes("zzprivate") && all.includes("SC-100"));
-  assert.ok(seen.some((a) => a.messages[0].content.startsWith("Who you are talking to: Ana, the owner; she signs")));
+  assert.ok(seen.some((a) => a.messages[0].content.includes("\n\nWho you are talking to: Ana, the owner; she signs")));
 
   const got: Record<string, unknown>[] = [];
   const at = { key: "web:x", ip: "", team: true, said, notice: false, signing: false };

@@ -155,7 +155,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   const flaky = (bad: "work" | "tell") => {
     const n = { work: 0, tell: 0 };
     return { n, call: (async (a: Asked) => {
-      const step = a.tools.some((t) => t.function.name === "put_in_file") ? "work" : a.messages[0].content?.includes("do or check themselves now") ? "tell" : undefined;
+      const step = a.tools.some((t) => t.function.name === "put_in_file") ? "work" : a.messages[0].content?.includes("tell them what to do now") ? "tell" : undefined;
       if (!step || (++n[step] === 1 && step === bad)) return null;
       return step === "work" ? slots({ point: "P", facts: [], letter }) : words("Told.");
     }) as never };
@@ -212,7 +212,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.ok(mailed.asked[0].messages[0].content!.includes("hearing Friday"));
   assert.ok(!got2.state.matter!.entries.join("\n").includes("hearing Friday"));
   const got = await doWork(undefined, "x", { tools: hands, use: async () => ({}), known: [], call: empty.call });
-  assert.equal(got.work?.facts.length, 6);
+  assert.equal(got.work?.facts.length, 7);
   assert.match(empty.asked[1].messages.at(-1)!.content!, /letter is empty/);
   assert.deepEqual(empty.asked[0].tools.map((t) => t.function.name), ["read_law", "invite_person", "put_in_file"]);
   // 查太久就只留“交回来”。

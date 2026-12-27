@@ -32,7 +32,7 @@ const lever = (read: boolean): FindLevers => async () => ({ usd: 0.001, levers: 
   const got = await doWork(undefined, came, { tools, use: async () => ({}), known, call: on.call, about: "earlier", levers: { find, clues: ["Guess, from the request: in Nevada."] }, steps });
   assert.deepEqual(names(on.asked[0]), ["read_law", FIND_LEVER.function.name, "search_web", "put_in_file"]);
   // 有招可找，才说哪样最有价值；没有就不提。
-  assert.ok(on.asked[0].messages[0].content!.startsWith(WORTH) && !off.asked[0].messages[0].content!.includes(WORTH));
+  assert.ok(on.asked[0].messages[0].content!.replace(/^Today: .*\n\n/, "").startsWith(WORTH) && !off.asked[0].messages[0].content!.includes(WORTH));
   assert.ok(on.asked[0].messages[0].content!.includes('earlier\nGuess, from the request: in Nevada.'));
   // 认州只认他说的，不认线索。
   assert.deepEqual(wants, [["make them hand over records", "arizona"]]);
