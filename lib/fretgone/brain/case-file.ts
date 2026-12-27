@@ -111,10 +111,12 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   const hands = tools.filter((t) => t.function.name !== "write_letter" && t.function.name !== "send_letter" && !(beyondOn() && t.function.name === "set_reminder"));
   // 招的工具摆在 read_law 旁边，别的顺序不动。
   const own = [...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came]), past ?? ""].join("\n");
-  const lever = levers && leverHand(levers.find, [...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came])].join("\n"), known, steps);
+  const lever = levers?.find && leverHand(levers.find, [...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came])].join("\n"), known, steps);
   if (lever) hands.splice(hands.findIndex((t) => t.function.name === "read_law") + 1 || hands.length, 0, FIND_LEVER);
   if (levers?.clues.length) about = [about, ...levers.clues].filter(Boolean).join("\n");
   const finish = tools.some((t) => t.function.name === "send_letter") ? DONE_SEND : DONE;
+  // 考的人核对两边：这一轮模型真正收到的工具名单（只开了试验开关才记，回给团队测试）。
+  if (levers) steps.push(`lever:tools:${[...hands, finish].map((t) => t.function.name).join("+")}`);
   const images = await look(came);
   const messages: GatewayMessage[] = [{ role: "user", ...(images.length ? { images } : {}), content: `${file ? `The file on this matter.\n\n${file.point ? `The turning point: ${file.point}\n\n` : ""}${file.entries.join("\n\n")}\n\n` : ""}${past ? `From before, not part of this matter:\n${quoted(past)}\n\n` : ""}${about ? `What we already had about them:\n${quoted(about)}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${images.length ? `${LOOK}\n\n` : ""}${FIND_POINT}\n\n${NEXT_WORK}` }];
   let usd = 0, sentBack = false, asked: string[] = [];
@@ -324,7 +326,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
     // 没成也交一个字，免得 talk 再走一遍它的老循环。
     return { text: work ? [told, letter ? sealLetter(letter) : ""].filter(Boolean).join("\n\n") : "-", usd: 0, timing: { tools: [] } };
   };
-  const reply = await run(before, said, { ...options, attached: "", natural: true, known, engine: engine as never }).catch(() => null);
+  const reply = await run(before, said, { ...options, attached: "", natural: true, ...(options.levers && !options.levers.find ? { shelf: true } : {}), known, engine: engine as never }).catch(() => null);
   const more = retried.length ? { retried } : {};
   if (!reply || !work) {
     const kept = trimmed({ ...(court ? { court } : {}), point: point || (file?.point ?? ""), entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...found(facts)] });

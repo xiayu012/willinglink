@@ -2,14 +2,14 @@
 // 工具说明只说它做什么，不写什么时候该用。出口把关：信里用了招带来、没读过原文或不是他州的条号，退回改一次。
 import { citations } from "../cited";
 import { stateNamed } from "../states";
+import type { findLevers } from "./find";
 
-export type Found = { id: string; law?: { state: string; cite: string; url: string; read: boolean; note?: string }; [key: string]: unknown };
-export type FindLevers = (want: string, o: { state?: string; said: string }) => Promise<{ levers: Found[]; none?: string; usd: number }>;
-/** 这一轮的药房：翻招的手，加上“他可能在哪”的线索（只当猜测）。 */
-export type Levers = { find: FindLevers; clues: string[] };
+export type FindLevers = (want: string, o: { state?: string; said: string }) => ReturnType<typeof findLevers>;
+/** 这一轮给它什么：find 在就是药房（翻招的手）；不在就是书架（brain.ts SHELF_TOOLS）。两边都带“他可能在哪”的线索（只当猜测）。 */
+export type Levers = { find?: FindLevers; clues: string[] };
 
-/** 测试开关：团队、测试请求、明写 levers: true，三样都要。 */
-export const leversOn = (team: boolean, body: { test?: unknown; levers?: unknown }) => team && body.test === true && body.levers === true;
+/** 测试开关：团队、测试请求，再明写 levers: true（药房）或 "shelf"（书架），三样都要。 */
+export const leversOn = (team: boolean, body: { test?: unknown; levers?: unknown }) => !team || body.test !== true ? undefined : body.levers === true ? "find" as const : body.levers === "shelf" ? "shelf" as const : undefined;
 
 export const FIND_LEVER = { type: "function" as const, function: { name: "find_lever", description: "Find ways to get the other side to act. Say in your own words what you want.", parameters: { type: "object", properties: { want: { type: "string" } }, required: ["want"] } } };
 
