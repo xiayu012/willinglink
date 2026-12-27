@@ -1,6 +1,7 @@
 // 网页和邮件这条路上的小判断：走不走卷宗、要不要追问、固定回话、信出口把关。
 import { activeNow } from "./urgent";
 import type { BrainState } from "./brain";
+import { dropUnreadLaw, leftOutNote } from "./letter-law";
 import { gateLetters, letterSentences } from "./letter-gate";
 import { judgeSentences } from "./letter-judge";
 import { eventFacts, ownCameIn, personTurns, PHOTO_LABEL } from "./own-words";
@@ -91,25 +92,31 @@ export const removedNote = (removed: string[], zh: boolean) => {
 /** 回话和会话里这一轮的回话一起过信出口把关：下一轮和记录里不带着编出来的事走。from 是这一轮开始前会话里的条数。
  *  “他说过没有”一次问判断模型（letter-judge.ts）；问不成信照出，前面加一句没核对过（unchecked）。
  *  判断模型认为他没说过的句子留在信里，放进 check 交给页面请他核对。 */
-export async function gateReply<R extends { text: string; state: BrainState; steps: string[]; usd?: number; law?: string }>(reply: R, from: number, judge = judgeSentences): Promise<{ reply: R; blanks: number; unchecked: boolean; check: string[]; removed: string[] }> {
+export async function gateReply<R extends { text: string; state: BrainState; steps: string[]; usd?: number; law?: string; lawOriginal?: string }>(reply: R, from: number, judge = judgeSentences): Promise<{ reply: R; blanks: number; unchecked: boolean; check: string[]; removed: string[] }> {
   const said = hisWords(reply.state);
   const mine = reply.state.messages.filter((m, i) => i >= from && m.role === "assistant" && m.content);
   const list = [...new Set([reply.text, ...mine.map((m) => String(m.content))].flatMap(letterSentences))];
   const verdict = await judge(said, list);
   const own = ownFacts(reply.state);
-  const gate = (t: string) => gateLetters(t, said, reply.law, verdict.flagged, own);
-  const { text, blanks, check, removed } = gate(reply.text);
+  // 信里引了没读到原文的条文（回话自己说没核实的也算），整句拿掉（letter-law.ts）。
+  const gate = (t: string) => {
+    const got = gateLetters(t, said, reply.law, verdict.flagged, own);
+    const sourced = reply.lawOriginal === undefined ? { text: got.text, dropped: [] as string[] } : dropUnreadLaw(got.text, () => reply.lawOriginal!);
+    return { ...got, ...sourced };
+  };
+  const { text, blanks, check, removed, dropped } = gate(reply.text);
   const unchecked = !verdict.ok;
   const changed = text !== reply.text;
   if (changed) reply.state.messages = reply.state.messages.map((m, i) => (i >= from && m.role === "assistant" && m.content ? { ...m, content: gate(m.content).text } : m));
   if (!changed && !unchecked && !verdict.usd) return { reply, blanks, unchecked, check, removed };
-  const steps = [...reply.steps, ...(blanks ? [`letter-gate:${blanks}`] : []), ...(check.length ? [`letter-check:${check.length}`] : []), ...(removed.length ? [`letter-cut:${removed.length}`] : []), ...(unchecked ? ["letter-unchecked"] : [])];
+  const steps = [...reply.steps, ...(blanks ? [`letter-gate:${blanks}`] : []), ...(check.length ? [`letter-check:${check.length}`] : []), ...(removed.length ? [`letter-cut:${removed.length}`] : []), ...(dropped.length ? [`letter-law:${dropped.join("+").slice(0, 120)}`] : []), ...(unchecked ? ["letter-unchecked"] : [])];
   // 提示放在信前面，免得被当成信的一部分带走。
   const zh = /[\u4e00-\u9fff]/.test(said);
-  const noted = removed.length ? `${removedNote(removed, zh)}\n\n${text}` : text;
-  if (removed.length) {
+  const notes = [...(removed.length ? [removedNote(removed, zh)] : []), ...(dropped.length ? [leftOutNote(dropped, zh)] : [])].join("\n\n");
+  const noted = notes ? `${notes}\n\n${text}` : text;
+  if (notes) {
     const last = reply.state.messages.at(-1);
-    if (last?.role === "assistant") reply.state.messages = [...reply.state.messages.slice(0, -1), { ...last, content: `${removedNote(removed, zh)}\n\n${last.content ?? ""}` }];
+    if (last?.role === "assistant") reply.state.messages = [...reply.state.messages.slice(0, -1), { ...last, content: `${notes}\n\n${last.content ?? ""}` }];
   }
   const shown = unchecked ? `${zh ? UNCHECKED.zh : UNCHECKED.en}\n\n${noted}` : noted;
   return { reply: { ...reply, text: shown, steps, usd: (reply.usd ?? 0) + verdict.usd }, blanks, unchecked, check, removed };

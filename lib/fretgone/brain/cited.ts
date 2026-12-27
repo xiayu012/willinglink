@@ -54,6 +54,9 @@ const RULE = /\b(law|statutes?|act|requires?|required|requirement|entitle[sd]?|l
 
 const has = (read: string, r: Ref) => new RegExp(`(?<![\\d.\\-:])0*${r.num.replace(/[.\/]/g, "\\$&")}${r.chapter ? "(?![\\dA-Za-z])" : "(?![\\dA-Za-z]|[.\\-:]\\d)"}`, "i").test(read);
 
+/** 这一句里引了、材料里没有的条号。 */
+export const unreadRefs = (sentence: string, read: string): Ref[] => { const flat = read.replace(/–/g, "-"); return citations(sentence).filter((r) => !has(flat, r)); };
+
 /** 按句切开，各段接起来还是原文。“Fla. Stat.”“U.S.C.”里的点不算句号。 */
 export function sentences(text: string): string[] {
   const out: string[] = [];
@@ -93,7 +96,7 @@ const quoted = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const isDuration = (said: string) => durations(`${said}内`).some((d) => d.said === said);
 
 /** 从一句话里只拿掉一个没读到的条号或天数，别的字原样留着。 */
-function without(sentence: string, said: string): string {
+export function without(sentence: string, said: string): string {
   const x = `${quoted(said)}(?:\\([\\w]+\\))*`;
   // 括号里的出处整个拿走。
   let out = sentence.replace(new RegExp(`\\s*[(（](?:[^()（）]|\\([^()]*\\))*?${quoted(said)}(?:[^()（）]|\\([^()]*\\))*[)）]`, "g"), "");
