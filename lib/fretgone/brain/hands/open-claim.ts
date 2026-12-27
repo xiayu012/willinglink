@@ -1,6 +1,8 @@
 // 损坏那只手：拿他在聊天里说过的话直接开一个索赔案（jimmy 2026-12-27：几只手代替一页页功能；背景见旧页面 /settlement）。
 // 底下是现成的 createCase，页面和已有案子都留着，照片、报价在案卷页补。
-// 规矩：邮箱只认本人打出来的；案卷链接带开案钥匙，只寄到本人邮箱，不回给模型、不写进对话；开案不联系协会，页面上他点头才发。
+// 规矩：回那封邮件一个 YES 就算确认邮箱（workers/gmail/claim-confirm.mjs），链接照旧能用；邮箱只认本人打出来的；案卷链接带开案钥匙，只寄到本人邮箱，不回给模型、不写进对话；开案不联系协会，页面上他点头才发。
+
+import { claimTag } from "@/workers/gmail/claim-confirm.mjs";
 
 export const description = "Open a claim file to get this person paid for damage or a loss: we keep the evidence, work out an amount and, only after their yes, write to the association. What they told you goes in as written. The private link goes only to their own email.";
 export const tool = {
@@ -24,6 +26,10 @@ const STATES = /^(AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD
 const MAIL = /[\w.+%-]+@[\w-]+(?:\.[\w-]+)+/g;
 const line = (v: unknown) => String(v ?? "").trim().slice(0, 254).toLowerCase();
 
+/** 挑功能那一步怎么说它（beyond-letter.ts）。 */
+export const OFFER = { id: "open_claim", what: "Get paid for damage or a loss: open a claim file that keeps the evidence, works out an amount and, after their yes, writes to the association." } as const;
+export const NEED = { en: "To open the claim file, just say so, with your email and state if you have not given them yet. The association hears nothing until you approve it.", zh: "要开索赔案的话说一声，邮箱和州还没说过的一起告诉我们。您点头之前不会联系协会。" };
+
 export async function openClaim(args: Record<string, unknown>, ctx: Ctx, deps: Deps = live): Promise<Record<string, unknown>> {
   const by = ctx.key.startsWith("email:") ? ctx.key.slice(6).toLowerCase() : "";
   const email = line(args.their_email) || by, hoaEmail = line(args.hoa_email), state = String(args.state ?? "").trim().toUpperCase(), summary = ctx.said.trim().slice(0, 8000);
@@ -39,8 +45,8 @@ export async function openClaim(args: Record<string, unknown>, ctx: Ctx, deps: D
     const made = await deps.create({ email, hoaEmail, state, summary }, by ? ctx.key : ctx.ip);
     if (!made) return { sent: false, error: "too many claim files today; try again tomorrow" };
     const link = `https://fretgone.com/settlement/${encodeURIComponent(made.caseId)}#key=${encodeURIComponent(made.accessToken)}`;
-    const body = ["Your claim file is open. It holds what you told us.", "", link, "", "Add photos and the repair quote there. The association hears nothing until you approve it.", "This link opens your file, so keep it to yourself."].join("\n");
-    if (!(await deps.mail(email, { subject: "Your damage claim file", body }))) {
+    const body = ["Your claim file is open. It holds what you told us.", "", "Reply yes to this email to confirm it is yours.", "", "Add photos and the repair quote on your file:", link, "", "The association hears nothing until you approve it there. The link opens your file, so keep it to yourself."].join("\n");
+    if (!(await deps.mail(email, { subject: `Your damage claim file ${claimTag(made.caseId)}`, body }))) {
       await deps.drop(made.caseId);
       return { sent: false, error: `could not send the link to ${email}` };
     }
@@ -56,7 +62,7 @@ export function claimLine(got: Record<string, unknown>[], zh: boolean): string {
   const c = got.find((x) => typeof x.sent_to === "string" && (x.sent === true || x.already_open === true));
   if (!c) return "";
   if (c.already_open) return zh ? `这件事的索赔案已经开着，链接在之前发到 ${c.sent_to} 的邮件里。` : `Your claim file for this is already open. The link is in the earlier email to ${c.sent_to}.`;
-  return zh ? `索赔案开好了，链接发到了 ${c.sent_to}。您说过的已经在里面，照片和报价在那里添；您点头之前不会联系协会。没看到邮件的话，看一下垃圾邮件箱。` : `Your claim file is open and the link is in your inbox at ${c.sent_to}. What you told us is in it; add photos and the repair quote there. The association hears nothing until you approve it. If you do not see the email, check your spam folder.`;
+  return zh ? `索赔案开好了，链接发到了 ${c.sent_to}，回那封邮件一个词 YES 就算确认是您本人。您说过的已经在里面，照片和报价在那里添；您点头之前不会联系协会。没看到邮件的话，看一下垃圾邮件箱。` : `Your claim file is open. We emailed the link to ${c.sent_to}; reply yes to that email to confirm it is yours. What you told us is in it; add photos and the repair quote there. The association hears nothing until you approve it. If you do not see the email, check your spam folder.`;
 }
 
 // 库和发信用到时才装（它们带 server-only），测试换成假的。
