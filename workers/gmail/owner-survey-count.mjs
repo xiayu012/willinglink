@@ -9,8 +9,10 @@ export const NONE = 'None of these';
 
 /** 同一只手的另外两种答法（2026-12-27，jimmy：至少七个页面骨子里是同一件事）：签名、写一段话。选一个的还是原来那种。
  *  也可以不问每一户，只问点名的几个人（named）；签名的可以设够几户（enough）。都记在 owner_dues 那一行的 data 里，不加表。 */
-export const HOW = { sign: { yes: 'I sign this', no: 'I do not sign' }, write: { yes: 'Answered', no: 'I would rather not answer' } };
-/** @param {{ asker?: any, dues?: any } | null | undefined} s @returns {{ how: 'sign' | 'write' | '', named: boolean, enough: number }} */
+export const HOW = { sign: { yes: 'I sign this', no: 'I do not sign' }, write: { yes: 'Answered', no: 'I would rather not answer' }, read: { yes: 'Opened', no: 'Not opened' } };
+/** read：只通知、不用回（2026-12-27）。记的“回答”只是这一户打开过自己那页。 */
+export const OPEN_NOTE = 'Someone who only read the email is not counted.';
+/** @param {{ asker?: any, dues?: any } | null | undefined} s @returns {{ how: 'sign' | 'write' | 'read' | '', named: boolean, enough: number }} */
 export const kindOf = (s) => ({ how: (!s?.dues && s?.asker?.how in HOW && s?.asker?.how) || '', named: Boolean(!s?.dues && s?.asker?.named), enough: (!s?.dues && Number(s?.asker?.enough)) || 0 });
 
 /** 发起页上给人看的几步，网站 AI 读的也是这一份（defs/ask-owners.ts）。改了董事页上能做的事（actions.ts 的 act），这里一起改：
@@ -63,6 +65,7 @@ const yesOf = (c) => c.rows.find((r) => r.n === 1)?.count ?? 0;
 export const isEnough = (c) => c.how === 'sign' && c.enough > 0 && yesOf(c) >= c.enough;
 function gatheredLine(c) {
   const yes = yesOf(c), short = c.enough - yes;
+  if (c.how === 'read') return `${yes} of ${homesWord(c.homes, c.named)} opened the page.`;
   if (c.how === 'write') return `${yes} of ${homesWord(c.homes, c.named)} answered.`;
   return `${homesWord(yes, c.named)} signed, out of ${c.homes} asked.${c.enough ? ` ${c.enough} ${c.enough === 1 ? 'was' : 'were'} needed, so ${short > 0 ? `${short} more ${short === 1 ? 'is' : 'are'} missing` : 'that is enough'}.` : ''}`;
 }
@@ -88,7 +91,7 @@ function acceptLine(c) {
 }
 export const MANY_NOTE = 'A home could pick every choice it would accept, so the numbers can add up to more than the homes that answered.';
 /** 贴进信里、打印件里的结果几行。 */
-export const resultLines = (c) => c.how ? [gatheredLine(c), ...(c.how === 'sign' ? [`Signed: ${yesOf(c)}`] : []), `${c.how === 'sign' ? 'Said no' : 'Would rather not answer'}: ${c.answered - yesOf(c)}`, `No answer yet: ${c.missing}`] : [...c.rows.map((r) => `${r.text.replace(/\.$/, '')}: ${c.many && r.n > 0 ? `${homesWord(r.count)} would accept it` : r.count}`),  `Did not answer: ${c.missing}`, '', `${c.answered} of ${homesWord(c.homes, c.named)} answered.`, ...(c.many ? [MANY_NOTE] : [])];
+export const resultLines = (c) => c.how === 'read' ? [gatheredLine(c), OPEN_NOTE] : c.how ? [gatheredLine(c), ...(c.how === 'sign' ? [`Signed: ${yesOf(c)}`] : []), `${c.how === 'sign' ? 'Said no' : 'Would rather not answer'}: ${c.answered - yesOf(c)}`, `No answer yet: ${c.missing}`] : [...c.rows.map((r) => `${r.text.replace(/\.$/, '')}: ${c.many && r.n > 0 ? `${homesWord(r.count)} would accept it` : r.count}`),  `Did not answer: ${c.missing}`, '', `${c.answered} of ${homesWord(c.homes, c.named)} answered.`, ...(c.many ? [MANY_NOTE] : [])];
 
 // ---- 每月会费那一种（2026-12-23）：各户选一个金额，规矩见 owner-survey.mjs 开头第 7 条 ----
 export const DUES_QUESTION = 'What should each home pay in monthly dues?';

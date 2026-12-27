@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import type { BoardView, OwnerView, View } from "@/lib/fretgone/owner-survey/view";
 import styles from "../../violation/[key]/violation.module.css";
 import { closeAt, type Content, ContentFields, dayOf, payload } from "../content-fields";
@@ -40,12 +40,12 @@ export function SurveyPage({ k, v }: { k: string; v: View }) {
       <h1>{v.hoa}</h1>
       <p className={styles.next}>{v.role === "owner" ? ownerLine(v) : boardLine(v)}</p>
       <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        {v.role === "owner" ? <Owner v={v} send={send} /> : <Board k={k} v={v} send={send} />}
+        {v.role === "owner" ? <Owner k={k} v={v} send={send} /> : <Board k={k} v={v} send={send} />}
       </fieldset>
       {/* 放在按钮附近、页面下方：手机上点完按钮看得见。 */}
       <p role="status" aria-live="polite">{said}</p>
       {error && <p role="alert" className={styles.error}>{error}</p>}
-      <p className={styles.muted}>{v.role === "owner" ? `This link is only for ${v.named ? "you" : v.unit || "your home"}, so please do not forward it. ` : "This link is yours alone, so do not forward it. "}{v.notYet} {v.dues ? "This page is only the tool the association uses." : `${v.byOwner ? `${v.who} asks` : "The board asks"} the question. This page is only the tool.`}</p>
+      <p className={styles.muted}>{v.role === "owner" ? `This link is only for ${v.named ? "you" : v.unit || "your home"}, so please do not forward it. ` : "This link is yours alone, so do not forward it. "}{v.notYet} {v.dues ? "This page is only the tool the association uses." : v.how === "read" ? `${v.byOwner ? v.who : "The board"} sent this. This page is only the tool.` : `${v.byOwner ? `${v.who} asks` : "The board asks"} the question. This page is only the tool.`}</p>
     </main>
   );
 }
@@ -53,6 +53,7 @@ export function SurveyPage({ k, v }: { k: string; v: View }) {
 const isOpen = (v: View) => v.stage === "open" && !v.late;
 function ownerLine(v: OwnerView) {
   const board = v.who === "the board" ? "The board" : v.who;
+  if (v.how === "read") return v.stage === "cancelled" ? `${board} withdrew this note.` : `${board} sent this to ${v.named ? "you" : "every home"}. There is nothing to answer.`;
   if (v.how) {
     if (v.stage === "cancelled") return `${board} withdrew this. There is nothing to do.`;
     if (!isOpen(v)) return "This has closed.";
@@ -66,6 +67,7 @@ function ownerLine(v: OwnerView) {
 function boardLine(v: BoardView) {
   if (v.stage === "cancelled") return "This survey was withdrawn. There is nothing to do.";
   if (v.stage === "draft") return v.how || v.named ? "Read it the way they will, then send it. Nobody has been contacted yet." : "Read it the way owners will, then send it. No owner has been contacted yet.";
+  if (v.how === "read") return isOpen(v) ? `${v.result.line} We send you the number on ${v.closes}.` : v.result.line;
   if (isOpen(v)) return v.how ? `${v.result.line} It closes ${v.closes}.` : `${v.result.answered} of ${v.result.homes} ${v.named ? "people" : "homes"} have answered. It closes ${v.closes}.`;
   if (v.stage === "open") return "The time to answer has ended. The result is on its way.";
   return v.result.line;
@@ -93,8 +95,14 @@ function Radios({ choices, start = [], dues, many }: { choices: Pick; start?: nu
 }
 const formData = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const d = new FormData(e.currentTarget); return { ...Object.fromEntries(d), ...(d.has("choice") ? { choice: d.getAll("choice").join(",") } : {}) } as Record<string, FormDataEntryValue>; };
 
-function Owner({ v, send }: { v: OwnerView; send: Send }) {
+function Owner({ k, v, send }: { k: string; v: OwnerView; send: Send }) {
+  // 只通知的：打开就记一次（脚本记，邮件扫描器只点链接不算）。
+  const notice = v.how === "read" && isOpen(v);
+  useEffect(() => {
+    if (notice) void fetch("/api/fretgone/owner-survey/act", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: k, action: "opened" }) }).catch(() => {});
+  }, [k, notice]);
   if (v.stage === "cancelled") return null;
+  if (v.how === "read") return <><section className={styles.card}><Question v={v} /><p className={styles.muted}>{v.private}</p></section></>;
   const mine = v.choices.filter((c) => v.mine?.picks.includes(c.n)).map((c) => (v.dues && c.cost ? c.cost : c.text));
   return (
     <>
@@ -147,7 +155,7 @@ function Board({ k, v, send }: { k: string; v: BoardView; send: Send }) {
     <>
       <section className={styles.card}>
         <Question v={v} />
-        <Results r={v.result} choices={v.choices} />
+        {v.how !== "read" && <Results r={v.result} choices={v.choices} />}
         {v.linkNote && <p className={styles.muted}>{v.linkNote}</p>}
         {v.waiting > 0 && <p className={styles.muted}>{v.waiting === 1 ? "1 email is" : `${v.waiting} emails are`} still going out. We send the rest within ten minutes.</p>}
         {v.bad.length > 0 && <p className={styles.error}>We could not confirm delivery to {v.bad.join(", ")}. Check the address below, or ask them in person.</p>}
@@ -156,8 +164,9 @@ function Board({ k, v, send }: { k: string; v: BoardView; send: Send }) {
       <PickFiles v={v} send={send} />
       {v.joint && <Joint v={v} joint={v.joint} />}
       {v.pass && <PassOn pass={v.pass} />}
+      {v.copy && <PassOn pass={v.copy} />}
       {v.adopt && v.director && <Adopt v={v} a={v.adopt} send={send} />}
-      {v.byOwner && !v.director && !v.adopt?.started && <BringBoard v={v} send={send} />}
+      {v.byOwner && v.how !== "read" && !v.director && !v.adopt?.started && <BringBoard v={v} send={send} />}
       {v.dues && !v.director && v.adopt?.started && <Adopt v={v} a={v.adopt} send={send} />}
       {open && v.slips.length > 0 && <Slips texts={v.slips} />}
       {v.stage === "closed" && !v.how && !v.named && <Share v={v} send={send} />}
@@ -169,13 +178,13 @@ function Board({ k, v, send }: { k: string; v: BoardView; send: Send }) {
         </section>
       )}
       {comments.length > 0 && <section className={styles.card}><h2>{v.how === "sign" ? "Who signed" : v.how ? "What they wrote" : "Comments"}</h2><ul>{comments.map((h) => <li key={h.home}><strong>{h.unit}</strong>{v.how ? "" : ` (${nameOf(h.picks)})`}: <span className={styles.pre}>{h.comment}</span></li>)}</ul></section>}
-      <section className={styles.card}>
+      {v.how === "read" ? open && <section className={styles.card}><Contact v={v} send={send} /></section> : <section className={styles.card}>
         <h2>{v.named ? "One by one" : "Home by home"}</h2>
         {quiet.length > 0 && <><h3>No answer yet: {quiet.length}</h3><p>{quiet.map((h) => `${h.unit}${h.email ? "" : " (no email)"}`).join(", ")}</p></>}
         {v.result.answered > 0 && <details><summary>Who chose what</summary><ul>{v.homes.filter((h) => h.picks).map((h) => <li key={h.home}>{h.unit}{h.names && `, ${h.names}`}: {nameOf(h.picks)}{h.byBoard && ` (entered by ${v.who})`}</li>)}</ul></details>}
         {open && !v.how && <Enter v={v} send={send} />}
         {open && <Contact v={v} send={send} />}
-      </section>
+      </section>}
       {open && <Manage v={v} send={send} />}
     </>
   );
@@ -215,13 +224,14 @@ function Draft({ v, send }: { v: BoardView; send: Send }) {
         <h2>{v.named ? "What they will get" : "What owners will get"}</h2>
         <div className={styles.letter}>{v.preview}</div>
         {v.choices.some((c) => c.pic) && <><h3>The pictures on their page</h3>{v.choices.filter((c) => c.pic).map((c) => <figure key={c.n} style={{ margin: "0 0 12px" }}><Pic c={c} /><figcaption>{c.text}</figcaption></figure>)}</>}
-        {alone ? <p>Only your own home is on the list. Once it is open you get one link to pass on, and neighbors add their homes to it.</p> : <p>It goes to {v.emails} email {v.emails === 1 ? "address" : "addresses"} for {v.reachable} of {v.homes.length} {v.named ? "people" : "homes"}{v.directors > 1 ? ", and the other directors are told" : ""}.</p>}
-        {missing.length > 0 && <p>No email on your list: {missing.map((h) => h.unit).join(", ")}. {v.dues || v.byOwner ? "Once it is sent you can print a note for each of them with its own link, or add an email below." : "Ask them in person and enter their answer here, or add an email below."}</p>}
+        {alone && v.how === "read" ? <p>Only your own home is on the list, so nobody else gets it by email. Copy the note below and print it or send it yourself.</p> : alone ? <p>Only your own home is on the list. Once it is open you get one link to pass on, and neighbors add their homes to it.</p> : <p>It goes to {v.emails} email {v.emails === 1 ? "address" : "addresses"} for {v.reachable} of {v.homes.length} {v.named ? "people" : "homes"}{v.directors > 1 ? ", and the other directors are told" : ""}.</p>}
+        {missing.length > 0 && <p>No email on your list: {missing.map((h) => h.unit).join(", ")}. {v.how === "read" ? "Print the copy below for them, or add an email." : v.dues || v.byOwner ? "Once it is sent you can print a note for each of them with its own link, or add an email below." : "Ask them in person and enter their answer here, or add an email below."}</p>}
         <div className={styles.actions}>
           <button type="button" className={styles.primary} onClick={() => send("send")}>{alone ? "Open it" : v.named ? "Send it" : "Send it to all owners"}</button>
           <button type="button" className={styles.secondary} onClick={() => setEditing(true)}>{v.how ? "Change the words" : "Change the survey"}</button>
         </div>
       </section>
+      {v.copy && <PassOn pass={v.copy} />}
       <PickFiles v={v} send={send} />
       <section className={styles.card}>
         <Contact v={v} send={send} />
@@ -280,14 +290,14 @@ function Manage({ v, send }: { v: BoardView; send: Send }) {
   return (
     <section className={styles.card}>
       <details>
-        <summary>Give owners more time</summary>
+        <summary>{v.how === "read" ? "Count for longer" : "Give owners more time"}</summary>
         <form className={styles.form} onSubmit={(e) => { const d = formData(e); send("extend", { closeAt: closeAt(String(d.day)) }); }}>
           <label>New last day<input type="date" name="day" required /></label>
           <button type="submit" className={styles.secondary}>Keep it open</button>
         </form>
       </details>
-      <details><summary>Close it now</summary><p>No more answers after this. Every director gets the result.</p><button type="button" className={styles.secondary} onClick={() => send("close")}>Close the survey</button></details>
-      <details><summary>Withdraw it</summary><p>Owners who got it are told it was withdrawn. No result is sent.</p><button type="button" className={styles.secondary} onClick={() => send("cancel")}>Withdraw the survey</button></details>
+      <details><summary>{v.how === "read" ? "Get the number now" : "Close it now"}</summary><p>{v.how === "read" ? "Counting stops and you get the number by email." : "No more answers after this. Every director gets the result."}</p><button type="button" className={styles.secondary} onClick={() => send("close")}>{v.how === "read" ? "Stop counting" : "Close the survey"}</button></details>
+      <details><summary>Withdraw it</summary><p>Owners who got it are told it was withdrawn. No result is sent.</p><button type="button" className={styles.secondary} onClick={() => send("cancel")}>Withdraw it</button></details>
     </section>
   );
 }

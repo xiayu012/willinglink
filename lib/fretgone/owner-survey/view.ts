@@ -20,6 +20,8 @@ export async function loadSurvey(key: string) {
     const homes = homesOf(people) as Home[];
     const count = countOf(s, homes, answers);
     const many = manyOf(s);
+    // 只通知的：只给总数，哪一户打开过不带出服务器。
+    const notice = kindOf(s).how === "read";
     const kind = kindOf(s), none = kind.how ? HOW[kind.how].no : NONE;
     const picks = (a?: Answer) => (a ? [a.choice, ...(many ? a.also : [])] : null);
     const choices = [...s.options.map((o, i) => ({ n: i + 1, text: o.text, cost: s.dues ? tierCost(Number(o.cost), s.dues.weights, me.home ?? "") : costText(o, homes.length), pic: o.pic ? pictureUrl(key, o.pic) : "" })), { n: 0, text: none, cost: "", pic: "" }];
@@ -28,7 +30,7 @@ export async function loadSurvey(key: string) {
     const base = { hoa: s.hoa_name, question: s.question, background: s.background, stage: s.stage, late, closes: s.close_text, closeAt: new Date(s.close_at).toISOString(), choices, many, shared, note: s.share_note || "",
       who: whoAsks(s), private: seenBy(s), notYet: notYet(s), ...kind, dues: s.dues ? { now: s.dues.now } : null, byOwner: byOwner(s), linkNote: byLink(s) ? LINK_NOTE : "", files: s.stage === "cancelled" ? [] : await filesFor(sql, key, s, people, me),
       // 业主之间互相拉：已经几户答了，大家都看得到。董事会发起的普通征询不给，免得跟风。
-      turnout: s.dues || byOwner(s) ? { in: count.answered, of: count.homes } : null,
+      turnout: !notice && (s.dues || byOwner(s)) ? { in: count.answered, of: count.homes } : null,
       // 能不能先不署名，以及几户写了才显示（owner-survey.mjs 开头第 11 条）。
       hold: canHold(s) ? { need: HOLD, wrote: wrote(answers) } : null };
     const result = { rows: count.rows, answered: count.answered, homes: count.homes, missing: count.missing, many, how: kind.how, named: kind.named, line: s.dues ? pickLine(duesPick(s.options, count)) : resultLine(count) };
@@ -44,7 +46,7 @@ export async function loadSurvey(key: string) {
     const under = canHold(s) && wrote(answers) < HOLD;
     let unnamed = 0;
     const row = (h: Home) => {
-      const a = answers.find((v: Answer) => v.home === h.home);
+      const a = notice ? undefined : answers.find((v: Answer) => v.home === h.home);
       // 还没凑够：名字、门牌、归户用的键都不带出服务器。
       if (under && a?.held) return { home: `held-${++unnamed}`, unit: "A home (name held back)", names: "", email: true, picks: picks(a), comment: a.comment, byBoard: false, at: "", held: true };
       return { held: false, home: h.home, unit: h.unit, names: h.people.map((p) => p.name).filter(Boolean).join(", "), email: h.people.some((p) => p.email), picks: picks(a), comment: a?.comment || "", byBoard: Boolean(a?.by_board), at: a ? formatWhen(new Date(a.at), s.tz) : "" };
@@ -53,7 +55,7 @@ export async function loadSurvey(key: string) {
       ...base, role: "board" as const, starter: me.starter, director: isDirector(s, me),
       adopt: s.dues && s.stage === "closed" ? await adoptView(sql, s, me, people, count) : null,
       // 没有邮箱的户：一户一张纸条，带它自己的链接，贴门上或当面给。
-      slips: (s.dues || byOwner(s)) && s.stage === "open" && !late ? homes.filter((h) => !h.people.some((p) => p.email) && !answers.some((a) => a.home === h.home)).map((h) => inviteMail(s, h.people[0], starter, homes.length).body) : [], result, waiting, bad: bad.map((r) => r.email),
+      slips: (s.dues || byOwner(s) || notice) && s.stage === "open" && !late ? homes.filter((h) => !h.people.some((p) => p.email) && (notice || !answers.some((a) => a.home === h.home))).map((h) => inviteMail(s, h.people[0], starter, homes.length).body) : [], result, waiting, bad: bad.map((r) => r.email),
       // 不署名的排到最后，免得从名单顺序里认出来。
       options: s.options, homes: homes.map(row).sort((a, b) => Number(a.held) - Number(b.held)),
       // 凑够了：发起人可以把各户写的合成一封联名信，信里不带门牌和名字。
@@ -62,9 +64,11 @@ export async function loadSurvey(key: string) {
       emails: new Set(people.filter((p) => p.role === "owner" && p.email).map((p) => p.email)).size,
       // 链接换成占位：预览里不能带真业主的链接，董事点进去就能替他答。
       preview: s.stage === "draft" && sample ? inviteMail(s, sample, starter, homes.length).body.replace(/https?:\/\/\S+$/, "[a private link for each owner]") : "",
-      contacts: people.filter((p) => p.role === "owner" && !answers.some((a) => a.person_id === p.id)).map((p) => ({ id: p.id, label: [p.unit, p.name, p.email || "no email"].filter(Boolean).join(", ") })),
+      contacts: people.filter((p) => p.role === "owner" && (notice || !answers.some((a) => a.person_id === p.id))).map((p) => ({ id: p.id, label: [p.unit, p.name, p.email || "no email"].filter(Boolean).join(", ") })),
       // 转给邻居的链接和查账信的收件人只给发起人：董事不用替他传。
-      pass: me.starter && byOwner(s) && !s.dues && !kind.named && s.stage === "open" && !late ? { url: joinUrl(me.id), text: passOnText(s, me) } : null,
+      pass: me.starter && byOwner(s) && !s.dues && !kind.named && !notice && s.stage === "open" && !late ? { url: joinUrl(me.id), text: passOnText(s, me) } : null,
+      // 只通知的：不带链接的原文，打印塞门或从自己邮箱发。
+      copy: notice && me.starter ? { url: "", text: passOnText(s, me) } : null,
       suggest: me.starter ? (s.asker?.board ?? []).filter((e) => !people.some((p) => p.role === "board" && p.email === e)).join("\n") : "",
       printed: formatWhen(new Date(), s.tz),
     };

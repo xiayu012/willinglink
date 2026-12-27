@@ -26,7 +26,7 @@ export const DOING = ALL_FEATURES.filter((f) => !f.hidden && f.id !== "letters" 
 
 /** 换成手的那几样，在单子上怎么说；挑中了缺什么，由代码问。 */
 export const HANDS = [
-  { id: "ask_people", what: "Ask every home, or a few named people, something on a private link of their own. They choose, sign or write; we count, remind and bring the result back." },
+  { id: "ask_people", what: "Ask every home, or a few named people, something on a private link of their own. They choose, sign or write; we count, remind and bring the result back. Or send every home the same note to read: we count who opened it." },
   { id: "photo_record", what: "Keep a dated photo record. Each photo they take is saved with its time and comes back here." },
 ] as const;
 export const NEEDS = {

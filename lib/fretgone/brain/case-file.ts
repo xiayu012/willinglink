@@ -140,8 +140,8 @@ export function waitingLine(got: Record<string, unknown>[], zh: boolean, letter:
   const w = got.find((x) => typeof x.sent_to === "string");
   if (!w) return "";
   const n = Number(w.people ?? w.homes) || 0;
-  if (zh) return `我们已经把要发给大家的那一份发到 ${w.sent_to}。您回那封邮件一个词 YES，它就发给 ${n} ${w.people ? "个人" : "户"}；您点头之前，不会联系任何人。${w.signing && letter ? "下面这封信先别寄，等签名收齐了再寄，结果会回到这里。" : "结果会回到这里。"}`;
-  return `We emailed what they will get to ${w.sent_to}, for you to check. Reply to that email with the single word YES and it goes to ${n} ${w.people ? (n === 1 ? "person" : "people") : n === 1 ? "home" : "homes"}. Nobody is contacted before that. ${w.signing && letter ? "Hold the letter below until the signatures are in; they come back here." : "The answers come back here."}`;
+  if (zh) return `我们已经把要发给大家的那一份发到 ${w.sent_to}。您回那封邮件一个词 YES，它就发给 ${n} ${w.people ? "个人" : "户"}；您点头之前，不会联系任何人。${w.signing && letter ? "下面这封信先别寄，等签名收齐了再寄，结果会回到这里。" : w.notice ? "没有人需要回复；到期我们告诉您有几户打开过。" : "结果会回到这里。"}`;
+  return `We emailed what they will get to ${w.sent_to}, for you to check. Reply to that email with the single word YES and it goes to ${n} ${w.people ? (n === 1 ? "person" : "people") : n === 1 ? "home" : "homes"}. Nobody is contacted before that. ${w.signing && letter ? "Hold the letter below until the signatures are in; they come back here." : w.notice ? "Nobody is asked to answer; we tell you how many opened it." : "The answers come back here."}`;
 }
 
 type Options = NonNullable<Parameters<typeof talk>[2]>;
