@@ -12,6 +12,9 @@ export type Answer = { content?: string | null; tool_calls?: { name: string; arg
 /** 对应关系照 engine.ts：小帮手的活用 Haiku，其余 Sonnet。 */
 export const standIn = (model: string) => (/sonar|perplexity/.test(model) ? "websearch" : /haiku|luna|decision/.test(model) ? "haiku" : "sonnet");
 
+/** 命令行里写全名：只写 sonnet、haiku，这台电脑上指的是旧一代（2026-12-27 一整天的考试就这么用错了型号）。要跟 engine.ts 的 ENGINE_MODEL、HELPER_MODEL 是同一代。 */
+export const cliModel = (as: string) => (as === "haiku" ? "claude-haiku-5-5" : "claude-sonnet-5-5");
+
 export function requestPage(q: Asked, kind: "chat" | "decide"): string {
   const head = `# One model API request\nAsked of: ${q.model}${q.reasoning ? `\nThinking effort: ${JSON.stringify(q.reasoning)}` : ""}\n`;
   if (kind === "decide") return `${head}\nFor each numbered statement below give the probability (0 to 1) that it is true of the INPUT.\nAnswer as {"decisions":[0.1, ...]} in the same order.\n\n## INPUT\n${q.input}\n\n## STATEMENTS\n${(q.questions ?? []).map((x, i) => `${i + 1}. ${(x as { instructions: string }).instructions}`).join("\n")}\n`;
@@ -88,7 +91,7 @@ export async function accountEmail(run: (page: string, model: string, args?: str
 
 function runCli(page: string, model: string, only?: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    const args = only ?? ["-p", "--model", model === "websearch" ? "sonnet" : model, "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--system-prompt", ROLE];
+    const args = only ?? ["-p", "--model", cliModel(model), "--effort", "high", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--system-prompt", ROLE];
     // Windows 上 claude 可能是 .cmd，要走 shell；参数全是上面写死的字，逐个加引号。
     const win = process.platform === "win32", cwd = mkdtempSync(join(tmpdir(), "stand-in-empty-"));
     const child = spawn("claude", win ? args.map((a) => `"${a}"`) : args, { stdio: ["pipe", "pipe", "pipe"], cwd, shell: win, env: cliEnv(process.env) });

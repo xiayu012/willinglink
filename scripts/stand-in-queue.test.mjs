@@ -6,8 +6,11 @@ import { fileURLToPath } from 'node:url';
 const code = `
 import assert from "node:assert/strict";
 import { checked, record, scrubber } from "./scripts/stand-in/worker.ts";
-import { accountEmail, cliEnv, mask } from "./scripts/stand-in/model.ts";
+import { accountEmail, cliEnv, cliModel, mask, standIn } from "./scripts/stand-in/model.ts";
+import { ENGINE_MODEL, HELPER_MODEL } from "./lib/fretgone/brain/engine.ts";
 import { fatal } from "./scripts/stand-in/run.ts";
+// 替身的型号必须跟网站同一代。
+for (const m of [ENGINE_MODEL, HELPER_MODEL]) assert.equal("anthropic/" + cliModel(standIn(m)), m.replace(".", "-"));
 const job = { id: "1", post_id: null, says: ["hi"], conversation: "a-1", region: "IA" };
 assert.equal(checked(job).says.length, 1);
 for (const bad of [{ region: "Iowa" }, { conversation: "../x" }, { post_id: "a b" }, { says: [] }, { says: [{ cmd: 1 }] }, { says: "rm" }]) assert.throws(() => checked({ ...job, ...bad }));

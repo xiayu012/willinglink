@@ -90,7 +90,7 @@ async function main() {
   const levers = arg("levers") ?? "true";
   const headers: Record<string, string> = { "content-type": "application/json", cookie: "fg_team=1", "x-forwarded-for": "203.0.113.7", "user-agent": "Mozilla/5.0 (Macintosh) stand-in" };
   if (arg("region")) Object.assign(headers, { "x-vercel-ip-country": "US", "x-vercel-ip-country-region": arg("region") });
-  const response = await POST(new Request("https://fretgone.com/api/open/brain", { method: "POST", headers, body: JSON.stringify({ text, channel: "web", test: true, more: true, ...(levers === "false" ? {} : { levers: levers === "true" ? true : levers }), ...(state ? { state } : {}) }) }));
+  const response = await POST(new Request("https://fretgone.com/api/open/brain", { method: "POST", headers, body: JSON.stringify({ text, channel: "web", test: true, more: true, ...(levers === "none" ? { levers: false } : levers === "false" ? {} : { levers: levers === "true" ? true : levers }), ...(state ? { state } : {}) }) }));
   const lines = (await response.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l));
   const done = [...lines].reverse().find((x) => x.t === "done");
   writeFileSync(`${out}/result.json`, JSON.stringify({ status: response.status, seconds: Math.round((performance.now() - began) / 1000), asked, notes, errors, calls, lines: lines.filter((x) => x.t !== "text") }, null, 1));
