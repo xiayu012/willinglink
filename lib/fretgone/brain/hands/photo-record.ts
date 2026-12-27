@@ -10,12 +10,12 @@ export const name = "photo_record";
 export const description = "Keep a dated photo record for this matter. Say what to photograph and how often. This person adds photos from their phone, each saved with its time, and the record comes back to this matter.";
 export const parameters = {
   type: "object",
-  properties: { about: { type: "string" }, state: { type: "string" }, association: { type: "string" }, home: { type: "string" }, their_name: { type: "string" }, their_email: { type: "string" } },
+  properties: { about: { type: "string" }, rule: { type: "string", description: "The rule they were told, in its own words, if they gave it." }, state: { type: "string" }, association: { type: "string" }, home: { type: "string" }, their_name: { type: "string" }, their_email: { type: "string" } },
   required: ["about"],
 } as const;
 
 export type Ctx = { key: string; said: string; ip: string; team: boolean };
-export type Args = { about?: unknown; state?: unknown; association?: unknown; home?: unknown; their_name?: unknown; their_email?: unknown };
+export type Args = { about?: unknown; rule?: unknown; state?: unknown; association?: unknown; home?: unknown; their_name?: unknown; their_email?: unknown };
 export type Deps = {
   /** 这个邮箱为同一件事开过、还开着的记录有没有。 */
   isOpen: (email: string, about: string) => Promise<boolean>;
@@ -41,7 +41,7 @@ export async function photoRecord(args: Args, ctx: Ctx, deps: Deps): Promise<Rec
   try {
     // 同一件事开过了就不再开第二本、不再发信。
     if (await deps.isOpen(email, about)) return { sent: false, already_open: true, sent_to: email };
-    await deps.start({ kind: "record", answers: { state, act: about, hoaName: line(args.association, 200), home: line(args.home, 200) }, name: person, email }, ctx.ip, ctx.team, vid);
+    await deps.start({ kind: "record", answers: { state, act: about, rule: line(args.rule, 600), hoaName: line(args.association, 200), home: line(args.home, 200) }, name: person, email }, ctx.ip, ctx.team, vid);
   } catch (e) {
     return { sent: false, error: e instanceof Error && e.name !== "PostgresError" ? e.message.slice(0, 200) : "could not save it just now" };
   }

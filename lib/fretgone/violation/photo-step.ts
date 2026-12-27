@@ -4,6 +4,7 @@ import { queueDue, RECORD_ABOUT, testLetter, trialState } from "@/lib/fretgone/b
 import { askDueStep } from "@/workers/gmail/due-step-call.mjs";
 import { noteEvent } from "@/workers/gmail/note-event.mjs";
 import { mailDeps, photoMail } from "./photo-mail";
+import { photoTag } from "./photo-look";
 import { type Case, photosOf, withDb } from "./store";
 
 // 照片记录添了照片：记一条事件，让 AI 在开这本记录的那段网页对话里走一步，把记录接进它写过的信（走到期那一步同一条路）。
@@ -22,6 +23,10 @@ const stamp = (d: Date) => new Date(d).toLocaleString("en-US", { dateStyle: "med
 export const recordLines = (photos: { at: Date | string; note?: string | null }[]) =>
   photos.map((p, i) => `${i + 1}. ${stamp(new Date(p.at))}${p.note ? ` — ${p.note}` : ""}`).join("\n");
 
+/** 照片通知里“记录”那一段：认照片的那一行、他给的规则原文放前面（后面太长会截掉），再是逐张的时间。 */
+export const recordText = (c: { ref: string; data: { rule?: string } }, photos: Parameters<typeof recordLines>[0]) =>
+  [photoTag(c.ref), c.data.rule && `The rule they gave: ${c.data.rule}`, recordLines(photos)].filter(Boolean).join("\n");
+
 /** 这一张是不是这半小时里的头一张（不是的话，前面那张走过了）。 */
 export const firstOfRun = (photos: { id: string; at: Date | string }[], photoId: string, now = Date.now()) =>
   !photos.some((p) => p.id !== photoId && now - new Date(p.at).getTime() < 30 * 60_000);
@@ -35,13 +40,13 @@ export async function photoStep(c: Case, personId: string, photoId: string) {
   // 半小时里前面已经拍过的，那一张走过了。
   if (!firstOfRun(photos, photoId)) return;
   if (!vid) {
-    if (await photoMail(c, personId, recordLines(photos), mailDeps)) await withDb((sql) => noteEvent(sql, "photos_added", c.ref, { photos: photos.length }, "email"));
+    if (await photoMail(c, personId, recordText(c, photos), mailDeps)) await withDb((sql) => noteEvent(sql, "photos_added", c.ref, { photos: photos.length }, "email"));
     return;
   }
   const key = `web:${vid}`;
   await withDb((sql) => noteEvent(sql, "photos_added", c.ref, { photos: photos.length }, key));
   const letter = carried(await trialState(key, ""), c.data.observed);
   if (!letter) return;
-  const id = await queueDue(key, { case: c.ref, letter, photos: recordLines(photos) });
+  const id = await queueDue(key, { case: c.ref, letter, photos: recordText(c, photos) });
   if (id) await askDueStep({ vid, id });
 }

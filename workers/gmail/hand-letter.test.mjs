@@ -104,3 +104,11 @@ assert.throws(() => composeFinancialReportMime({ mailbox: 'contact@fretgone.com'
   assert.deepEqual([done.stage, done.step, done.updates.length], ['closed', 'dropped', 0]);
 }
 console.log('hand-letter ok');
+
+// 把关列出的句子放在 YES 说明正上方。
+{
+  const line = 'I have dated photographs and will send them on request.';
+  const body = confirmMail(ref, draft, '', [line]).body;
+  assert.ok(body.indexOf(`- ${line}`) > body.indexOf(draft.letter.slice(0, 20)) && body.indexOf(`- ${line}`) < body.indexOf('Reply yes'));
+  console.log('hand-letter check lines ok');
+}

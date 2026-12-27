@@ -226,7 +226,7 @@ export const signedBy = (from, sender) => {
 };
 
 /** 收到带标签的邮件：业主发出的信 → 记个案；业主回 DONE → 关。返回 true 表示这封邮件归我们处理。 */
-export async function handleEscalationMail({ db, send, subject, body, sender, recipients, mailbox = 'contact@fretgone.com', today = fineToday(), signed = false, auto: autoHeader = false, told = false, from = '', step = /** @type {((due: { vid: string, id: number }) => unknown) | undefined} */ (undefined) }) {
+export async function handleEscalationMail({ db, send, subject, body, sender, recipients, mailbox = 'contact@fretgone.com', today = fineToday(), signed = false, auto: autoHeader = false, told = false, from = '', step = /** @type {((due: { vid?: string, who?: string, id: number }) => unknown) | undefined} */ (undefined) }) {
   const ref = escalationReference(subject);
   if (!ref || !sender || sender === mailbox) return false;
   const [existing] = await db`select reference, owner_email, stage, recipients, subject, letter from fretgone.escalation_case where reference=${ref}`;
@@ -299,6 +299,19 @@ export async function tappedFrom(db, ref) {
 }
 
 /**
+ * AI 那一步接在哪：网页点出去的信接回那个浏览器的对话；从邮件对话里代寄的信接回寄件人的邮件卷宗（按寄件人加标题存）。
+ * 邮件这一种以存稿里记的键为准，后来有谁点过链接也不改认。
+ */
+export async function talkTarget(db, ref) {
+  const [sent] = await db`select detail from fretgone.funnel_event where flow='hand_letter' and step='sent' and strpos(detail, ${`"case":${JSON.stringify(ref)}`}) > 0 order by id desc limit 1`.catch(() => []);
+  let d = {};
+  try { d = JSON.parse(sent?.detail || '{}'); } catch {}
+  if (String(d.key || '').startsWith('email:')) return { key: d.key, to: { who: d.key.slice(6) }, extra: { thread: String(d.subject || '') } };
+  const tap = await tappedFrom(db, ref);
+  return tap ? { key: `web:${tap.vid}`, to: { vid: tap.vid }, extra: {} } : undefined;
+}
+
+/**
  * 对方回信到了：和到期走同一条路（lib/fretgone/brain/due-step.ts）。只认收信人本人、不是自动回复、发信域名核验过的；
  * 认得出网页对话才记待办。原来同一回信人只接第一次：董事会第二次回信说哪天开会，我们一声没吭（2026-12-26）。
  * 现在每封不一样的回信都接，同一封不接两遍，一案一人最多 MOST_REPLIES 封，免得和对方的机器人来回。回 true 表示 AI 接手了。FRETGONE_REPLY_LIVE=0 关。
@@ -307,40 +320,40 @@ export async function tappedFrom(db, ref) {
 const MOST_REPLIES = 8;
 export async function replyStep(db, c, sender, reply, step) {
   if (process.env.FRETGONE_REPLY_LIVE === '0' || !reply) return false;
-  const tap = await tappedFrom(db, c.reference);
-  if (!tap) return false;
+  const target = await talkTarget(db, c.reference);
+  if (!target) return false;
   const mark = `${sender}|${createHash('sha256').update(reply.replace(/\s+/g, ' ').trim()).digest('hex').slice(0, 16)}`;
   const had = (await db`select detail from fretgone.funnel_event where flow='escalation' and step='reply_ai' and ref=${c.reference}`).map((r) => String(r.detail));
   if (had.includes(mark) || had.filter((d) => d.startsWith(`${sender}|`)).length >= MOST_REPLIES) return false;
   await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('escalation', 'reply_ai', ${c.reference}, ${mark})`;
-  const [made] = await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step', ${`web:${tap.vid}`}, 'waiting', ${JSON.stringify({ case: c.reference, letter: c.letter, reply })}) returning id::int as id`;
-  step?.({ vid: tap.vid, id: made.id });
+  const [made] = await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step', ${target.key}, 'waiting', ${JSON.stringify({ case: c.reference, letter: c.letter, reply, ...target.extra })}) returning id::int as id`;
+  step?.({ ...target.to, id: made.id });
   return true;
 }
 
 /** 到期的个案：先改状态再发，绝不重复发。 */
-export async function escalationClock({ db, send, today = fineToday(), step = /** @type {((due: { vid: string, id: number }) => Promise<unknown>) | undefined} */ (undefined) }) {
+export async function escalationClock({ db, send, today = fineToday(), step = /** @type {((due: { vid?: string, who?: string, id: number }) => Promise<unknown>) | undefined} */ (undefined) }) {
   const due = await db`update fretgone.escalation_case set stage='reminded', updated_at=now()
     where stage='waiting' and follow_due <= ${today}
     returning reference, owner_email, recipients, subject, letter, to_char(sent_on,'YYYY-MM-DD') as sent_on, to_char(follow_due,'YYYY-MM-DD') as follow_due`;
   for (const c of due) {
     const [got] = await db`select detail from fretgone.funnel_event where flow='escalation' and step='answered' and ref=${c.reference} order by created_at desc limit 1`.catch(() => []);
     const remind = () => send(c.owner_email, reminderEmail(c.reference, { ...c, to: c.recipients || [], today, answered: !!got, kind: got?.detail || '' })).catch((e) => console.error('Escalation reminder failed:', c.reference, e.message));
-    const tap = await tappedFrom(db, c.reference);
+    const target = await talkTarget(db, c.reference);
     // 我们代寄的信：AI 那一步写好下一封、连同回 YES 就寄一起发给他（hand-letter.mjs），固定的催办信只在那一步没走成时发，免得两封。
-    const waitForAi = Boolean(tap && step && await handLetterOwner(db, c.reference).catch(() => ''));
+    const waitForAi = Boolean(target && step && await handLetterOwner(db, c.reference).catch(() => ''));
     if (!waitForAi) await remind();
     await db`insert into fretgone.funnel_event (flow, step, ref) values ('escalation', 'reminded', ${c.reference})`.catch(() => {});
     // 业主没回 DONE，也可能是对方回了、他还没说：有别人回过信的，不算不理。
     const [answered] = await db`select 1 as seen from fretgone.funnel_event where flow='escalation' and step='reply' and ref=${c.reference} limit 1`.catch(() => [true]);
     if (!answered) await countNode(db, 'letter/first', 'ignored', c.reference);
-    await noteEvent(db, 'follow_due', c.reference, { sent_on: c.sent_on, to: c.recipients || [], subject: c.subject, replied: !!answered }, tap ? `web:${tap.vid}` : null);
+    await noteEvent(db, 'follow_due', c.reference, { sent_on: c.sent_on, to: c.recipients || [], subject: c.subject, replied: !!answered }, target?.key ?? null);
     // 认得出对话的记一条待办，叫网站让 AI 在原对话里走一步、得出要说的话（lib/fretgone/brain/due-step.ts，目前只对团队测试生效）。
     // 不等它答完：收信程序别被一次长回答卡住。
     // 叫 AI 走一步时递给模型的那一句里的天数用实际过了几天（due-step.ts dueNotice）。
-    if (tap) {
-      const [made] = await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step', ${`web:${tap.vid}`}, 'waiting', ${JSON.stringify({ case: c.reference, letter: c.letter, days: daysBetween(c.sent_on, today) })}) returning id::int as id`.catch((e) => { console.error('Due step not noted:', c.reference, e.message); return []; });
-      if (made && step) void step({ vid: tap.vid, id: made.id }).then((said) => (waitForAi && !said ? remind() : undefined)).catch((e) => { console.error('Due step not run:', c.reference, e.message); return waitForAi ? remind() : undefined; });
+    if (target) {
+      const [made] = await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('due_step', ${target.key}, 'waiting', ${JSON.stringify({ case: c.reference, letter: c.letter, days: daysBetween(c.sent_on, today), ...target.extra })}) returning id::int as id`.catch((e) => { console.error('Due step not noted:', c.reference, e.message); return []; });
+      if (made && step) void step({ ...target.to, id: made.id }).then((said) => (waitForAi && !said ? remind() : undefined)).catch((e) => { console.error('Due step not run:', c.reference, e.message); return waitForAi ? remind() : undefined; });
       else if (waitForAi) await remind();
     }
     await countNode(db, 'letter/second', 'reached', c.reference);

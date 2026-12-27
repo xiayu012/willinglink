@@ -3,7 +3,7 @@ import { activeNow } from "./urgent";
 import type { BrainState } from "./brain";
 import { gateLetters, letterSentences } from "./letter-gate";
 import { judgeSentences } from "./letter-judge";
-import { eventFacts, personTurns } from "./own-words";
+import { eventFacts, personTurns, PHOTO_LABEL } from "./own-words";
 import { isPleading, letterSpan, letterWatch, ownLetter } from "./own-letter";
 import { holdsLetter } from "./selfstep";
 
@@ -33,6 +33,9 @@ export const UNCHECKED = { en: "I could not check the facts in the letter below 
 
 /** 把关时认的证据：他自己打的话和传的文件。代码替他说的那句、系统通知都不算。 */
 export const hisWords = (state: BrainState) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages)].join("\n\n");
+
+/** 他本人说的话加他照片记录里添的东西；对方回信里提到照片，不等于他有照片。 */
+export const ownFacts = (state: BrainState) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages).filter((x) => x.startsWith(PHOTO_LABEL))].join("\n\n");
 
 const MARK = "\nWhat they just wrote:\n";
 
@@ -111,7 +114,8 @@ export async function gateReply<R extends { text: string; state: BrainState; ste
   const mine = reply.state.messages.filter((m, i) => i >= from && m.role === "assistant" && m.content);
   const list = [...new Set([reply.text, ...mine.map((m) => String(m.content))].flatMap(letterSentences))];
   const verdict = await judge(said, list);
-  const gate = (t: string) => gateLetters(t, said, reply.law, verdict.flagged);
+  const own = ownFacts(reply.state);
+  const gate = (t: string) => gateLetters(t, said, reply.law, verdict.flagged, own);
   const { text, blanks, check } = gate(reply.text);
   const unchecked = !verdict.ok;
   const changed = text !== reply.text;

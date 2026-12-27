@@ -19,3 +19,24 @@ const STOP = new RegExp(`\\b(?:I|we)(?: will|['’]ll| am|['’]m| are|['’]re|
 /** 这一句是他没说过的“停付会费”：信里直接不要。 */
 export const unsaidDuesStop = (sentence: string, said: string): boolean =>
   STOP.test(sentence) && !/\b(?:stop(?:ped)? paying|withh(?:o|e)ld|not (?:going to )?pay|won['’]t pay|refus\w* to pay)\b|停付|停交|不交|不缴|拒交/i.test(said);
+
+// “I have dated photographs” 是在说他手里有什么（2026-12-27 线上：这句没人说过，跟着一个 YES 寄了出去）。
+// 判断模型把后半句“will send them on request”当成打算放过了，所以手里有证据这一类由代码认：他自己的话里没提过那样东西，就列给他核对。
+const PROOF: [string, RegExp][] = [
+  ["photo(?:graph)?s?|pictures?|照片|相片|图片", /photo|picture|\bpics?\b|\bimages?\b|照片|相片|图片|拍/i],
+  ["videos?|footage|录像|视频|监控", /video|footage|camera|录像|视频|监控/i],
+  ["(?:audio |voice )?recordings?|录音", /\brecorded\b|recording|录音/i],
+  ["receipts?|invoices?|收据|发票", /receipt|invoice|收据|发票|票据/i],
+  ["screenshots?|截图", /screen ?shot|截图/i],
+  ["witness(?:es)?|证人", /witness|\bsaw\b|证人|看到|看见/i],
+];
+const FILLER = "(?:(?:a|an|the|my|our|some|several|many|two|three|four|\\d+|dated|date-stamped|time-?stamped|timestamped|written|recent|clear|all|these|those|supporting|cop(?:y|ies) of|got|taken|kept|saved) ){0,5}";
+/** 他（信里的“我”）手里有、能交出来、随信附上的那样东西，他自己的话里没提过。 */
+export function unsaidEvidence(sentence: string, own: string): boolean {
+  return PROOF.some(([noun, told]) => {
+    if (told.test(own)) return false;
+    const has = `\\b(?:I|we)(?:['’]ve| have| has| still have| kept| keep| hold| saved| took| can (?:send|provide|share|show)| will (?:send|provide|share|attach)| am (?:attaching|enclosing)| attach(?:ed)?| enclose(?:d)?)(?: you)? ${FILLER}(?:${noun})`;
+    const attached = `(?:${noun})[^.;]{0,30}\\b(?:are|is) (?:attached|enclosed)|\\b(?:attached|enclosed) (?:are|is) ${FILLER}(?:${noun})`;
+    return new RegExp(`${has}|${attached}|我(?:们)?(?:手[里上]|这边)?(?:有|保留了|拍了|留着|存了|可以提供|随信附)[^。，；]{0,10}(?:${noun})`, "i").test(sentence);
+  });
+}

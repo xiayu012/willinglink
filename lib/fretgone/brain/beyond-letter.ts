@@ -1,6 +1,7 @@
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { ENGINE_MODEL, plain } from "./engine";
 import { gateway } from "./gateway";
+import { NEED as MEETING_NEED, OFFER as MEETING } from "./hands/call-board-meeting";
 import { WHOLE_MATTER } from "./own-words";
 
 // 想完、写完信以后，再看有没有哪样功能能做到信做不到的（jimmy 2026-12-27 同意接上网站）。
@@ -21,8 +22,14 @@ export const REPLACED = ["ask-owners", "set-monthly-dues", "petition", "amendmen
   "neighbor-rules", "financial-obligations", "reverse-rule", "hold-meeting", "hold-election", "reject-budget", "hoa-audit",
   // 发给每一户的署名短说明（ask_people 的 none；要打印塞门，它的页面上有原文）。
   "every-home-note",
+  // 损坏索赔（open_claim 直接开案，页面只接着办）。
+  "damage",
+  // 对照他给的规则看照片（photo_record 的照片回到那件事时 AI 看得到，2026-12-27 线上走过）。
+  "inspection",
   // 加州那套小额诉讼表 fill_form 能填，别的州这页只讲步骤。
-  "court-records"];
+  "court-records",
+  // 开董事会定银行签字人（call_board_meeting 走同一个开会接口）。
+  "bank-access"];
 /** 能办事的：有自己页面、不是一封信的那些（纯目录的 letters 不算），加上带法院文件的。 */
 export const DOING = ALL_FEATURES.filter((f) => !f.hidden && f.id !== "letters" && !REPLACED.includes(f.id) && (COURT_PAPERS.has(f.id) || !manifestById(f.id)));
 
@@ -30,8 +37,10 @@ export const DOING = ALL_FEATURES.filter((f) => !f.hidden && f.id !== "letters" 
 export const HANDS = [
   { id: "ask_people", what: "Ask every home, or a few named people, something on a private link of their own. They choose, sign or write; we count, remind and bring the result back. Or send every home the same note to read: we count who opened it." },
   { id: "photo_record", what: "Keep a dated photo record. Each photo they take is saved with its time and comes back here." },
+  MEETING,
 ] as const;
 export const NEEDS = {
+  call_board_meeting: MEETING_NEED,
   ask_people: { en: "To start it, just say so, with the unit, name and email of each home, and your own if you have not given them yet. If you only have your own, that works too: neighbors can add themselves from a link you pass on.", zh: "要开始的话说一声就行，附上每一户的门牌、名字、邮箱；您自己的还没说过，也一起告诉我们。只有您自己的也行：您把一条链接转给邻居，他们自己加进来。" },
   photo_record: { en: "To start it, just say so, and we email you the camera link. If you have not given your name, email and state yet, add them.", zh: "要开始的话说一声就行，拍照的链接会寄给您。名字、邮箱、在哪个州还没说过的，一起告诉我们。" },
 };

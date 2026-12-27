@@ -40,6 +40,7 @@ function world({ rows, bindings = [], heard = [], turns = [], dues = [], starter
     }
     if (q.includes("flow = 'plate'")) return turns.filter((t) => t.key === v[0] && t.created_at > v[1]);
     if (q.includes('emergency_plan')) return [];
+    if (q.includes('violation_person')) return starters[v[0]] ? [{ email: starters[v[0]] }] : [];
     if (q.includes('owner_survey_person')) return starters[v[0]] ? [{ email: starters[v[0]] }] : [];
     if (q.startsWith('insert into fretgone.outbox')) { if (!rows.some((r) => r.person_key === v[0] && r.event === v[2])) rows.push({ ...rows[0], id: rows.length + 1, person_key: v[0], body: v[1], event: v[2], status: 'waiting', tried: [], sent_at: [], attempts: 0 }); return []; }
     if (q.includes("flow = 'due_step'")) return dues.filter((d) => d.key === v[0]);
@@ -163,6 +164,13 @@ console.log('outbox ok');
     assert.deepEqual(w.out.mail.map((m) => m.to), ['fg-owner1@example.com']);
     assert.equal(w.out.web.length, 1);
     assert.equal(rows.length, 2);
+  }
+  // 照片记录那一步：另寄一条到记录的邮箱，不绑浏览器。
+  {
+    const rows = [row({ event: 'photos_added:0123456789:7', created_at: at(400_000) })];
+    const w = world({ rows, starters: { '0123456789': 'fg-owner1@example.com' } });
+    for (let min = 400_001; min < 405_000; min += 30) await outboxClock({ ...w, now: at(min), choose: async (c) => ({ key: c[0].key }) });
+    assert.deepEqual(w.out.mail.map((m) => m.to), ['fg-owner1@example.com']);
   }
   // 发起人没本人发出过（查不到）：不另寄。
   const rows = [row({ event, created_at: at(300_000) })];

@@ -4,23 +4,25 @@
 import { escalationTag } from "@/workers/gmail/thread-tags.mjs";
 import type { BrainReply } from "../brain";
 import { mailLetter, UNCHECKED } from "../web-path";
+import { linesInLetter } from "../check-list";
 import { beforeLetter, signedBy } from "./connect";
 import { live, run, type Deps, type Draft } from "./send-letter";
 
 export type NextDeps = Deps & { sent: (caseRef: string) => Promise<Draft | undefined> };
 
-export async function sendNext(reply: BrainReply, { caseRef, team, unchecked = false }: { caseRef: string; team: boolean; unchecked?: boolean }, deps: NextDeps = liveNext): Promise<{ reply: BrainReply; mailed: boolean }> {
+export async function sendNext(reply: BrainReply, { caseRef, team, unchecked = false, check = [] }: { caseRef: string; team: boolean; unchecked?: boolean; check?: string[] }, deps: NextDeps = liveNext): Promise<{ reply: BrainReply; mailed: boolean }> {
   const last = await deps.sent(caseRef).catch(() => undefined);
   if (!last) return { reply, mailed: false };
   const clean: BrainReply = { ...reply, send: undefined };
   const { own, talk } = mailLetter(clean.text);
   const zh = /[\u4e00-\u9fff]/.test(last.letter) || /[\u4e00-\u9fff]/.test(talk);
-  const words = [talk.replace(/\u2063/g, "").trim(), own && unchecked ? (zh ? UNCHECKED.zh : UNCHECKED.en) : ""].filter(Boolean).join("\n\n");
+  // 信没核对成：talk 开头已经有那句提示，确认信里挪到 YES 说明上面。
+  const words = talk.replace(/\u2063/g, "").replace(UNCHECKED.zh, "").replace(UNCHECKED.en, "").trim();
   let got: Record<string, unknown> = {};
   const letter = own ? signedBy(own.body, last.name) : "";
   if (own) {
     const said = [last.email, ...last.to].join(" ");
-    got = await run({ to: last.to, subject: own.subject || last.subject, letter, their_name: last.name, their_email: last.email }, { key: last.key, said, ip: `case:${caseRef}`, team, case: caseRef, cid: clean.state.cid, above: words }, deps).catch(() => ({}));
+    got = await run({ to: last.to, subject: own.subject || last.subject, letter, their_name: last.name, their_email: last.email }, { key: last.key, said, ip: `case:${caseRef}`, team, case: caseRef, cid: clean.state.cid, above: words, check, unchecked }, deps).catch(() => ({}));
   }
   let add: string, step: string;
   if (got.sent_to) {
@@ -30,7 +32,8 @@ export async function sendNext(reply: BrainReply, { caseRef, team, unchecked = f
     const blank = /still has a blank: (.+)$/.exec(String(got.error ?? ""))?.[1];
     step = blank ? "next:blank" : own ? "next:note" : "next:words";
     add = blank ? (zh ? `这封信还差一处才能替您寄：${blank}。回到写第一封信的那段对话里告诉我们填什么，我们再发给您点头。` : `One thing is missing before we can send this letter for you: ${blank}. Tell us what goes there in the chat where you wrote the first letter, and we email it to you for your YES.`) : "";
-    const body = [words, own ? `----- ${zh ? "下一封信" : "the next letter"} -----\n\n${letter}` : "", add, zh ? "事情了结了就回一个词 done。" : "If this is settled, reply with the single word done."].filter(Boolean).join("\n\n");
+    const doubt = own ? linesInLetter(check, letter) : [];
+    const body = [words, doubt.length ? `${zh ? "寄出前请核对这几句，您没跟我们说过：" : "Please check these lines. We did not hear them from you:"}\n${doubt.map((l) => `- ${l}`).join("\n")}` : "", own ? `----- ${zh ? "下一封信" : "the next letter"} -----\n\n${letter}` : "", add, zh ? "事情了结了就回一个词 done。" : "If this is settled, reply with the single word done."].filter(Boolean).join("\n\n");
     if (!words || !(await deps.mail(last.email, { subject: `${last.subject}${zh ? "：下一步" : ": next step"} ${escalationTag(caseRef)}`, body }).catch(() => false))) return { reply: clean, mailed: false };
   }
   if (!add) return { reply: { ...clean, steps: [...clean.steps, step] }, mailed: true };

@@ -22,7 +22,7 @@ import { description, name, parameters, photoRecord, type Ctx, type Deps } from 
   assert.equal(started.length, 0);
 
   assert.deepEqual(await photoRecord(ask, ctx, deps), { sent: true, sent_to: "ana@example.com", camera_link: "in that email", others_contacted: 0 });
-  assert.deepEqual(started[0], [{ kind: "record", answers: { state: "Florida", act: "A truck blocking my driveway", hoaName: "Palm HOA", home: "" }, name: "Ana", email: "ana@example.com" }, "1.2.3.4", false, "v1"]);
+  assert.deepEqual(started[0], [{ kind: "record", answers: { state: "Florida", act: "A truck blocking my driveway", rule: "", hoaName: "Palm HOA", home: "" }, name: "Ana", email: "ana@example.com" }, "1.2.3.4", false, "v1"]);
   // 同一件事不开第二本。
   assert.deepEqual(await photoRecord(ask, ctx, deps), { sent: false, already_open: true, sent_to: "ana@example.com" });
   assert.equal(started.length, 1);

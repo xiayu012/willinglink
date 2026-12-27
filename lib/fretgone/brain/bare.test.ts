@@ -32,10 +32,10 @@ import { talk } from "./brain";
   assert.deepEqual(asked, [{ on: "2027-01-11", about: "Your hearing is tomorrow." }]);
   assert.ok(reminded!.steps.includes("reminder:2027-01-11"));
   assert.ok(!seen[0].tools.includes("set_reminder"));
-  // 问每一户：说明是批准的原句；AI 叫它时把他自己说过的话一起交过去核对邮箱。
+  // 问每一户：说明钉住原句；AI 叫它时把他自己说过的话一起交过去核对邮箱。
   const homes: unknown[] = [];
   const polled = await talk(undefined, "Ask everyone about the fence. I am ana@example.com.", { channel: "web", askEvery: async (x, said) => { homes.push([x.title, said]); return { sent: false, waiting_for: "yes" }; }, engine: (async (a: { tools: { function: { name: string; description?: string } }[]; use: (n: string, x: object) => Promise<unknown> }) => {
-    assert.match(a.tools.find((t) => t.function.name === "ask_people")?.function.description ?? "", /^Ask people something/);
+    assert.equal(a.tools.find((t) => t.function.name === "ask_people")?.function.description, "Ask people something, or just tell them, on their own private link. Say who, what they read, and whether they choose, sign, write or none. none is a notice: nothing to answer, no reminders, we only count who opened it; what_they_read is the whole note, facts they told you. Otherwise we count, remind, and bring the result back to this matter. Nothing goes out until this person says yes.");
     await a.use("ask_people", { who: "every_home", answer: "choose", title: "Fence?", choices: ["Yes", "No"] });
     return { text: "Check your email and say yes there.", usd: 0, timing: { tools: [] } };
   }) as never });

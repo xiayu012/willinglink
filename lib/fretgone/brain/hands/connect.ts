@@ -5,8 +5,10 @@ import type { CourtForm } from "@/lib/fretgone/features/types";
 import type { BrainReply } from "../brain";
 import { ownLetter } from "../own-letter";
 import { fillFormTool, run as fillForm } from "./fill-form";
+import { openClaim, tool as claimTool } from "./open-claim";
 import { description as photoWords, name as photoName, parameters as photoArgs, run as photoRecord } from "./photo-record";
 import { run as sendLetter } from "./send-letter";
+import { name as meetingName, run as callMeeting, tool as meetingTool } from "./call-board-meeting";
 
 export type Hand = { tool: { type: "function"; function: { name: string; description: string; parameters: unknown } }; use: (args: Record<string, unknown>, said: string) => Promise<Record<string, unknown>> };
 export type SendAsk = { to: string[]; name: string; email: string };
@@ -36,7 +38,9 @@ export function hands({ key, ip, team }: Who): Record<string, Hand> {
   return {
     send_letter: { tool: SEND_TOOL, use: async (args, said) => sendAsk(args, said, key) },
     [photoName]: { tool: { type: "function", function: { name: photoName, description: photoWords, parameters: photoArgs } }, use: (args, said) => photoRecord(args, ctx(said)) },
+    [meetingName]: { tool: meetingTool, use: (args, said) => callMeeting(args, ctx(said)) },
     fill_form: { tool: fillFormTool, use: (args, said) => fillForm(args, ctx(said)) },
+    open_claim: { tool: claimTool, use: (args, said) => openClaim(args, ctx(said)) },
   };
 }
 
@@ -73,14 +77,14 @@ function withoutAsks(reply: BrainReply): BrainReply {
 }
 
 /** 信改定以后：他要寄的，去起草、发确认信；没说要寄的，说一次“我们可以替您寄”。signing：正等着收签名的那封先不寄。 */
-export async function sendFinal(reply: BrainReply, { key, ip, team, said, notice, signing }: { key: string; ip: string; team: boolean; said: string; notice: boolean; signing: boolean }, send = sendLetter): Promise<BrainReply> {
+export async function sendFinal(reply: BrainReply, { key, ip, team, said, notice, signing, check, unchecked }: { key: string; ip: string; team: boolean; said: string; notice: boolean; signing: boolean; check?: string[]; unchecked?: boolean }, send = sendLetter): Promise<BrainReply> {
   const own = ownLetter(reply.text), ask = reply.send;
   if (!own || !key || !reply.steps.includes("case-file")) return reply;
   const zh = zhIn(said);
   let add = "", step = "";
   if (ask) {
     const letter = signedBy(own.body, ask.name);
-    const got = await send({ to: ask.to, subject: own.subject, letter, their_name: ask.name, their_email: ask.email }, { key, said, ip, team, cid: reply.state.cid }).catch(() => ({}) as Record<string, unknown>);
+    const got = await send({ to: ask.to, subject: own.subject, letter, their_name: ask.name, their_email: ask.email }, { key, said, ip, team, cid: reply.state.cid, check, unchecked }).catch(() => ({}) as Record<string, unknown>);
     const blank = /still has a blank: (.+)$/.exec(String(got.error ?? ""))?.[1];
     if (got.sent_to) {
       step = "send:draft";

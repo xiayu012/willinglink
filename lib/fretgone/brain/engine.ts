@@ -101,7 +101,7 @@ export function streamer(already: () => string, emit: (piece: string) => void) {
  */
 export const alreadySaid = (text: string) => text.trim().length >= 60 && /[?？][^?？]{0,120}$/.test(text.trim());
 
-export type Timing = { /** 开口前想了几段。 */ thoughts?: number; firstTextMs?: number; totalMs?: number; tools: string[]; cacheRead?: number; cacheWrite?: number; fresh?: number; out?: number };
+export type Timing = { /** 开口前想了几段。 */ thoughts?: number; firstTextMs?: number; totalMs?: number; tools: string[]; cacheRead?: number; cacheWrite?: number; fresh?: number; out?: number; /** 每一步花的毫秒（只回给团队测试，也打进服务器日志）。 */ ms?: Record<string, number> };
 
 /** 去掉已经说过的整段（2026-12-21 线上：亮完按钮回来把上一段原样再写一遍，后面才接一个问题）。 */
 export const unsaid = (block: string, said: string) => block.trim().split(/\n{2,}/).filter((p) => !said.includes(p.trim())).join("\n\n");

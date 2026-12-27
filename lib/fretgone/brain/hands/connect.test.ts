@@ -16,7 +16,7 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   assert.deepEqual(sendAsk({}, "", "web:x").missing, ["to", "their_name", "their_email"]);
   assert.equal((sendAsk({ to: ["board@example.com"], their_name: "Ana" }, "board@example.com", "email:ana@example.com").ready as { email: string }).email, "ana@example.com");
   // 网页和邮件同样三只手（邮件里表格由收信程序填成附件）。
-  for (const key of ["web:x", "email:x"]) assert.deepEqual(Object.keys(hands({ key, ip: "", team: true })), ["send_letter", "photo_record", "fill_form"]);
+  for (const key of ["web:x", "email:x"]) assert.deepEqual(Object.keys(hands({ key, ip: "", team: true })), ["send_letter", "photo_record", "call_board_meeting", "fill_form", "open_claim"]);
 
   // 整条路：AI 在格子里写寄给谁 → 信用格子里的那一封 → 改定以后才起草。
   const slots = tool("put_in_file", { send_to: ["board@example.com"], their_name: "Ana Ruiz", their_email: "ana@example.com", who: "Ana, the owner; she signs", point: "P", facts: ["F"], letter: `Subject: Lawn\n\n${letter}` });
@@ -25,20 +25,22 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   const model = (async (a: Asked) => {
     seen.push(structuredClone(a));
     const names = a.tools.map((t) => t.function.name);
-    if (names.includes("put_in_file")) return [tool("fill_form", { form: "x", facts: {} }), slots][step++];
+    if (names.includes("put_in_file")) return [tool("fill_form", { form: "x", facts: {} }), tool("call_board_meeting", {}), slots][step++];
     if (names.includes("answer")) return tool("answer", { features: [] });
     return { message: { role: "assistant", content: "It turns on the date." }, usd: 0.01 };
   }) as never;
-  const mine: Record<string, Hand> = { ...hands({ key: "web:x", ip: "", team: true }), fill_form: { tool: { type: "function", function: { name: "fill_form", description: "", parameters: {} } }, use: async () => ({ filled: true, forms: [{ file: "sc100.pdf", name: "SC100.pdf", title: "SC-100", values: { zzprivate: "x" }, todo: "Sign." }] }) } };
+  const mine: Record<string, Hand> = { ...hands({ key: "web:x", ip: "", team: true }), fill_form: { tool: { type: "function", function: { name: "fill_form", description: "", parameters: {} } }, use: async () => ({ filled: true, forms: [{ file: "sc100.pdf", name: "SC100.pdf", title: "SC-100", values: { zzprivate: "x" }, todo: "Sign." }] }) }, call_board_meeting: { tool: { type: "function", function: { name: "call_board_meeting", description: "", parameters: {} } }, use: async () => ({ sent: true, sent_to: "ana@example.com", directors: 2, meeting: "Saturday, March 6" }) } };
   const post = `The board wants my lawn fixed and I do not know how long I have. ${said} ${"Please help me with it. ".repeat(6)}`;
   const turn = (await caseTurn(talk, undefined, post, post, { channel: "web", pick: async () => [], fill: async () => ({}), hands: mine } as never, model)).reply!;
   assert.deepEqual([turn.send, turn.forms?.length], [{ to: ["board@example.com"], name: "Ana Ruiz", email: "ana@example.com" }, 1]);
   // 工具真的摆到了它面前（2026-12-27 线上：接是接了，先被另一份保留名单筛掉，它说“我不能发邮件”）。
   assert.ok(JSON.stringify(seen[0].tools).includes("send_to") && !seen[0].tools.some((t) => t.function.name === "send_letter"));
-  for (const n of ["photo_record", "fill_form"]) assert.ok(seen[0].tools.some((t) => t.function.name === n), n);
+  for (const n of ["photo_record", "call_board_meeting", "fill_form"]) assert.ok(seen[0].tools.some((t) => t.function.name === n), n);
   // 填了表：回话开头由代码点出来，说话那一步也知道。
   assert.match(turn.text, /^We filled in your court forms \(SC-100\); they are right below\./);
   assert.ok(seen.some((a) => a.messages[0].content.includes("Court forms SC-100 are already filled in")));
+  // 董事会会议开好了：确认信在哪由代码说。
+  assert.match(turn.text, /The board meeting is ready for Saturday, March 6\. Open the email we sent to ana@example\.com/);
   // 表里填的内容不给模型看，只给表名；说话那一步知道对面是谁。
   const all = JSON.stringify(seen);
   assert.ok(!all.includes("zzprivate") && all.includes("SC-100"));

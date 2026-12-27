@@ -145,7 +145,8 @@ async function letterFor(sql, row) {
     let got;
     try { got = JSON.parse(String(r.detail)); } catch { continue; }
     const letter = String(got.letter || '').trim();
-    if (got.words === row.body && letter) return row.body.includes(letter.slice(0, 80)) ? '' : `\n\n----- Your letter -----\n\n${letter}`;
+    // 原信位置放的是“记录是关于什么的”那一行时（due-step.ts RECORD_ABOUT），没有信可接。
+    if (got.words === row.body && letter && !letter.startsWith('Their photo record is about:')) return row.body.includes(letter.slice(0, 80)) ? '' : `\n\n----- Your letter -----\n\n${letter}`;
   }
   return '';
 }
@@ -157,6 +158,13 @@ const notePath = (sql, row, now, key, status) => pathSteps(sql, { conversation: 
 /** 征集有结果那一步：发起人回邮件 YES 发出去的，浏览器和邮箱没绑（故意的：网页上谁都能填别人的邮箱），AI 写的下一封信原来到不了他邮箱。
  *  现在另记一条只走邮件的，单向寄给发起人那个地址；他回信照普通来信处理，不接进网页对话。只认他本人发出过的（owner-survey.mjs openSurvey）。 */
 async function starterKey(sql, row) {
+  // 照片记录添了照片那一步也一样（2026-12-27 线上走过：照片传上来了，话只写进网页对话，本人邮箱什么都没收到）：
+  // 照片是从寄到他邮箱的私人链接传上来的，那个邮箱是他的。
+  const record = /^photos_added:([a-f0-9]{10}):/.exec(row.event || '')?.[1];
+  if (record) {
+    const [p] = await sql`select lower(p.email) as email from fretgone.violation_person p join fretgone.violation_case c on c.ref = p.ref where p.ref = ${record} and p.role = 'owner' and p.active and c.data->>'evidenceFor' = 'record'`;
+    return p?.email ? `email:${p.email}` : '';
+  }
   const ref = /^survey_done:OS:([a-z0-9]{10})$/.exec(row.event || '')?.[1];
   if (!ref) return '';
   const [p] = await sql`select lower(p.email) as email from fretgone.owner_survey_person p join fretgone.owner_survey s on s.ref = p.ref where p.ref = ${ref} and p.starter and p.active and 'starter_sent' = any(s.marks)`;

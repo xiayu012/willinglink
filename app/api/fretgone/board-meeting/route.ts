@@ -1,5 +1,5 @@
 import { initiatorVerifyEmail } from "@/lib/fretgone/board-meeting/compose";
-import { validMeetingTime } from "@/lib/fretgone/board-meeting/rules";
+import { formatWhen, validMeetingTime } from "@/lib/fretgone/board-meeting/rules";
 import { createMeeting } from "@/lib/fretgone/board-meeting/store";
 import { GmailSendError, sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { mailbox } from "@/lib/fretgone/settlement/store";
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const base = (process.env.AMENDMENT_BASE_URL || "https://fretgone.com").replace(/\/$/, "");
   const domain = mailbox.slice(mailbox.lastIndexOf("@") + 1);
   try {
-    await sendGmailMessage({ to: [emails[0]], messageId: `<meeting-verify-${created.id}@${domain}>`, ...initiatorVerifyEmail(`${base}/board-meeting/confirm/${created.id}#key=${created.verifyToken}`) });
+    await sendGmailMessage({ to: [emails[0]], messageId: `<meeting-verify-${created.id}@${domain}>`, ...initiatorVerifyEmail(`${base}/board-meeting/confirm/${created.id}#key=${created.verifyToken}`, { when: formatWhen(at, tz), others: emails.slice(1) }) });
   } catch (error) {
     if (!(error instanceof GmailSendError && error.outcome === "unknown")) return Response.json({ error: "The confirmation email could not be sent." }, { status: 502 });
   }
