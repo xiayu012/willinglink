@@ -86,9 +86,9 @@ export function misapplied(sentence: string, said: string): boolean {
 // 删一句不能留半截话（2026-12-24 二十帖 1irklhx：麻州公寓法那句删掉了，留下没头的 “Section 7 says…”，
 // 信里凭空冒出 “It also says…”，照寄对方一看就是拼的）。靠着被删那句才读得通的话一起拿掉，末尾用固定的话交代一次。
 /** 紧跟在被删句子后面、回指它的话。 */
-const LEANS = /^\W*(it|that|this|these|those|which|also|and|so)\b|\b(out of|from|under) (it|them|that)\b|\bconfirm (that|this)\b/i;
+export const LEANS = /^\W*(it|that|this|these|those|which|also|and|so)\b|\b(out of|from|under) (it|them|that)\b|\bconfirm (that|this)\b/i;
 /** 不管隔多远，指着那部已经删掉的法的话。 */
-const POINTS_BACK = /\b(that|this|the same) (law|act|statute|section|exception)\b|\bthe (law|act|statute) (says|requires|lets|gives|makes)\b|\bthe (one|only) exception\b/i;
+export const POINTS_BACK = /\b(that|this|the same) (law|act|statute|section|exception)\b|\bthe (law|act|statute) (says|requires|lets|gives|makes)\b|\bthe (one|only) exception\b/i;
 const BARE_SECTION = /(\bsection \d+\b(?! of\b)|§\s*\d+[A-Za-z]?\b)/i;
 const NAMES_LAW = /\b(c\.|ch\.|chapter|G\.L\.|Code|Stat|Act|Title|U\.S\.C)|\d+[.\-:]\d/;
 /** 只为引出下一句的话。 */
