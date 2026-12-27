@@ -95,6 +95,8 @@ function fake(over = {}) {
   assert.equal(f.s.stage, 'open');
   assert.equal(f.wrote('insert into fretgone.owner_survey_mail').length, 2);
   assert.ok(sent.out[0].subject.includes('on its way'));
+  // 发起人本人回 YES 发出的记下来：结果那一步 AI 的话才另寄到这个邮箱（outbox.mjs）。
+  assert.ok(f.s.marks.includes('starter_sent'));
   f = draft();
   await f.get('pat@example.com', 'STOP');
   assert.equal(f.s.stage, 'cancelled');
