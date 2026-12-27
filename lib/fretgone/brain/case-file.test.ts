@@ -26,6 +26,20 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.equal(first.state.messages[0].content, post);
   assert.deepEqual([first.state.matter?.point, first.state.matter?.entries.length, first.offers], ["Has he any authority?", 3, []]);
 
+  // 话一好就先给页面，信不在里面；记下每一步花了多久。
+  const heard: string[] = [];
+  const early = model([slots({ point: "P", facts: [], letter }), words("Here is what this means for you.")]);
+  const shown = (await caseTurn(talk, undefined, post, post, { ...(quiet as object), onText: (p: string) => heard.push(p) } as never, early.call)).reply!;
+  assert.equal(heard.join("").trim(), "Here is what this means for you.");
+  assert.ok(shown.timing!.ms!.work >= 0 && shown.timing!.ms!.tell >= 0);
+  // 同一次要的几样查找一起跑。
+  let running = 0, most = 0;
+  const call = (id: string) => ({ id, type: "function", function: { name: "read_law", arguments: JSON.stringify({ question: id }) } });
+  const both = model([{ message: { role: "assistant", content: null, tool_calls: [call("a"), call("b")] }, usd: 0 }, slots({ point: "P", facts: [], letter })]);
+  await doWork(undefined, "x", { tools: [{ function: { name: "read_law" } }], use: async (_n, args) => { most = Math.max(most, ++running); await new Promise((r) => setTimeout(r, 5)); running--; return { got: args.question }; }, known: [], call: both.call });
+  assert.equal(most, 2);
+  assert.deepEqual(both.asked[1].messages.slice(-2).map((m) => m.content), ['{"got":"a"}', '{"got":"b"}']);
+
   // 来什么都走同一条路：看得到卷宗和刚来的话，看不到聊天记录。
   const kept = cleanBrainState(JSON.parse(JSON.stringify(first.state)));
   const two = model([slots({ point: "They concede it.", facts: ["The board calls it private."], letter: "NONE: nothing to send yet" }), words("You have what you need.")]);
