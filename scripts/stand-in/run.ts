@@ -31,8 +31,14 @@ export function fakeFetch({ real, answer, key, log }: { real: typeof fetch; answ
         return json({ answers: (got.decisions ?? []).map((p, i) => ({ name: `s${i}`, probability: p })), provider_metadata: { gateway: { cost: "0" } } });
       }
       if (url.endsWith("/chat/completions")) {
-        // 排队跑法里 claude 的工具全关，联网搜索那种请求答不了：照实说搜不了，不让它凭记忆冒充搜到的。
-        if (process.env.STAND_IN_NO_WEB && /sonar|perplexity/.test(body.model)) return json({ error: "no web search in the stand-in" }, 503);
+        // 联网搜索：有钥匙就走真网关（一次约 0.3 美分），不让 claude 凭记忆冒充搜到的；关着（STAND_IN_NO_WEB）就照实说搜不了；没钥匙的照旧由答题的人去搜。
+        if (/sonar|perplexity/.test(body.model)) {
+          if (process.env.STAND_IN_NO_WEB) return json({ error: "no web search in the stand-in" }, 503);
+          if (key) {
+            log("gateway search 1");
+            return real(url, { ...init, headers: { ...(init?.headers as Record<string, string>), authorization: `Bearer ${key}` } });
+          }
+        }
         const got = await answer(body, "chat");
         const calls = (got.tool_calls ?? []).map((c, i) => ({ index: i, id: `call_${Math.random().toString(36).slice(2, 10)}`, type: "function", function: { name: c.name, arguments: typeof c.arguments === "string" ? c.arguments : JSON.stringify(c.arguments ?? {}) } }));
         const finish = calls.length ? "tool_calls" : "stop", usage = { cost: 0, prompt_tokens: 0, completion_tokens: 0 };
