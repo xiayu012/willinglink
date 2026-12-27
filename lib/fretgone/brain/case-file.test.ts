@@ -56,7 +56,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.ok(seen.includes("The turning point: Has he any authority?") && seen.includes("They wrote: private dispute.") && !seen.includes("It turns on his authority."));
   assert.equal(two.asked[0].messages.length, 1);
   assert.ok(second.text === "You have what you need." && !ownLetter(second.text), second.text);
-  assert.match(two.asked[1].messages[0].content!, /what this work does about it\. Begin with what the thing that just came in means/);
+  assert.match(two.asked[1].messages[0].content!, /what this work is for\. Begin with what the thing that just came in means/);
   assert.equal(second.state.matter?.point, "They concede it.");
   assert.equal(second.state.messages.length, 4);
 
@@ -86,7 +86,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   const flaky = (bad: "work" | "tell") => {
     const n = { work: 0, tell: 0 };
     return { n, call: (async (a: Asked) => {
-      const step = a.tools.some((t) => t.function.name === "put_in_file") ? "work" : a.messages[0].content?.includes("tell them what their matter turns on") ? "tell" : undefined;
+      const step = a.tools.some((t) => t.function.name === "put_in_file") ? "work" : a.messages[0].content?.includes("do or check themselves now") ? "tell" : undefined;
       if (!step || (++n[step] === 1 && step === bad)) return null;
       return step === "work" ? slots({ point: "P", facts: [], letter }) : words("Told.");
     }) as never };
