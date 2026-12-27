@@ -3,38 +3,35 @@ import { hands as liveHands } from "./hands/connect";
 import { shownText } from "./hands/court-packet";
 import { run } from "./hands/fill-form";
 import { cleanBrainState, talk } from "./brain";
-import { waitingLine, caseTurn, cleanCaseFile, doWork, fileFinalLetter, fileOf, FIND_POINT, keepInFile, NEXT_WORK, onlyTheLetter, saidBefore, SAY_WHY } from "./case-file";
+import { waitingLine, caseTurn, cleanCaseFile, doWork, fileFinalLetter, fileOf, FIND_POINT, keepInFile, NEXT_WORK, onlyTheLetter } from "./case-file";
 import { ownLetter } from "./own-letter";
 import { pageParts } from "./page-parts";
 
 const letter = "Subject: Authority\n\nDear Members of the Board,\n\nWhich provision or resolution authorizes him to keep my children off the common areas? Please answer in writing, and send me a copy of any rule you rely on. If there is none, please confirm that he has no such authority.\n\nSincerely,\n[Your name]";
-const slots = (x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "a", type: "function", function: { name: "put_in_file", arguments: JSON.stringify(x) } }] }, usd: 0.01 });
+const slots = (x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "a", type: "function", function: { name: "put_in_file", arguments: JSON.stringify({ reply: "Ok.", ...x }) } }] }, usd: 0.01 });
 const tool = (name: string, x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "b", type: "function", function: { name, arguments: JSON.stringify(x) } }] }, usd: 0.01 });
-const words = (t: string) => ({ message: { role: "assistant", content: t }, usd: 0.01 });
 type Asked = { messages: { role: string; content: string | null }[]; tools: { function: { name: string } }[] };
 const model = (answers: object[]) => { const asked: Asked[] = []; return { asked, call: (async (a: Asked) => { asked.push(structuredClone(a)); return answers[asked.length - 1] ?? null; }) as never }; };
 const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } as never;
 
 (async () => {
   const post = "A board member came out with an axe after telling my kids to leave the common area. ".repeat(3).trim();
-  const one = model([slots({ point: "Has he any authority?", facts: ["No rule was cited."], letter }), words("It turns on his authority.")]);
+  const one = model([slots({ point: "Has he any authority?", facts: ["No rule was cited."], letter, reply: "It turns on his authority." })]);
   const first = (await caseTurn(talk, undefined, post, post, quiet, one.call)).reply!;
   assert.ok(first, "第一次说一件事就立卷宗");
   assert.ok(one.asked[0].messages[0].content!.includes(post) && one.asked[0].messages[0].content!.endsWith(`${FIND_POINT}\n\n${NEXT_WORK}`));
-  // 转过身说话那一步，第一次不摆原帖。
-  assert.ok(!one.asked[1].messages[0].content!.includes("came out with an axe") && one.asked[1].messages[0].content!.includes(SAY_WHY) && !one.asked[1].messages[0].content!.includes("Begin with") && one.asked[1].tools.length === 0);
+  // 想、写信、说话是同一次调用：回话就是最后那一格。
+  assert.equal(one.asked.length, 1);
   assert.match(first.text, /^It turns on his authority\.\n{2,}\u2063{3}\nSubject: Authority/);
   assert.equal(first.state.messages[0].content, post);
   assert.deepEqual([first.state.matter?.point, first.state.matter?.entries.length, first.offers], ["Has he any authority?", 3, []]);
 
-  // 话一好就先给页面，信不在里面；记下每一步花了多久。
+  // 话先给页面，信不在里面；记下每一步花了多久。
   const heard: string[] = [];
-  // 话是一小段一小段流出来的，假模型照样分两段给。
-  const made = model([slots({ point: "P", facts: [], letter }), words("Here is what this means for you.")]);
-  const early = { call: (async (a: Asked & { onText?: (p: string) => void }) => { const { onText, ...rest } = a; const r = await (made.call as (x: Asked) => Promise<ReturnType<typeof words> | null>)(rest as Asked); if (r?.message.content) { onText?.(r.message.content.slice(0, 9)); onText?.(r.message.content.slice(9)); } return r; }) as never };
-  const shown = (await caseTurn(talk, undefined, post, post, { ...(quiet as object), onText: (p: string) => heard.push(p) } as never, early.call)).reply!;
+  const made = model([slots({ point: "P", facts: [], letter, reply: "Here is what this means for you." })]);
+  const shown = (await caseTurn(talk, undefined, post, post, { ...(quiet as object), onText: (p: string) => heard.push(p) } as never, made.call)).reply!;
   assert.equal(heard.join("").trim(), "Here is what this means for you.");
-  assert.ok(shown.timing!.ms!.work >= 0 && shown.timing!.ms!.tell >= 0);
+  assert.ok(shown.timing!.ms!.work >= 0);
   // 查完接着写的那一段，页面上说的是在写信。
   const said: string[] = [];
   const looked = model([tool("read_law", { question: "q" }), slots({ point: "P", facts: [], letter })]);
@@ -50,22 +47,16 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
 
   // 来什么都走同一条路：看得到卷宗和刚来的话，看不到聊天记录。
   const kept = cleanBrainState(JSON.parse(JSON.stringify(first.state)));
-  const two = model([slots({ point: "They concede it.", facts: ["The board calls it private."], letter: "NONE: nothing to send yet" }), words("You have what you need.")]);
+  const two = model([slots({ point: "They concede it.", facts: ["The board calls it private."], letter: "NONE: nothing to send yet", reply: "You have what you need." })]);
   const second = (await caseTurn(talk, kept, "They wrote: private dispute.", "They wrote: private dispute.", quiet, two.call)).reply!;
   const seen = two.asked[0].messages.map((m) => m.content).join("\n");
-  assert.ok(seen.includes("The turning point: Has he any authority?") && seen.includes("They wrote: private dispute.") && !seen.includes("It turns on his authority."));
+  assert.ok(seen.includes("The turning point: Has he any authority?") && seen.includes("They wrote: private dispute.") && seen.includes("came out with an axe") && !seen.includes("It turns on his authority."));
   assert.equal(two.asked[0].messages.length, 1);
   assert.ok(second.text === "You have what you need." && !ownLetter(second.text), second.text);
-  assert.match(two.asked[1].messages[0].content!, /what this work does about it\. Begin with what the thing that just came in means/);
   assert.equal(second.state.matter?.point, "They concede it.");
   assert.equal(second.state.messages.length, 4);
-
-  // 说话那一步看得到他后面几回合说过的话，看不到原帖。
-  const three = model([slots({ point: "P", facts: [], letter: "NONE: x" }), words("Told.")]);
-  await caseTurn(talk, cleanBrainState(JSON.parse(JSON.stringify(second.state))), "Friday is the deadline.", "Friday is the deadline.", quiet, three.call);
-  const told = three.asked.find((a) => !a.tools.length)!.messages[0].content!;
-  assert.ok(told.includes("They wrote: private dispute.") && told.includes("Friday is the deadline.") && !told.includes("came out with an axe"), told);
-  assert.equal(saidBefore(undefined), "");
+  // 第几回合都一样：工具单不变。
+  assert.deepEqual(two.asked[0].tools.map((t) => t.function.name), one.asked[0].tools.map((t) => t.function.name));
   // 起好了要发给大家的东西：一定告诉他去邮箱点头。
   const ready = { sent: false, sent_to: "a@example.com", people: 2, signing: true };
   assert.match(waitingLine([{ missing: ["list"] }, ready], false, true), /^We emailed what they will get to a@example\.com, for you to check\. .*YES and it goes to 2 people\. .*Hold the letter below/);
@@ -82,20 +73,10 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   assert.equal(has.asked.length, 1);
   // 没交成：退回，不留半截。
   assert.equal((await caseTurn(talk, kept, "x y z", "x y z", quiet, model([]).call)).reply, undefined);
-  // 哪一步挂一次就只重跑那一步。按问的是什么分别回：做事、说话，别的（挑功能）不理。
-  const flaky = (bad: "work" | "tell") => {
-    const n = { work: 0, tell: 0 };
-    return { n, call: (async (a: Asked) => {
-      const step = a.tools.some((t) => t.function.name === "put_in_file") ? "work" : a.messages[0].content?.includes("tell them what their matter turns on") ? "tell" : undefined;
-      if (!step || (++n[step] === 1 && step === bad)) return null;
-      return step === "work" ? slots({ point: "P", facts: [], letter }) : words("Told.");
-    }) as never };
-  };
-  for (const [bad, work, tell] of [["work", 2, 1], ["tell", 1, 2]] as const) {
-    const f = flaky(bad);
-    const redone = await caseTurn(talk, undefined, post, post, quiet, f.call);
-    assert.ok(redone.reply?.steps.includes("case-file") && redone.reply.text.startsWith("Told."), bad);
-    assert.deepEqual([redone.retried, redone.failed, f.n], [[bad], undefined, { work, tell }]);
+  // 挂一次就重跑一次；回话那一格空着也算没做成。
+  for (const answers of [[null, slots({ point: "P", facts: [], letter, reply: "Told." })], [slots({ point: "P", facts: [], letter, reply: "" }), slots({ point: "P", facts: [], letter, reply: "" }), slots({ point: "P", facts: [], letter, reply: "Told." })]]) {
+    const redone = await caseTurn(talk, undefined, post, post, quiet, model(answers as object[]).call);
+    assert.ok(redone.reply?.steps.includes("case-file") && redone.reply.text.startsWith("Told."), redone.reply?.text);
   }
   // 做事两次都不成：外面直接回答，他说的话照样记进卷宗，下一轮接得上。
   const dead = await caseTurn(talk, undefined, post, post, quiet, model([]).call);
@@ -103,18 +84,15 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   const direct = keepInFile({ ...first, text: "Plain answer.", steps: [], state: { messages: [], drafts: [] } }, dead.kept!);
   assert.ok(direct.state.matter!.entries[0].includes("came out with an axe") && direct.steps.includes("case-file:kept"));
   const resumedFile = cleanBrainState(JSON.parse(JSON.stringify({ ...direct.state, messages: [{ role: "user", content: post }] })))!;
-  const next = model([slots({ point: "Q", facts: [], letter: "NONE: x" }), words("Ok.")]);
+  const next = model([slots({ point: "Q", facts: [], letter: "NONE: x" })]);
   await caseTurn(talk, resumedFile, "Friday.", "Friday.", quiet, next.call);
   assert.ok(next.asked[0].messages[0].content!.includes("came out with an axe") && !next.asked[0].messages[0].content!.includes("The turning point:"));
-  // 说话两次都不成：做出来的点和查到的也留着。
-  const half = await caseTurn(talk, undefined, post, post, quiet, model([slots({ point: "P", facts: ["Seen."], letter })]).call);
-  assert.deepEqual([half.failed, half.kept?.point, half.kept?.entries.length], ["tell", "P", 2]);
   // 老用户以前说过的话，做事那一步看得到，但标明不是这一件，也不进卷宗；意见和许愿的两样在手边。查的是模型真正收到的。
   {
     const heardBack: string[] = [];
     const base = { channel: "web", status: "YOUR RECORD with this person: their dog is called Biscuit.", mayBuild: true, saveFeedback: async (f: { message: string }) => void heardBack.push(f.message) };
     const run = async (extra: object, first?: object) => {
-      const m = model([...(first ? [first] : []), slots({ point: "P", facts: [], letter: "NONE: x" }), words("Ok.")]);
+      const m = model([...(first ? [first] : []), slots({ point: "P", facts: [], letter: "NONE: x" })]);
       const got = await caseTurn(talk, undefined, post, post, { ...base, ...extra } as never, m.call);
       return { got, tools: m.asked[0].tools.map((t) => t.function.name), seen: m.asked[0].messages[0].content!, m };
     };
@@ -138,7 +116,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   const empty = model([slots({ point: "P", facts: [] }), slots({ point: "P", facts: ["a", "b", "c", "d", "e", "f", "g"], letter })]);
   const hands = ["read_law", "write_letter", "invite_person"].map((name) => ({ function: { name } }));
   // 邮件带来的往来给找事做的那一步看，不记进卷宗。
-  const mailed = model([slots({ point: "p", facts: [], letter: "NONE" }), words("ok")]);
+  const mailed = model([slots({ point: "p", facts: [], letter: "NONE" })]);
   const got2 = (await caseTurn(talk, undefined, "Fine", "Fine", { ...(quiet as object), background: "Our emails with them: hearing Friday" } as never, mailed.call)).reply!;
   assert.ok(mailed.asked[0].messages[0].content!.includes("hearing Friday"));
   assert.ok(!got2.state.matter!.entries.join("\n").includes("hearing Friday"));
@@ -150,7 +128,8 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   let clock = 0;
   const slow = model([tool("read_law", { question: "q" }), slots({ point: "P", facts: [], letter })]);
   await doWork(undefined, "x", { tools: hands, use: async () => { clock += 200_000; return {}; }, known: [], call: slow.call, now: () => clock });
-  assert.deepEqual(slow.asked[1].tools.map((t) => t.function.name), ["put_in_file"]);
+  assert.deepEqual(slow.asked[1].tools, slow.asked[0].tools);
+  assert.equal((slow.asked[1] as never as { toolChoice?: string }).toolChoice, "put_in_file");
   // 网页只交有关的几段，整页留着核条号；个人信息不许进网址。
   const known: string[] = [], opened: string[][] = [];
   const page = model([tool("open_page", { url: "https://law.example.com/a" }), slots({ point: "P", facts: [], letter })]);
@@ -185,8 +164,8 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
     const model = (async (a: { tools: { function: { name: string } }[] }) => {
       const tc = (name: string, x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: name, type: "function", function: { name, arguments: JSON.stringify(x) } }] }, usd: 0 });
       const names = a.tools.map((t) => t.function.name);
-      if (names.includes("put_in_file")) return asked ? tc("put_in_file", { point: "P", facts: ["F"], letter: "NONE: the papers cover it" }) : ((asked = true), tc("fill_form", form));
-      return names.includes("answer") ? tc("answer", { features: [] }) : { message: { role: "assistant", content: "Here are your papers." }, usd: 0 };
+      if (names.includes("put_in_file")) return asked ? tc("put_in_file", { point: "P", facts: ["F"], letter: "NONE: the papers cover it", reply: "Here are your papers." }) : ((asked = true), tc("fill_form", form));
+      return { message: { role: "assistant", content: "" }, usd: 0 };
     }) as never;
     const got = (await caseTurn(talk, undefined, said, said, { channel: "web", pick: async () => [], fill: async () => ({}), hands: liveHands({ key: "vid:t", ip: "t", team: true }) } as never, model)).reply!;
     const packet = await run(form, { key: "vid:t", said });

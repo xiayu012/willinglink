@@ -2,7 +2,6 @@ import { after } from "next/server";
 import postgres from "postgres";
 import { cleanCaseFile, caseFileOn, caseTurn, fileFinalLetter, fileOf, keepInFile, timed, type CaseTurn } from "@/lib/fretgone/brain/case-file";
 import { ANSWERED } from "@/lib/fretgone/brain/own-words";
-import { keepAdded, secondOn, secondThought } from "@/lib/fretgone/brain/second-thought";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { noBlanks } from "@/lib/fretgone/brain/no-blanks";
 import { smsCaseTurn } from "@/lib/fretgone/sms-case";
@@ -11,7 +10,7 @@ import { letterAt, letterWatch, ownLetter } from "@/lib/fretgone/brain/own-lette
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { noteSurveyTap, startSurvey } from "@/lib/fretgone/owner-survey/actions";
 import { askHomes } from "@/lib/fretgone/brain/ask-homes";
-import { HANDS, REPLACED } from "@/lib/fretgone/brain/beyond-letter";
+import { REPLACED } from "@/lib/fretgone/brain/replaced";
 import { hands, sendFinal } from "@/lib/fretgone/brain/hands/connect";
 import { sendNext } from "@/lib/fretgone/brain/hands/send-next";
 import { startAssessment } from "@/lib/fretgone/assessment/actions";
@@ -139,8 +138,6 @@ export async function POST(request: Request) {
   const encoder = new TextEncoder();
   let down = false;
   let usd = 0;
-  // 回话之后补上的那一句（second-thought.ts）。
-  let added = "";
   let note: (() => Promise<unknown>) | undefined;
   // 卷宗那一轮失败过几次（flow='brain'）：case_retry 重跑了一步，case_fallback 重跑也没成、直接回答。detail 是哪一步。
   const marks: [string, string][] = [];
@@ -259,7 +256,7 @@ export async function POST(request: Request) {
       const hear = options.onText && ((piece: string) => { if (!firstText) { firstText = true; ms.firstText = Date.now() - began; } options.onText?.(piece); });
       // 招的药房：只给团队测试开（levers/connect.ts）。线索只当猜测。
       const mode = road ? leversOn(team, body) : undefined;
-      const levers = mode ? { ...(mode.find ? { find: findLevers } : {}), after: mode.after, clues: await cluesFor({ channel, headers: request.headers, key, fromName: typeof body.fromName === "string" ? body.fromName : undefined, text: mail ? said : undefined, hoaName: knownFacts(start?.drafts ?? []).hoaName, said: [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, said].join("\n") }).catch(() => []) } : undefined;
+      const levers = mode ? { ...(mode.find ? { find: findLevers } : {}), clues: await cluesFor({ channel, headers: request.headers, key, fromName: typeof body.fromName === "string" ? body.fromName : undefined, text: mail ? said : undefined, hoaName: knownFacts(start?.drafts ?? []).hoaName, said: [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, said].join("\n") }).catch(() => []) } : undefined;
       const turned: CaseTurn = road ? await timed(ms, "case", caseTurn(talk, start, said, came, { ...options, onText: hear, ...(levers ? { levers } : {}) }, undefined, about)) : { usd: 0 };
       for (const step of turned.retried ?? []) marks.push(["case_retry", step]);
       if (turned.failed) marks.push(["case_fallback", turned.failed]);
@@ -381,7 +378,7 @@ export async function POST(request: Request) {
             const [kind, fork] = x.split(":");
             if (kind === "fork" || kind === "forkstart") await recordFork(kind === "fork" ? "cart" : "start", cid, fork, vid);
           }
-          if (!notice) await remember(key, where, channel, text || words, [reply.text, added].filter(Boolean).join("\n\n"), on, { letters: reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)), team, cid });
+          if (!notice) await remember(key, where, channel, text || words, reply.text, on, { letters: reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)), team, cid });
         };
         // 说过的就记下，页面不再催第二遍。
         for (const b of s.builds ?? []) if (statuses.some((x) => x.id === b.id && x.status !== "writing" && (!ready || x.id === ready))) b.told = true;
@@ -393,22 +390,6 @@ export async function POST(request: Request) {
         console.log("turn ms", JSON.stringify(reply.timing?.ms ?? ms));
       }
       send(reply ? { t: "done", text: mailed && own ? mailed.talk : reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, ...(reply.forms?.length ? { forms: reply.forms } : {}), build: channel === "email" ? reply.build : undefined, hotline: urgent || isHappening(text) ? HOTLINE : undefined, timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd } : {}), ...(own ? { own: { ...own, at: mail ? undefined : letterAt(reply.text) } } : {}) } : { t: "failed" });
-      // 回话已经在他眼前了，再看一眼，有要紧的才补一句。只跟着他自己开口的轮次，别人来信引起的不走。
-      if (reply && body.more === true && secondOn() && channel === "web" && !theirs && !letter && !claimed.words && !resumed && reply.steps.includes("case-file")) {
-        const can = Object.values(options.hands ?? {}).map((h) => h.tool.function.description);
-        if (options.askEvery) can.push(HANDS[0].what);
-        if (options.remind) can.push("Set a reminder and write to them on that day.");
-        const look = await secondThought(reply, can).catch(() => ({ more: "", raw: "", usd: 0 }));
-        usd += look.usd;
-        reply.state.cost = Math.round(((reply.state.cost ?? 0) + look.usd) * 1e6) / 1e6;
-        added = look.more;
-        console.log("second thought", added ? "added" : "nothing", look.usd);
-        if (added) {
-          keepAdded(reply.state, added);
-          if (vid && (keepsLive(channel, team, bare) || (team && body.test === true && body.bare === true))) await saveTrialState(`web:${vid}`, reply.state, keepsLive(channel, team, bare));
-        }
-        if (added || (team && body.test === true)) send({ t: "more", text: added, state: reply.state, ...(team && body.test === true ? { usd: look.usd, raw: look.raw } : {}) });
-      }
       try {
         controller.close();
       } catch {}

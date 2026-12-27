@@ -16,21 +16,20 @@ import { mailFiled, ownAddress, smsCaseTurn } from "./sms-case";
   assert.equal(await mailFiled("dana@x.com", undefined, send), undefined);
   assert.equal(await mailFiled("send it to pres@x.com", file, send), undefined);
 
-  // 一个回合：找事做那步交回卷宗，说话那步按短信要求；整封信不进短信。
+  // 一个回合：一次调用交回卷宗和回话，回话那格按短信字数；整封信不进短信。
   const asked: string[] = [];
-  const call = (async (a: { messages: { content?: unknown }[]; tools?: { function: { name: string } }[] }) => {
-    const prompt = String(a.messages[0].content);
-    asked.push(prompt);
+  const call = (async (a: { tools?: { function: { name: string } }[] }) => {
+    asked.push(JSON.stringify(a.tools ?? []));
     const work = a.tools?.some((t) => t.function.name === "put_in_file");
     const message = work
-      ? { role: "assistant", content: "", tool_calls: [{ id: "1", type: "function", function: { name: "put_in_file", arguments: JSON.stringify({ who: "Dana", point: "The gate is the board's to fix.", facts: [], letter: "Subject: Broken gate\n\nDear Board,\n\nPlease fix the gate.\n\nSincerely,\nDana" }) } }] }
+      ? { role: "assistant", content: "", tool_calls: [{ id: "1", type: "function", function: { name: "put_in_file", arguments: JSON.stringify({ who: "Dana", point: "The gate is the board's to fix.", facts: [], letter: "Subject: Broken gate\n\nDear Board,\n\nPlease fix the gate.\n\nSincerely,\nDana", reply: "The gate is the board's job. Send them a short written request." }) } }] }
       : { role: "assistant", content: "The gate is the board's job. Send them a short written request." };
     return { message, usd: 0.001 };
   }) as never;
   const turn = await smsCaseTurn("my gate is broken and the board ignores me", undefined, {}, call);
   assert.match(turn.words, /board's job/);
   assert.doesNotMatch(turn.words, /Dear Board/);
-  assert.ok(asked.some((p) => p.includes("text message: one or two plain sentences")));
+  assert.ok(asked.some((p) => p.includes("as a text message, under 300 characters")));
   assert.match(String(turn.file?.entries.join("\n")), /Came in:[\s\S]*gate is broken/);
   // 没有网关钥匙时核不了信：不提那封信，也不说“下面这封信”。
   assert.doesNotMatch(turn.words, /letter below/);
