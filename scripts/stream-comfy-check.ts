@@ -262,7 +262,8 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
 // 整个框重画：不裁，交整张图和框的位置大小；接在前面改过的后面。工作流没登记这种改法就不画
 {
   const plan = able.spot as NonNullable<Recipe["spot"]>;
-  const area = { ...spot, how: "area" as const };
+  const scene = "A tree leans over the gate and shades it.";
+  const area = { ...spot, how: "area" as const, scene };
   const g = { ...bright, dials: undefined, spots: [spot, area] };
   const flow = fillWorkflow(
     full,
@@ -283,6 +284,7 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
                 w: "@width",
                 h: "@height",
                 prompt: "@draw",
+                scene: "@scene",
               },
             },
           },
@@ -303,6 +305,7 @@ assert.equal(parts["10"].inputs.prompt, "Face", "修脸那一步照旧");
     w: Math.max(64, near(box[2], w) - near(box[0], w)),
     h: Math.max(64, near(box[3], h) - near(box[1], h)),
     prompt: `(${area.draw}:1.4), (${area.draw}:1.3)`,
+    scene,
   });
   assert.deepEqual(flow["12"].inputs.images, ["spot1-out", 0]);
   assert.ok(!flow["spot1-crop"] && !flow["spot1-paste"]);

@@ -81,6 +81,10 @@ export function isSpot(value: unknown): value is Spot {
     ) &&
     (s.ask === undefined ||
       (typeof s.ask === "string" && s.ask.length > 0 && s.ask.length <= 400)) &&
+    (s.scene === undefined ||
+      (typeof s.scene === "string" &&
+        s.scene.length > 0 &&
+        s.scene.length <= 600)) &&
     SPOT_HOW.includes(s.how) &&
     Array.isArray(s.box) &&
     s.box.length === 4 &&
