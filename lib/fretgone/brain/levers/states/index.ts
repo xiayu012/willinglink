@@ -19,11 +19,16 @@ import nevada from "./nevada";
 import oregon from "./oregon";
 import minnesota from "./minnesota";
 import maryland from "./maryland";
+import pennsylvania from "./pennsylvania";
+import ohio from "./ohio";
+import michigan from "./michigan";
+import southCarolina from "./south-carolina";
+import tennessee from "./tennessee";
 
 export type Read = { cite: string; url: string; note?: string };
 export type StateRead = { state: State; table: Record<string, Read | null> };
 
-export const STATE_READS: StateRead[] = [florida, california, texas, illinois, northCarolina, washington, colorado, georgia, arizona, virginia, newJersey, newYork, massachusetts, nevada, oregon, minnesota, maryland];
+export const STATE_READS: StateRead[] = [florida, california, texas, illinois, northCarolina, washington, colorado, georgia, arizona, virginia, newJersey, newYork, massachusetts, nevada, oregon, minnesota, maryland, pennsylvania, ohio, michigan, southCarolina, tennessee];
 
 export const withStates = (levers: Lever[], reads: StateRead[] = STATE_READS): Lever[] => {
   const done = reads.filter((r) => Object.keys(r.table).length);
