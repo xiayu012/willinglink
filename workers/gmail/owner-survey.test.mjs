@@ -237,3 +237,52 @@ console.log('owner survey event tests passed');
   assert.equal(steps.length, 1);
 }
 console.log('owner survey talk ok');
+
+{ // 只通知、不用回（2026-12-27）：信里是整张说明，不问、不催、不叫 AI 接着走；只数打开过的户；回信原样转给发起人
+  const asker = { by: 'owner', name: 'Ana Ruiz', how: 'read' };
+  const s = { ...base, question: 'The facts so far', background: 'The roof bid came in on Monday.', options: [{ text: 'Opened', cost: null, per: 'once' }], dues: null, asker };
+  const starter = { ...people[0], name: 'Ana Ruiz' };
+  const director = { ...people[0], name: null, starter: false };
+  const count = countHomes(s.options, homesOf(people), [{ home: '1', choice: 1 }], false, { how: 'read', named: false, enough: 0 });
+  const mails = [inviteMail(s, people[1], starter, 4), surveyStartMail(s, starter, homesOf(people), 1), directorMail(s, director, starter), surveyResultMail(s, starter, count), withdrawnMail(s, people[1])];
+  for (const m of mails) assert.doesNotMatch(`${m.subject}\n${m.body}`.replace(/https?:\S+/g, ''), /survey|vote|the board of|undefined/i, m.subject);
+  assert.ok(mails[0].body.includes('The roof bid came in on Monday.') && mails[0].body.includes('nothing you need to answer') && mails[0].body.includes('how many homes opened this page, not which ones'));
+  assert.ok(mails[1].body.includes('reply to this email with the single word YES') && mails[1].body.includes('print the note for them'));
+  assert.ok(mails[3].body.includes('1 of 4 homes opened the page.') && mails[3].body.includes('only read the email is not counted') && !mails[3].body.includes('No answer'));
+  const { passOnText } = await import('./owner-survey.mjs');
+  const copy = passOnText(s, starter);
+  assert.ok(copy.includes('The roof bid came in on Monday.') && copy.includes('I will correct it') && !/https?:/.test(copy));
+  // 假时钟：中途和最后一天都不催；到期只给发起人数字，不记“接着走”的事。
+  const run = (at, rows) => {
+    const marks = []; const sent = []; const events = [];
+    const row = { ...s, marks, stage: 'open' };
+    const db = async (st, ...v) => {
+      const q = st.join('?').replace(/\s+/g, ' ').trim();
+      if (q.startsWith('select * from fretgone.owner_survey where')) return [{ ...row }];
+      if (q.startsWith('select data from fretgone.owner_dues')) return [{ data: asker }];
+      if (q.startsWith('select id, role')) return people;
+      if (q.startsWith('select home, choice')) return rows;
+      if (q.includes('array_append(marks')) { marks.push(v[0]); return [{ ref: row.ref }]; }
+      if (q.includes("set stage='closed'")) { row.stage = 'closed'; return [{ ...row }]; }
+      if (q.startsWith('insert into fretgone.owner_survey_mail')) { sent.push(v[2]); return []; }
+      if (q.startsWith('insert into fretgone.case_event') || q.startsWith('insert into fretgone.funnel_event')) { events.push(q); return []; }
+      return [];
+    };
+    db.begin = (fn) => fn(db);
+    return surveyClock({ db, send: async () => {}, now: new Date(at) }).then(() => ({ sent, events }));
+  };
+  const all = ['1', '2', '3', '4'].map((home) => ({ home, choice: 1 }));
+  assert.deepEqual(await run('2027-01-10T12:00:00Z', []), { sent: [], events: [] });
+  assert.deepEqual(await run('2027-01-14T06:00:00Z', []), { sent: [], events: [] });
+  assert.deepEqual(await run('2027-01-10T12:00:00Z', all), { sent: [], events: [] });
+  assert.deepEqual(await run('2027-01-15T05:01:00Z', []), { sent: ['pat@example.com'], events: [] });
+  // 回信：不当作回答，转给发起人，不回“怎么算数”那种信。
+  const f = fake({});
+  const db = async (st, ...v) => (st.join('?').includes('from fretgone.owner_dues') ? [{ data: asker }] : f.db(st, ...v));
+  db.begin = f.db.begin;
+  const out = [];
+  await handleSurveyMail({ db, send: async (to, m) => { out.push({ to, ...m }); }, subject: `Re: q ${surveyTag('0123456789')}`, body: 'That date is wrong.', sender: 'c@example.com', mailbox: 'contact@fretgone.com', signed: true });
+  assert.deepEqual(out.map((m) => m.to), ['pat@example.com']);
+  assert.ok(out[0].body.includes('That date is wrong.') && out[0].body.includes('This is a reply to your note.'));
+}
+console.log('owner survey notice tests passed');

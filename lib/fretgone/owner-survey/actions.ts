@@ -18,8 +18,8 @@ import { type NewPicture, readPicture, savePictures } from "./pictures";
 
 // 征求业主意见每一步的动作（2026-12-23）。流程和规矩见 workers/gmail/owner-survey.mjs 开头。
 export type Option = { text: string; cost: number | null; per: string; does?: string; leaves?: string; pic?: string };
-/** how、named、enough：签名或写一段话、只问点名的几个人、够几户（owner-survey.mjs 开头第 12 条）。 */
-export type How = "sign" | "write";
+/** how、named、enough：签名、写一段话或只通知（read）、只问点名的几个人、够几户（owner-survey.mjs 开头第 12 条）。 */
+export type How = "sign" | "write" | "read";
 /** 普通征询：业主发起时记着是谁；many 是一户可以选多个；link 是靠邻居转链接凑的户；board 是查账信当初寄给了谁，records 是哪次索取，files 是给大家看的原件。 */
 export type Asker = { by?: "owner"; name?: string; many?: boolean; link?: boolean; board?: string[]; records?: string; files?: string[]; how?: How; named?: boolean; enough?: number };
 /** 每月会费那一种（2026-12-23）：谁发起、哪州、现在多少、各户份额、后来走法定那一步的案子编号。 */
@@ -78,10 +78,11 @@ function readContent(b: Body, had: string[] = []) {
   return { question: must(text(b.question, 300).replace(/\s+/g, " "), "Write the question."), background: text(b.background, 4000), options, pictures };
 }
 
-/** 签名、写一段话的：一个标题，一段给人看的正文，没有选项。 */
+/** 签名、写一段话、只通知的：一个标题，一段给人看的正文，没有选项。 */
 function readRequest(b: Body, how: How) {
   const background = text(b.background, 4000);
   if (how === "sign") must(background, "Write what people are asked to sign.");
+  if (how === "read") must(background, "Write what people should read.");
   return { question: must(text(b.question, 300).replace(/\s+/g, " "), "Write what it is about."), background, options: [{ text: HOW[how].yes, cost: null, per: "once" }] as Option[], pictures: [] as NewPicture[] };
 }
 /** 只问点名的几个人：一行一个“名字, 邮箱”，一人算一份。 */
@@ -116,7 +117,7 @@ export async function startSurvey(b: Body, ip: string, team: boolean) {
   const others = emails(b.directors).filter((e) => e !== mine);
   if (others.length > 14 || !others.every(okEmail)) throw new Refused("Check the other directors’ email addresses.");
   const setsDues = b.dues === true;
-  const how = !setsDues && (b.how === "sign" || b.how === "write") ? b.how : null;
+  const how = !setsDues && (b.how === "sign" || b.how === "write" || b.how === "read") ? b.how : null;
   const named = !setsDues && b.named === true;
   const enough = how === "sign" && Number.isInteger(Number(b.enough)) && Number(b.enough) > 0 ? Math.min(Number(b.enough), 5000) : 0;
   const c = setsDues ? readTiers(b) : how ? readRequest(b, how) : readContent(b);
@@ -207,6 +208,7 @@ export async function act(key: string, b: Body, vid?: string | null): Promise<{ 
         if (!open) throw new Refused("The survey has closed.");
         const { home } = me;
         const { how, named } = kindOf(s);
+        if (how === "read") throw new Refused("There is nothing to answer here.");
         const { first, also } = pick();
         // 签名要他自己写全名；写一段话的，空着不算答。
         const said = text(how === "sign" ? b.name : b.comment, how === "sign" ? 100 : 2000).trim();
@@ -221,6 +223,11 @@ export async function act(key: string, b: Body, vid?: string | null): Promise<{ 
         });
         await recordStep("owner_survey", "answered", ref);
         return done(how === "sign" ? (first ? "You signed. Thank you." : named ? "Noted. You have not signed." : "Noted. Your home has not signed.") : "Your answer is in. Thank you.");
+      }
+      case "opened": {
+        // 只通知的那种：这一户打开过自己那页。由页面里的脚本调，一户只记一次（owner-survey.mjs 开头第 13 条）。
+        if (kindOf(s).how === "read" && open && me.role === "owner" && me.home) await sql`insert into fretgone.owner_survey_answer (ref, home, choice, comment, person_id) values (${ref}, ${me.home}, 1, '', ${me.id}) on conflict (ref, home) do nothing`;
+        return done("");
       }
       case "edit": {
         board();
@@ -253,6 +260,7 @@ export async function act(key: string, b: Body, vid?: string | null): Promise<{ 
         // 当面、电话或纸条答的那户，董事替他记；业主自己在页面上答过的不能盖。
         board();
         if (kindOf(s).how === "sign") throw new Refused("A signature has to come from the person. Ask them to open their own link.");
+        if (kindOf(s).how === "read") throw new Refused("There is nothing to answer here.");
         if (!open) throw new Refused("The survey has closed.");
         const home = homes.find((h) => h.home === text(b.home, 200));
         if (!home) throw new Refused("Choose a home.");
@@ -273,7 +281,7 @@ export async function act(key: string, b: Body, vid?: string | null): Promise<{ 
         const old = owners.find((p) => p.id === text(b.id, 40));
         const to = text(b.email, 254).toLowerCase();
         if (!old || !okEmail(to)) throw new Refused("Check the email address.");
-        if (x.answers.some((a) => a.person_id === old.id)) throw new Refused("That owner has already answered.");
+        if (kindOf(s).how !== "read" && x.answers.some((a) => a.person_id === old.id)) throw new Refused("That owner has already answered.");
         const p: Person = { ...old, id: newPersonId(), email: to };
         await tx(async (db) => {
           const [gone] = await db`update fretgone.owner_survey_person set active=false where id=${old.id} and active returning id`;

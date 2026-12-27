@@ -19,9 +19,9 @@ export default async function Page({ params }: { params: Promise<{ key: string }
         <h1 style={{ fontSize: "1.5rem" }}>{v.question}</h1>
         {v.background && <p className={styles.pre}>{v.background}</p>}
         {!v.dues && <ul>{v.choices.filter((c) => c.cost).map((c) => <li key={c.n}>{c.text}: {c.cost}</li>)}</ul>}
-        <h2>{v.how === "sign" ? "Signatures" : v.how || v.named ? "The answers" : "What owners said"}</h2>
+        <h2>{v.how === "sign" ? "Signatures" : v.how === "read" ? "Opened" : v.how || v.named ? "The answers" : "What owners said"}</h2>
         <p>{v.result.line}</p>
-        {v.how === "sign" ? <ol>{v.homes.filter((h) => h.picks?.[0] === 1).map((h) => <li key={h.home}>{h.comment}{v.named ? "" : `, ${h.unit}`}{h.at && `, signed ${h.at}`}</li>)}</ol> : <Results r={v.result} choices={v.choices} />}
+        {v.how === "sign" ? <ol>{v.homes.filter((h) => h.picks?.[0] === 1).map((h) => <li key={h.home}>{h.comment}{v.named ? "" : `, ${h.unit}`}{h.at && `, signed ${h.at}`}</li>)}</ol> : v.how !== "read" && <Results r={v.result} choices={v.choices} />}
       </section>
       <p className={styles.muted}>{v.hoa}. One {v.how === "sign" ? "signature" : "answer"} per {v.named ? "person" : "home"}. {v.notYet} Printed {v.printed}.</p>
     </main>

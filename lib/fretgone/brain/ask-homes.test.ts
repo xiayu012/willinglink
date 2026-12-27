@@ -26,6 +26,11 @@ import { askHomes } from "./ask-homes";
   // 只问点名的人，写一段话。
   const named = await askHomes({ ...ask, who: "named_people", answer: "write", choices: undefined, list: ["Bob, bob@example.com"] }, said, start, now);
   assert.deepEqual([named.people, got[3].named, got[3].how, got[3].enough], [1, true, "write", undefined]);
+  // 只通知不用回：要有给人读的正文；交下去是 read，不带选项。
+  const notice = { ...ask, answer: "none", choices: undefined, title: "Pool closed Friday" };
+  assert.deepEqual((await askHomes(notice, said, start, now)).missing, ["what_they_read"]);
+  const told = await askHomes({ ...notice, what_they_read: "The pool is closed on Friday." }, said, start, now);
+  assert.deepEqual([told.notice, got[4].how, got[4].options, got[4].background], [true, "read", undefined, "The pool is closed on Friday."]);
   // 底下说填得不对，原话退回去。
   assert.equal((await askHomes(ask, said, async () => { throw new Error("Two of the choices say the same thing."); }, now)).error, "Two of the choices say the same thing.");
   console.log("ok: ask-homes");

@@ -1,5 +1,5 @@
 // 第一只手：问一些人一件事，把每个人的回答收回来（jimmy 2026-12-27 同意：把一页页功能融成几只手，AI 自己拿起来用）。
-// 问每一户或点名的几个人；选一个、签名、写一段话；签名的能设够几份。原来“问每一户”那个轮子（2026-12-26）并在这里。
+// 问每一户或点名的几个人；选一个、签名、写一段话，或只通知不用回（none）；签名的能设够几份。原来“问每一户”那个轮子（2026-12-26）并在这里。
 // 底下是现成的征询（lib/fretgone/owner-survey）：先只给发起人自己发一封，他点头之前别的人一个都不联系；收齐、够数或到期，结果回到这段对话。
 // 这里只管：收信地址必须是他自己打过的（AI 不许编邮箱），缺什么如实退回去让 AI 去问。
 export type Ask = { who?: unknown; list?: unknown; answer?: unknown; title?: unknown; what_they_read?: unknown; choices?: unknown; signatures_needed?: unknown; association?: unknown; their_name?: unknown; their_email?: unknown; last_day?: unknown; for_board?: unknown };
@@ -12,12 +12,12 @@ const DAYS = 14;
 
 /** said：他自己说过的全部话（含邮件渠道已核验的寄件地址）。start：建草稿、给他自己发信那一步，回编号；填得不对时抛出说得明白的话。 */
 export async function askHomes(ask: Ask, said: string, start: Start, now = new Date()): Promise<Record<string, unknown>> {
-  const how = ask.answer === "sign" || ask.answer === "write" ? ask.answer : "choose", named = ask.who === "named_people";
+  const how = ask.answer === "sign" || ask.answer === "write" ? ask.answer : ask.answer === "none" ? "read" : "choose", named = ask.who === "named_people";
   const title = line(ask.title, 300), read = String(ask.what_they_read ?? "").trim().slice(0, 4000), choices = list(ask.choices), association = line(ask.association, 200);
   const name = line(ask.their_name, 100), email = line(ask.their_email, 254).toLowerCase(), people = list(ask.list);
-  const missing = [!title && "title", how === "choose" && choices.length < 2 && "choices", how === "sign" && !read && "what_they_read", !association && "association", !name && "their_name", !email && "their_email", !people.length && "list"].filter(Boolean);
+  const missing = [!title && "title", how === "choose" && choices.length < 2 && "choices", (how === "sign" || how === "read") && !read && "what_they_read", !association && "association", !name && "their_name", !email && "their_email", !people.length && "list"].filter(Boolean);
   if (missing.length) return { sent: false, missing };
-  // 给人签的正文里不能留着没填的空。
+  // 给人签、给人读的正文里不能留着没填的空。
   const blank = /\[[^\]\n]{1,60}\]/.exec(`${title}\n${read}`)?.[0];
   if (blank) return { sent: false, error: `what they read still has a blank: ${blank}` };
   const heard = new Set((said.match(MAIL) ?? []).map((x) => x.toLowerCase()));
@@ -30,5 +30,5 @@ export async function askHomes(ask: Ask, said: string, start: Start, now = new D
   } catch (e) {
     return { sent: false, error: e instanceof Error && e.name !== "PostgresError" ? e.message.slice(0, 200) : "could not save it just now" };
   }
-  return { sent: false, waiting_for: `${name}'s yes; the email we just sent to ${email} says how to give it`, sent_to: email, ...(how === "sign" ? { signing: true } : {}), [named ? "people" : "homes"]: people.length, last_day: day };
+  return { sent: false, waiting_for: `${name}'s yes; the email we just sent to ${email} says how to give it`, sent_to: email, ...(how === "sign" ? { signing: true } : {}), ...(how === "read" ? { notice: true } : {}), [named ? "people" : "homes"]: people.length, last_day: day };
 }

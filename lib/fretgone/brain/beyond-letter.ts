@@ -19,6 +19,8 @@ export const REPLACED = ["ask-owners", "set-monthly-dues", "petition", "amendmen
   "idr", "adr", "third-party-note", "water-start", "neighbor-letter", "neighbor-leak",
   // 联名信、请邻居签（ask_people 收签名，send_letter 寄出）。
   "neighbor-rules", "financial-obligations", "reverse-rule", "hold-meeting", "hold-election", "reject-budget", "hoa-audit",
+  // 发给每一户的署名短说明（ask_people 的 none；要打印塞门，它的页面上有原文）。
+  "every-home-note",
   // 加州那套小额诉讼表 fill_form 能填，别的州这页只讲步骤。
   "court-records"];
 /** 能办事的：有自己页面、不是一封信的那些（纯目录的 letters 不算），加上带法院文件的。 */
@@ -26,7 +28,7 @@ export const DOING = ALL_FEATURES.filter((f) => !f.hidden && f.id !== "letters" 
 
 /** 换成手的那几样，在单子上怎么说；挑中了缺什么，由代码问。 */
 export const HANDS = [
-  { id: "ask_people", what: "Ask every home, or a few named people, something on a private link of their own. They choose, sign or write; we count, remind and bring the result back." },
+  { id: "ask_people", what: "Ask every home, or a few named people, something on a private link of their own. They choose, sign or write; we count, remind and bring the result back. Or send every home the same note to read: we count who opened it." },
   { id: "photo_record", what: "Keep a dated photo record. Each photo they take is saved with its time and comes back here." },
 ] as const;
 export const NEEDS = {
