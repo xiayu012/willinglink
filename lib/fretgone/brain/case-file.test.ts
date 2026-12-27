@@ -31,7 +31,9 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
 
   // 话一好就先给页面，信不在里面；记下每一步花了多久。
   const heard: string[] = [];
-  const early = model([slots({ point: "P", facts: [], letter }), words("Here is what this means for you.")]);
+  // 话是一小段一小段流出来的，假模型照样分两段给。
+  const made = model([slots({ point: "P", facts: [], letter }), words("Here is what this means for you.")]);
+  const early = { call: (async (a: Asked & { onText?: (p: string) => void }) => { const { onText, ...rest } = a; const r = await (made.call as (x: Asked) => Promise<ReturnType<typeof words> | null>)(rest as Asked); if (r?.message.content) { onText?.(r.message.content.slice(0, 9)); onText?.(r.message.content.slice(9)); } return r; }) as never };
   const shown = (await caseTurn(talk, undefined, post, post, { ...(quiet as object), onText: (p: string) => heard.push(p) } as never, early.call)).reply!;
   assert.equal(heard.join("").trim(), "Here is what this means for you.");
   assert.ok(shown.timing!.ms!.work >= 0 && shown.timing!.ms!.tell >= 0);
