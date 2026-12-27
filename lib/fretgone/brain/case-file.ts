@@ -6,6 +6,7 @@ import { shownText } from "./hands/court-packet";
 import { courtBook, type Court } from "./hands/photo-record";
 import { meetingLine } from "./hands/call-board-meeting";
 import { phoneLine } from "./hands/phone-call";
+import { sameSpeaker, speakNow, type Chat } from "./same-speaker";
 import { claimLine } from "./hands/open-claim";
 import { sentences } from "./cited";
 import { lastLetter } from "./due-step";
@@ -108,7 +109,7 @@ export async function timed<T>(ms: Ms, step: string, work: Promise<T>): Promise<
 type Work = { who?: string; point: string; facts: string[]; letter: string; /** 他要我们寄的：收信地址、他的名字和邮箱，照格子里写的，还没核。 */ send?: Record<string, unknown> };
 export const WORTH = "What is worth the most here: how communities' own documents read (read_sample_documents), then the law of their state (read_law), then what has worked before (find_lever). The web comes last.\n\n";
 /** 想、翻、做，直到把三格交回来。没交成返回空，由外面退回原来的走法。 */
-export async function doWork(file: CaseFile | undefined, came: string, { tools, use, known, about, call = gateway, pages = pageParts, now = Date.now, look = photosFor, step, patience = STOP_LOOKING_MS, past, levers, steps = [] }: { /** 招的药房（levers/connect.ts）。 */ levers?: Levers; /** 药房记的账：要了什么、翻回哪几招、信里用了哪个。 */ steps?: string[]; /** 查到这么久就只许交回来。 */ patience?: number; /** 页面上“正在做什么”那一行（brain-chat.tsx DOING）。 */ step?: (name: string) => void; /** 这件事以外我们手里已有的（邮件的往来、在办的事），不进卷宗。 */ about?: string; /** 这个人以前别的对话里说过的、替他开发的东西到哪了。不是这一件事，也不进卷宗。 */ past?: string; tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; known: string[]; call?: typeof gateway; pages?: typeof pageParts; now?: () => number; /** 来的是照片通知时取照片。 */ look?: typeof photosFor }): Promise<{ work?: Work; usd: number }> {
+export async function doWork(file: CaseFile | undefined, came: string, { tools, use, known, about, call = gateway, pages = pageParts, now = Date.now, look = photosFor, step, patience = STOP_LOOKING_MS, past, levers, steps = [] }: { /** 招的药房（levers/connect.ts）。 */ levers?: Levers; /** 药房记的账：要了什么、翻回哪几招、信里用了哪个。 */ steps?: string[]; /** 查到这么久就只许交回来。 */ patience?: number; /** 页面上“正在做什么”那一行（brain-chat.tsx DOING）。 */ step?: (name: string) => void; /** 这件事以外我们手里已有的（邮件的往来、在办的事），不进卷宗。 */ about?: string; /** 这个人以前别的对话里说过的、替他开发的东西到哪了。不是这一件事，也不进卷宗。 */ past?: string; tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; known: string[]; call?: typeof gateway; pages?: typeof pageParts; now?: () => number; /** 来的是照片通知时取照片。 */ look?: typeof photosFor }): Promise<{ work?: Work; usd: number; chat?: Chat }> {
   const began = now();
   // 提醒放在写完信以后那一步设（beyond-letter.ts），免得两处各设一次。
   const hands = tools.filter((t) => t.function.name !== "write_letter" && t.function.name !== "send_letter" && !(beyondOn() && t.function.name === "set_reminder"));
@@ -174,7 +175,7 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
       } else out = await (early[n] ?? run(one));
       messages.push({ role: "tool", tool_call_id: c.id, content: (typeof out === "string" ? out : JSON.stringify(out) ?? "").slice(0, 12_000) });
     }
-    if (work) { lever?.record(work.letter); return { work, usd }; }
+    if (work) { lever?.record(work.letter); return { work, usd, chat: { messages, tools: hands, run } as Chat }; }
     // 查完了，接下来是想和写信，最久的一段。
     step?.("writing");
   }
@@ -235,14 +236,14 @@ export function keepInFile(reply: BrainReply, kept: CaseFile): BrainReply {
 
 /** 一个回合。工具、改信、核条号都借 talk 的，不重写；说明书和聊天记录不带。
  *  哪一步没成就把那一步再跑一次；再不成返回空回话，带上要记进卷宗的东西。 */
-export async function caseTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options & { levers?: Levers; settle?: Settle }, call: typeof gateway = gateway, about = options.background): Promise<CaseTurn> {
+export async function caseTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options & { levers?: Levers; settle?: Settle; /** 查资料的那个人接着回话（same-speaker.ts），只团队测试。 */ same?: boolean }, call: typeof gateway = gateway, about = options.background): Promise<CaseTurn> {
   const file = fileOf(before), known: string[] = file ? [file.point, ...file.entries] : [];
   let work: Work | undefined, settled: Settled | undefined, usd = 0, told = "", asks: string[] = [], letter = "", send: SendAsk | undefined, forms: CourtForm[] = [];
   const ms: Ms = {};
   // 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。给董事会和拖车公司的那封是正文信，直接进信那一格。
   const papers = new Map<string, string>();
   let court = file?.court;
-  let ready = "", waited = "", facts: string[] = [], point = "";
+  let ready = "", waited = "", facts: string[] = [], point = "", looked: string[] = [];
   const began = Date.now(), retried: Step[] = [], leverSteps: string[] = [];
   const engine = async (a: { tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void }) => {
     const waiting: Record<string, unknown>[] = [], photos: Record<string, unknown>[] = [], meetings: Record<string, unknown>[] = [], calls: Record<string, unknown>[] = [], claims: Record<string, unknown>[] = [];
@@ -274,7 +275,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       if (key && !(out as { error?: unknown } | undefined)?.error) handed.set(key, out);
       return out;
     };
-    const work1 = () => timed(ms, "work", doWork(file, came, { tools: a.tools, use: (name, args) => timed(ms, `tool:${name}`, use(name, args)), known, about: about || undefined, past: options.status || undefined, call, step: options.onStep, levers: options.levers, steps: leverSteps, patience: STOP_LOOKING_MS - (Date.now() - began) })).catch((): { work?: Work; usd: number } => ({ usd: 0 }));
+    const work1 = () => timed(ms, "work", doWork(file, came, { tools: a.tools, use: (name, args) => timed(ms, `tool:${name}`, use(name, args)), known, about: about || undefined, past: options.status || undefined, call, step: options.onStep, levers: options.levers, steps: leverSteps, patience: STOP_LOOKING_MS - (Date.now() - began) })).catch((): { work?: Work; usd: number; chat?: Chat } => ({ usd: 0 }));
     let got = await work1();
     usd += got.usd;
     if (!got.work && Date.now() - began < RETRY_BY_MS) {
@@ -303,6 +304,14 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       const papered = papers.size ? { ...got.work, facts: [...got.work.facts, "The papers they file are written out for them below your words."] } : got.work;
       const say = (onText?: (piece: string) => void) => tell(papered, letter, came, !file, saidBefore(file), lang, call, forms, onText, options.channel === "sms");
       const sayTwice = async () => {
+        if (options.same && got.chat && options.channel !== "sms") {
+          const ask = speakNow({ changed: letter && letter !== got.work!.letter ? letter : undefined, hasLetter: Boolean(letter), first: !file, zh, forms: filledNames(forms), papers: papers.size > 0 });
+          const s = await sameSpeaker(got.chat, ask, { call, more: () => Date.now() - began < RETRY_BY_MS }).catch(() => ({ said: "", usd: 0, found: [] as string[], looks: 0 }));
+          leverSteps.push(s.said ? `same:looks:${s.looks}` : "same:fell-back");
+          if (s.said) { facts = [...facts, ...s.found]; looked = s.found; a.onText?.(s.said); return { said: s.said, usd: s.usd }; }
+          const back = await say(a.onText);
+          return { said: back.said, usd: s.usd + back.usd };
+        }
         const t = await say(a.onText);
         if (t.said || Date.now() - began >= RETRY_BY_MS) return t;
         retried.push("tell");
@@ -337,7 +346,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
   const text = papers.size ? beforeLetter(reply.text, [...papers.values()].join("\n\n")) : reply.text;
   const last = reply.state.messages.at(-1);
   if (papers.size && last?.role === "assistant") reply.state.messages[reply.state.messages.length - 1] = { ...last, content: beforeLetter(String(last.content ?? ""), [...papers.values()].join("\n\n")) };
-  const matter = trimmed({ ...(court ? { court } : {}), point: w.point, entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...found(w.facts), ...(letter ? [`${LETTER}${quoted(letter)}`] : [])] });
+  const matter = trimmed({ ...(court ? { court } : {}), point: w.point, entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...found([...w.facts, ...looked]), ...(letter ? [`${LETTER}${quoted(letter)}`] : [])] });
   return { usd, ...more, ...(settled ? { settled } : {}), reply: { ...reply, text, ...(send && letter ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", ...leverSteps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...reply.state, point: w.point.slice(0, 1500), matter } } };
 }
 
