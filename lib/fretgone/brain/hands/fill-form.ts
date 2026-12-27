@@ -21,7 +21,7 @@ export const fillFormTool = {
     description: DESCRIPTION,
     parameters: {
       type: "object",
-      properties: { form: { type: "string", enum: ["protection_order", "records_small_claims"] }, facts: { type: "object" } },
+      properties: { form: { type: "string", enum: ["protection_order", "records_small_claims"] }, facts: { type: "object", description: "Only what they said. protection_order: state, name, other, relation, incidents (as I, English), asks (contact, away, family, property). records_small_claims: hoaName, records (list), first_request_on and, if sent, final_request_on and final_due (YYYY-MM-DD)." } },
       required: ["form", "facts"],
     },
   },
@@ -128,6 +128,20 @@ export function saidDate(said: string, iso: string): boolean {
   return [`\\b${name}\\s+0?${d}(?!\\d)`, `(?<!\\d)0?${d}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${name}(?![a-z])`, `(?<!\\d)0?${m}[/-]0?${d}(?!\\d)`, iso, `(?<!\\d)0?${m}月0?${d}[日号號]`].some((re) => new RegExp(re, "i").test(said));
 }
 
+/** "May 2"、"5/2/2026" 这类写法换成 2026-05-02；没说年份就取最近过去的那一个。认不出的原样退回。 */
+export function isoDate(raw: string, today: string): string {
+  const t = raw.trim().toLowerCase();
+  if (!t || /^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+  const num = /^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?$/.exec(t);
+  const md = /^([a-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?(?:,? (\d{4}))?$/.exec(t);
+  const dm = /^(\d{1,2})(?:st|nd|rd|th)? (?:of )?([a-z]{3,9})\.?(?:,? (\d{4}))?$/.exec(t);
+  const at = (name: string) => MONTHS.findIndex((x) => x.startsWith(name.slice(0, 3))) + 1;
+  const [m, d, y] = num ? [Number(num[1]), Number(num[2]), num[3]] : md ? [at(md[1]), Number(md[2]), md[3]] : dm ? [at(dm[2]), Number(dm[1]), dm[3]] : [0, 0, ""];
+  if (!m || !d) return t;
+  const day = `${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  return `${y || Number(today.slice(0, 4)) - (day > today.slice(5) ? 1 : 0)}-${day}`;
+}
+
 const TODO: Record<string, string> = {
   sc100: "Your claim. Add your name, address and phone, the association's street address and agent for service, the court and item 9, then sign page 4.",
   sc107: "Makes the association bring the records. Add your name and phone, then sign page 2. The clerk fills in the hearing date and issues it.",
@@ -140,8 +154,11 @@ function recordsClaim(facts: Record<string, unknown>, said: string, now: Date): 
   const named = stateNamed(said);
   if (named.length && !named.includes("california")) return { sent: false, error: `these forms are California's; they named ${named.join(" and ")}` };
   const text = (k: string) => String(facts[k] ?? "").trim().slice(0, 300);
-  const records = (Array.isArray(facts.records) ? facts.records : []).map((r) => String(r).trim().slice(0, 300)).filter(Boolean).slice(0, 20);
-  const c = { hoa_name: text("hoaName"), records, request_sent_on: text("first_request_on"), final_sent_on: text("final_request_on"), final_due: text("final_due") };
+  // 模型常把清单写成一句话。
+  const list = Array.isArray(facts.records) ? facts.records : String(facts.records ?? "").split(/[;,\n]|\band\b/);
+  const records = list.map((r) => String(r).trim().slice(0, 300)).filter(Boolean).slice(0, 20);
+  const date = (k: string) => isoDate(text(k), californiaToday(now));
+  const c = { hoa_name: text("hoaName"), records, request_sent_on: date("first_request_on"), final_sent_on: date("final_request_on"), final_due: date("final_due") };
   const missing = [!named.length && "state", !c.hoa_name && "hoaName", !records.length && "records", !c.request_sent_on && "first_request_on"].filter(Boolean);
   if (missing.length) return { sent: false, missing };
   const problems = [wrong(said, "hoaName", c.hoa_name, true), ...records.map((r) => wrong(said, "records", r, false))].filter(Boolean) as string[];
