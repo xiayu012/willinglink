@@ -16,7 +16,7 @@ NODE_USE_ENV_PROXY=1 npx tsx scripts/stand-in/run.ts --text-file case.txt --out 
 
 ## 谁来回答
 
-**claude 命令行已登录的电脑**：加 `--answer cli`，全自动（claude 在空文件夹里跑、工具全关）。
+**claude 命令行已登录的电脑**：加 `--answer cli`，全自动（claude 在空文件夹里跑、工具全关；它塞进上下文的登录邮箱关不掉，回来的字里把邮箱和从它猜出的名字换掉）。
 
 **云端（默认 mail）**：后台起 `run.ts`，然后循环：
 
