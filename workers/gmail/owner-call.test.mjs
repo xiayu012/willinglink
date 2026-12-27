@@ -42,3 +42,16 @@ assert.ok(!isOwnerCall({ ...p, mode: 'vote' }, 'CALL 2027-02-20'));
 
 assert.match(resultLetter('abc123', { items: ['Repair the gate'], meeting_on: '2027-02-20' }, 30, 12).body, /For: 30\nAgainst: 12/);
 console.log('owner call ok');
+
+// 开会联名带进法院材料时，要法院办的是开会，不是会上要议的事。
+const { handleInjunctiveMail, parseInjunctiveSubject } = await import('./injunctive-relief.mjs');
+const out = [];
+const rows = [{ reference: 'abcd1234', mode: 'meeting', items: ['Recall two directors'], homes_signed: 8, board_sent_on: '2027-01-01', stage: 'followup_sent' }];
+const subject = 'Injunctive relief — Arizona [FG-IR-zzzz1111]';
+assert.ok(parseInjunctiveSubject(subject), 'subject');
+await handleInjunctiveMail({ ref: 'zzzz1111', subject, body: 'Earlier FretGone reference, like FG-SM-ab12cd34 (if any): FG-SM-abcd1234', sender: 'o@test.invalid' }, {
+  db: (s) => Promise.resolve(/special_meeting_petition/.test(s.join('?')) ? rows : []), mailbox: 'contact@fretgone.com', sendPlain: async (_to, m) => out.push(m.body),
+});
+assert.match(out[0], /hold the special meeting the owners requested, to consider: Recall two directors/);
+assert.match(out[0], /From your meeting petition \(FG-SM-abcd1234\)/);
+console.log('court carry ok');

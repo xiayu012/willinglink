@@ -81,7 +81,7 @@ const numbered = (xs) => (xs.length ? xs.map((x, i) => `${i + 1}. ${x}`).join('\
 /** 之前联名信留下的事实：只写库里有的，不推断。 */
 export function letterRecordLines(letter, items = false) {
   if (!letter) return [];
-  const out = [`From your joint letter (FG-SM-${letter.reference}):`];
+  const out = [`From your ${letter.mode === 'meeting' ? 'meeting petition' : 'joint letter'} (FG-SM-${letter.reference}):`];
   out.push(`- ${letter.homes_signed} ${letter.homes_signed === 1 ? 'home' : 'homes'} signed.`);
   // 写清他们签的是哪几条：业主这次另写的不算他们签过。
   if (items && letter.items?.length) out.push(`- What they signed: ${letter.items.map((x) => String(x).replace(/[\s.;]+$/, '')).join('; ')}.`);
@@ -117,7 +117,7 @@ export function buildCaseFile(ref, p, letter, today, signed = []) {
     `I ask the association to:`,
     numbered(orders),
     '',
-    ...(letter?.board_sent_on && allSigned ? [`Owners of ${letter.homes_signed} homes asked the board for this in a joint letter delivered on ${letter.board_sent_on}.`, ''] : []),
+    ...(letter?.board_sent_on && allSigned ? [`Owners of ${letter.homes_signed} homes asked the board for this in a ${letter.mode === 'meeting' ? 'petition' : 'joint letter'} delivered on ${letter.board_sent_on}.`, ''] : []),
     'I propose to resolve this through alternative dispute resolution: mediation through FretGone, or another neutral mediator you prefer.',
     ca
       ? 'Please accept in writing within 30 days. If you do not, this request is deemed rejected (Civil Code §5935).'
@@ -188,10 +188,13 @@ export async function handleInjunctiveMail({ ref, subject, body, sender }, { db,
   const p = { ...opening, ...parseInjunctiveBody(body) };
   let letter = null;
   if (p.earlier?.kind === 'SM') {
-    const [row] = await db`select reference, state, community, items, stage, to_char(board_sent_on,'YYYY-MM-DD') as board_sent_on, to_char(board_due,'YYYY-MM-DD') as board_due,
+    const [row] = await db`select reference, state, community, items, stage, mode, to_char(board_sent_on,'YYYY-MM-DD') as board_sent_on, to_char(board_due,'YYYY-MM-DD') as board_due,
         (select count(distinct home_key)::int from fretgone.special_meeting_signature s where s.reference=p.reference) as homes_signed
       from fretgone.special_meeting_petition p where reference=${p.earlier.ref} and organizer_email=${sender}`;
-    letter = row || null;
+    // 开会联名里写的是会上要议的事，不是要法院直接办的事：要法院办的是开这个会。
+    letter = row?.mode === 'meeting'
+      ? { ...row, items: [`Give notice of and hold the special meeting the owners requested, to consider: ${(row.items || []).join('; ')}`] }
+      : row || null;
   }
   const signed = await signedTexts(db, `email:${sender}`).catch((e) => (console.warn('signatures not read', ref, e.message), []));
   await sendPlain(sender, buildCaseFile(ref, p, letter, fineToday(), signed));
