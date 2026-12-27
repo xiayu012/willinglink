@@ -14,6 +14,10 @@ export const maskContacts = (s: string) =>
 
 let kept: { at: number; lines: string[] } | undefined;
 
+/** 最近一次读档案没读到，手上也没有旧的。 */
+export const ownerWordsLost = () => lost;
+let lost = false;
+
 export async function ownerWords(request: typeof fetch = fetch): Promise<string[]> {
   if (kept && Date.now() - kept.at < FRESH) return kept.lines;
   try {
@@ -22,10 +26,12 @@ export async function ownerWords(request: typeof fetch = fetch): Promise<string[
     const text = await res.text();
     if (!text.startsWith("# jimmy")) throw new Error("archive looks wrong");
     kept = { at: Date.now(), lines: maskContacts(text).split(/\r?\n/) };
+    lost = false;
   } catch (error) {
     console.warn("Owner words failed", error instanceof Error ? error.message.slice(0, 80) : "unknown");
     // 读不到就用上一份；十分钟内不再反复去敲。
     kept = { at: Date.now(), lines: kept?.lines ?? [] };
+    lost = !kept.lines.length;
   }
   return kept.lines;
 }

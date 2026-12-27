@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { ownerWords } from "./owner-words";
+import { ownerWords, ownerWordsLost } from "./owner-words";
 
 // 把项目本身打开给 AI 翻（2026-12-19 jimmy：“所有的信息本来自己就存在在那里，我们只是做了一个暴露的动作，打开了接口”）。
 // 不整理、不抄第二份：直接在源文件里搜。代码、注释、设计文档、开发日志都算；文件怎么进产物见 next.config.ts 的 outputFileTracingIncludes。
@@ -65,13 +65,13 @@ export async function searchProject(query: string): Promise<{ hits: { at: string
   }
   for (const g of [...groups.values()].reverse()) hits.splice(g.at, 0, ...g.hits.sort((a, b) => b.score - a.score).slice(0, 3));
   const top = hits.sort((a, b) => b.score - a.score).slice(0, 12).map(({ at, text }) => ({ at, text }));
-  return top.length ? { hits: top } : { hits: [], note: "Nothing found. Comments and logs are mostly in Chinese, letters and law in English: try both." };
+  return top.length ? { hits: top } : { hits: [], note: ownerWordsLost() ? "The look-up failed for the owner's archive, so this says nothing about what is in it." : "Nothing found. Comments and logs are mostly in Chinese, letters and law in English: try both." };
 }
 
 /** 从某一行起读一段。 */
 export async function openFile(file: string, from = 1): Promise<{ file: string; from: number; to: number; of: number; text: string } | { error: string }> {
   const f = (await sources()).find((x) => x.file === file.replace(/:\d+$/, ""));
-  if (!f) return { error: "no such file; use a path from search_project" };
+  if (!f) return { error: file.startsWith("owner-words.md") && ownerWordsLost() ? "the look-up failed; the file could not be read just now" : "no such file; use a path from search_project" };
   const start = Math.max(1, Math.floor(Number(from)) || 1);
   let text = "";
   let at = start;

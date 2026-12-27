@@ -897,7 +897,6 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   const looked = new Set<string>();
   const lookedStates: string[] = [];
   let shown = "";
-  const sampled = (args: Record<string, unknown>) => searchSamples(String(args.state ?? ""), [String(args.question ?? ""), String(args.document_wording ?? args.legal_wording ?? "")]).catch((e) => { console.warn("sample documents failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return [] as Awaited<ReturnType<typeof searchSamples>>; });
   // 和挑功能同时跑，不多等。
   const stripped = channel === "web" && !outsider;
   // 邮件第一步只换读入（目录拿掉、工具照新路）。邮件没有会话历史，写过的信和说过的事那两段附注照留；回话后的处理照旧。
@@ -1000,8 +999,11 @@ export async function talk(before: BrainState | undefined, text: string, { chann
           : { passages: passages.slice(0, 12), how: "Passages from our copy of this state's law; rely on the statute wording and give its section." };
       }
       else if (name === "read_sample_documents" && !outsider) {
-        const passages = await sampled(args);
-        out = !passages.length ? { passages: [], how: "Nothing close in our library." } : { passages, how: SAMPLES_HOW };
+        let lost = false;
+        const passages = await searchSamples(String(args.state ?? ""), [String(args.question ?? ""), String(args.document_wording ?? args.legal_wording ?? "")]).catch((e): Awaited<ReturnType<typeof searchSamples>> => { lost = true; console.warn("sample documents failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return []; });
+        if (lost) steps.push("read_sample_documents:failed");
+        else if (passages.wordsOnly) steps.push("read_sample_documents:words-only");
+        out = !passages.length ? { passages: [], how: lost ? "The look-up failed, so this says nothing about what other communities' documents say. Call read_sample_documents once more." : "Nothing close in our library." } : { passages, how: SAMPLES_HOW };
       }
       else if (name === "recall_moves" && !outsider) out = await recallMoves(String(args.words ?? ""), String(args.state ?? ""));
       else if (name === "save_move" && !outsider) out = await saveMove(args, seen);
