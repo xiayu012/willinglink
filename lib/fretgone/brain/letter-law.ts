@@ -1,16 +1,17 @@
 // 信里引条文要读到过原文（2026-12-27 读帖 live-10 第 6 个）：回话自己说新州 46:8B-15(e) 的 9 倍上限来自没核实的网页，
 // 信里照样写给了对方。cited.ts 认这一轮读到的一切（搜网摘要也算），寄给对方的信要严一层：
 // 条号不在原文里、或回话里说它没核实过的，信里那一整句拿掉（只摘号的话，“上限是 9 倍”那半句还在），并告诉他。
+import { LEANS, POINTS_BACK } from "./applies";
 import { citations, sentences, unreadRefs, without } from "./cited";
-import { letters } from "./letter-gate";
+import { letters, renumber } from "./letter-gate";
 
 // 回话里认了没核实。
 const DOUBT = /(?:没|未)(?:有|经|能)?(?:去)?(?:核实|核对|查证|确认|读到|读过)|(?:还|尚)待(?:核实|确认)|\bunverified\b|\b(?:not|never)(?: yet| been)* (?:verified|confirmed|checked)\b|\b(?:haven['’]t|have not|couldn['’]t|could not|didn['’]t|did not) (?:yet )?(?:verif|confirm|check|read)/i;
 // 回话里常只写号不带 § 或法典名：46:8B-15、47F-3-102。
 const SECTION_NUMBER = /\b\d+[A-Z]?:\d+[A-Z]?-\d+(?:\.\d+)?|\b\d+[A-Z]-\d+-\d+/g;
 const OWN_PAPERS = /CC&Rs?|bylaws?|declaration|covenants?/i;
-// 紧接着还在讲上一句那条法的话，跟着走。
-const STILL_ON_IT = /^\s*(?:That|This) (?:section|statute|cap|limit|provision|law)\b/i;
+// 信里自己说“我们没核实”的话不寄给对方。
+const WE_DID_NOT = /\b(?:I|we)\b[^.!?]{0,30}(?:\bnot\b|\bnever\b|n['’]t\b)[^.!?]{0,20}\b(?:confirm|verif|check|read|retriev)\w*[^.!?]{0,60}\b(?:section|statute|law|code|provision|exception|citation|text)|\bunverified\b/i;
 
 /** 卷宗里能当原文的几段：打开过的网页、写过的信、别人发来的话。要点和“查到的事实”是 AI 的归纳，不算。 */
 export const originalEntries = (entries: string[]) => entries.filter((e) => /^(?:https?:\/\/|Letter written for them|Came in:)/.test(e));
@@ -20,7 +21,7 @@ const doubtedIn = (talk: string) => new Set(sentences(talk).filter((s) => DOUBT.
 /** original：只含原文的材料（要用到才备）。dropped：从信里拿掉的条号。 */
 export function dropUnreadLaw(reply: string, original: () => string): { text: string; dropped: string[] } {
   const found = letters(reply);
-  if (!found.some((at) => citations(reply.slice(at.start, at.end)).length)) return { text: reply, dropped: [] };
+  if (!found.some((at) => citations(reply.slice(at.start, at.end)).length || WE_DID_NOT.test(reply.slice(at.start, at.end)))) return { text: reply, dropped: [] };
   let talk = reply;
   for (const at of [...found].reverse()) talk = talk.slice(0, at.start) + "\n" + talk.slice(at.end);
   const doubted = doubtedIn(talk);
@@ -32,33 +33,36 @@ export function dropUnreadLaw(reply: string, original: () => string): { text: st
     return refs.filter((r) => missing.has(r.num) || doubted.has(r.num));
   };
   const clean = (letter: string) => {
-    let last = false;
-    return letter.split("\n").flatMap((line) => {
+    let gone = false;
+    const out = letter.split("\n").flatMap((line) => {
       // 主题行只摘掉号，行留着。
       if (/^[ \t>*]*\*{0,2}subject\b/i.test(line)) {
         const hit = bad(line);
         dropped.push(...hit.map((r) => r.num));
         return [hit.reduce((out, r) => without(out, r.said), line)];
       }
-      const lead = line.match(/^[ \t>]*(?:(?:[-•]|\d+[.)])[ \t]+)?/)![0];
+      const lead = line.match(/^[ \t>]*(?:(?:[-•]|\d+[.)]|\([a-h]\))[ \t]+)?/)![0];
       const rest = line.slice(lead.length);
       if (!rest.trim()) return [line];
       const all = sentences(rest);
+      let last = false; // 同一段里上一句刚拿掉
       const kept = all.filter((s) => {
         const hit = bad(s);
         dropped.push(...hit.map((r) => r.num));
-        last = hit.length > 0 || (last && STILL_ON_IT.test(s));
+        last = hit.length > 0 || WE_DID_NOT.test(s) || (gone && POINTS_BACK.test(s)) || (last && LEANS.test(s));
+        gone ||= last;
         return !last;
       });
       if (kept.length === all.length) return [line];
       return kept.join("").trim() ? [lead + kept.join("").trim()] : [];
     }).join("\n").replace(/\n{3,}/g, "\n\n");
+    return out === letter ? out : renumber(out);
   };
   let text = reply;
   for (const at of [...found].reverse()) {
-    const before = reply.slice(at.start, at.end), had = dropped.length;
+    const before = reply.slice(at.start, at.end);
     const after = clean(before);
-    if (dropped.length > had) text = text.slice(0, at.start) + after + text.slice(at.end);
+    if (after !== before) text = text.slice(0, at.start) + after + text.slice(at.end);
   }
   return { text, dropped: [...new Set(dropped)] };
 }
