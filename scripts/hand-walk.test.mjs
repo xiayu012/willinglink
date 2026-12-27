@@ -57,7 +57,7 @@ function world({ forms = made.attachments, silent = false, noInvite = false } = 
     attachment: async (inbox, mid, aid) => files.get(aid),
     ask: async (text) => {
       if (text.includes('board meeting')) { put(OWNER, 'Confirm your HOA board meeting [FG-MY-x]', 'Reply YES'); return { cost_usd: 0, reply: 'ok' }; }
-      const to = /repair company is at (\S+?)\./.exec(text.replace(/agentmail\.to/g, 'agentmail_to'))[1].replace('agentmail_to', 'agentmail.to');
+      const to = /repair company is at (\S+?)\.\s/.exec(text)[1];
       asked.set('last', to); asked.set('vendor', VENDOR);
       confirm(to, 'Gate latch');
       return { steps: ['send:draft'], cost_usd: 0.02, reply: 'ok' };

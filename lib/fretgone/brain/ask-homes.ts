@@ -2,7 +2,9 @@
 // 问每一户或点名的几个人；选一个、签名、写一段话，或只通知不用回（none）；签名的能设够几份。原来“问每一户”那个轮子（2026-12-26）并在这里。
 // 底下是现成的征询（lib/fretgone/owner-survey）：先只给发起人自己发一封，他点头之前别的人一个都不联系；收齐、够数或到期，结果回到这段对话。
 // 这里只管：收信地址必须是他自己打过的（AI 不许编邮箱），缺什么如实退回去让 AI 去问。
-export type Ask = { who?: unknown; list?: unknown; answer?: unknown; title?: unknown; what_they_read?: unknown; choices?: unknown; signatures_needed?: unknown; association?: unknown; their_name?: unknown; their_email?: unknown; last_day?: unknown; for_board?: unknown };
+export type Ask = { who?: unknown; list?: unknown; answer?: unknown; title?: unknown; what_they_read?: unknown; choices?: unknown; signatures_needed?: unknown; association?: unknown; their_name?: unknown; their_email?: unknown; last_day?: unknown; for_board?: unknown; statement_state?: unknown };
+import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
+
 type Start = (body: Record<string, unknown>) => Promise<string>;
 
 const line = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, most);
@@ -23,12 +25,16 @@ export async function askHomes(ask: Ask, said: string, start: Start, now = new D
   const heard = new Set((said.match(MAIL) ?? []).map((x) => x.toLowerCase()));
   const unheard = [email, ...people.flatMap((h) => h.match(MAIL) ?? [])].map((x) => x.toLowerCase()).filter((x) => !heard.has(x));
   if (unheard.length) return { sent: false, error: `they never gave this address: ${[...new Set(unheard)].slice(0, 3).join(", ")}` };
+  // 证人陈述（法院或机关用）：州决定签名上面写什么、要不要公证（workers/gmail/statement-rules.mjs）。
+  const wanted = how === "write" ? line(ask.statement_state, 40).toLowerCase() : "";
+  const statement = (MEETING_STATES as readonly string[]).find((x) => x.toLowerCase() === wanted);
+  if (wanted && !statement) return { sent: false, error: "statement_state is the state’s full name" };
   const day = /^\d{4}-\d{2}-\d{2}$/.test(line(ask.last_day, 10)) ? line(ask.last_day, 10) : new Date(now.getTime() + DAYS * 864e5).toISOString().slice(0, 10);
   try {
     // 截止算到那天晚上八点（加州）。
-    await start({ question: title, background: read, ...(how === "choose" ? { options: choices.slice(0, 6).map((text) => ({ text })) } : { how }), ...(how === "sign" && Number(ask.signatures_needed) > 0 ? { enough: Math.floor(Number(ask.signatures_needed)) } : {}), ...(named ? { named } : {}), hoaName: association, name, email, owners: people.join("\n"), closeAt: `${day}T20:00:00-08:00`, tz: "America/Los_Angeles", by: ask.for_board === true ? "board" : "owner" });
+    await start({ question: title, background: read, ...(how === "choose" ? { options: choices.slice(0, 6).map((text) => ({ text })) } : { how }), ...(statement ? { statement } : {}), ...(how === "sign" && Number(ask.signatures_needed) > 0 ? { enough: Math.floor(Number(ask.signatures_needed)) } : {}), ...(named ? { named } : {}), hoaName: association, name, email, owners: people.join("\n"), closeAt: `${day}T20:00:00-08:00`, tz: "America/Los_Angeles", by: ask.for_board === true ? "board" : "owner" });
   } catch (e) {
     return { sent: false, error: e instanceof Error && e.name !== "PostgresError" ? e.message.slice(0, 200) : "could not save it just now" };
   }
-  return { sent: false, waiting_for: `${name}'s yes; the email we just sent to ${email} says how to give it`, sent_to: email, ...(how === "sign" ? { signing: true } : {}), ...(how === "read" ? { notice: true } : {}), [named ? "people" : "homes"]: people.length, last_day: day };
+  return { sent: false, waiting_for: `${name}'s yes; the email we just sent to ${email} says how to give it`, sent_to: email, ...(how === "sign" ? { signing: true } : {}), ...(how === "read" ? { notice: true } : {}), ...(statement ? { statements: "each writes on their own page, then prints it and signs; theirs and this person's page have the printable copy" } : {}), [named ? "people" : "homes"]: people.length, last_day: day };
 }

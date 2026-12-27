@@ -34,7 +34,7 @@
 不引任何州法：征询没有法律效力，也不需要达到哪一条的门槛。
 网页那边在 lib/fretgone/owner-survey；这里是信、收信和时钟。 */
 import { tellStarter } from './starter-talk.mjs';
-import { HOW, isEnough, kindOf, costText, countHomes, DUES_NOT_YET, duesPick, end, homesOf, NONE, NOT_A_VOTE, OPEN_NOTE, pickLine, resultLine, resultLines, t, tierCost, usd } from './owner-survey-count.mjs';
+import { HOW, isEnough, kindOf, statementOf, costText, countHomes, DUES_NOT_YET, duesPick, end, homesOf, NONE, NOT_A_VOTE, OPEN_NOTE, pickLine, resultLine, resultLines, t, tierCost, usd } from './owner-survey-count.mjs';
 import { personKey } from './violation-link.mjs';
 import { noteEvent } from './note-event.mjs';
 import { readSign, readWords, readChoice, readGoAhead } from './owner-survey-reply.mjs';
@@ -69,7 +69,8 @@ export const wrote = (answers) => answers.filter((a) => t(a.comment)).length;
 const HOLD_NOTE = `You can keep your name off what you write until ${HOLD} homes have written.`;
 export const seenBy = (s) => (kindOf(s).how ? gatherSeen(s) : byOwner(s) ? `${whoAsks(s)} and the directors who join this page see your answer and your comment. Other neighbors only ever see the totals.${canHold(s) ? ` ${HOLD_NOTE}` : ''}` : PRIVATE);
 export const notYet = (s) => (s.dues ? DUES_NOT_YET : kindOf(s).how === 'sign' ? 'This is a request people sign, not a ballot. Your signature counts for this request only.' : kindOf(s).how === 'write' || isNotice(s) ? '' : NOT_A_VOTE);
-const gatherSeen = (s) => { const who = byOwner(s) ? whoAsks(s) : 'The board'; if (isNotice(s)) return `${who} can see how many ${everyone(s)} opened this page, not which ones.`; return kindOf(s).how === 'sign' ? `If you sign, your name${kindOf(s).named ? ' goes' : ' and home go'} with the request to the people it is sent to.` : `${who} and anyone ${byOwner(s) ? who : 'the board'} adds to this page see your answer. The others who were asked do not.`; };
+const gatherSeen = (s) => `${gatherSaw(s)}${statementOf(s) ? ` ${byOwner(s) ? whoAsks(s) : 'The board'} may attach your statement, with your name, to papers filed with a court or an agency.` : ''}`;
+const gatherSaw = (s) => { const who = byOwner(s) ? whoAsks(s) : 'The board'; if (isNotice(s)) return `${who} can see how many ${everyone(s)} opened this page, not which ones.`; return kindOf(s).how === 'sign' ? `If you sign, your name${kindOf(s).named ? ' goes' : ' and home go'} with the request to the people it is sent to.` : `${who} and anyone ${byOwner(s) ? who : 'the board'} adds to this page see your answer. The others who were asked do not.`; };
 /** 可以选多个，也记在 owner_dues 那一行（many）；会费案子没有。 */
 export const manyOf = (s) => Boolean(!s.dues && s.asker?.many);
 export const countOf = (s, homes, answers) => countHomes(s.options, homes, answers, manyOf(s), kindOf(s));
@@ -96,9 +97,11 @@ const noticeInvite = (s, p, starter) => letter(s, p.id, short(s.question), [
   'If anything here is wrong, or you saw it differently, reply to this email and it will be passed on.', '',
   byOwner(s) ? whoAsks(s) : t(starter?.name) ? `${t(starter.name)}, for the board` : 'The board', '', seenBy(s), '', 'Your page (it is only for you, so please do not forward it):']);
 const everyone = (s) => (kindOf(s).named ? 'people' : 'homes');
+const STATEMENT_HOW = 'This is a witness statement. Write only what you saw or heard yourself, with dates and times, in your own words. Then print it, sign it as the page shows, and hand the signed paper to the person who asked.';
 const howTo = (s, p) => {
   const sign = kindOf(s).how === 'sign';
   if (!p.email) return [`Please ${sign ? 'sign' : 'answer'} on your page by ${s.close_text}.`];
+  if (statementOf(s)) return [`${STATEMENT_HOW} Do it on your page by ${s.close_text}, not by email.`];
   return [sign ? `To sign, reply to this email with the words I SIGN and your full name, for example: I sign, Maria Lopez. You can also sign on your page. If you do not want to sign, reply NO. The last day is ${s.close_text}.`
     : `To answer, just reply to this email in your own words, or write on your page. The last day is ${s.close_text}.`];
 };
@@ -116,7 +119,7 @@ const noticeStart = (s, p, homes, unreached) => letter(s, p.id, 'Read your note,
   'If you did not ask for this, ignore this email and nothing happens. This link is yours alone, so please do not forward it.']);
 const gatherStart = (s, p, homes, unreached) => isNotice(s) ? noticeStart(s, p, homes, unreached) : letter(s, p.id, kindOf(s).how === 'sign' ? 'Read your request, then send it out to be signed' : 'Read your question, then send it', [
   `Your ${noun(s)} is ready. Nobody has been contacted yet.`, '', ...gatherText(s), '',
-  kindOf(s).how === 'sign' ? `Each ${kindOf(s).named ? 'person' : 'home'} is asked to sign it.${kindOf(s).enough ? ` ${kindOf(s).enough} ${kindOf(s).enough === 1 ? 'signature is' : 'signatures are'} set as enough.` : ''}` : `Each ${kindOf(s).named ? 'person' : 'home'} answers in their own words.`,
+  kindOf(s).how === 'sign' ? `Each ${kindOf(s).named ? 'person' : 'home'} is asked to sign it.${kindOf(s).enough ? ` ${kindOf(s).enough} ${kindOf(s).enough === 1 ? 'signature is' : 'signatures are'} set as enough.` : ''}` : statementOf(s) ? `Each ${kindOf(s).named ? 'person' : 'home'} writes their own witness statement for ${statementOf(s)}: only what they saw or heard, in their own words, with their full name. Each prints and signs their own copy, and your page has every statement, one to a page.` : `Each ${kindOf(s).named ? 'person' : 'home'} answers in their own words.`,
   ...(homes.length ? [`It goes to ${homes.length} ${homes.length === 1 ? everyone(s).replace('people', 'person').replace('homes', 'home') : everyone(s)}.${unreached ? ` ${unreached} of them ${unreached === 1 ? 'has' : 'have'} no email on your list, so nothing is sent there.` : ''}`] : []),
   `The last day is ${s.close_text}.`, '',
   'To send it, reply to this email with the single word YES. To drop it, reply STOP. To change the words or the last day, open your page.', '',
@@ -316,7 +319,7 @@ const isAuto = (subject, body) => isAutoReply(body) || /^\s*(re:\s*)?(automatic 
 /** 打一次记号；已经打过回 false。 */
 const firstTime = async (db, ref, mark) => (await db`update fretgone.owner_survey set marks=array_append(marks, ${mark}) where ref=${ref} and not (${mark} = any(marks)) returning ref`).length > 0;
 const picks = (s, list) => list.map((n) => (kindOf(s).how ? end(HOW[kindOf(s).how][n ? 'yes' : 'no']) : n ? `${n}. ${end(s.options[n - 1].text)}` : `0. ${NONE}.`));
-const readAnswer = (s, body) => { const { how } = kindOf(s); return how === 'sign' ? readSign(body) : how === 'write' ? readWords(body) : readChoice(body, s.options, manyOf(s)); };
+const readAnswer = (s, body) => { const { how } = kindOf(s); if (statementOf(s)) return null; return how === 'sign' ? readSign(body) : how === 'write' ? readWords(body) : readChoice(body, s.options, manyOf(s)); };
 
 /** 把回信认出的那一项记下来。截止了回 false。 */
 async function recordReply(db, ref, me, picked, comment = '') {
@@ -406,6 +409,7 @@ export async function handleSurveyMail({ db, send, subject, body, sender, mailbo
   const before = (await answersOf(db, ref)).some((a) => a.home === me.home);
   if (await firstTime(db, ref, `mail:${me.id}`)) {
     if (!signed || homes.size !== 1) await say('One more step to count your answer', [`${Who(s)} has your message. ${before ? 'Your earlier answer has not changed. To change it,' : 'To count your home’s answer,'} choose on your page:`]);
+    else if (statementOf(s)) await say('Please write your statement on your page', ['A witness statement needs your full name and your word that you saw it yourself, so an email reply is not counted. Write it on your page:']);
     else if (kindOf(s).how === 'sign') await say('Please add your full name to sign', ['Nothing is signed yet. To sign, reply with the words I SIGN and your full name, for example: I sign, Maria Lopez. If you do not want to sign, reply NO.', '', 'You can also sign on your page:']);
     else await say('Which choice did you mean?', [`We could not tell which choice you meant, so ${before ? 'your earlier answer has not changed' : 'nothing is counted yet'}. Reply with just the number${manyOf(s) ? ', or every number you would accept' : ''}:`, '', ...choices(s, homesOf(people).length, me.home), '', `${Who(s)} also has your message. You can choose on your page instead:`]);
   }
