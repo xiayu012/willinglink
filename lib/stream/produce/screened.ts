@@ -40,7 +40,7 @@ export async function screenImports() {
   await Promise.all(
     rows.map(async (r) => {
       const v = r.prompt
-        ? await screenPrompt(r.prompt, r.negative ?? "")
+        ? (await screenPrompt(r.prompt, r.negative ?? "")).verdict
         : "skip";
       if (v !== "error") {
         await markScreened([r.id], v === "draw" ? "pass" : "fail");
