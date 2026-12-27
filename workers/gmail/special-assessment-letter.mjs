@@ -94,6 +94,33 @@ export function thresholdLines(plan, homes) {
   return [`The board decides this at an open meeting${plan.law ? ` (${plan.law})` : ''}. Owners may attend and speak before the board votes.`];
 }
 
+/**
+ * 董事点头前要先听到的三样：门槛、网上点的算不算票（为什么）、还有哪些没弄清。网页和 AI 两条路的那封信都带上。
+ * said：分母是不是本人说过的（没说过时我们按全体算）。
+ */
+export function voteBrief(plan, data, homes, said = false) {
+  const threshold = thresholdLines(plan, homes);
+  const counts = plan.mode === 'board'
+    ? 'This is not an owners’ vote: the board decides at the meeting, and anything owners click or sign is only their view.'
+    : plan.secret
+      ? 'Nothing owners click here is a vote. This state requires a secret ballot: the association has to run it with its own independent inspector and envelopes, and we only record the totals.'
+      : plan.paper
+        ? 'A click on the web page is only what an owner intends. State law wants paper ballots here: owners sign one and you record it.'
+        : data.online
+          ? 'Clicks on each home’s page are counted as votes, because you told us your documents or state law allow online voting. We have not checked that ourselves.'
+          : 'A click on the web page is only what an owner intends, not a vote, because we have not been told that your documents or state law allow online voting. What counts is a signed ballot returned to you, or a vote at the meeting, and you record it.';
+  const unclear = [];
+  if (data.docs === 'silent') unclear.push('Whether your governing documents require an owners’ vote on this, and at what percentage.');
+  if (data.docs === 'vote') {
+    if (!data.quorumPct) unclear.push('Whether your documents set a quorum (how many homes must take part).');
+    else if (!plan.byDocs) unclear.push('The quorum you gave is not applied: the state’s rule governs this vote.');
+    if (!said) unclear.push('Whether your documents count the percentage against all homes or only the votes cast. We count all homes.');
+  }
+  if (!plan.noticeOwn) unclear.push(`Whether your documents ask for more than ${plan.noticeMin} days’ notice of the meeting.`);
+  if (!data.byShare) unclear.push('Whether your documents weigh votes by ownership share. We count one vote per home.');
+  return { threshold, counts, unclear };
+}
+
 // ---- 给业主的信 ----
 export const greet = (p) => (p.name ? `Dear ${bare(p.name)},` : 'Dear owner,');
 export const signOff = (c) => { const d = c.data; return ['', 'Sincerely,', ...[d.name && `${bare(d.name)}${d.role ? `, ${bare(d.role)}` : ''}`, `For the board of ${bare(c.hoa_name) || 'the association'}`].filter(Boolean)]; };

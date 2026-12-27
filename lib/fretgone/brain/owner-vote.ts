@@ -5,8 +5,16 @@ export type Vote = {
   for?: unknown; monthly?: unknown; monthly_now?: unknown; total?: unknown; reserves?: unknown; what_it_pays?: unknown; why?: unknown; budget?: unknown;
   association?: unknown; state?: unknown; condo?: unknown; meeting?: unknown; time_zone?: unknown; starts_on?: unknown;
   their_name?: unknown; their_email?: unknown; other_directors?: unknown; homes?: unknown; documents_percent?: unknown;
+  documents_quorum_percent?: unknown; documents_notice_days?: unknown; documents_count?: unknown; online_voting?: unknown;
 };
 type Start = (body: Record<string, unknown>) => Promise<unknown>;
+
+// 章程里的数只能来自本人说的话或他传的文件（都在 said 里）。AI 填的数那里面找不到，就退回去让它问。
+const IN_WORDS: Record<number, RegExp> = { 25: /one[- ]quarter|1\/4|四分之一/i, 33: /one[- ]third|1\/3|三分之一/i, 50: /majority|half|过半|半数|一半/i, 67: /two[- ]thirds|2\/3|三分之二/i, 75: /three[- ](quarters|fourths)|3\/4|四分之三/i, 100: /unanim|一致同意|全体同意/i };
+const saidNumber = (said: string, v: string, percent: boolean) => {
+  const n = v.replace(/[^\d.]/g, "");
+  return Boolean(n) && (new RegExp(`(?<![\\d.])${n.replace(".", "\\.")}(?!\\.?\\d)`).test(said) || (percent && Boolean(IN_WORDS[Math.round(Number(n))]?.test(said))));
+};
 
 const line = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, most);
 const list = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => line(x, 500)).filter(Boolean);
@@ -47,12 +55,23 @@ export async function ownerVote(ask: Vote, said: string, start: Start): Promise<
   const heard = new Set((said.match(MAIL) ?? []).map((x) => x.toLowerCase()));
   const unheard = [email, ...[...homes, ...directors].flatMap((h) => h.match(MAIL) ?? [])].map((x) => x.toLowerCase()).filter((x) => !heard.has(x));
   if (unheard.length) return { sent: false, error: `they never gave this address: ${[...new Set(unheard)].slice(0, 3).join(", ")}` };
-  const pct = line(ask.documents_percent, 12);
+  const pct = line(ask.documents_percent, 12), quorum = line(ask.documents_quorum_percent, 12), notice = line(ask.documents_notice_days, 12);
+  const base = ask.documents_count === "all" || ask.documents_count === "voting" ? ask.documents_count : "";
+  const shares = homes.flatMap((h) => h.match(/\d+(\.\d+)?\s*%/g) ?? []);
+  const made = [
+    pct && !saidNumber(said, pct, true) && `documents_percent ${pct}`, quorum && !saidNumber(said, quorum, true) && `documents_quorum_percent ${quorum}`,
+    notice && !saidNumber(said, notice, false) && `documents_notice_days ${notice}`, shares.some((s) => !saidNumber(said, s, false)) && "the homes’ ownership percentages",
+    ask.online_voting === true && !/online|electronic|e-?vot|网上|线上|在线|电子/i.test(said) && "online_voting",
+  ].filter(Boolean);
+  if (made.length) return { sent: false, error: `they did not say this and it is not in their files: ${made.join(", ")}. Ask them, or leave it out.` };
+  if ((quorum || base) && !pct) return { sent: false, error: "a quorum or a way of counting only applies to the vote their documents require: ask what percentage the documents need" };
+  let brief: unknown;
   try {
-    await start({
+    brief = await start({
+      online: ask.online_voting === true, byShare: shares.length > 0,
       answers: {
         state, condo: ask.condo === true, hoaName: association, name, role: "director", project: line(ask.what_it_pays, 300), reason: String(ask.why ?? "").trim().slice(0, 1500),
-        ...(charge ? { total: line(ask.total, 40), reserves: line(ask.reserves, 40) } : {}), ...(pct ? { docs: "vote", docsPct: pct } : {}),
+        ...(charge ? { total: line(ask.total, 40), reserves: line(ask.reserves, 40) } : {}), ...(pct ? { docs: "vote", docsPct: pct } : {}), ...(quorum ? { quorum } : {}), ...(notice ? { docsNotice: notice } : {}), ...(base ? { docsBase: base } : {}),
       },
       ...(dues ? { dues: { now: line(ask.monthly_now, 40), monthly: line(ask.monthly, 40), lines: budget } } : {}),
       directors: [email, ...directors.flatMap((d) => d.match(MAIL) ?? []).map((x) => x.toLowerCase())].join("\n"),
@@ -61,5 +80,5 @@ export async function ownerVote(ask: Vote, said: string, start: Start): Promise<
   } catch (e) {
     return { sent: false, error: e instanceof Error && e.name !== "PostgresError" ? e.message.slice(0, 300) : "could not save it just now" };
   }
-  return { sent: false, waiting_for: `${name}'s yes; the email we just sent to ${email} opens the notice to read, change and approve`, homes: homes.length };
+  return { sent: false, waiting_for: `${name}'s yes; the email we just sent to ${email} opens the notice to read, change and approve`, homes: homes.length, ...(brief ? { tell_them_before_they_say_yes: brief } : {}) };
 }

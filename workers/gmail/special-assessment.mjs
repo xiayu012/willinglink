@@ -60,8 +60,9 @@ export function ownerLetter(kind, c, plan, homes, p, rows, m = {}, edited = null
 
 // ---- 给董事的信（是请人做一件事，不是正式通知，不用再点头）----
 export const boardMail = (c, id, subject, lines) => ({ subject: `${subject} ${assessmentTag(c.ref)}`, body: [...lines, '', assessmentUrl(id)].join('\n') });
-export const startMail = (c, id) => boardMail(c, id, 'Read the notice, then send it to the owners', [
-  'Your notice is ready. No owner has been contacted yet.', '', `For: ${bare(c.data.project)}`, '', 'Open this page, read the letter, change anything you like and approve it. ' + (c.data.dues ? 'Every home then hears about the meeting, and we follow the votes with you until the dues are settled.' : 'Each owner then gets their own share, and we follow the votes, the dates and the payments with you to the end.'), '', 'If you did not ask for this, ignore this email and nothing happens. This link is yours alone, so please do not forward it.']);
+/** @param {any} c @param {string} id @param {{ threshold: string[], counts: string, unclear: string[] } | null} [brief] 见 voteBrief */
+export const startMail = (c, id, brief = null) => boardMail(c, id, 'Read the notice, then send it to the owners', [
+  'Your notice is ready. No owner has been contacted yet.', '', `For: ${bare(c.data.project)}`, '', 'Open this page, read the letter, change anything you like and approve it. ' + (c.data.dues ? 'Every home then hears about the meeting, and we follow the votes with you until the dues are settled.' : 'Each owner then gets their own share, and we follow the votes, the dates and the payments with you to the end.'), '', ...(brief ? ['What it takes to pass:', ...brief.threshold, '', brief.counts, ...(brief.unclear.length ? ['', 'Not settled yet:', ...brief.unclear.map((u) => `- ${u}`)] : []), ''] : []), 'If you did not ask for this, ignore this email and nothing happens. This link is yours alone, so please do not forward it.']);
 const ownerMail = (c, p, subject, lines, say = 'Your page:') => ({ subject: `${subject} ${assessmentTag(c.ref)}`, body: [greet(p), '', ...lines, '', say, assessmentUrl(p.id), ...signOff(c)].join('\n') });
 export { ownerMail };
 
