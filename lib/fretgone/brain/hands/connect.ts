@@ -7,6 +7,7 @@ import { ownLetter } from "../own-letter";
 import { fillFormTool, run as fillForm } from "./fill-form";
 import { description as photoWords, name as photoName, parameters as photoArgs, run as photoRecord } from "./photo-record";
 import { run as sendLetter } from "./send-letter";
+import { name as meetingName, run as callMeeting, tool as meetingTool } from "./call-board-meeting";
 
 export type Hand = { tool: { type: "function"; function: { name: string; description: string; parameters: unknown } }; use: (args: Record<string, unknown>, said: string) => Promise<Record<string, unknown>> };
 export type SendAsk = { to: string[]; name: string; email: string };
@@ -36,6 +37,7 @@ export function hands({ key, ip, team }: Who): Record<string, Hand> {
   return {
     send_letter: { tool: SEND_TOOL, use: async (args, said) => sendAsk(args, said, key) },
     [photoName]: { tool: { type: "function", function: { name: photoName, description: photoWords, parameters: photoArgs } }, use: (args, said) => photoRecord(args, ctx(said)) },
+    [meetingName]: { tool: meetingTool, use: (args, said) => callMeeting(args, ctx(said)) },
     fill_form: { tool: fillFormTool, use: (args, said) => fillForm(args, ctx(said)) },
   };
 }
