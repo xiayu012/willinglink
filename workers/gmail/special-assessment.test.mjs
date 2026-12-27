@@ -279,3 +279,17 @@ function fake(over = {}) {
 }
 
 console.log('special assessment ok');
+
+// 董事点头前先听到的：网上点的算不算票，和还有哪些没弄清。
+{
+  const { voteBrief } = await import('./special-assessment-letter.mjs');
+  const { assessmentPlan } = await import('./special-assessment-rules.mjs');
+  const homes = [1, 2, 3].map((n) => ({ home: String(n), weight: 1 }));
+  const make = (a) => voteBrief(assessmentPlan({ kind: 'hoa', total: 9000, homes: 3, ...a }), a, homes);
+  const paper = make({ state: 'Illinois', docs: 'vote', docsPct: 67 });
+  assert.match(paper.counts, /only what an owner intends/);
+  assert.ok(paper.unclear.some((u) => u.includes('quorum')));
+  assert.match(make({ state: 'Illinois', docs: 'vote', docsPct: 67, online: true }).counts, /counted as votes/);
+  assert.match(make({ state: 'California', budget: 10000 }).counts, /inspector/);
+  assert.match(make({ state: 'Texas', docs: 'silent' }).counts, /not an owners/);
+}

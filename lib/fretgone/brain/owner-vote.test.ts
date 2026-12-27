@@ -28,9 +28,21 @@ import { localTime, ownerVote } from "./owner-vote";
   assert.equal(String(got[0].owners).split("\n").length, 3);
   // 章程自己写了比例的照章程；没说的不替他猜。
   assert.equal((got[0].answers as { docs?: string }).docs, undefined);
-  await ownerVote({ ...vote, for: "charge", total: "9000", documents_percent: "67" }, said, start);
+  await ownerVote({ ...vote, for: "charge", total: "9000", documents_percent: "67" }, `${said} Our CC&Rs need two-thirds.`, start);
   assert.deepEqual([(got[1].answers as { docsPct: string }).docsPct, got[1].dues], ["67", undefined]);
   // 底下说通知期不够，原话退回去让 AI 告诉他。
   assert.match(String((await ownerVote(vote, said, async () => { throw new Error("Owners need at least 10 days’ notice. Pick a later meeting."); })).error), /10 days/);
+  // 章程的数、网上投票、份额：他没说过的一律退回去问。
+  const full = { ...vote, documents_percent: "67", documents_quorum_percent: "40", documents_notice_days: "30", documents_count: "voting", online_voting: true, homes: ["Unit 1, Ana, ana@example.com, 60%", "Unit 2, Bo, bo@example.com, 40%"] };
+  const before = got.length;
+  const no = String((await ownerVote(full, said, start)).error);
+  for (const what of ["documents_percent", "documents_quorum_percent", "documents_notice_days", "percentages", "online_voting"]) assert.ok(no.includes(what), what);
+  assert.match(String((await ownerVote({ ...vote, documents_quorum_percent: "40" }, `${said} quorum 40`, start)).error), /what percentage/);
+  assert.equal(got.length, before);
+  await ownerVote(full, `${said} It takes 67% of votes cast, quorum 40%, 30 days notice, online voting is allowed. Unit 1 has 60%, unit 2 has 40%.`, start);
+  const b = got[before] as { online: boolean; byShare: boolean; answers: Record<string, string> };
+  assert.deepEqual([b.online, b.byShare, b.answers.quorum, b.answers.docsNotice, b.answers.docsBase], [true, true, "40", "30", "voting"]);
+  const told = await ownerVote(vote, said, async () => ({ threshold: ["x"] }));
+  assert.deepEqual(told.tell_them_before_they_say_yes, { threshold: ["x"] });
   console.log("ok: owner-vote");
 })();

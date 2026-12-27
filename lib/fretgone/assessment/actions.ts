@@ -10,7 +10,7 @@ import { homeKey } from "@/workers/gmail/special-meeting.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { approvalsNeeded, boardMail, ownerLetter, ownerMail, planOf, sendQueued, startMail, toStarter } from "@/workers/gmail/special-assessment.mjs";
 import { bindStarter } from "@/workers/gmail/starter-talk.mjs";
-import { countText, homeAccount, homesOf, loanOf, owed, raise, rowsOf, sharedBody, tally, usd, voteHomes } from "@/workers/gmail/special-assessment-letter.mjs";
+import { countText, homeAccount, homesOf, loanOf, owed, raise, rowsOf, sharedBody, tally, usd, voteBrief, voteHomes } from "@/workers/gmail/special-assessment-letter.mjs";
 import { newCaseRef } from "@/workers/gmail/special-assessment-link.mjs";
 import { type Case, type CaseData, addPerson, type Letter, mail, type Meeting, moneyOf, newId, note, overLimit, patchCase, people, type Person, personOf, type Sql, today, votesOf, withDb } from "./store";
 
@@ -159,6 +159,7 @@ export async function startAssessment(body: Body, ip: string, team: boolean) {
     if (data.dues && data.dueOn < first) throw new Refused(`Owners need time between the meeting and the new amount. Pick ${human(first)} or later.`);
   }
   const ref = newCaseRef();
+  const brief = data.emergency ? null : voteBrief(plan, data, voteHomes({ data }, homes), Boolean(f("docsBase")));
   const mine = await withDb(async (sql) => {
     if (await overLimit(sql, `ip:${ip}`, team ? 50 : 5) || await overLimit(sql, `from:${directors[0]}`, team ? 50 : 5)) throw new Refused("Please try again tomorrow.");
     return sql.begin(async (tx) => {
@@ -172,11 +173,12 @@ export async function startAssessment(body: Body, ip: string, team: boolean) {
       return { id: first, c };
     });
   });
-  if (await mail(directors[0], startMail(mine.c, mine.id)) === "failed") {
+  if (await mail(directors[0], startMail(mine.c, mine.id, brief)) === "failed") {
     await withDb((sql) => sql`delete from fretgone.special_assessment where ref=${ref} and stage='draft'`).catch(() => {});
     throw new Refused("We could not send the email. Check your address and try again.");
   }
   await recordStep("special_assessment", "started", ref, state);
+  return brief;
 }
 
 async function load(sql: Sql, c: Case) {
