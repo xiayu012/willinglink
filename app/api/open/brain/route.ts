@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import postgres from "postgres";
 import { WHOLE_MATTER } from "@/lib/fretgone/brain/own-words";
+import { caseFileOn, caseTurn, fileFinalLetter, fileOf } from "@/lib/fretgone/brain/case-file";
 import { relay, relayAnswer, relayOn } from "@/lib/fretgone/brain/relay";
 import { findPoint, pointsOn, wholeMatter } from "@/lib/fretgone/brain/turning-point";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
@@ -246,11 +247,16 @@ export async function POST(request: Request) {
       // 答之前它先对自己说一句：整件事的扭转点在哪（turning-point.ts）。
       const whole = thinkFirst && pointsOn() && wholeMatter(said);
       // 接力：找点、写信、说话（relay.ts）。带了文件的、有往来背景的不走。没成就带着想好的点走原来的路。
-      const inner: Awaited<ReturnType<typeof relay>> = theirs && before && relayOn() ? /* 对方回信了 */ await relayAnswer(before, { letter, theirs, notice: said }) : whole && relayOn() && !options.attached && !options.background ? await relay(said) : whole ? await findPoint(said) : { point: "", usd: 0 };
+      // 一条路：有卷宗的、第一次说一件事的，来什么都走卷宗（case-file.ts）。只道谢的、开发好了的通知不走。没成退回下面的接力和原来的路。
+      const road = caseFileOn() && bare && !mail && !natural && !done && !onlyThanks(said) && (whole || Boolean(fileOf(start)));
+      const came = theirs ? `The answer that came back to the letter:\n${theirs.slice(0, 4000)}` : [said, options.attached].filter(Boolean).join("\n\n");
+      const turned = road ? await caseTurn(talk, start, said, came, options) : { usd: 0 };
+      const inner: { reply?: NonNullable<Awaited<ReturnType<typeof talk>>>; point: string; usd: number } = turned.reply ? { reply: turned.reply, point: "", usd: turned.usd } : theirs && before && relayOn() ? /* 对方回信了 */ await relayAnswer(before, { letter, theirs, notice: said }) : whole && relayOn() && !options.attached && !options.background ? await relay(said) : whole ? await findPoint(said) : { point: "", usd: 0 };
       const relayed = inner.reply;
       if (relayed) options.onText?.(relayed.text.split("\u2063")[0].trim());
       let reply: Awaited<ReturnType<typeof talk>> = relayed ?? await talk(start, said, { ...options, ...(natural ? { natural, nearTools: async () => [], routes: async () => [] } : {}), ...(thinkFirst ? { nearTools: async () => [], effort: "high" as const, ...(process.env.FRETGONE_WHOLE_MATTER !== "0" ? { frame: WHOLE_MATTER } : {}), ...(inner.point ? { point: inner.point } : {}) } : { letterTool: (bare || mail) && !notice }), ...(held ? { onText: held.write } : {}), askLine: ordered && !inner.point && !resumed && mayAsk(start, said), selfLine: mayStep && !twice && maySelfstep(mail ? undefined : start, fresh, 0) }).catch(() => null);
       held?.end();
+      if (reply && !turned.reply && turned.usd) reply = { ...reply, usd: reply.usd + turned.usd };
       if (reply && inner.usd && !relayed) reply = { ...reply, usd: reply.usd + inner.usd };
       if (reply && ordered && !relayed) { const text = answerFirst(reply.text); if (text !== reply.text) reply = { ...reply, text, steps: [...reply.steps, "answer-first"] }; }
       if (reply && !relayed && bare && mayStep && twice && !reply.steps.includes("ask_homes:draft") && !reply.steps.includes("owner_vote:draft") && !ownPlace(reply.offers, said) && maySelfstep(start, said, Date.now() - began)) reply = await selfstep(reply, (state, say, open) => talk(state, say, { ...options, open, letterTool: true, askEvery: undefined, invite: undefined, holdVote: undefined, onText: undefined, attached: "", background: "", mayBuild: false, saveFeedback: undefined }).catch(() => null));
@@ -278,6 +284,7 @@ export async function POST(request: Request) {
           reply = { ...reply, text };
         }
       }
+      if (reply) reply = fileFinalLetter(reply);
       const mailed = reply && mail ? mailLetter(reply.text) : undefined;
       const ownFound = mailed ? mailed.own : reply && bare ? ownLetter(reply.text) : undefined;
       // 只给团队测试：回话定稿后代码把第一样的信起好（lib/fretgone/brain/autodraft.ts）。出错不影响回话。

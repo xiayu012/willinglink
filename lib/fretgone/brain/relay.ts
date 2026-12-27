@@ -14,7 +14,7 @@ export const SAY_WHY = "In a few sentences, tell them what their matter turns on
 export const relayOn = () => process.env.FRETGONE_RELAY !== "0";
 
 /** 他用中文写的，照试成的那次点明用中文；别的语言跟着点走（点是用他的语言写的）。 */
-const say = (post: string) => (/[\u4e00-\u9fff]/.test(post) ? SAY_WHY.replace("In a few sentences,", "In a few sentences, in Chinese,") : SAY_WHY);
+export const sayWhy = (post: string) => (/[\u4e00-\u9fff]/.test(post) ? SAY_WHY.replace("In a few sentences,", "In a few sentences, in Chinese,") : SAY_WHY);
 
 /** 只留信本身：主题行（或称呼）之前的话、分隔线之后的交代、落款之后的交代都不要。
  *  2026-12-26 线上：“Notes before sending:” 前面没有分隔线，跟着信一起交出去了。 */
@@ -44,7 +44,7 @@ export async function relay(post: string, call: typeof gateway = gateway): Promi
   if (!point) return { point, usd: spent.usd };
   const letter = onlyTheLetter(await ask(`Someone wrote this:\n\n"""\n${post}\n"""\n\n${FIND_POINT}\n\n${point}\n\n${WRITE_LETTER}`));
   if (letter.length < 200) return { point, usd: spent.usd };
-  const said = plain(await ask(`Someone's matter turns on this:\n\n${point}\n\nThis letter was written for them to send:\n\n"""\n${letter}\n"""\n\n${say(post)}`)).trim();
+  const said = plain(await ask(`Someone's matter turns on this:\n\n${point}\n\nThis letter was written for them to send:\n\n"""\n${letter}\n"""\n\n${sayWhy(post)}`)).trim();
   const { usd } = spent;
   if (!said) return { point, usd };
   const text = `${said}\n\n${sealLetter(letter)}`;
@@ -63,7 +63,7 @@ export async function relayAnswer(before: BrainState, { letter, theirs, notice }
   const answer = theirs.slice(0, 4000);
   const next = onlyTheLetter(await ask(`Someone's matter turns on this:\n\n${point}\n\nThis letter was sent:\n\n"""\n${letter}\n"""\n\nThe answer that came back:\n\n"""\n${answer}\n"""\n\n${WRITE_LETTER}`));
   if (next.length < 200) return { point, usd: spent.usd };
-  const said = plain(await ask(`Someone's matter turns on this:\n\n${point}\n\nTheir letter was answered:\n\n"""\n${answer}\n"""\n\nThis letter was written for them to send next:\n\n"""\n${next}\n"""\n\n${say(own)}`)).trim();
+  const said = plain(await ask(`Someone's matter turns on this:\n\n${point}\n\nTheir letter was answered:\n\n"""\n${answer}\n"""\n\nThis letter was written for them to send next:\n\n"""\n${next}\n"""\n\n${sayWhy(own)}`)).trim();
   const { usd } = spent;
   if (!said) return { point, usd };
   const text = `${said}\n\n${sealLetter(next)}`;

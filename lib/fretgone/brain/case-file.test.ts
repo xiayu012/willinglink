@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { cleanBrainState, talk } from "./brain";
+import { caseTurn, cleanCaseFile, doWork, fileFinalLetter, fileOf, NEXT_WORK } from "./case-file";
+import { ownLetter } from "./own-letter";
+import { pageParts } from "./page-parts";
+import { SAY_WHY } from "./relay";
+import { FIND_POINT } from "./turning-point";
+
+const letter = "Subject: Authority\n\nDear Members of the Board,\n\nWhich provision or resolution authorizes him to keep my children off the common areas? Please answer in writing, and send me a copy of any rule you rely on. If there is none, please confirm that he has no such authority.\n\nSincerely,\n[Your name]";
+const slots = (x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "a", type: "function", function: { name: "put_in_file", arguments: JSON.stringify(x) } }] }, usd: 0.01 });
+const tool = (name: string, x: object) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: "b", type: "function", function: { name, arguments: JSON.stringify(x) } }] }, usd: 0.01 });
+const words = (t: string) => ({ message: { role: "assistant", content: t }, usd: 0.01 });
+type Asked = { messages: { role: string; content: string | null }[]; tools: { function: { name: string } }[] };
+const model = (answers: object[]) => { const asked: Asked[] = []; return { asked, call: (async (a: Asked) => { asked.push(structuredClone(a)); return answers[asked.length - 1] ?? null; }) as never }; };
+const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } as never;
+
+(async () => {
+  const post = "A board member came out with an axe after telling my kids to leave the common area. ".repeat(3).trim();
+  const one = model([slots({ point: "Has he any authority?", facts: ["No rule was cited."], letter }), words("It turns on his authority.")]);
+  const first = (await caseTurn(talk, undefined, post, post, quiet, one.call)).reply!;
+  assert.ok(first, "第一次说一件事就立卷宗");
+  assert.ok(one.asked[0].messages[0].content!.includes(post) && one.asked[0].messages[0].content!.endsWith(`${FIND_POINT}\n\n${NEXT_WORK}`));
+  // 转过身说话那一步，第一次不摆原帖。
+  assert.ok(!one.asked[1].messages[0].content!.includes("came out with an axe") && one.asked[1].messages[0].content!.endsWith(SAY_WHY) && one.asked[1].tools.length === 0);
+  assert.match(first.text, /^It turns on his authority\.\n{2,}\u2063{3}\nSubject: Authority/);
+  assert.equal(first.state.messages[0].content, post);
+  assert.deepEqual([first.state.matter?.point, first.state.matter?.entries.length, first.offers], ["Has he any authority?", 3, []]);
+
+  // 来什么都走同一条路：看得到卷宗和刚来的话，看不到聊天记录。
+  const kept = cleanBrainState(JSON.parse(JSON.stringify(first.state)));
+  const two = model([slots({ point: "They concede it.", facts: ["The board calls it private."], letter: "NONE: nothing to send yet" }), words("You have what you need.")]);
+  const second = (await caseTurn(talk, kept, "They wrote: private dispute.", "They wrote: private dispute.", quiet, two.call)).reply!;
+  const seen = two.asked[0].messages.map((m) => m.content).join("\n");
+  assert.ok(seen.includes("The turning point: Has he any authority?") && seen.includes("They wrote: private dispute.") && !seen.includes("It turns on his authority."));
+  assert.equal(two.asked[0].messages.length, 1);
+  assert.ok(second.text === "You have what you need." && !ownLetter(second.text), second.text);
+  assert.match(two.asked[1].messages[0].content!, /what this work does about it\.$/);
+  assert.equal(second.state.matter?.point, "They concede it.");
+  assert.equal(second.state.messages.length, 4);
+
+  // 没交成：退回，不留半截。
+  assert.equal((await caseTurn(talk, kept, "x y z", "x y z", quiet, model([]).call)).reply, undefined);
+  // 信那一格空着退回去一次；卷宗要的手都在，单独写信那只不给。
+  const empty = model([slots({ point: "P", facts: [] }), slots({ point: "P", facts: ["a", "b", "c", "d", "e", "f", "g"], letter })]);
+  const hands = ["read_law", "write_letter", "invite_person"].map((name) => ({ function: { name } }));
+  const got = await doWork(undefined, "x", { tools: hands, use: async () => ({}), known: [], call: empty.call });
+  assert.equal(got.work?.facts.length, 6);
+  assert.match(empty.asked[1].messages.at(-1)!.content!, /letter is empty/);
+  assert.deepEqual(empty.asked[0].tools.map((t) => t.function.name), ["read_law", "invite_person", "put_in_file"]);
+  // 查太久就只留“交回来”。
+  let clock = 0;
+  const slow = model([tool("read_law", { question: "q" }), slots({ point: "P", facts: [], letter })]);
+  await doWork(undefined, "x", { tools: hands, use: async () => { clock += 200_000; return {}; }, known: [], call: slow.call, now: () => clock });
+  assert.deepEqual(slow.asked[1].tools.map((t) => t.function.name), ["put_in_file"]);
+  // 网页只交有关的几段，整页留着核条号；个人信息不许进网址。
+  const known: string[] = [], opened: string[][] = [];
+  const page = model([tool("open_page", { url: "https://law.example.com/a" }), slots({ point: "P", facts: [], letter })]);
+  await doWork(undefined, "How long?", { tools: hands, use: async () => ({}), known, call: page.call, pages: async (u, q) => { opened.push([u, ...q]); return { whole: "WHOLE", parts: "PART" }; } });
+  assert.deepEqual([known, opened, page.asked[1].messages.at(-1)!.content], [["https://law.example.com/a\nWHOLE"], [["https://law.example.com/a", "How long?"]], "PART"]);
+
+  // 以前的对话没有卷宗：从点和最近那封信立一份。改定的信存回卷宗。
+  assert.equal(fileOf({ messages: [], drafts: [] }), undefined);
+  assert.equal(fileOf({ ...first.state, matter: undefined, point: "P" })?.entries.length, 1);
+  const final = fileFinalLetter({ ...first, text: first.text.replace("in writing", "by email") });
+  assert.ok(final.state.matter!.entries.at(-1)!.includes("answer by email"));
+  assert.equal(cleanCaseFile({ point: "", entries: [] }), undefined);
+  assert.ok(cleanCaseFile({ point: "P", entries: Array(9).fill("x".repeat(6000)) })!.entries.length <= 4);
+
+  const long = Array.from({ length: 12 }, (_, i) => `${i} ${"word ".repeat(250)}`).join("\n\n");
+  const cut = await pageParts("https://x.example.com", ["seven"], { open: async (_u, from) => (from ? long.slice(12_000) : `${long.slice(0, 12_000)}\n[more: call again with from_char 12000]`), near: async (t) => t.map((x) => (x === "seven" || x.startsWith("7 ") ? [1, 0] : [0, 1])) });
+  assert.ok(cut.whole.length === long.length && cut.parts.includes("7 word") && cut.parts.length < long.length / 2);
+  console.log("ok: case-file");
+})();
