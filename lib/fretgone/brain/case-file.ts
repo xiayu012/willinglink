@@ -140,6 +140,9 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   const turning = String(thought?.message.content ?? "").trim();
   // 没想成的，照旧和下一步一起问。
   const messages: GatewayMessage[] = turning ? [first, { role: "assistant", content: turning }, { role: "user", content: NEXT_WORK }] : [{ ...first, content: `${first.content}\n\n${NEXT_WORK}` }];
+  // 关键点想定了、手边有得查：第一句先不摆“交卷”那一格。2026-12-27 三个帖子，三回都是一边说要查一边把整封信写完，查完又重写一遍，白等一趟。
+  // 没什么要查的，说一句就到下一句交卷，不逼它查。
+  const ahead = Boolean(turning) && hands.some((t) => LOOKUPS.test(t.function.name));
   const system = workSystem(hands.map((t) => t.function.name));
   let usd = thought?.usd ?? 0, sentBack = false, held = false, asked: string[] = [];
   // 这一步里查工具读到的原文（整份，不是截过给模型的）。
@@ -149,7 +152,7 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   for (let i = 0; i < STEPS; i++) {
     // 查得太久就只留“交回来”这一样。
     const last = i >= STEPS - 2 || now() - began > patience;
-    const r = await call({ system, note: "", messages, tools: (last ? [finish] : [...hands, finish]) as never, model: ENGINE_MODEL, effort: "high", timeout: 90_000, maxTokens: 20_000 }).catch(() => null);
+    const r = await call({ system, note: "", messages, tools: (last ? [finish] : i === 0 && ahead ? hands : [...hands, finish]) as never, model: ENGINE_MODEL, effort: "high", timeout: 90_000, maxTokens: 20_000 }).catch(() => null);
     if (!r) return { usd };
     usd += r.usd;
     messages.push(r.message);
