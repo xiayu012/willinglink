@@ -33,6 +33,8 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   const post = `The board wants my lawn fixed and I do not know how long I have. ${said} ${"Please help me with it. ".repeat(6)}`;
   const turn = (await caseTurn(talk, undefined, post, post, { channel: "web", pick: async () => [], fill: async () => ({}), hands: mine } as never, model)).reply!;
   assert.deepEqual([turn.send, turn.forms?.length], [{ to: ["board@example.com"], name: "Ana Ruiz", email: "ana@example.com" }, 1]);
+  // 工具真的摆到了它面前（2026-12-27 线上：接是接了，先被另一份保留名单筛掉，它说“我不能发邮件”）。
+  for (const n of ["send_letter", "photo_record", "fill_form"]) assert.ok(seen[0].tools.some((t) => t.function.name === n), n);
   // 表里填的内容不给模型看，只给表名；说话那一步知道对面是谁。
   const all = JSON.stringify(seen);
   assert.ok(!all.includes("zzprivate") && all.includes("SC-100"));
@@ -49,7 +51,7 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   // 没叫寄：只问一次；等签名的、到期通知那种不问；不是卷宗那条路的不动。
   const plain = { ...turn, send: undefined };
   const asked = await sendFinal(plain, at);
-  assert.match(asked.text, /We can send this letter for you and watch for the answer\. Tell us the address/);
+  assert.match(asked.text, /We can send this letter for you and watch for the answer\. If you want that, say so/);
   assert.equal((await sendFinal({ ...plain, state: asked.state }, at)).text, plain.text);
   assert.equal((await sendFinal(plain, { ...at, signing: true })).text, plain.text);
   assert.equal((await sendFinal(plain, { ...at, notice: true })).text, plain.text);

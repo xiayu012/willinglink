@@ -76,7 +76,7 @@ export async function sendFinal(reply: BrainReply, { key, ip, team, said, notice
       add = zh ? `还差一处就能替您寄：${blank}。告诉我们填什么就行。` : `One thing is missing before we can send it for you: ${blank}. Tell us what goes there.`;
     } else step = `send:no:${String(got.error ?? "unknown").slice(0, 60)}`;
   } else if (!notice && !signing && !reply.state.messages.some((m) => m.role === "assistant" && Object.values(WANT).some((w) => String(m.content ?? "").includes(w)))) {
-    add = zh ? `${WANT.zh}把收信人的邮箱、您的名字和邮箱告诉我们，您点头以后才寄。` : `${WANT.en} Tell us the address it goes to, your name and your email. It goes out only after you say yes.`;
+    add = zh ? `${WANT.zh}要的话说一声，附上收信人的邮箱；您的名字和邮箱还没说过，也一起告诉我们。您点头以后才寄。` : `${WANT.en} If you want that, say so, with the email address it goes to, and your name and email if you have not given them yet. It goes out only after you say yes.`;
   }
   if (!add) return step ? { ...reply, steps: [...reply.steps, step] } : reply;
   const last = reply.state.messages.at(-1), messages = last?.role === "assistant" ? [...reply.state.messages.slice(0, -1), { ...last, content: beforeLetter(String(last.content ?? ""), add) }] : reply.state.messages;
