@@ -2,10 +2,9 @@
 // rows/ 里标着佛州 read: true、但不在表里的，一律当没读过。null = 原文不支持这一招，佛州删掉。
 // note 写原文到底说到哪一步，招的通用说法比佛州法条说得多时以 note 为准；不写 note 就用 rows 里原来的。
 // 没读到原文所以不在表里：§95.11 用到限制条款靠判例、§92.525、§119.07、§403.867、§468.4334、民事诉讼规则 1.610、州环保局网站。
-import type { Lever } from "./types";
+import type { Read, StateRead } from "./index";
 
-type Read = { cite: string; url: string; note?: string };
-export const FLORIDA: Record<string, Read | null> = {
+const table: Record<string, Read | null> = {
   // 账务、罚款、留置权
   "late-notice-before-fees": { cite: "Fla. Stat. §720.3085(3)(d), §718.121(5)", url: "https://www.flsenate.gov/Laws/Statutes/2026/Chapter720/All" },
   "payment-order": { cite: "Fla. Stat. §720.3085(3)(b), §718.116(3)", url: "https://www.flsenate.gov/Laws/Statutes/2026/Chapter720/All" },
@@ -121,11 +120,4 @@ export const FLORIDA: Record<string, Read | null> = {
   "sweep:tenant-buyer-discrimination": { cite: "42 U.S.C. §3604", url: "https://www.govinfo.gov/content/pkg/USCODE-2024-title42/html/USCODE-2024-title42-chap45-subchapI-sec3604.htm", note: "Refusing to sell or rent because of race, color, religion, sex, familial status, national origin or disability is unlawful." },
 };
 
-export const withFlorida = (levers: Lever[]): Lever[] =>
-  levers.map((l) => {
-    if (l.holds === "anywhere" || !l.holds.Florida) return l;
-    const holds = { ...l.holds }, checked = FLORIDA[l.id];
-    if (checked === null) delete holds.Florida;
-    else holds.Florida = checked ? { ...l.holds.Florida, ...checked, read: true } : { ...l.holds.Florida, read: false };
-    return { ...l, holds };
-  });
+export default { state: "Florida", table } satisfies StateRead;

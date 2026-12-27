@@ -1,0 +1,37 @@
+// 哪个州的招对着原文看过，只认这里的州文件。一州一个文件，要加新州就在下面接一行。
+// 表一旦不空：rows 里那个州 read: true、但不在表里的，一律当没读过；null = 原文不支持这一招，删掉这个州。
+// note 写原文到底说到哪一步，招的通用说法比条文说得多时以 note 为准；不写就用 rows 里原来的。
+import type { Lever, State } from "../types";
+import florida from "./florida";
+import california from "./california";
+import texas from "./texas";
+import illinois from "./illinois";
+import northCarolina from "./north-carolina";
+import washington from "./washington";
+import colorado from "./colorado";
+import georgia from "./georgia";
+import arizona from "./arizona";
+import virginia from "./virginia";
+import newJersey from "./new-jersey";
+import newYork from "./new-york";
+import massachusetts from "./massachusetts";
+
+export type Read = { cite: string; url: string; note?: string };
+export type StateRead = { state: State; table: Record<string, Read | null> };
+
+export const STATE_READS: StateRead[] = [florida, california, texas, illinois, northCarolina, washington, colorado, georgia, arizona, virginia, newJersey, newYork, massachusetts];
+
+export const withStates = (levers: Lever[], reads: StateRead[] = STATE_READS): Lever[] => {
+  const done = reads.filter((r) => Object.keys(r.table).length);
+  return levers.map((l) => {
+    if (l.holds === "anywhere") return l;
+    const holds = { ...l.holds };
+    for (const { state, table } of done) {
+      const at = l.holds[state], checked = table[l.id];
+      if (!at) continue;
+      if (checked === null) delete holds[state];
+      else holds[state] = checked ? { ...at, ...checked, read: true } : { ...at, read: false };
+    }
+    return { ...l, holds };
+  });
+};
