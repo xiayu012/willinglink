@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { callBlocker, isOwnerCall } from './owner-call.mjs';
+import { calledNotice, callDateProblem, selfCallNeed, selfCallRule, selfCallText } from './self-call.mjs';
+import { resultLetter } from './election-votes.mjs';
+import { MEETING_STATES } from './special-meeting-states.mjs';
+import sweep from './law-sweeps/owners-call-meeting.mjs';
+
+// 有条文的州和扫描记录一一对应。
+for (const s of MEETING_STATES) {
+  const has = Boolean(selfCallRule(s, 'hoa') || selfCallRule(s, 'condo'));
+  assert.equal(has, Boolean(sweep.where[s].has), s);
+  assert.ok(selfCallText(s).length > 80, s);
+}
+
+const p = { mode: 'meeting', state: 'California', kind: 'hoa', homes: 100, items: ['Repair the gate'], board_sent_on: '2027-01-01', stage: 'followup_sent', community: 'Oak Park' };
+const ca = selfCallRule('California');
+assert.match(callBlocker(p, ca, 9, '2027-01-15'), /20 days/);
+assert.match(callBlocker(p, ca, 4, '2027-02-01'), /5 are needed/);
+assert.equal(callBlocker(p, ca, 5, '2027-01-22'), null);
+assert.match(callBlocker({ ...p, board_sent_on: null }, ca, 9, '2027-02-01'), /reply SEND/);
+assert.match(callBlocker({ ...p, stage: 'meeting' }, ca, 9, '2027-02-01'), /set a meeting/);
+// 协会法比例比非营利法高时按高的：科罗拉多 20% 而不是 10%。
+assert.equal(selfCallNeed({ ...p, state: 'Colorado' }, selfCallRule('Colorado')), 20);
+assert.equal(selfCallNeed({ ...p, state: 'Minnesota', homes: 1000 }, selfCallRule('Minnesota')), 200);
+assert.equal(selfCallNeed({ ...p, state: 'Ohio', homes: 1000 }, selfCallRule('Ohio')), 25);
+assert.equal(selfCallRule('Florida', 'condo'), null);
+assert.equal(selfCallRule('Arizona'), null);
+assert.match(selfCallText('Arizona'), /court/);
+assert.match(selfCallText('Virgin Islands'), /not read|court/i);
+
+assert.match(callDateProblem(ca, '2027-02-01', '2027-01-22', '2027-01-01'), /between 2027-02-05 and 2027-05-31/);
+assert.equal(callDateProblem(ca, '2027-02-20', '2027-01-22', '2027-01-01'), null);
+assert.match(callDateProblem(selfCallRule('Texas'), '2027-01-25', '2027-01-22'), /too soon/);
+
+const notice = calledNotice(p, ca, [{ name: 'Ann', home: '1' }], { date: '2027-02-20', place: '7 PM, Clubhouse' });
+for (const x of ['Repair the gate', '§7511(c)', '2027-02-20, 7 PM, Clubhouse', '- Ann, 1', '2027-01-01']) assert.ok(notice.includes(x), x);
+
+assert.ok(isOwnerCall(p, 'CALL 2027-02-20, 7 PM, Clubhouse'));
+assert.ok(!isOwnerCall(p, 'SEND a@b.com'));
+assert.ok(isOwnerCall({ ...p, stage: 'calling' }, 'SEND a@b.com'));
+assert.ok(!isOwnerCall({ ...p, mode: 'vote' }, 'CALL 2027-02-20'));
+
+assert.match(resultLetter('abc123', { items: ['Repair the gate'], meeting_on: '2027-02-20' }, 30, 12).body, /For: 30\nAgainst: 12/);
+console.log('owner call ok');

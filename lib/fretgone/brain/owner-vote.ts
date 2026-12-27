@@ -10,6 +10,7 @@ export type Vote = {
 };
 import { amendmentShare } from "@/workers/gmail/amendment-vote-law.mjs";
 import { MOTION_KINDS } from "@/workers/gmail/owner-motion.mjs";
+import { selfCallRule, selfCallText } from "@/workers/gmail/self-call.mjs";
 import { meetingRule, petitionNeedLine, REMOVAL_FACTS } from "@/workers/gmail/special-meeting-states.mjs";
 
 type Start = (body: Record<string, unknown>) => Promise<unknown>;
@@ -65,7 +66,7 @@ export async function ownerVote(ask: Vote, said: string, start: Start): Promise<
   if (kind && ask.they_are_a_director === false) {
     const rule = meetingRule(state, ask.condo === true ? "condo" : "hoa");
     const recall = kind === "removal" ? (REMOVAL_FACTS as Record<string, { mechanism: { trigger: string }; cite: string }>)[state] : undefined;
-    return { sent: false, not_this_way: "Only a director can start the vote. First the owners sign a request for a meeting and hand it to the board (ask_people, answer sign).", signatures_needed: recall ? `${recall.mechanism.trigger} (${recall.cite})` : petitionNeedLine(rule) };
+    return { sent: false, not_this_way: "Only a director can start the vote. First the owners sign a request for a meeting and hand it to the board (ask_people, answer sign).", if_the_board_does_not_act: `${selfCallText(state, ask.condo === true ? "condo" : "hoa")}${selfCallRule(state, ask.condo === true ? "condo" : "hoa") ? " We can write and send that notice, collect proxies, count and send the result: once the signatures are in, start the owners' petition at https://fretgone.com/#special-meeting-preview" : ""}`, signatures_needed: recall ? `${recall.mechanism.trigger} (${recall.cite})` : petitionNeedLine(rule) };
   }
   if (missing.length) return { sent: false, missing };
   // 名字只能是他说过的。

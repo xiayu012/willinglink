@@ -28,7 +28,7 @@ export function readDate(raw, today) {
   return d && d < today ? at(Number(today.slice(0, 4)) + 1) : d;
 }
 /** 日期后面剩下的就是时间地点（"MEETING January 15, 2027, 11 AM, Clubhouse"）。 */
-const afterDate = (raw) => String(raw || '').replace(/^\s*(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|mon|tue|wed|thu|fri|sat|sun)\b[,.]?\s*/i, '')
+export const afterDate = (raw) => String(raw || '').replace(/^\s*(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|mon|tue|wed|thu|fri|sat|sun)\b[,.]?\s*/i, '')
   .replace(/^(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/, '').replace(new RegExp(`^${DATE_WORDS.source}`, 'i'), '').replace(/^[\s,;.]*(?:at\s+)?/i, '').trim().slice(0, 200);
 const yesNo = (s) => (/^\s*(yes|y|allowed)\b/i.test(s) ? true : /^\s*(no|n|not)\b/i.test(s) ? false : null);
 
@@ -347,6 +347,20 @@ export const electionSignLink = (ref, plan) => `mailto:${CONTACT}?subject=${enco
 const people = (db, ref) => db`select email, name, home, home_key, plan, to_char(proxy_on,'YYYY-MM-DD') as proxy_on, proxy_copy_at from fretgone.special_meeting_signature where reference=${ref} order by signed_at`;
 const paper = (key) => `paper:${key}`;
 
+export function resultLetter(ref, p, forN, against) {
+  return mail(ref, 'Result of the owners\' vote', [
+    `Neighbors at ${p.community || 'our community'},`,
+    '',
+    `At the owners' meeting${p.meeting_on ? ` on ${p.meeting_on}` : ''} the vote on this was counted:`,
+    p.items[0] || '',
+    '',
+    `For: ${forN}`,
+    `Against: ${against}`,
+    '',
+    `Reported by ${p.organizer_name || 'the organizer'}. The minutes are the official record, and our documents say how many votes it needs.`,
+  ]);
+}
+
 /** "PROXY Unit 4B" 一行一户；只写一行时也认逗号和 and 隔开的几户。 */
 export function homesIn(text, word) {
   const lines = String(text).split('\n').map((l) => l.trim());
@@ -419,6 +433,26 @@ async function organizerReply({ ref, p, text, sender }, { db, send, event }) {
     }
     await status(next, [ok ? `Noted: your bylaws allow proxies.${rule.boardForm ? '' : ` The form: ${proxyLink(ref)}`}` : 'Noted: no proxies. Neighbors who planned one are now asked to send in a ballot or come.']);
     return event('reply_proxies', ok ? 'yes' : 'no');
+  }
+  if (p.mode === 'vote' && /^result\b/i.test(first)) {
+    const forN = first.match(/\bfor\D{0,3}(\d+)/i)?.[1];
+    const against = first.match(/\bagainst\D{0,3}(\d+)/i)?.[1];
+    if (!forN || !against) return say('How many for and against?', 'Reply with the count read out at the meeting, like: RESULT For 30, Against 12');
+    await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('special_meeting', 'result_draft', ${ref}, ${JSON.stringify([Number(forN), Number(against)])})`;
+    const draft = resultLetter(ref, p, Number(forN), Number(against));
+    const known = (await people(db, ref)).filter((s) => !s.email.startsWith('paper:') && s.email !== sender);
+    return say('Check the result before it goes out', `Reply YES and we email this to the neighbors who signed up here (${known.length}). Print it for everyone else. Nothing goes out until you say YES.`, '', '---', draft.body, '---');
+  }
+  if (p.mode === 'vote' && /^yes\b/i.test(first)) {
+    const [d] = await db`select detail from fretgone.funnel_event where flow='special_meeting' and step='result_draft' and ref=${ref} order by created_at desc limit 1`;
+    if (!d) return;
+    const [sent] = await db`select 1 as done from fretgone.funnel_event where flow='special_meeting' and step='result_sent' and ref=${ref} and detail=${d.detail}`;
+    if (sent) return say('Already sent', 'That result already went out.');
+    await db`insert into fretgone.funnel_event (flow, step, ref, detail) values ('special_meeting', 'result_sent', ${ref}, ${d.detail})`;
+    const letter = resultLetter(ref, p, ...JSON.parse(d.detail));
+    const to = [...new Set((await people(db, ref)).filter((s) => !s.email.startsWith('paper:') && s.email !== sender).map((s) => s.email))];
+    for (const email of to) await send(email, letter);
+    return say('Result sent', `We emailed the result to the neighbors who signed up (${to.length}). Keep the signed proxies, the notice and your proof of sending it.`, '', 'Reply DONE when you are finished.');
   }
   const mark = first.match(/^(prox(?:y|ies)|undo)\b/i);
   if (mark) {

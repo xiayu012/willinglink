@@ -136,7 +136,7 @@ assert.match(statusEmail('ab12cd34', ca, 1).body, /1 of the 2 homes needed have 
 assert.match(statusEmail('ab12cd34', { ...ca, state: 'Ohio' }, 3).body, /Check your bylaws/);
 
 const silent = boardSilentEmail('ab12cd34', { ...ca, board_sent_on: '2026-12-11' }, 2);
-assert.match(silent.body, /owners who signed may give the notice themselves \(Cal\. Corp\. Code §7511\(c\)\)/);
+assert.match(silent.body, /owners who signed may set the time and place and send the notice themselves \(Cal\. Corp\. Code §7511\(c\)\)/);
 assert.match(silent.body, /signed by 2 homes/);
 assert.match(boardSilentEmail('ab12cd34', { ...ca, state: 'Ohio', board_sent_on: '2026-12-11' }, 2).body, /nonprofit corporation law/);
 assert.match(meetingReminder('ab12cd34', { ...ca, meeting_on: '2027-01-15' }).body, /tomorrow, 2027-01-15/);
