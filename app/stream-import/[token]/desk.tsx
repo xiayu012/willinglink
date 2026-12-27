@@ -336,7 +336,7 @@ export function ImportDesk({ token }: { token: string }) {
           </div>
           <p className={styles.muted}>
             共 {picked}{" "}
-            条。直接进你的工作流，不用选动漫或写实。同一条排两次会画两遍。
+            条。动漫还是写实自动分好，不用选。同一条排两次会画两遍。
           </p>
           {previous ? (
             <p className={styles.muted}>
@@ -384,7 +384,7 @@ export function ImportDesk({ token }: { token: string }) {
         <section className={styles.card}>
           <h2>4. 开始</h2>
           <p className={styles.muted}>
-            每条先过内容检查（露骨、未成年、真人不画），过了的直接排进去画。
+            每条先过内容检查（露骨、未成年、真人、版权角色不画），过了的直接排进去画。
           </p>
           <div className={styles.go}>
             <button

@@ -6,7 +6,8 @@ import "server-only";
 //   网页没有任何办法跳过或放宽筛查。
 // - 什么都不记：没有指纹、没有批次（老板 2026-12-23 叫撤掉：文件是固定的一份，记这些只带来毛病）。
 //   所以同一条发两次就画两次；页面在老板手机上记着上次排到第几条。
-// - 直接进老板原来那份工作流（不选动漫/写实：老板说他的工作流自己会判断）。
+// - 走哪条流程跟场记板共用一份（../comfy/genome.ts 的 COMFY_FLOWS），换模型只改那里（老板 2026-12-27）。
+//   写实还是动漫，检查那一步顺便分好，页面上不用选。
 // - 显卡：网页只改同时开几台（“同时派几单”）。
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { COMFY_FACTORY, freshComfy } from "../comfy/genome";
@@ -17,9 +18,6 @@ import { forgetGpuSetting, gpuSetting } from "./gpu-setting";
 import { screenPrompt } from "./import";
 import { markScreened } from "./screened";
 export { gpuSetting } from "./gpu-setting";
-
-// 导入的是现成的标签，不用打底稿，照旧用没有底稿的那一版
-export const IMPORT_FLOW = "lonecat-illu-v26.1";
 
 function dailyUsd() {
   const n = Number(process.env.STREAM_COMFY_DAILY_USD ?? 3);
@@ -103,19 +101,19 @@ const clean = (row: Row) => ({
  */
 export async function runRows(rows: Row[]) {
   const items = rows.slice(0, 20).map(clean);
-  const verdicts = await Promise.all(
+  const checked = await Promise.all(
     items.map(async (item) => {
       if (!item.positive) {
-        return "skip" as const;
+        return { ...item, verdict: "skip" as const, style: null };
       }
-      let v = await screenPrompt(item.positive, item.negative);
-      if (v === "error") {
-        v = await screenPrompt(item.positive, item.negative);
+      let seen = await screenPrompt(item.positive, item.negative);
+      if (seen.verdict === "error") {
+        seen = await screenPrompt(item.positive, item.negative);
       }
-      return v;
+      return { ...item, ...seen };
     })
   );
-  const passed = items.filter((_, i) => verdicts[i] === "draw");
+  const passed = checked.filter((c) => c.verdict === "draw");
   if (passed.length > 0) {
     const ids = passed.map(() => randomUUID());
     await enqueueBatch(
@@ -124,8 +122,7 @@ export async function runRows(rows: Row[]) {
       passed.map((p, n) => ({
         id: ids[n],
         genome: {
-          ...freshComfy(p.positive, Math.random),
-          flow: IMPORT_FLOW,
+          ...freshComfy(p.positive, Math.random, p.style),
           ...(p.negative ? { negative: p.negative.slice(0, 2000) } : {}),
         },
         arm: "control" as const,
@@ -140,7 +137,7 @@ export async function runRows(rows: Row[]) {
     await dispatch().catch((error) => console.error("[stream/batch]", error));
   }
   const at = (verdict: string) =>
-    verdicts.flatMap((v, i) => (v === verdict ? [i] : []));
+    checked.flatMap((c, i) => (c.verdict === verdict ? [i] : []));
   return {
     queued: passed.length,
     skipped: at("skip"),

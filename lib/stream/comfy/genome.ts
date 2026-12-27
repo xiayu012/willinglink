@@ -8,10 +8,10 @@ import { SPOT_HOW, type Spot, type Style } from "../record/format";
 export const COMFY_FACTORY = "comfy-lonecat-v26";
 /**
  * 同一条工作流存两份（stream.comfy_workflow），也是盖在每张图上的章：写实或动漫（jimmy 2026-12-26）。
- * 第一次画时由听话的模型按他的话挑，以后改图只看章，不再猜；嘴上明说要换画法才换。
+ * 第一次画时由听话的模型按他的话挑（批量导入由 ../produce/import.ts 挑），以后改图只看章，不再猜；嘴上明说要换画法才换。
  * photo：Z-Image Turbo 先照整句话打底稿（谁在做什么、怎么摆），老板的工作流再照底稿重画、精修。
  * anime：不打底稿，他工作流的画图模型自己画，读字的换成 T5Gemma 加转接器，听得懂整句话（jimmy 2026-12-26 22:03）。
- * 旧作品照自己盖的章重做：v26.1 是没有底稿的那一版，批量导入也还用它。中间的 v26.2（FireRed、Klein）已删（jimmy 2026-12-27）。
+ * 旧作品照自己盖的章重做：v26.1 是没有底稿的那一版。中间的 v26.2（FireRed、Klein）已删（jimmy 2026-12-27）。
  */
 export const COMFY_FLOWS: Record<Style, string> = {
   photo: "lonecat-illu-v26.3-photo",
@@ -81,6 +81,10 @@ export function isSpot(value: unknown): value is Spot {
     ) &&
     (s.ask === undefined ||
       (typeof s.ask === "string" && s.ask.length > 0 && s.ask.length <= 400)) &&
+    (s.scene === undefined ||
+      (typeof s.scene === "string" &&
+        s.scene.length > 0 &&
+        s.scene.length <= 600)) &&
     SPOT_HOW.includes(s.how) &&
     Array.isArray(s.box) &&
     s.box.length === 4 &&

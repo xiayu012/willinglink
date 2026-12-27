@@ -68,6 +68,7 @@ export type Recipe = {
 
 /**
  * 一小段工作流。"@image" 是裁下来的那块，"@find"、"@draw" 是找什么、画成什么（可以夹在一句话里），
+ * "@scene" 是改完以后整张画面的一句整话（以前改的没记，就用 "@draw"），
  * "@others" 是只要一个时的反向词，
  * "@left"、"@top"、"@width"、"@height" 是框在那块图里的位置和大小（整个框重画时用），
  * "@grow" 是找到的形状往外放多少，
@@ -333,6 +334,7 @@ function redraw(
         ? value
             .replace("@find", () => find)
             .replace("@others", () => (whole ? others(spot.draw) : ""))
+            .replace("@scene", () => spot.scene ?? said)
             .replace("@draw", () => said)
         : value;
     };
