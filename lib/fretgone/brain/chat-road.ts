@@ -51,6 +51,7 @@ async function settled(letter: string, { facts, own, call, settle, original, zh 
   const p = await proofread(letter, facts, own, call), clean = unheard(p.letter) || p.letter;
   const s = settle ? await settle(clean, original) : { letter: clean, note: "", usd: 0 };
   const got: Settled = { check: [], removed: [], unchecked: false, steps: [], ...s, usd: p.usd + s.usd };
+  if (p.letter !== letter) got.steps = [...got.steps, "letter-fixed"];
   const lies = got.check.filter((x) => !ASKS.test(x));
   if (!lies.length || lies.length > MOST_CUT) return got;
   const had = new Set(got.letter.split("\n"));
@@ -80,12 +81,11 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       usd += seen?.usd ?? 0;
       point = String(seen?.message.content ?? "").trim().slice(0, 1500);
     }
-    // 同一份“以前的记录”每回都会递来，来往里已经有的不再抄一遍。
-    const has = past.map((m) => (typeof m.content === "string" ? m.content : "")).join("\n");
-    const aside = ([["From before, not part of this matter:", options.status], ["What we already had about them:", about]] as const).flatMap(([label, text]) => (text && !has.includes(text) ? [`${label}\n${quoted(text)}`] : []));
+    // 这件事以外我们手里已有的（他在别处说过的、在办的事、邮件往来）：每回现给，只给这一回看，不记进来往，免得越滚越长。
+    const aside = ([["From before, not part of this matter:", options.status], ["What we already had about them:", about]] as const).flatMap(([label, text]) => (text ? [`${label}\n${quoted(text)}`] : []));
     const where = stateLine(own, options.guess).line;
     const facts0 = [today(began).trim(), ...(first && where ? [/\.$/.test(where) ? where : `${where}.`] : [])].join("\n");
-    const message: ModelMessage = { role: "user", content: [facts0, ...aside, came, ...(images.length ? [LOOK] : []), ...(first && point ? [`What it turns on: ${point}`] : [])].join("\n\n") };
+    const say = (extra: string[]): ModelMessage => ({ role: "user", content: [facts0, ...extra, came, ...(images.length ? [LOOK] : []), ...(first && point ? [`What it turns on: ${point}`] : [])].join("\n\n") });
 
     const list = [...a.tools.filter((t) => t.function.name !== "write_letter"), deskTool(LETTER_TOOL)];
     const tools: ToolSet = Object.fromEntries(list.map(({ function: f }) => [f.name, tool({
@@ -118,7 +118,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const model = chatModel({ call, images, spent: (x) => { usd += x; }, timeout: () => Math.min(90_000, Math.max(15_000, SPOKEN_BY_MS - (now() - began))), again: () => { if (now() - began > RETRY_BY_MS) return false; retried = true; return true; }, onText: a.onText && ((piece) => { if (fresh && heard) a.onText?.("\n\n"); fresh = false; heard = true; a.onText?.(piece); }) });
     const finished: StepResult<ToolSet>[] = [];
     await timed(ms, "chat", generateText({
-      model, system: GOAL, messages: [...past, message], tools, maxRetries: 0,
+      model, system: GOAL, messages: [...past, say(aside)], tools, maxRetries: 0,
       // 话说了、信也写好了就停：再叫它开一次口，它会把说过的又说一遍（2026-12-28 斧头案）。
       stopWhen: [stepCountIs(STEPS), ({ steps: all }) => { const s = all.at(-1); return Boolean(s?.text.trim() && s.toolCalls.length && s.toolCalls.every((c) => c.toolName === "write_letter") && s.toolResults.every((x) => x.output === shownCall)); }],
       // 时间或次数快到头：只留写信这一样。工具单不能空着，来往里有工具记录时接口会拒收。
@@ -158,7 +158,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const spoken = finished.map((s) => plain(s.text).trim()).filter(Boolean).reduce((all, x) => [all, notAgain(x, all)].filter(Boolean).join("\n\n"), "");
     if (!spoken && !sealed.length) throw new Error("the turn ended without a word");
     const [formsSaid, ...lines] = hand.lines({ zh, letter: sealed.length > 0, before, channel: options.channel });
-    chat = [...past, message, ...kept];
+    chat = [...past, say([]), ...kept];
     answered = true;
     return { text: [formsSaid, spoken, ...lines, ...more.lines, ...fixed.map((x) => x.note), ...sealed].filter(Boolean).join("\n\n"), usd: 0, timing: { tools: [] } };
   };

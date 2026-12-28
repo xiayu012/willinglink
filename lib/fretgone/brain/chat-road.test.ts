@@ -84,6 +84,12 @@ test("他叫我们寄：上一回那封原样摆回信框，带上收信地址",
   assert.match(got.text, /On its way to you first\.[\s\S]*Subject: Siding/);
 }));
 
+test("别处的记录只给这一回看，不记进来往", () => judged(async () => {
+  const m = model([words("Fine.")]), got = await turn(undefined, POST, m, { status: "YOUR RECORD: roof leak last May." });
+  assert.ok(m.main[0].messages[0].content!.includes("roof leak last May") && !JSON.stringify(got.state!.chat).includes("roof leak"));
+  assert.ok(!m.points[0].messages[0].content!.includes("roof leak"));
+}));
+
 test("判断模型说一大片都是编的：一句不删，列出来请他核对", () => judged(async () => {
   const many = LETTER.replace("The board has told me I need approval before repairing my siding.", "He has told me to stop. She has told me to pay up. They has told me to leave now.");
   const got = await turn(undefined, POST, model([calls("Send this.", write(many))]));
