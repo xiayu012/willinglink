@@ -74,11 +74,11 @@ void (async () => {
   const ask = (list) => ({ tool_calls: [{ name: "send_letter", arguments: { to: list, their_name: "Jane Lee", their_email: "jane@lee.com" } }] });
   steps = [ask(["board@oak.org"])];
   await say("Our gate is broken. ".repeat(330) + "I am Jane Lee, jane@lee.com. Send it to board@oak.org.");
-  assert.match(result(), /"ready"/);
+  assert.match(result(), /there is no letter yet/); // 地址认了，才轮到说没有信
   reset(); steps = [ask(["ann@x.com"])];
   const mailIn = (text, attached, more) => say(text, undefined, { channel: "email", who: "jane@lee.com", whoSig: need("../workers/gmail/who.mjs").signWho("jane@lee.com"), attached, ...more });
   await mailIn("Vote\\n\\nPlease write to the people in the file. Jane Lee, jane@lee.com", "r.txt: Unit 1, Ann Bo, ann@x.com");
-  assert.match(result(), /"ready"/);
+  assert.match(result(), /there is no letter yet/); // 地址认了，才轮到说没有信
   // 只有我们自己的邮件里写过的地址，不算他给的。
   reset(); steps = [ask(["ours@x.com"])];
   await mailIn("Re: Vote\\n\\nSend it. Jane Lee, jane@lee.com\\n\\nOn Tue, Dec 22, 2026, FretGone wrote:\\n> Try ours@x.com", "", { background: "Our emails with them, oldest first:\\nWe sent (Vote):\\nTry ours@x.com", reply: true });
