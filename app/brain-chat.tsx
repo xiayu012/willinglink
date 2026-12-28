@@ -420,7 +420,7 @@ export function BrainChat() {
           l.who === "ai" ? (
             <div key={i} ref={i === chat.lines.length - 1 ? answer : undefined} className={styles.askGuide} style={{ scrollMarginTop: 12 }}>
               <span className={styles.askGuideMark} aria-hidden="true">AI</span>
-              <p style={{ whiteSpace: "pre-line" }}>{rich(folded(l, zh))}</p>
+              <p style={{ whiteSpace: "pre-line", minWidth: 0, overflowWrap: "anywhere" }}>{rich(folded(l, zh))}</p>
             </div>
           ) : (
             <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#445f50", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>
