@@ -144,6 +144,8 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     send = mail.asks();
     a.onText?.("\n\n");
 
+    if (!spoken && !mine.length && !hand.got.ready && !send) throw new Error("the turn ended without a word");
+
     // 看一遍，不改。证据是他自己说过的话（来往里的、这次的、邮件里以前写的几封）。
     const byMail = options.background ? wroteThemselves(`${options.background}\nWhat they just wrote:\n`).trim() : "", his = [came, byMail].filter((x) => x && !x.startsWith(ANSWERED) && !isNotice(x)), so = asOf(before, said);
     const bothSides = [byMail && `They wrote before, by email:\n${byMail}`, exchange([...past, say([])])].filter(Boolean).join("\n\n");
@@ -213,7 +215,6 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     for (const x of mail.again()) { letters.push(whole(x)); sealed.push(sealLetter(whole(x))); }
 
     spokenNow = spoken;
-    if (!spoken && !sealed.length) throw new Error("the turn ended without a word");
     const [formsSaid, ...lines] = hand.lines({ zh, letter: sealed.length > 0, before: shown, channel: options.channel });
     chat = [...past, say([]), ...kept, ...(spoken ? [{ role: "assistant" as const, content: [{ type: "text" as const, text: spoken }] }] : [])];
     answered = true;
