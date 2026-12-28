@@ -36,6 +36,7 @@ globalThis.fetch = fakeFetch({ real: (async () => new Response("", { status: 503
   if (broken) throw new Error("down");
   asked.push(q);
   const tools = (q.tools ?? []).map((t) => t.function.name), has = (n) => tools.includes(n);
+  if (/^You have just sent the reply above/.test(q.messages.at(-1).content)) return { content: "Keep a copy of what you send." };
   if (has("put_in_file")) return { tool_calls: [{ name: "put_in_file", arguments: { who: "owner", point: "P", facts: [], letter: "Subject: Siding\\n\\n" + LETTER } }] };
   if (has("correct_letter")) return { content: "NOTHING" };
   if (tells && tools.length > 1 && has("write_letter")) return { content: tells };
@@ -63,6 +64,18 @@ void (async () => {
   const seen = JSON.stringify(asked[0].messages);
   assert.ok(seen.includes("no say over siding") && seen.includes("no approval is required") && seen.includes("no such rule"));
   assert.match(two.done.text, /Told\\./);
+  // 回话发完再看一眼：同一个 AI、整段来往，补的那句下一回也看得到。
+  process.env.FRETGONE_SECOND_THOUGHT = "1";
+  asked = [];
+  const more = await say("Do we need HOA approval to repair our siding?", undefined, { more: true });
+  assert.deepEqual([more.done.t, more.done.text], ["more", "Keep a copy of what you send."]);
+  const look = asked.at(-1), looked = JSON.stringify(look.messages), main0 = asked.find((q) => (q.tools ?? []).length > 1);
+  assert.equal(look.messages.filter((m) => m.role === "system").map((m) => m.content).join(), main0.messages.filter((m) => m.role === "system").map((m) => m.content).join());
+  assert.ok(looked.includes("repair our siding") && looked.includes("no say over siding") && looked.includes("no approval is required"));
+  process.env.FRETGONE_SECOND_THOUGHT = "0";
+  asked = [];
+  await say("And now?", more.done.state);
+  assert.ok(JSON.stringify(asked[0].messages).includes("Keep a copy of what you send."));
   // 邮件走同一条路。
   const mail = await say("Siding\\n\\nDo we need HOA approval to repair our siding?", undefined, { channel: "email" });
   assert.ok(mail.done.steps.includes("chat-road") && mail.done.own.body.includes("no approval is required") && !mail.done.text.includes("\\u2063"));
