@@ -70,6 +70,5 @@ export const GOAL = "Your goal is to uphold this user's lawful rights. For anyth
 /** 头一句话进来时，一次性的小 AI 只看用户原话和这一句问话，答的一两句跟在他的话后面（jimmy 2026-12-28）。一个字不改。 */
 export const ONE_POINT = "The text above concerns a homeowners association: its owners, board, manager, rules and shared property. What is the one point it all turns on, the one that would change everything if it flipped? Answer in one or two sentences.";
 
-/** 循环里的回头看（jimmy 2026-12-28）：只把他的原话和关键点原样摆回它眼前，工具全在手上。没有要改的才算完。
- *  光说“想着那个关键点”没有用：原来在几十轮以前的那一行，它早不看了（arXiv 2610.02664）。 */
-export const ONCE_MORE = ({ words, point }: { words: string; point: string }) => `[From our system, not from the person] They have not got your reply yet. They will get the last thing you said, with your letters and forms as they now stand. Look once more.\n\nWhat they said, in their own words:\n"""\n${words}\n"""${point ? `\n\nWhat it turns on:\n"""\n${point}\n"""` : ""}\n\nIf something that matters is missing or wrong, put it right yourself with your tools, then say your whole reply again. If not, answer NOTHING.`;
+/** 循环里的回头看（jimmy 2026-12-28：每个环节都能随时换去别的工具、回去想）：把他此刻会收到的整份摆给它看，工具全在手上。没有要改的才算完。 */
+export const ONCE_MORE = (now: string) => `[From our system, not from the person] They have not got your reply yet. This is what they would get now:\n\n"""\n${now}\n"""\n\nLook at it once more, with the turning point and what was found in mind. If something that matters is missing or wrong, put it right yourself with your tools, then say your whole reply again. If not, answer NOTHING.`;

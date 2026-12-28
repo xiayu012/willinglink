@@ -103,7 +103,7 @@ test("6、18：信在、邮件发了，它说“写好了”“发到您邮箱�
 test("8：边查边说、没说进最后那段的，回头看时它看得出少了", async () => {
   const got = await say(POST_FL, [draft("Do not pay the $100 yet. Take a photo tonight.", { name: "state_office", arguments: { state: "Florida", about: "fines" } }), { content: "The office confirms it." }]);
   const now = looks.at(-1)!;
-  assert.ok(now.includes("They will get the last thing you said") && now.includes(POST_FL), "说清他只收到最后那段，原话摆着");
+  assert.ok(now.includes("The office confirms it.") && !now.includes("Take a photo tonight"), "摆给它看的就是他会收到的");
   assert.ok(got.done.text.startsWith("The office confirms it."));
 });
 

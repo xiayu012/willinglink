@@ -108,7 +108,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       return got.out;
     };
 
-    // 一个大循环：查、写、改、说、回头看，每一步工具都在手上。说完了把他的原话和关键点摆回它眼前，它觉得没有要改的才算完。
+    // 一个大循环：查、写、改、说、回头看，每一步工具都在手上。说完了把他会收到的整份摆给它看，它觉得没有要改的才算完。
     // 还可能改，所以字不边想边往屏幕上写，只说在做什么。
     const since = () => now() - began, end = options.channel === "email" ? MAIL_END_MS : WEB_END_MS;
     const model = chatModel({ call, images, spent: (x) => { usd += x; }, timeout: () => Math.min(ONE_ASK_MS, Math.max(15_000, end - since())), again: () => { if (since() > end - 60_000) return false; retried = true; return true; } });
@@ -129,13 +129,14 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       const said = plain(mineNow.at(-1)?.text ?? "").trim() || mineNow.map((s) => plain(s.text).trim()).filter(Boolean).join("\n\n");
       return { said, used: mineNow.some((s) => s.toolCalls.length > 0), broke };
     };
+    const wholeNow = () => { const [head, ...tail] = hand.lines({ zh, letter: mail.drafts().length > 0, before: shown, channel: options.channel }); return [head, spoken, ...tail, ...hand.got.papers.values(), ...letterNow().map((x) => `Letter to ${x.to}:\n${whole(x)}`), ...(hand.got.ready ? [hand.got.ready] : [])].filter(Boolean).join("\n\n"); };
     const NOTHING = /^\W*NOTHING\b/;
     await timed(ms, "chat", (async () => {
       let last = await go();
       spoken = last.said;
       while (!last.broke && finished.length < STEPS && since() < end - 90_000) {
         options.onStep?.("look_again");
-        talkNow.push({ role: "user", content: ONCE_MORE({ words: own.length > 12_000 ? `${own.slice(0, 6000)}\n...\n${own.slice(-6000)}` : own, point }) });
+        talkNow.push({ role: "user", content: ONCE_MORE(wholeNow()) });
         last = await go();
         const none = !last.said || NOTHING.test(last.said);
         if (!none) spoken = last.said;
