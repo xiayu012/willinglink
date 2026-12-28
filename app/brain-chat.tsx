@@ -50,6 +50,7 @@ const DOING: Record<string, [string, string]> = {
   call_board_meeting: ["Preparing the board meeting…", "正在备董事会会议…"],
   open_claim: ["Opening the claim…", "正在开这件索赔…"],
   writing: ["Putting it together and writing your letter…", "正在整理查到的、写您的信…"],
+  look_again: ["Reading it all over once more…", "正在从头再看一遍…"],
   check_letter: ["Checking your letter…", "正在核对您的信…"],
 };
 const EMPTY: Saved = { lines: [], drafts: [] };

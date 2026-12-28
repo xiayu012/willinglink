@@ -8,7 +8,6 @@ import { fileOf, keepInFile } from "./case-file";
 import { BEYOND, HANDS } from "./beyond-letter";
 import { GOAL, ONE_POINT } from "./own-words";
 import { lettersIn } from "./letter-boxes";
-import { LOOK_AGAIN_CHAT, secondThought } from "./second-thought";
 
 process.env.AI_GATEWAY_API_KEY = "test";
 process.env.FRETGONE_BEYOND_LETTER = "0";
@@ -25,7 +24,8 @@ const model = (answers: (object | null)[]) => {
   return { main, points, call: (async (a: Asked) => {
     if (a.messages[0].content?.includes(ONE_POINT)) { points.push(a); return words("Whether siding needs approval at all."); }
     main.push(structuredClone({ system: a.system, messages: a.messages, tools: a.tools }));
-    const got = answers[main.length - 1] ?? null;
+    // 单子用完：回头看那一问答“没有要改的”，别的不开口。
+    const got = main.length > answers.length ? words(/answer NOTHING\.$/.test(a.messages.at(-1)?.content ?? "") ? "NOTHING" : "") : answers[main.length - 1];
     a.onText?.((got as { message?: { content?: string } } | null)?.message?.content ?? "");
     return got;
   }) as never };
@@ -46,11 +46,11 @@ const turn = async (before: BrainState | undefined, said: string, m: ReturnType<
 test("两回合：第二回合看得到第一回合的话、查到的和信；它写什么他就看到什么", async () => {
   const one = model([calls(null, ["state_office", { state: "Wyoming" }]), calls("The HOA has no say over siding.", write())]), heard: string[] = [];
   const first = await turn(undefined, POST, one, { onText: (p: string) => heard.push(p) });
-  assert.equal(one.main.length, 2, "话说了、信也写好了就停");
+  assert.equal(one.main.length, 4, "写完、说完，再回头看一次");
   assert.equal(one.main[0].system, GOAL);
   assert.ok(one.main[0].messages[0].content!.endsWith(`${POST}\n\nWhat it turns on: Whether siding needs approval at all.`));
   assert.match(one.main[1].messages.at(-1)!.content!, /not run: about was empty/);
-  assert.match(heard.join(""), /no say over siding/);
+  assert.equal(heard.join(""), "", "还可能改，不边想边往屏幕上写");
   assert.match(first.text, /^The HOA has no say over siding\.[\s\S]*\u2063{3}\nSubject: Siding[\s\S]*only for sheds, fences, and pools\./);
   const letter = first.text.slice(first.text.indexOf("\u2063"));
   assert.ok(letter.includes(LETTER));
@@ -84,13 +84,13 @@ test("他叫我们寄：上一回那封原样摆回信框，带上收信地址",
   assert.match(got.text, /On its way to you first\.[\s\S]*Subject: Siding/);
 });
 
-test("边查边说的话也算回答，和他看着写出来的一样；几轮说的中间空一行，一句不少", async () => {
+test("最后没开口的，边做边说的话算回答；开了口的，只给最后那一份", async () => {
   const look: [string, object] = ["state_office", { state: "Wyoming", about: "siding" }];
   const got = await turn(undefined, POST, model([calls("They have no say over siding.", look), calls("Send this.", write(CLEAN))]));
   assert.ok(got.text.startsWith("They have no say over siding.\n\nSend this."));
   const same = "First back up the video in two places and then ask the clerk of the court for the order that keeps him away from your children.";
   const m = model([calls(same, look), words(same.replace("First", "Now"))]), once = await turn(undefined, POST, m);
-  assert.deepEqual([m.main.length, once.text], [2, `${same}\n\n${same.replace("First", "Now")}`]);
+  assert.deepEqual([m.main.length, once.text], [3, same.replace("First", "Now")], "停下来说的那段才是回话");
 });
 
 test("别处的记录只给这一回看，不记进来往", async () => {
@@ -122,7 +122,7 @@ test("两封信各在各的框里，寄的是他点名那封；他在框里改�
   const state = cleanBrainState(JSON.parse(JSON.stringify({ ...got.state, chat: { ...got.state!.chat, edits: { [inChat[1].toolCallId]: { text: edited } } } })))!;
   const next = model([calls(null, ["send_letter", { to: ["b@example.com"], letter: "Permit" }]), words("It is on its way to you first.")]), sent = await turn(state, "Send the village one.", next, { hands });
   assert.ok(JSON.stringify(next.main[0].messages).includes("My cousin Al told me"), "它看得到他改的字");
-  assert.ok(sent.text.includes(edited) && next.main.length === 2, sent.text);
+  assert.ok(sent.text.includes(edited) && next.main.length === 3, sent.text);
 });
 
 test("信写好以后那一问才断：信照样交给他", async () => {
@@ -134,7 +134,7 @@ test("它给什么他就收到什么，编的也一样：回话和信一字不�
   const text = "Dear,\n\nI paid you $900 in cash on May 2, 2019. Fla. Stat. § 720.3099 gives you 3 days. Call me at [your phone number] by [date].\n\nSincerely,\nJane Doe";
   const talk = "I emailed the board for you. Under § 999.99 you must pay within 3 days. Fill in the HOA name. I can draft the letter if you want.";
   const m = model([calls(talk, write(text, "Fine by [date]"))]), got = await turn(undefined, POST, m);
-  assert.deepEqual([m.main.length, m.points.length], [1, 1]);
+  assert.deepEqual([m.main.length, m.points.length], [3, 1]);
   assert.equal(got.text, `${talk}\n\n\u2063\u2063\u2063\nSubject: Fine by [date]\n\n${text}\n\u2063\u2063`);
   assert.deepEqual([got.t.final, got.t.settled], [true, undefined]);
   // 信没单独交、写在话里的：回话不动，框里那封也不收拾。
@@ -144,7 +144,7 @@ test("它给什么他就收到什么，编的也一样：回话和信一字不�
   // 叫他写信、信没写：也不替它补。
   const tells = model([words("Write to the board and ask for the rule they rely on.")]);
   assert.equal((await turn(undefined, POST, tells)).text, "Write to the board and ask for the rule they rely on.");
-  assert.equal(tells.main.length, 1);
+  assert.equal(tells.main.length, 2);
 });
 
 test("以前存下的对话，信旁边带着请他核对的几句：照样打得开，信还寄得出", async () => {
@@ -238,27 +238,6 @@ test("没走成、直接回答的那句也存进往来：邮件下一封看得�
   assert.match(JSON.stringify(chatOf({ messages: [], drafts: [], ...kept })), /Call 911/);
 });
 
-test("再看一眼的是同一个 AI：同样的说明、整段来往、改定后的信，最后才是那句话", async () => {
-  const look: [string, object] = ["state_office", { state: "Wyoming" }];
-  const got = await turn(undefined, POST, model([calls(null, look), calls("The HOA has no say over siding.", write(CLEAN))]));
-  const asked: Asked[] = [], reply = { text: got.text, state: got.state! };
-  const says = (answer: object) => (async (a: Asked) => { asked.push(a); return answer; }) as never;
-  const more = await secondThought(reply, ["Not shown."], says(words("Keep a copy of what you send.")));
-  assert.deepEqual([more.more, more.usd, asked.length, asked[0].system], ["Keep a copy of what you send.", 0.01, 1, GOAL]);
-  const { messages, tools } = asked[0], letter = JSON.stringify(messages.flatMap((m) => m.tool_calls ?? []));
-  assert.equal(messages.at(-1)!.content, LOOK_AGAIN_CHAT);
-  assert.ok(!LOOK_AGAIN_CHAT.includes("Everything listed"));
-  assert.ok(messages[0].content!.includes(POST) && messages.at(-2)!.content!.includes("no say over siding"));
-  assert.ok(letter.includes("confirm in writing") && !letter.includes("has told me") && messages.some((m) => m.role === "tool" && m.content!.includes("about was empty")));
-  assert.deepEqual(tools.map((t) => t.function.name), ["write_letter"], "来往里有工具记录，单子不能空着");
-  // 叫了工具不办，也不出声；没查到过的条号照旧不发；没问成就是空的。
-  for (const quiet of [calls("Here is a better one.", write()), words("You have 10 days under § 33-1805."), words("NOTHING"), null]) assert.equal((await secondThought(reply, [], says(quiet as object))).more, "");
-  // 没用过工具的来往：不带工具单。
-  const plainTurn = await turn(undefined, POST, model([words("Fine.")]));
-  await secondThought({ text: plainTurn.text, state: plainTurn.state! }, [], says(words("NOTHING")));
-  assert.deepEqual(asked.at(-1)!.tools, []);
-});
-
 test("几只手它自己都有：不再另问一个 AI 推哪一样；缺了手才问", async () => {
   process.env.FRETGONE_BEYOND_LETTER = "1";
   try {
@@ -292,3 +271,25 @@ test("查东西卡住了到点就不等；办事的一直等到有结果", async
   assert.deepEqual(await inTime("fill_form", slow(), 10), { ok: true });
 });
 test("判断模型一次也没问", () => assert.equal(judged, 0));
+
+test("一个大循环：回头看时工具都在手上，改了信再看一遍，没有要改的才算完；下一回看到的是改定的样子", async () => {
+  const change = (was: string, to: string): [string, object] => ["change_letter", { letter: "Siding", old_words: was, new_words: to }];
+  const m = model([calls(null, write()), words("Send this letter."), calls(null, change(" The board has told me I need approval before repairing my siding.", ""), ["state_office", { state: "Wyoming" }]), words("Send this letter by mail.")]);
+  const got = await turn(undefined, POST, m);
+  assert.equal(m.main.length, 5);
+  const look = m.main[2].messages.at(-1)!.content!;
+  assert.ok(look.includes("Send this letter.") && look.includes("has told me") && m.main[2].tools.some((t) => t.function.name === "read_law"), "他会收到的整份摆给它看");
+  assert.match(m.main[3].messages.at(-2)!.content!, /Still your draft, not shown to them/);
+  assert.ok(got.text.startsWith("Send this letter by mail.") && got.text.includes(CLEAN) && !got.text.includes("has told me"));
+  const chat = JSON.stringify(got.state!.chat);
+  assert.ok(!chat.includes("has told me") && !chat.includes("answer NOTHING") && !chat.includes("change_letter"));
+  // 改不到的当场说清；以前回合的信也改得到，原来那封被顶掉。
+  const again = model([calls(null, change("no such words", "x")), calls(null, change("Please confirm", "Kindly confirm")), words("Changed.")]), next = await turn(got.state, "Say kindly.", again);
+  assert.match(again.main[1].messages.at(-1)!.content!, /those words are not in the letter/);
+  assert.ok(next.text.includes("Kindly confirm") && !next.text.includes("Please confirm"));
+});
+
+test("回头看那一问断了：已经写好的照样给他", async () => {
+  const got = await turn(undefined, POST, model([calls(null, write(CLEAN)), words("Send this."), null, null]));
+  assert.ok(got.text.startsWith("Send this.") && got.text.includes(CLEAN));
+});

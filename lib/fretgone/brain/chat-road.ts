@@ -115,38 +115,35 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const finished: StepResult<ToolSet>[] = [], talkNow = [...past, say(aside)], day = new Date(began);
     const letterNow = () => mail.drafts().map((x) => ({ ...x, text: dated(x.text, day), subject: dated(x.subject, day) }));
     let spoken = "";
+    /** 走一趟：查、写、改随便几轮，直到它不再动工具。broke：半路断了，已经做好的照样算数。 */
     const go = async () => {
       const mineNow: StepResult<ToolSet>[] = [];
-      try {
-        await generateText({
-          model, system: GOAL, messages: [...talkNow], tools, maxRetries: 0,
-          stopWhen: [stepCountIs(Math.max(1, STEPS - finished.length)), () => since() > end - 30_000],
-          onStepFinish: (s) => { finished.push(s); mineNow.push(s); if (s.toolCalls.some((c) => LOOKUPS.test(c.toolName))) options.onStep?.("writing"); },
-        });
-      } finally {
-        if (mineNow.length) talkNow.push(...(mineNow.at(-1)!.response.messages as ModelMessage[]));
-      }
+      let broke = false;
+      await generateText({
+        model, system: GOAL, messages: [...talkNow], tools, maxRetries: 0,
+        stopWhen: [stepCountIs(Math.max(1, STEPS - finished.length)), () => since() > end - 30_000],
+        onStepFinish: (s) => { finished.push(s); mineNow.push(s); if (s.toolCalls.some((c) => LOOKUPS.test(c.toolName))) options.onStep?.("writing"); },
+      }).catch((e) => { broke = true; console.warn("chat road cut short", e instanceof Error ? e.message.slice(0, 200) : "unknown"); });
+      if (mineNow.length) talkNow.push(...(mineNow.at(-1)!.response.messages as ModelMessage[]));
       // 停下来说的那段就是回话；最后没开口的，前面边做边说的也算。
       const said = plain(mineNow.at(-1)?.text ?? "").trim() || mineNow.map((s) => plain(s.text).trim()).filter(Boolean).join("\n\n");
-      return { said, used: mineNow.some((s) => s.toolCalls.length > 0) };
+      return { said, used: mineNow.some((s) => s.toolCalls.length > 0), broke };
     };
     const wholeNow = () => { const [head, ...tail] = hand.lines({ zh, letter: mail.drafts().length > 0, before: shown, channel: options.channel }); return [head, spoken, ...tail, ...hand.got.papers.values(), ...letterNow().map((x) => `Letter to ${x.to}:\n${whole(x)}`), ...(hand.got.ready ? [hand.got.ready] : [])].filter(Boolean).join("\n\n"); };
     const NOTHING = /^\W*NOTHING\b/;
     await timed(ms, "chat", (async () => {
-      spoken = (await go()).said;
-      while (finished.length < STEPS && since() < end - 90_000) {
-        options.onStep?.("check_letter");
+      let last = await go();
+      spoken = last.said;
+      while (!last.broke && finished.length < STEPS && since() < end - 90_000) {
+        options.onStep?.("look_again");
         talkNow.push({ role: "user", content: ONCE_MORE(wholeNow()) });
-        const { said, used } = await go(), none = !said || NOTHING.test(said);
-        if (!none) spoken = said;
-        steps.push(`look:${used ? "changed" : none ? "nothing" : "said"}`);
-        if (none && !used) break;
+        last = await go();
+        const none = !last.said || NOTHING.test(last.said);
+        if (!none) spoken = last.said;
+        steps.push(`look:${last.used ? "changed" : none ? "nothing" : "said"}`);
+        if (none && !last.used) break;
       }
-    })()).catch((e) => {
-      // 已经有话或有信、后面那一问才断的：用已经有的，不整回合重来。
-      if (!spoken && !mail.drafts().length) throw e;
-      console.warn("chat road cut short", e instanceof Error ? e.message.slice(0, 200) : "unknown");
-    });
+    })());
     // 收下的信：同一封写了两遍的只留后写的，写信的日子填上，别的一个字不动。
     const back = talkNow.slice(past.length + 1), results = finished.flatMap((s) => s.toolResults), mine = letterNow();
     send = mail.asks();

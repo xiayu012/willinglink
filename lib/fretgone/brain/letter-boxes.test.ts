@@ -153,7 +153,7 @@ test("7：6,000 字的信写得出就寄得出；超过上限的退回去改短"
   assert.equal(got.drafts.length, 1);
   assert.ok(got.drafts[0].letter.endsWith("Ana Li"));
   const over = await turn(undefined, POST, [calls(null, write("gate", long + "x".repeat(3000))), calls("Shorter.", write("gate"))]);
-  assert.match(results(over.seen), /not shown: the letter is \d+ characters, the most is 8000/);
+  assert.match(results(over.seen), /not kept: the letter is \d+ characters, the most is 8000/);
   assert.equal(over.boxes.length, 1);
 });
 

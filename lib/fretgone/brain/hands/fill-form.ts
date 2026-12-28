@@ -69,13 +69,14 @@ function wrong(said: string, key: string, value: string): string | undefined {
 /** 一段经过：他没说过的日子、数字、引号里的话换成方括号，别的照留。不是英文的、换完一个字都不剩的，算没有。 */
 function onlySaid(said: string, key: string, value: string, today: string): { text: string; why: string[] } {
   if (FOREIGN.test(value)) return { text: "", why: ["has to be in English"] };
-  const why: string[] = [];
+  const why: string[] = [], dates: string[] = [];
   // 它自己留的空（"(report number to be filled in)"）也写成方括号，一起数。
   let text = value.replace(/\(([^()\n]*\bto be (?:filled in|added|confirmed)\b[^()\n]*)\)/gi, "[to be filled in]").replace(/["“]([^"“”]{3,})["”]/g, (all, words: string) => (typed(said, words) ? all : (why.push(`words they never typed: "${words}"`), "[exact words]")));
   text = text.replace(DATES, (raw) => {
     const iso = isoDate(raw, today);
-    if (!typed(said, raw) && !saidDate(said, iso)) return (why.push(`a date they never gave: ${raw}`), "[date]");
     if (PAST.has(key) && /^\d{4}-/.test(iso) && iso > today) return (why.push(`a date that has not come yet: ${raw}`), "[date]");
+    // 他说“昨天”，AI 算成 12 月 27 日：代码算不出这种话，不涂掉，告诉 AI 由它定（2026-12-28：涂成空白，它来回改了四趟）。
+    if (!typed(said, raw) && !saidDate(said, iso)) return (why.push(`they never wrote the date ${raw}. It is on the form: take it off unless it follows from what they told you`), `\u0001${dates.push(raw) - 1}\u0001`);
     // 日子说过、年份没说过：年份去掉。
     const year = /,?\s+(\d{4})$/.exec(raw);
     return year && !typed(said, year[1]) ? raw.slice(0, year.index) : raw;
@@ -84,6 +85,7 @@ function onlySaid(said: string, key: string, value: string, today: string): { te
   text = text.replace(new RegExp(`\\b(${MONTH})\\.?,?\\s+((?:19|20)\\d{2})\\b`, "gi"), (raw, month: string, year: string) => (typed(said, year) ? raw : month));
   const heard = new Set(digits(said).split(" "));
   text = text.replace(/\[[^\]\n]*\]|\d[\d,]*/g, (raw) => (raw.startsWith("[") || digits(raw).split(" ").every((n) => n.length < 3 || heard.has(n)) || typed(said, raw) ? raw : (why.push(`a number they never gave: ${raw}`), "[number]")));
+  text = text.replace(/\u0001(\d+)\u0001/g, (_, i) => dates[Number(i)]);
   if (LAW.has(key) && text.includes("[number]")) return { text: "", why };
   return { text: /[a-z0-9]/i.test(text.replace(/\[[^\]\n]*\]/g, "")) ? text : "", why };
 }

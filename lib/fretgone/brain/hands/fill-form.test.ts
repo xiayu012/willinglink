@@ -29,7 +29,10 @@ const now = new Date("2026-12-27T18:00:00Z");
   };
   await odd({ other: "Patrick Doe" }, /Patrick/, "protection_order.other", /never typed this: Patrick Doe/);
   await odd({ incidents: 'On March 3 he said "I will kill you".' }, /kill you/, "incidents*", /I will kill you/);
-  await odd({ incidents: "On March 3 he pounded on my door. On April 9 he came back." }, /April/, "incidents*", /a date they never gave: April 9/);
+  // 他没打过的日子（“昨天”算出来的）留在表上，告诉 AI 由它定。
+  const dated = await call({ incidents: "On March 3 he pounded on my door. On December 26, 2026 he came back." });
+  assert.match(JSON.stringify(dated.forms), /December 26, 2026 he came back/);
+  assert.match(String(dated.not_used), /never wrote the date December 26, 2026/);
   await odd({ police: "report 99-55555" }, /55555/, "", /55555/);
   await odd({ incidents: "他砸我的门" }, /砸/, "incidents", /English/);
   assert.match(String((await call({ ...facts, state: "Oregon" })).error), /not Oregon/);
@@ -96,7 +99,7 @@ const now = new Date("2026-12-27T18:00:00Z");
   const packetCtx = { key: "vid:t", said: "Arizona. Sunset HOA refused records, release them. I am Jane Roe." };
   const paper = await run({ form: "binding_order", facts: packetFacts }, packetCtx);
   assert.ok(String(paper.document).includes("Sunset HOA"));
-  assert.match(String((await run({ form: "binding_order", facts: { ...packetFacts, issues: ["refused records on May 2"] } }, packetCtx)).document), /refused records on \[date\]/);
+  assert.match(String((await run({ form: "binding_order", facts: { ...packetFacts, issues: ["refused records on May 2"] } }, packetCtx)).document), /refused records on May 2/);
   // 日子只写他说过的、发生过的；说过日子没说年份的，年份去掉。
   const when = async (facts: string, said: string) => String((await run({ form: "urgent_stop", facts: { state: "Arizona", act: "cut trees", facts } }, { key: "", said: `Arizona. ${said}` }, now)).document);
   assert.match(await when("It began December 10, 2026.", "towed on December 10"), /It began December 10\./);

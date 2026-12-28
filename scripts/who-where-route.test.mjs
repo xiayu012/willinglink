@@ -27,6 +27,7 @@ globalThis.fetch = fakeFetch({ real: (async () => new Response("", { status: 503
   if (last.startsWith("Translate each string")) { const list = JSON.parse(last.slice(last.indexOf("\\n\\n") + 2)); return { content: JSON.stringify(list.map((x) => "ES<" + x + ">")) }; }
   if (/What is the one point it all turns on/.test(last)) { await wait(slowPoint); return { content: "P" }; }
   if (!tools.includes("write_letter")) return { content: "NOTHING" };
+  if (last.endsWith("answer NOTHING.")) return { content: "NOTHING" };
   asked.push(q);
   return steps.shift() ?? { content: "Told." };
 } });
