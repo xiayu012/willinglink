@@ -190,6 +190,17 @@ test("邮件往来存的是同一种记录，以前存的光卷宗照样认", ()
   assert.equal(cleanKept({ x: 1 }), undefined);
 }));
 
+test("聊得很长：最早的回合先丢，头一句和最近的留着，不把整段对话当成坏的扔掉", () => {
+  const messages = [{ role: "user", content: "FIRST" }, ...Array.from({ length: 60 }, (_, i) => [{ role: "assistant", content: `answer ${i}` }, { role: "user", content: `turn ${i}` }]).flat()];
+  const got = cleanBrainState({ messages, drafts: [], cid: "abcdefabcdef", chat: { messages: [{ role: "user", content: "FIRST" }], seen: messages.length } })!;
+  assert.ok(got && got.messages.length <= 80 && got.cid === "abcdefabcdef");
+  assert.deepEqual([got.messages[0].content, got.messages.at(-1)!.content, got.messages[1].role], ["FIRST", "turn 59", "user"]);
+  // 已经在来往里的，丢掉几条以后不能又被当成新的接一遍。
+  assert.equal(got.chat!.seen, got.messages.length);
+  assert.equal(chatOf(got).length, 1);
+  assert.equal(cleanBrainState({ messages: [{ role: "user", content: "x".repeat(200_000) }], drafts: [] }), undefined);
+});
+
 test("开关", () => {
   assert.equal(chatRoadOn(), true);
   process.env.FRETGONE_CHAT_ROAD = "0";

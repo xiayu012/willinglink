@@ -1,4 +1,5 @@
 // 真接口（app/api/open/brain 的 POST）走一遍：默认走聊天那条路，信在信框里；开关关掉退回卷宗；问模型不成两条路给的一样。
+// 邮件两封接得上：第二封看得到第一封的整段来往，法院证据册的选择还在，这一件自己的旧话不再当“以前聊过的”递一遍。
 // 问模型、库、next/server 都是替身，不上网。
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +11,20 @@ import { fakeFetch } from "./scripts/stand-in/run.ts";
 const need = createRequire(process.cwd() + "/scripts/x.cjs");
 Object.assign(process.env, { AI_GATEWAY_API_KEY: "t", POSTGRES_URL: "stand-in:", FRETGONE_BEYOND_LETTER: "0", FRETGONE_SECOND_THOUGHT: "0" });
 need("./stand-in/hooks.cjs");
+process.env.FEATURE_PIPELINE_SECRET = "s";
+// 库：只记对话相关的行，别的问什么都是空的。
+const rows = [];
+const db = () => { const sql = (strings, ...v) => {
+  if (!strings.raw) return strings;
+  const t = strings.join("?");
+  if (/insert into fretgone.funnel_event/.test(t)) { const flow = /values \\('(\\w+)'/.exec(t)?.[1]; if (flow) rows.push({ flow, step: v[0], detail: v.at(-1), created_at: new Date() }); return Promise.resolve([]); }
+  if (/violation_case/.test(t)) return Promise.resolve([{}]);
+  const flow = /flow = '(case_file|plate)'/.exec(t)?.[1];
+  return Promise.resolve(flow ? rows.filter((x) => x.flow === flow && x.step === v[0]).reverse() : []);
+}; sql.end = async () => {}; sql.json = (x) => x; return sql; };
+need("./stand-in/db.cjs"); need.cache[need.resolve("./stand-in/db.cjs")].exports = db;
+const later = []; need("./stand-in/next-server.cjs").after = (f) => { later.push(typeof f === "function" ? f() : f); };
+let hand;
 let asked = [], broken = false;
 const LETTER = "To the Board of Directors:\\n\\nPlease confirm in writing that no approval is required.\\n\\nSincerely,\\n[Your name]";
 globalThis.fetch = fakeFetch({ real: (async () => new Response("", { status: 503 })), log: () => {}, answer: async (q, kind) => {
@@ -19,6 +34,8 @@ globalThis.fetch = fakeFetch({ real: (async () => new Response("", { status: 503
   const tools = (q.tools ?? []).map((t) => t.function.name), has = (n) => tools.includes(n);
   if (has("put_in_file")) return { tool_calls: [{ name: "put_in_file", arguments: { who: "owner", point: "P", facts: [], letter: "Subject: Siding\\n\\n" + LETTER } }] };
   if (has("correct_letter")) return { content: "NOTHING" };
+  if (hand && has("write_letter") && q.messages.at(-1).role === "user") return { tool_calls: [hand] };
+  if (hand && has("write_letter")) return { content: "Done." };
   if (has("write_letter") && !q.messages.some((m) => m.role === "assistant")) return { content: "They have no say over siding.", tool_calls: [{ name: "write_letter", arguments: { to: "Board", asks_for: "x", subject: "Siding", text: LETTER } }] };
   return { content: "Told." };
 } });
@@ -43,6 +60,24 @@ void (async () => {
   // 邮件走同一条路。
   const mail = await say("Siding\\n\\nDo we need HOA approval to repair our siding?", undefined, { channel: "email" });
   assert.ok(mail.done.steps.includes("chat-road") && mail.done.own.body.includes("no approval is required") && !mail.done.text.includes("\\u2063"));
+  // 两封邮件，同一条往来。
+  const { signWho } = need("../workers/gmail/who.mjs"), who = "ann@example.com";
+  const letterIn = (text) => say(text, undefined, { channel: "email", who, whoSig: signWho(who), reply: true, background: "" });
+  hand = { name: "fill_form", arguments: { form: "court_window", facts: { kind: "harassment" } } };
+  await letterIn("Neighbor with an axe\\n\\nMy name is Ann Lee, ann@example.com, California. He came at me with an axe.");
+  await Promise.all(later);
+  const kept = JSON.parse(rows.findLast((x) => x.flow === "case_file").detail);
+  assert.ok(kept.chat.messages.length > 1 && !kept.matter && /^[a-f0-9]{12}$/.test(kept.cid), "往来里存的是同一种记录");
+  rows.push({ flow: "plate", step: "email:" + who, detail: JSON.stringify({ c: "email", u: "ANOTHER MATTER", a: "ok", k: "000000000000" }), created_at: new Date() });
+  hand = { name: "photo_record", arguments: { about: "What he does", state: "California", their_name: "Ann Lee", their_email: who } };
+  asked = [];
+  await letterIn("Re: Neighbor with an axe\\n\\nLet us keep photos. ann@example.com");
+  const main = asked.filter((q) => (q.tools ?? []).some((t) => t.function.name === "write_letter"));
+  const mailSeen = main[0].messages.map((m) => m.content ?? "").join("\\n");
+  assert.ok(mailSeen.includes("He came at me with an axe") && main[0].messages.some((m) => m.role === "assistant"));
+  assert.ok(mailSeen.includes("ANOTHER MATTER") && mailSeen.split("He came at me with an axe").length === 2, "这一件自己的旧话只有一份");
+  assert.match(main[1].messages.at(-1).content, /"court_book":"harassment"/, "上一封定的法院证据册还在");
+  hand = undefined;
   // 退回卷宗：上一回合的事还在。
   process.env.FRETGONE_CHAT_ROAD = "0";
   asked = [];

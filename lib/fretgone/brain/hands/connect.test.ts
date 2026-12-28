@@ -64,6 +64,8 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   const asked = await sendFinal(plain, at);
   assert.match(asked.text, /We can send this letter for you and watch for the answer\. If you want that, say so/);
   assert.equal((await sendFinal({ ...plain, state: asked.state }, at)).text, plain.text);
+  // 邮件的会话每封都是空的，问过没有看整段来往（2026-12-28：每封信都又问一遍）。
+  assert.equal((await sendFinal({ ...plain, state: { ...plain.state, chat: { seen: 0, messages: [{ role: "assistant", content: [{ type: "text", text: "We can send this letter for you and watch for the answer. If you want that, say so." }] }] } } } as never, at)).text, plain.text);
   assert.equal((await sendFinal(plain, { ...at, signing: true })).text, plain.text);
   assert.equal((await sendFinal(plain, { ...at, notice: true })).text, plain.text);
   assert.equal((await sendFinal({ ...plain, steps: [] }, at)).text, plain.text);
