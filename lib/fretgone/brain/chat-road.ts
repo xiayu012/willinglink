@@ -2,14 +2,14 @@
 // 原来那条路（case-file.ts）每回都换一个新的 AI，只递给它一份卷宗，它自己说过什么都不在里面，不算对话。
 // 出口（把关、信框、替他寄、存底稿）照旧在 app/api/open/brain/route.ts；这里只管想、查、说、把信改定。
 // 邮件、短信不走这里。FRETGONE_CHAT_ROAD=0：网页退回卷宗那条路，卷宗这里照记，退回去接得上。
-import { generateText, jsonSchema, type ModelMessage, stepCountIs, tool, type ToolSet } from "ai";
+import { generateText, jsonSchema, type ModelMessage, stepCountIs, type StepResult, tool, type ToolSet } from "ai";
 import type { BrainReply, BrainState, talk } from "./brain";
 import { beyondLetter, beyondOn } from "./beyond-letter";
 import { type CaseTurn, corrected, fileOf, fileTurn, hearHands, LOOKUPS, type Ms, proofread, quoted, stateLine, timed, today, unheard } from "./case-file";
 import { chatModel } from "./chat-model";
 import { chatOf, cleanChat } from "./chat-state";
 import { deskTool, pageDesk } from "./desk";
-import { ENGINE_MODEL, plain } from "./engine";
+import { ENGINE_MODEL, notAgain, plain } from "./engine";
 import { fit } from "./fit";
 import { gateway } from "./gateway";
 import { LETTER_TOOL } from "./hand-in";
@@ -27,7 +27,7 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 export const chatRoadOn = () => process.env.FRETGONE_CHAT_ROAD !== "0";
 const STEPS = 10;
 /** 查到这么久就只许写信和说话；过了这么久没答上就不再问第二次。整个请求只有 300 秒。 */
-const STOP_LOOKING_MS = 110_000, RETRY_BY_MS = 150_000;
+const STOP_LOOKING_MS = 110_000, RETRY_BY_MS = 150_000, SPOKEN_BY_MS = 200_000;
 
 type Options = NonNullable<Parameters<typeof talk>[2]> & { settle?: Settle; guess?: Guess };
 type Spec = { type: "function"; function: { name: string; description: string; parameters: unknown } };
@@ -42,6 +42,9 @@ const written = (list: ModelMessage[]) => list.flatMap((m) => (m.role === "assis
 const whole = (x: { subject?: string; text?: string }) => `Subject: ${String(x.subject ?? "").replace(/\s+/g, " ").trim().slice(0, 200)}\n\n${String(x.text ?? "").trim().replace(/^\s*subject:[^\n]*\n+/i, "").slice(0, 8000)}`;
 /** 判断模型爱把请求和称呼也当成“他没说过”：这几种开头的不删。 */
 const ASKS = /^\W*(?:please|dear|to the|thank)\b/i;
+/** 一封信最多删这么多句。校信的已经整封看过、没说有错，判断模型却说一大片都是编的，多半是它看错了（2026-12-28 斧头案：他用中文说过的六句全被删掉，
+ *  只剩一个没有下文的“请停止以下行为：”）：一句不删，照旧列出来请他核对。 */
+const MOST_CUT = 2;
 
 /** 一封信改定：校一遍，过把关、填空，他没说过的句子拿掉（拿掉了什么告诉他）。开口之前就做完，来往里存的也是这一封。 */
 async function settled(letter: string, { facts, own, call, settle, original, zh }: { facts: string[]; own: string; call: typeof gateway; settle?: Settle; original?: () => string; zh: boolean }): Promise<Settled> {
@@ -49,7 +52,10 @@ async function settled(letter: string, { facts, own, call, settle, original, zh 
   const s = settle ? await settle(clean, original) : { letter: clean, note: "", usd: 0 };
   const got: Settled = { check: [], removed: [], unchecked: false, steps: [], ...s, usd: p.usd + s.usd };
   const lies = got.check.filter((x) => !ASKS.test(x));
-  const without = lies.length ? corrected(got.letter, lies.map((sentence) => ({ sentence, instead: "" })), own) : got.letter;
+  if (!lies.length || lies.length > MOST_CUT) return got;
+  const had = new Set(got.letter.split("\n"));
+  // 段首那句拿掉以后，后面那句不留半个空格。
+  const without = corrected(got.letter, lies.map((sentence) => ({ sentence, instead: "" })), own).split("\n").map((l) => (had.has(l) ? l : l.trimStart())).join("\n");
   // 删完认不出是一封信的，宁可留着原句、列出来请他核对。
   if (without === got.letter || !ownLetter(sealLetter(without))) return got;
   const gone = lies.filter((x) => !without.includes(x));
@@ -109,17 +115,22 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
 
     // 每一轮说的话都算数，都边写边给他看，中间空一行。
     let heard = false, fresh = false;
-    const model = chatModel({ call, images, spent: (x) => { usd += x; }, again: () => { if (now() - began > RETRY_BY_MS) return false; retried = true; return true; }, onText: a.onText && ((piece) => { if (fresh && heard) a.onText?.("\n\n"); fresh = false; heard = true; a.onText?.(piece); }) });
-    const r = await timed(ms, "chat", generateText({
+    const model = chatModel({ call, images, spent: (x) => { usd += x; }, timeout: () => Math.min(90_000, Math.max(15_000, SPOKEN_BY_MS - (now() - began))), again: () => { if (now() - began > RETRY_BY_MS) return false; retried = true; return true; }, onText: a.onText && ((piece) => { if (fresh && heard) a.onText?.("\n\n"); fresh = false; heard = true; a.onText?.(piece); }) });
+    const finished: StepResult<ToolSet>[] = [];
+    await timed(ms, "chat", generateText({
       model, system: GOAL, messages: [...past, message], tools, maxRetries: 0,
       // 话说了、信也写好了就停：再叫它开一次口，它会把说过的又说一遍（2026-12-28 斧头案）。
       stopWhen: [stepCountIs(STEPS), ({ steps: all }) => { const s = all.at(-1); return Boolean(s?.text.trim() && s.toolCalls.length && s.toolCalls.every((c) => c.toolName === "write_letter") && s.toolResults.every((x) => x.output === shownCall)); }],
       // 时间或次数快到头：只留写信这一样。工具单不能空着，来往里有工具记录时接口会拒收。
       prepareStep: ({ stepNumber }) => { fresh = true; return stepNumber >= STEPS - 2 || now() - began > STOP_LOOKING_MS ? { activeTools: ["write_letter"] } : {}; },
-      onStepFinish: ({ toolCalls }) => { if (toolCalls.some((c) => LOOKUPS.test(c.toolName))) options.onStep?.("writing"); },
-    }));
+      onStepFinish: (s) => { finished.push(s); if (s.toolCalls.some((c) => LOOKUPS.test(c.toolName))) options.onStep?.("writing"); },
+    })).catch((e) => {
+      // 信已经写好、后面那一问才断的：用已经有的，不整回合重来。
+      if (!finished.some((s) => s.toolResults.some((x) => x.output === shownCall))) throw e;
+      console.warn("chat road cut short", e instanceof Error ? e.message.slice(0, 200) : "unknown");
+    });
     // 同一个主题写了两遍的，只留后写的那封。
-    const back = r.response.messages as ModelMessage[], done = new Set(r.steps.flatMap((s) => s.toolResults).filter((x) => x.toolName === "write_letter" && x.output === shownCall).map((x) => x.toolCallId));
+    const back = finished.at(-1)!.response.messages as ModelMessage[], done = new Set(finished.flatMap((s) => s.toolResults).filter((x) => x.toolName === "write_letter" && x.output === shownCall).map((x) => x.toolCallId));
     const mine = written(back).filter((x) => done.has(x.id)), keep = mine.filter((x, i) => !mine.slice(i + 1).some((y) => y.subject === x.subject && y.to === x.to));
     const dropped = new Set(mine.filter((x) => !keep.includes(x)).map((x) => x.id));
     const kept = back.map((m) => (m.role === "assistant" && typeof m.content !== "string" ? { ...m, content: m.content.filter((p) => p.type !== "tool-call" || !dropped.has(p.toolCallId)) } : m)) as ModelMessage[];
@@ -130,7 +141,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const evidence = [...resultsIn(past), ...resultsIn(kept)].slice(-20).map((x) => x.slice(0, 2000));
     const [fixed, more] = await Promise.all([
       timed(ms, "settle", Promise.all(keep.map((x) => settled(whole(x), { facts: evidence, own: own.slice(-16_000), call, settle: options.settle, original: a.original, zh })))),
-      beyondOn() && !options.notice && !options.inbound ? timed(ms, "beyond", beyondLetter({ point, facts, letter: keep.map(whole).join("\n\n"), zh, wrote: said, earlier: (before?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), had: hand.had(before), canRemind: (!keep.length || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder") && !r.steps.some((s) => s.toolCalls.some((c) => c.toolName === "set_reminder")), today: new Date(began).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 },
+      beyondOn() && !options.notice && !options.inbound ? timed(ms, "beyond", beyondLetter({ point, facts, letter: keep.map(whole).join("\n\n"), zh, wrote: said, earlier: (before?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), had: hand.had(before), canRemind: (!keep.length || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder") && !finished.some((s) => s.toolCalls.some((c) => c.toolName === "set_reminder")), today: new Date(began).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 },
     ]);
     usd += more.usd + fixed.reduce((n, x) => n + x.usd, 0);
     asks = more.asks ?? [];
@@ -143,7 +154,8 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     if (send && !sealed.length && old) { letters.push(whole(old)); sealed.push(sealLetter(whole(old), old.to)); }
     if (fixed.length && !hand.got.ready) last = { ...fixed.at(-1)!, usd: 0, check: fixed.flatMap((x) => x.check), removed: fixed.flatMap((x) => x.removed), unchecked: fixed.some((x) => x.unchecked), steps: fixed.flatMap((x) => x.steps) };
 
-    const spoken = r.steps.map((s) => plain(s.text).trim()).filter(Boolean).join("\n\n");
+    // 几轮里换几个词又说一遍的整段只留头一遍。
+    const spoken = finished.map((s) => plain(s.text).trim()).filter(Boolean).reduce((all, x) => [all, notAgain(x, all)].filter(Boolean).join("\n\n"), "");
     if (!spoken && !sealed.length) throw new Error("the turn ended without a word");
     const [formsSaid, ...lines] = hand.lines({ zh, letter: sealed.length > 0, before, channel: options.channel });
     chat = [...past, message, ...kept];

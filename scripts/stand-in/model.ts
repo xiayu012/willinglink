@@ -17,7 +17,7 @@ export const cliModel = (as: string) => (as === "haiku" ? "claude-haiku-5-5" : "
 
 export function requestPage(q: Asked, kind: "chat" | "decide"): string {
   const head = `# One model API request\nAsked of: ${q.model}${q.reasoning ? `\nThinking effort: ${JSON.stringify(q.reasoning)}` : ""}\n`;
-  if (kind === "decide") return `${head}\nFor each numbered statement below give the probability (0 to 1) that it is true of the INPUT.\nAnswer as {"decisions":[0.1, ...]} in the same order.\n\n## INPUT\n${q.input}\n\n## STATEMENTS\n${(q.questions ?? []).map((x, i) => `${i + 1}. ${(x as { instructions: string }).instructions}`).join("\n")}\n`;
+  if (kind === "decide") return `${head}\nFor each numbered statement below give the probability (0 to 1) that it is true of the INPUT.\nA statement may first quote a sentence and then say something about that quoted sentence: give the probability that what it says ABOUT the sentence is true, not that the quoted sentence itself is true.\nAnswer as {"decisions":[0.1, ...]} in the same order.\n\n## INPUT\n${q.input}\n\n## STATEMENTS\n${(q.questions ?? []).map((x, i) => `${i + 1}. ${(x as { instructions: string }).instructions}`).join("\n")}\n`;
   const show = (m: Asked["messages"][number]) => `### ${m.role}${m.tool_call_id ? ` (result of ${m.tool_call_id})` : ""}\n${typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "")}${m.tool_calls ? `\n[tool calls] ${JSON.stringify(m.tool_calls)}` : ""}`;
   const web = standIn(q.model) === "websearch" ? "\nThe model asked here searches the web. Search before you answer (WebSearch, WebFetch) and report only what the pages say, with their URLs." : "";
   const forced = q.tool_choice ? `\nYou MUST answer by calling the tool ${JSON.stringify(q.tool_choice)}.` : "";

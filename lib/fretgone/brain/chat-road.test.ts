@@ -84,6 +84,18 @@ test("他叫我们寄：上一回那封原样摆回信框，带上收信地址",
   assert.match(got.text, /On its way to you first\.[\s\S]*Subject: Siding/);
 }));
 
+test("判断模型说一大片都是编的：一句不删，列出来请他核对", () => judged(async () => {
+  const many = LETTER.replace("The board has told me I need approval before repairing my siding.", "He has told me to stop. She has told me to pay up. They has told me to leave now.");
+  const got = await turn(undefined, POST, model([calls("Send this.", write(many))]));
+  assert.equal(got.text.match(/has told me/g)?.length, 3);
+  assert.equal(got.t.settled?.check.length, 3);
+}));
+
+test("信写好以后那一问才断：信照样交给他", () => judged(async () => {
+  const got = await turn(undefined, POST, model([calls(null, write()), null, null]));
+  assert.match(got.text, /Subject: Siding/);
+}));
+
 test("问模型问不成：再问一次，还不成就交回外面直接回答，他的话照样记下", () => judged(async () => {
   const bad = model([null, null]), t = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, bad.call);
   assert.equal(bad.main.length, 2);
