@@ -1,4 +1,5 @@
 import "server-only";
+import { isChinese } from "@/workers/gmail/talk-language.mjs";
 
 import { GmailSendError, sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { withDb } from "@/lib/fretgone/violation/store";
@@ -33,7 +34,7 @@ async function deliver(to: string, owner: string, m: { subject: string; body: st
 export async function sendInvited(key: string, words: string, state: BrainState): Promise<{ text: string; state: BrainState } | undefined> {
   const last = state.messages.at(-1);
   if (!saysYes(words) || last?.role !== "assistant") return undefined;
-  const chinese = /[\u4e00-\u9fff]/.test(`${words}${state.messages.filter((m) => m.role === "user").at(-1)?.content ?? ""}`);
+  const chinese = isChinese(`${words}${state.messages.filter((m) => m.role === "user").at(-1)?.content ?? ""}`);
   return withDb(async (sql) => {
     const people = await approveInvites(sql, key, String(last.content ?? ""));
     if (!people.length) return undefined;

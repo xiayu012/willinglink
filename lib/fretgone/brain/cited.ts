@@ -1,3 +1,4 @@
+import { chineseLine, isChinese } from "@/workers/gmail/talk-language.mjs";
 import { unTyped } from "./typed-calls";
 // 发出去之前的死代码闸（2026-12-23 线上实测：佛州租客问理算员带锁匠进门，回话说 Fla. Stat. 83.53 要求至少 12 小时通知，
 // 条号和期限都不在这一轮读到的任何材料里，是凭记忆说的）。回话里的法条号和法定期限，要在这一轮读到的材料里找得到；
@@ -115,7 +116,7 @@ export function without(sentence: string, said: string): string {
   const x = `${quoted(said)}(?:\\([\\w]+\\))*`;
   // 括号里的出处整个拿走。
   let out = sentence.replace(new RegExp(`\\s*[(（](?:[^()（）]|\\([^()]*\\))*?${quoted(said)}(?:[^()（）]|\\([^()]*\\))*[)）]`, "g"), "");
-  const zh = /[\u4e00-\u9fff]/.test(sentence);
+  const zh = chineseLine(sentence);
   if (isDuration(said)) {
     out = out
       .replace(new RegExp(`,?\\s*\\bwithin\\s+(?:the )?${x}(?:\\s+(?:of|after|from)\\s+${THIS_LETTER}|\\s+(?:of|after|from)\\s+(?:(?:the|a|an|your)\\s+)?(?:incident|notice|date|event|violation|decision|it happen(?:ed|s)))?`, "gi"), "")
@@ -185,7 +186,7 @@ export function onlyRead(text: string, from: string): string {
     return (mark ? mark + oneStatute(kept).trimStart() : oneStatute(kept)) + tail;
   }).join("").trim();
   if (!section && !time) return text;
-  return `${out}\n\n${footer(/[\u4e00-\u9fff]/.test(text), section, time)}`;
+  return `${out}\n\n${footer(isChinese(text), section, time)}`;
 }
 
 /** 边写边给人看的那一路：攒够整句、查过了才放出去；碰到过不了的就停，整段由最后的成品换上。 */

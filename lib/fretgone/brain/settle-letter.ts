@@ -1,5 +1,6 @@
 // 先把信改定，再开口（2026-12-27 通读代码发现：原来说完话代码才核信、填空，回话里就叫用户去补已经填掉的空、去改信里的错）。
 // 信只核一遍：这里核、填空，结果随这一轮带到出口（exitCheck）；信一个字没变就不再问判断模型和填空模型，变了照原样再核。
+import { isChinese } from "@/workers/gmail/talk-language.mjs";
 import type { BrainState } from "./brain";
 import { fillHis, rightYear } from "./letter-blanks";
 import { fileOf } from "./case-file";
@@ -35,7 +36,7 @@ export const settler = (state: BrainState | undefined, said: string, gate: typeo
       if (left) {
         written = `Subject: ${left.subject}\n\n${left.body}`;
         if (law.dropped.length) {
-          lawNote = leftOutNote(law.dropped, /[\u4e00-\u9fff]/.test(words));
+          lawNote = leftOutNote(law.dropped, isChinese(words));
           lawSteps = [`letter-law:${law.dropped.join("+").slice(0, 120)}`];
         }
       }

@@ -2,6 +2,7 @@
 // 他在网页对话里说递了投诉、寄了挂号信、小额法庭立了案、哪天听证开庭、对方答应哪天答复：记下来，到日子写一句固定的话进发件表 fretgone.outbox，由送达层去说。
 // 递投诉以外的几种，必须他自己说了日子（含今天、昨天、下周二这类算得出来的）才记；“下周”“上个月”这类说不准的不记。
 // 不叫模型。借用 fretgone.funnel_event：flow='filing_watch'，step=web:<浏览器号>，ref 是 waiting / asked。
+import { isChinese } from './talk-language.mjs';
 import { stateOffice } from './state-office.mjs';
 
 const FILED = /\b(?:i|we)(?:['’]ve| have)?\s+(?:(?:just|already|finally|also)\s+)*(?:filed|submitted|lodged|mailed in|sent in)\b[^.!?\n]{0,60}\b(?:complaints?|petition|affidavit|dispute form|request for (?:assistance|mediation|investigation))\b|\b(?:i|we)(?:['’]ve| have)?\s+(?:(?:just|already|finally|also)\s+)*reported\b[^.!?\n]{0,80}\bto\b[^.!?\n]{0,30}\b(?:code enforcement|animal control|fire|building|health|county|city|town|township)\b/i;
@@ -124,7 +125,7 @@ export function filingToWatch(text, { state: where = '', condo = false, today })
   const named = /\b(?:state|division|department|attorney general|ombudsman|real estate)\b|州/i.test(text) && state ? stateOffice(state)?.office ?? '' : '';
   const day = said ?? today;
   const ask = plusDays(day, WAIT_DAYS);
-  return { number: filed.number, office: named, zh: /[\u4e00-\u9fff]/.test(text), filed: day, ask: ask > today ? ask : plusDays(today, 1), ...(day !== today ? { dated: true } : {}), ...(state === 'Florida' && condo && named ? { rule: 'florida-condo' } : {}) };
+  return { number: filed.number, office: named, zh: isChinese(text), filed: day, ask: ask > today ? ask : plusDays(today, 1), ...(day !== today ? { dated: true } : {}), ...(state === 'Florida' && condo && named ? { rule: 'florida-condo' } : {}) };
 }
 
 /** 一条要盯的日子。没有 kind 的是“递了投诉”。
@@ -134,7 +135,7 @@ export function filingToWatch(text, { state: where = '', condo = false, today })
  * @returns {Watch[]} */
 export function datesToWatch(text, opts) {
   const { today } = opts;
-  const zh = /[\u4e00-\u9fff]/.test(String(text ?? ''));
+  const zh = isChinese(String(text ?? ''));
   const state = filingToWatch(text, opts);
   /** @type {Watch[]} */
   const out = state ? [state] : [];

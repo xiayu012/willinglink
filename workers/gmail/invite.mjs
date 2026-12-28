@@ -7,6 +7,7 @@
 // 4) 给对方看的只有这件事的来往邮件（事项页，本来就是这条线上的人都看得到的那些），业主跟 AI 的聊天不给看。
 // 5) 对方的回信只转给业主和 AI，不进那条线，董事会看不到。他说不参加，就不再写给他。
 // 借用 fretgone.funnel_event：flow='invite'，step=业主的键，ref 是 asked / sent / dropped；detail 是 {id, case, name, email, ask, from, line, said:[], out}。
+import { isChinese } from './talk-language.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { matterUrl } from './matter-link.mjs';
 
@@ -14,7 +15,7 @@ const line = (v, most) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, m
 const MAIL = /[\w.+%-]+@[\w-]+(?:\.[\w-]+)+/g;
 const TAG = /\[FG-IN-([a-z0-9]{10})\]/i;
 const PER_DAY = 10, UNANSWERED = 3, MOST_REPLIES = 8;
-const zh = (x) => /[\u4e00-\u9fff]/.test(x);
+const zh = (x) => isChinese(x);
 export const inviteReference = (subject) => String(subject || '').match(TAG)?.[1]?.toLowerCase() || null;
 
 const rowsOf = async (sql, key) => (await sql`select id, ref, detail, created_at from fretgone.funnel_event where flow = 'invite' and step = ${key} order by id desc limit 60`).map((r) => ({ ...JSON.parse(r.detail), row: r.id, ref: r.ref, at: new Date(r.created_at) }));
