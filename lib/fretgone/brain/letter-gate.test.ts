@@ -6,7 +6,7 @@ import { judgeSentences } from "./letter-judge";
 import { ownLetter } from "./own-letter";
 
 const wrap = (body: string) => `Here is the message.\n\nSubject: About our home\n\nDear Board,\n${body}\n\nThank you,\n[Your name]`;
-const run = (body: string, said: string, law = "", flagged: string[] = []) => gateLetters(wrap(body), said, law, new Set(flagged));
+const run = (body: string, said: string, law = "", flagged: string[] = []) => gateLetters(wrap(body), said, law, new Set(flagged), said, new Date(), () => true); // 疑点一律当判断模型说没说过
 
 // 判断模型说他没说过、又不是在讲他干过什么的句子：留在信里，一个字不动，列出来请他核对。
 const made = "The notice from the board never reached anyone here.";
@@ -64,7 +64,7 @@ for (const s of ["Send this:\n\nSubject: Roof leak\n\nI have sent photos before.
     const list = c.sentences.map(([, s]) => s);
     const fake = (async (_url: string, init: { body: string }) => {
       const body = JSON.parse(init.body);
-      assert.equal(body.input, `What the person said:\n${c.said}`);
+      assert.equal(body.input, `Today: ${new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })}.\n\nWhat the person said:\n${c.said}`);
       assert.ok(body.questions[0].type === "predicate" && body.questions[0].instructions.startsWith(`Sentence in a letter written for them: "${list[0]}"\n`));
       return { ok: true, json: async () => ({ answers: c.sentences.map(([want], i) => ({ name: `s${i}`, probability: want === "B" ? 0.9 : 0.1 })), provider_metadata: { gateway: { cost: "0.001" } } }) };
     }) as unknown as typeof fetch;
@@ -73,7 +73,7 @@ for (const s of ["Send this:\n\nSubject: Roof leak\n\nI have sent photos before.
   }
   let calls = 0;
   const refused = (async () => { calls++; return { ok: false, status: 402, text: async () => "no funds" }; }) as unknown as typeof fetch;
-  assert.deepEqual(await judgeSentences("x", ["y"], { request: refused, key: "k" }), { flagged: new Set(), usd: 0, ok: false });
+  assert.deepEqual(await judgeSentences("x", ["y"], { request: refused, key: "k" }), { flagged: new Set(), unsaid: new Set(), usd: 0, ok: false });
   assert.equal(calls, 1);
   const short = (async () => ({ ok: true, json: async () => ({ answers: [] }) })) as unknown as typeof fetch;
   assert.equal((await judgeSentences("x", ["y"], { request: short, key: "k" })).ok, false);
@@ -84,7 +84,7 @@ for (const s of ["Send this:\n\nSubject: Roof leak\n\nI have sent photos before.
 
 // 2026-12-27：信里只写他说过的事。
 {
-  const only = (body: string, words: string, flagged: string[] = []) => gateLetters(`Dear Board,\n\n${body}\n\nSincerely,\nPat`, words, "", new Set(flagged));
+  const only = (body: string, words: string, flagged: string[] = []) => gateLetters(`Dear Board,\n\n${body}\n\nSincerely,\nPat`, words, "", new Set(flagged), words, new Date(), () => true);
   // 判断模型点名的留在信里，列出来请他核对；它会看错，他说过的要紧话不能跟着没了。
   const filed = "I have filed a formal nuisance complaint with the county.", told = "I received no notice of this increase.";
   for (const x of [filed, told]) { const got = only(`The noise continues. ${x}`, "Today I decided to file", [x]); assert.ok(got.text.includes(x) && got.check.includes(x) && !got.removed.length); }

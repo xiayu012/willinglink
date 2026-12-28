@@ -60,7 +60,9 @@ export const CAME = "Came in:\n";
 export const ANSWERED = "The answer that came back to the letter:";
 /** 卷宗里他本人发来的话，不含对方的回信：手里有什么证据认这个。 */
 export const ownCameIn = (matter: { entries: string[] } | undefined): string[] =>
-  (matter?.entries ?? []).filter((e) => e.startsWith(CAME)).map((e) => e.slice(CAME.length).replace(/^"""\n|\n"""$/g, "")).filter((t) => !t.startsWith(ANSWERED));
+  (matter?.entries ?? []).filter((e) => e.startsWith(CAME)).map((e) => e.slice(CAME.length).replace(/^"""\n|\n"""$/g, "")).filter((t) => !t.startsWith(ANSWERED))
+    // 系统通知里带着 AI 以前写的那封信，不算他说的；只留照片记录和计票。
+    .flatMap((t) => (isNotice(t) ? eventFacts([{ role: "user", content: t }]).filter((x) => !x.startsWith(REPLY_LABEL)) : [t]));
 
 /** 聊天那条路（chat-road.ts）的系统文字：jimmy 2026-12-28 他自己写的话，逐句译成英文。一个字不改。 */
 export const GOAL = "Your goal is to uphold this user's lawful rights. For anything you believe may be a violation of those rights, think it over, judge it, and decide whether to call tools to take the rights back, and take them back hard. You fight for this one user, not for anyone else. This user is willing to listen to a few words from you, but does not feel like doing much. In this user's eyes you are only a tool. This user will keep talking with you, so you don't have to say everything at once.";

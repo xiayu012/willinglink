@@ -7,7 +7,7 @@ import type { BrainState } from "./brain";
 import { type CaseFile, cleanCaseFile, fileOf, LETTER, quoted, trimmed } from "./case-file";
 import type { Court } from "./hands/photo-record";
 import { unsealed } from "./own-letter";
-import { CAME } from "./own-words";
+import { ANSWERED, CAME, isNotice } from "./own-words";
 import { wroteThemselves } from "./web-path";
 import { LOOK } from "@/lib/fretgone/violation/photo-look";
 
@@ -112,6 +112,29 @@ function opening(before: BrainState, file: CaseFile | undefined): ModelMessage[]
 
 /** 来往里他那一条，去掉代码垫在前后的日期、州、照片那句和关键点，只剩他的话。 */
 const asSaid = (text: string) => (/^Today: [\d-]+\./.test(text) ? text.replace(/^Today: [\d-]+\.(?:\n[^\n]+)?\n\n/, "").replace(/\n\nWhat it turns on: [\s\S]*$/, "").replace(`\n\n${LOOK}`, "") : text);
+const dayOf = (text: string) => /^Today: ([\d-]+)\./.exec(text)?.[1];
+/** 来往里他每次说的话，和说的那天。对方的回信、系统通知、旧卷宗那一段（没记日子）不在内。 */
+export const saidByDay = (state: BrainState): { day?: string; text: string }[] => (state.chat?.messages ?? []).flatMap((m) => {
+  if (m.role !== "user") return [];
+  const whole = words(m.content), text = asSaid(whole);
+  return whole.startsWith(FILE_HEAD) || text.startsWith(ANSWERED) || isNotice(text) ? [] : [{ day: dayOf(whole), text }];
+});
+/** 以前给他写过的信，给校信的和判断模型看：哪天、给谁、什么主题。正文不给，不然以前信里编的事会拿自己当证据。
+ *  这一回合正在写的那封不算：回话已经接在后面的（出口那一道），最后一次他说话以后的就是它。 */
+export function earlierLetters(state: BrainState | undefined): string {
+  if (!state) return "";
+  type Written = { day?: string; to?: string; subject?: string; text?: string };
+  const inFile = (text: string): Written[] => [...text.matchAll(/^Letter written for them[^\n]*\n"{3}\n([\s\S]*?)\n"{3}$/gm)].map(([, x]) => ({ subject: /^Subject:[ \t]*([^\n]*)/.exec(x)?.[1], text: x.replace(/^Subject:[^\n]*\n+/, "") }));
+  let all: Written[] = [], before = 0, day: string | undefined;
+  if (state.chat) for (const m of state.chat.messages) {
+    if (m.role === "user") { const text = words(m.content); before = all.length; day = dayOf(text); if (text.startsWith(FILE_HEAD)) all.push(...inFile(text)); }
+    else if (m.role === "assistant" && typeof m.content !== "string") for (const p of m.content) if (p.type === "tool-call" && p.toolName === "write_letter") all.push({ ...(p.input as Written), day });
+  } else for (const e of fileOf(state)?.entries ?? []) { if (e.startsWith(CAME)) before = all.length; all.push(...inFile(e)); }
+  if (state.chat ? state.chat.seen >= state.messages.length && state.messages.length > 0 : state.messages.at(-1)?.role === "assistant") all = all.slice(0, before);
+  // 收信人没记下的，看信头那一行。
+  const lines = all.filter((x) => x.text).map((x) => `- ${[x.day, `to ${flat(x.to || /^[ \t]*(?:to|dear|attn|attention)\b[ \t:.]*([^\n]*?)[ \t:,]*$/im.exec(x.text!)?.[1] || "someone").trim().slice(0, 200)}`, `subject "${flat(x.subject ?? "").trim().slice(0, 200)}"`].filter(Boolean).join(", ")}`);
+  return lines.length ? `Letters written for them earlier in this conversation. Whether one was sent is only what they say:\n${[...new Set(lines)].slice(-20).join("\n")}` : "";
+}
 /** 卷宗不另存，要看时从来往里算：他的话、查到的、写的信，一段不差地排成老样子。老路、把关和“再想一下”看的是它。 */
 export function fileFromChat(state: BrainState): CaseFile | undefined {
   const entries: string[] = [];
