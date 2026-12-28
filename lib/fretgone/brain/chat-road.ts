@@ -136,7 +136,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       spoken = last.said;
       while (!last.broke && finished.length < STEPS && since() < end - 90_000) {
         options.onStep?.("look_again");
-        talkNow.push({ role: "user", content: ONCE_MORE({ words: own.length > 12_000 ? `${own.slice(0, 6000)}\n...\n${own.slice(-6000)}` : own, point, now: wholeNow() }) });
+        talkNow.push({ role: "user", content: ONCE_MORE(wholeNow()) });
         last = await go();
         const none = !last.said || NOTHING.test(last.said);
         if (!none) spoken = last.said;
