@@ -25,6 +25,7 @@ import { renumber } from "./letter-gate";
 import { stateCode } from "./law-search";
 import { stateZh } from "./case-law";
 import { stateNamed } from "./states";
+import { type Chat, fileFromChat } from "./chat-state";
 import type { Settle, Settled } from "./settle-letter";
 import { scrub } from "@/workers/gmail/brain.mjs";
 
@@ -72,7 +73,7 @@ export const quoted = (t: string) => `"""\n${t.trim()}\n"""`;
 /** 想和说两步的用户消息第一行：卷宗这条路上说明里的日期带不过来。 */
 export const today = (at = Date.now()) => `Today: ${new Date(at).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })}.\n\n`;
 /** jimmy 2026-12-27 批准的原文，不改：线上第二回合把自己信里“挂号寄”的建议当成真寄了，还告诉了用户。 */
-const LETTER = "Letter written for them. Whether and how it was sent is only what they say.\n";
+export const LETTER = "Letter written for them. Whether and how it was sent is only what they say.\n";
 const OLD_LETTER = "Letter written for them:\n";
 
 export function cleanCaseFile(raw: unknown): CaseFile | undefined {
@@ -88,7 +89,7 @@ export const fileTurn = (file: CaseFile | undefined, { point, came, facts, lette
   trimmed({ ...(court ? { court } : {}), point, entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...found(facts), ...letters.map((x) => `${LETTER}${quoted(x)}`)] });
 /** 太长时先丢最早的信和查到的事实，他自己说的话最后才丢，原帖永远留着。
  *  2026-12-27 北卡案：第四回合存完，最先被丢掉的正是原帖，再聊下去就真的忘了。 */
-function trimmed(f: CaseFile): CaseFile {
+export function trimmed(f: CaseFile): CaseFile {
   const entries = f.entries.slice(0, 1).concat(f.entries.slice(1).slice(-59));
   const long = () => entries.length > 1 && entries.join("").length > MOST;
   // 最近这一回合的（最后三条）不丢。
@@ -100,9 +101,10 @@ function trimmed(f: CaseFile): CaseFile {
   while (long()) entries.splice(1, 1);
   return { ...f, entries };
 }
-/** 以前的对话还没有卷宗的：有点、有信就从那里立一份。 */
+/** 这件事的卷宗。记录是整段来往的，从来往里算；以前的对话还没有卷宗的，有点、有信就从那里立一份。 */
 export function fileOf(state: BrainState | undefined): CaseFile | undefined {
   if (!state) return undefined;
+  if (state.chat) return fileFromChat(state);
   if (state.matter) return state.matter;
   const letter = lastLetter(state.messages);
   return state.point ? { point: state.point, entries: letter ? [`${LETTER}${quoted(letter)}`] : [] } : undefined;
@@ -364,7 +366,7 @@ export function stateLine(said: string, guess?: Guess): { line: string; /** 只�
 
 type Options = NonNullable<Parameters<typeof talk>[2]>;
 export type Step = "work" | "tell";
-export type CaseTurn = { reply?: BrainReply; usd: number; /** 失败过、重跑了的步骤。 */ retried?: Step[]; /** 重跑也没成的那一步；这一轮由外面直接回答。 */ failed?: Step; /** 没成时他说的话照样记进卷宗（keepInFile）。 */ kept?: CaseFile; /** 没成时仍要告诉他的那句（发给大家的那一份正等他点头）。 */ line?: string; /** 开口前核信的结果，出口接着用（settle-letter.ts）。 */ settled?: Settled };
+export type CaseTurn = { reply?: BrainReply; usd: number; /** 失败过、重跑了的步骤。 */ retried?: Step[]; /** 重跑也没成的那一步；这一轮由外面直接回答。 */ failed?: Step; /** 没成时他说的话照样记进卷宗（keepInFile）。 */ kept?: CaseFile; /** 聊天那条路没成时，记进来往的样子。 */ keptChat?: Chat; /** 没成时仍要告诉他的那句（发给大家的那一份正等他点头）。 */ line?: string; /** 开口前核信的结果，出口接着用（settle-letter.ts）。 */ settled?: Settled };
 const found = (facts: string[] = []) => (facts.length ? [`Found:\n${facts.map((x) => `- ${x}`).join("\n")}`] : []);
 
 /** 直接回答的那一轮：他的话（和查到的）照样进卷宗，回话里的信也记上，下一轮接得上。 */
@@ -461,7 +463,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
   const w = work as Work;
   const text = hand.withPapers(reply), { forms, papers } = hand.got;
   const matter = fileTurn(file, { point: w.point, came, facts: w.facts, letters: letter ? [letter] : [], court: hand.got.court });
-  return { usd, ...more, ...(settled ? { settled } : {}), reply: { ...reply, text, ...(send && letter ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", ...leverSteps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...reply.state, point: w.point.slice(0, 1500), matter } } };
+  return { usd, ...more, ...(settled ? { settled } : {}), reply: { ...reply, text, ...(send && letter ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", ...leverSteps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, /* 一件事一份记录：老路走过的只留卷宗，下一回聊天那条路从卷宗和说过的话接上。 */ state: { ...reply.state, point: w.point.slice(0, 1500), matter, chat: undefined } } };
 }
 
 /** 卷宗里最近那封信（短信里要它寄到邮箱时用）。 */

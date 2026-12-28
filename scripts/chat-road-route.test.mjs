@@ -40,8 +40,9 @@ void (async () => {
   const seen = JSON.stringify(asked[0].messages);
   assert.ok(seen.includes("no say over siding") && seen.includes("no approval is required") && seen.includes("no such rule"));
   assert.match(two.done.text, /Told\\./);
-  // 邮件不走这条路。
-  assert.ok(!(await say("Siding\\n\\nDo we need HOA approval to repair our siding?", undefined, { channel: "email" })).done.steps.includes("chat-road"));
+  // 邮件走同一条路。
+  const mail = await say("Siding\\n\\nDo we need HOA approval to repair our siding?", undefined, { channel: "email" });
+  assert.ok(mail.done.steps.includes("chat-road") && mail.done.own.body.includes("no approval is required") && !mail.done.text.includes("\\u2063"));
   // 退回卷宗：上一回合的事还在。
   process.env.FRETGONE_CHAT_ROAD = "0";
   asked = [];

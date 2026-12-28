@@ -1,21 +1,22 @@
 // 网页和邮件这条路上的小判断：走不走卷宗、要不要追问、固定回话、信出口把关。
 import { activeNow } from "./urgent";
 import type { BrainState } from "./brain";
+import { fileOf } from "./case-file";
 import { besideLetter, dropUnreadLaw, leftOutNote } from "./letter-law";
 import { gateLetters, letterSentences } from "./letter-gate";
 import { judgeSentences } from "./letter-judge";
 import { eventFacts, ownCameIn, personTurns, PHOTO_LABEL } from "./own-words";
-import { isPleading, letterSpan, letterWatch, ownLetter } from "./own-letter";
+import { isPleading, letterSpan, letterWatch, ownLetter, unsealed } from "./own-letter";
 
 /** 给用户看的：这封没核对过。 */
 export const UNCHECKED = { en: "I could not check the facts in the letter below this time. Please read them over before you send it.", zh: "下面这封信里的事实这次没能核对，寄出前请您自己看一遍。" };
 
 /** 把关时认的证据：他自己打的话和传的文件。代码替他说的那句、系统通知都不算。
  *  会话里那条只留了前 6000 字、不带文件：这一轮的全文和文件由 more 给，以前几轮的在卷宗里（ownCameIn）。 */
-export const hisWords = (state: BrainState, more: string[] = []) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages), ...ownCameIn(state.matter), ...more].join("\n\n");
+export const hisWords = (state: BrainState, more: string[] = []) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages), ...ownCameIn(fileOf(state)), ...more].join("\n\n");
 
 /** 他本人说的话加他照片记录里添的东西；对方回信里提到照片，不等于他有照片。 */
-export const ownFacts = (state: BrainState, more: string[] = []) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages).filter((x) => x.startsWith(PHOTO_LABEL)), ...ownCameIn(state.matter), ...more].join("\n\n");
+export const ownFacts = (state: BrainState, more: string[] = []) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages).filter((x) => x.startsWith(PHOTO_LABEL)), ...ownCameIn(fileOf(state)), ...more].join("\n\n");
 
 const MARK = "\nWhat they just wrote:\n";
 
@@ -81,7 +82,7 @@ export function mailLetter(text: string): { own?: { subject: string; body: strin
   if (!at || !found) return { talk: text };
   // 紧挨着信的分隔线一起去掉。
   const before = text.slice(0, at.start).replace(/\n[ \t]*-{3,}[ \t]*\s*$/, ""), after = text.slice(at.end).replace(/^\s*-{3,}[ \t]*(?=\n|$)/, "");
-  return { own: found, talk: tidy(`${before}\n\n${after}`) };
+  return { own: found, talk: tidy(unsealed(`${before}\n\n${after}`)) };
 }
 
 /** 删了哪几句告诉他；开头的 “I left out ” 让把关认得这行不是信。 */

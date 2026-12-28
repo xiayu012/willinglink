@@ -1,6 +1,7 @@
 // 说完一句，再想一下，有要紧的才补一句（jimmy 2026-12-26：“说完一次消息，然后思考，然后再补充一句消息。如果觉得没问题，就不用补充”）。
 // 回话已经显示完、存好以后才走，所以不耽误第一句；多数轮次什么都不补。是它自己再看一遍，不是另找一个模型挑错。
 // 只做网页上自己开口说事的轮次（别人来信引起的不走）。FRETGONE_SECOND_THOUGHT=0 关掉。
+import { fileOf } from "./case-file";
 import { unread } from "./cited";
 import { ENGINE_MODEL, plain } from "./engine";
 import { gateway } from "./gateway";
@@ -31,7 +32,7 @@ export function worthAdding(more: string, shown: string, sources: string): strin
 
 /** hands 是这一轮真在手边的几样（各一句）。回话整段给它看（代码接上的提议、提醒也在里面），不然它不知道已经说过、办过什么。 */
 export async function secondThought(reply: { text: string; state: BrainState }, hands: string[] = [], call: typeof gateway = gateway): Promise<{ more: string; raw: string; usd: number }> {
-  const file = reply.state.matter;
+  const file = fileOf(reply.state);
   if (!file) return { more: "", raw: "", usd: 0 };
   const known = `The turning point: ${file.point}\n\n${file.entries.join("\n\n")}`, shown = talkOf(reply.text), can = ["Send the letter in the file for them once they say yes, and watch for the answer.", ...hands].map((x) => `- ${x}`).join("\n");
   const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `The file on this matter.\n\n${known}\n\nWhat we can do for them:\n${can}\n\nYour reply to them just now:\n"""\n${shown}\n"""\n\n${LOOK_AGAIN}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000 }).catch(() => null);
@@ -39,7 +40,7 @@ export async function secondThought(reply: { text: string; state: BrainState }, 
   return { more: worthAdding(raw, reply.text, `${known}\n${shown}`), raw, usd: r?.usd ?? 0 };
 }
 
-/** 补的那一句记进对话和卷宗，下一轮接着它。 */
+/** 补的那一句记进对话，下一轮从那里接进来往（chat-state.ts chatOf）。老路只看卷宗，所以卷宗里也记。 */
 export function keepAdded(state: BrainState, more: string) {
   state.messages.push({ role: "assistant", content: more });
   if (state.matter) state.matter = { ...state.matter, entries: [...state.matter.entries, `Added after your reply:\n"""\n${more}\n"""`] };

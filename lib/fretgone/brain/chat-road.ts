@@ -1,13 +1,13 @@
 // 网页上的主路（jimmy 2026-12-28）：一个 AI，整段来往每回都带给它（他说的、它说的、查到的、信最后改定的样子），跟 app/(chat)/api/chat/route.ts 同一套做法，AI SDK 一轮轮叫工具。
 // 原来那条路（case-file.ts）每回都换一个新的 AI，只递给它一份卷宗，它自己说过什么都不在里面，不算对话。
 // 出口（把关、信框、替他寄、存底稿）照旧在 app/api/open/brain/route.ts；这里只管想、查、说、把信改定。
-// 邮件、短信不走这里。FRETGONE_CHAT_ROAD=0：网页退回卷宗那条路，卷宗这里照记，退回去接得上。
+// 网页和邮件都走这里，记录是同一种（chat-state.ts）。短信不走。FRETGONE_CHAT_ROAD=0：两样都退回卷宗那条老路，只留这一条退路；退回去、再回来都接得上。
 import { generateText, jsonSchema, type ModelMessage, stepCountIs, type StepResult, tool, type ToolSet } from "ai";
 import type { BrainReply, BrainState, talk } from "./brain";
 import { beyondLetter, beyondOn } from "./beyond-letter";
-import { type CaseTurn, corrected, fileOf, fileTurn, hearHands, LOOKUPS, type Ms, proofread, quoted, stateLine, timed, today, unheard } from "./case-file";
+import { type CaseTurn, corrected, fileOf, hearHands, LOOKUPS, type Ms, proofread, quoted, stateLine, timed, today, unheard } from "./case-file";
 import { chatModel } from "./chat-model";
-import { chatOf, cleanChat } from "./chat-state";
+import { chatOf, cleanChat, shownCall } from "./chat-state";
 import { deskTool, pageDesk } from "./desk";
 import { ENGINE_MODEL, notAgain, plain } from "./engine";
 import { fit } from "./fit";
@@ -35,7 +35,6 @@ type Engine = { tools: Spec[]; use: (name: string, args: Record<string, unknown>
 /** 换得掉的几处，考试时用。 */
 type Deps = { pages?: typeof pageParts; look?: typeof photosFor; now?: () => number };
 
-const shownCall = '{"shown_to_them":true}';
 /** 来往里查到过的东西和写过的信：核信时认得“以前查到过”。 */
 const resultsIn = (list: ModelMessage[]) => list.flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.output.type === "text" && p.output.value !== shownCall ? [p.output.value] : []));
 const written = (list: ModelMessage[]) => list.flatMap((m) => (m.role === "assistant" && typeof m.content !== "string" ? m.content : [])).flatMap((p) => (p.type === "tool-call" && p.toolName === "write_letter" ? [{ id: p.toolCallId, ...(p.input as { to?: string; subject?: string; text?: string }) }] : []));
@@ -71,11 +70,13 @@ async function settled(letter: string, { facts, own, call, settle, original, zh 
   return { ...got, letter: without, check: got.check.filter((x) => !gone.includes(x)), removed: [...got.removed, ...gone], note: [got.note, removedNote(gone, zh)].filter(Boolean).join("\n\n"), steps: [...got.steps, `letter-honest:${gone.length}`] };
 }
 
-/** 网页上的一回合：以前的来往加上这一句 → 回话（信标好头尾）和新的来往。没答成返回空回话，由外面照旧直接回答。 */
+/** 网页或邮件的一回合：以前的来往加上这一句 → 回话（信标好头尾）和新的来往。没答成返回空回话，由外面照旧直接回答。 */
 export async function chatTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options, call: typeof gateway = gateway, about = options.background, { pages = pageParts, look = photosFor, now = Date.now }: Deps = {}): Promise<CaseTurn> {
   const began = now(), ms: Ms = {}, steps: string[] = [];
   const file = fileOf(before), past = chatOf(before), first = !past.length, own = [...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came])].join("\n\n");
-  const hand = hearHands(file?.court, options.guess), zh = /[\u4e00-\u9fff]/.test(`${before?.messages.find((m) => m.role === "user")?.content ?? ""}\n${came}`);
+  const hand = hearHands(file?.court, options.guess), zh = /[\u4e00-\u9fff]/.test(`${ownCameIn(file)[0] ?? ""}\n${came}`);
+  // 以前跟他说过什么从来往里看：邮件每封单独来，会话是空的，只看会话会把问过的又问一遍。
+  const shown: BrainState = { ...(before ?? { drafts: [] }), messages: past.flatMap((m) => (m.role === "tool" || m.role === "system" ? [] : [{ role: m.role, content: typeof m.content === "string" ? m.content : m.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n") }])) };
   // 核条号、核信时算读过的：以前查到的、写过的信、卷宗。
   const known = [...(file ? [file.point, ...file.entries] : []), ...resultsIn(past), ...written(past).map((x) => `Letter written for them\n${whole(x)}`)];
   let usd = 0, asks: string[] = [], send: SendAsk | undefined, last: Settled | undefined, chat = past, facts: string[] = [], letters: string[] = [], retried = false, answered = false;
@@ -149,7 +150,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const evidence = [...resultsIn(past), ...resultsIn(kept)].slice(-20).map((x) => x.slice(0, 2000));
     const [fixed, more] = await Promise.all([
       timed(ms, "settle", Promise.all(keep.map((x) => settled(whole(x), { facts: evidence, own: own.slice(-16_000), call, settle: options.settle, original: a.original, zh })))),
-      beyondOn() && !options.notice && !options.inbound ? timed(ms, "beyond", beyondLetter({ point, facts, letter: keep.map(whole).join("\n\n"), zh, wrote: said, earlier: (before?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), had: hand.had(before), canRemind: (!keep.length || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder") && !finished.some((s) => s.toolCalls.some((c) => c.toolName === "set_reminder")), today: new Date(began).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 },
+      beyondOn() && !options.notice && !options.inbound ? timed(ms, "beyond", beyondLetter({ point, facts, letter: keep.map(whole).join("\n\n"), zh, wrote: said, earlier: ownCameIn(file), byMail: options.channel === "email", had: hand.had(shown), canRemind: (!keep.length || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder") && !finished.some((s) => s.toolCalls.some((c) => c.toolName === "set_reminder")), today: new Date(began).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 },
     ]);
     usd += more.usd + fixed.reduce((n, x) => n + x.usd, 0);
     asks = more.asks ?? [];
@@ -166,7 +167,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const answers = finished.filter((s) => !s.toolCalls.some((c) => LOOKUPS.test(c.toolName)) && s.text.trim()), heardLast = finished.findLast((s) => s.text.trim());
     const spoken = (answers.length ? answers : heardLast ? [heardLast] : []).map((s) => plain(s.text).trim()).filter(Boolean).reduce((all, x) => [all, notAgain(x, all)].filter(Boolean).join("\n\n"), "");
     if (!spoken && !sealed.length) throw new Error("the turn ended without a word");
-    const [formsSaid, ...lines] = hand.lines({ zh, letter: sealed.length > 0, before, channel: options.channel });
+    const [formsSaid, ...lines] = hand.lines({ zh, letter: sealed.length > 0, before: shown, channel: options.channel });
     chat = [...past, say([]), ...kept];
     answered = true;
     return { text: [formsSaid, spoken, ...lines, ...more.lines, ...fixed.map((x) => x.note), ...sealed].filter(Boolean).join("\n\n"), usd: 0, timing: { tools: [] } };
@@ -177,9 +178,9 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
   const again = retried ? { retried: ["work" as const] } : {};
   if (!reply || !answered) {
     const waited = hand.lines({ zh, letter: false }).at(1);
-    return { usd, ...again, failed: "work", kept: fileTurn(file, { point, came, facts, court: hand.got.court }), ...(waited ? { line: waited } : {}) };
+    return { usd, ...again, failed: "work", keptChat: { ...(hand.got.court ? { court: hand.got.court } : {}), messages: [...past, { role: "user", content: came }], seen: (before?.messages.length ?? 0) + 1 }, ...(waited ? { line: waited } : {}) };
   }
   const text = hand.withPapers(reply), { forms, papers } = hand.got;
-  const matter = fileTurn(file, { point, came, facts, letters, court: hand.got.court });
-  return { usd, ...again, ...(last ? { settled: last } : {}), reply: { ...reply, text, ...(send && letters.length ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", "chat-road", ...steps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...reply.state, point, matter, chat: cleanChat({ messages: chat, seen: 0 }) } } };
+  const court = hand.got.court;
+  return { usd, ...again, ...(last ? { settled: last } : {}), reply: { ...reply, text, ...(send && letters.length ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", "chat-road", ...steps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...reply.state, point, matter: undefined, chat: cleanChat({ ...(court ? { court } : {}), messages: chat, seen: reply.state.messages.length }) } } };
 }

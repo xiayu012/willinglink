@@ -2,6 +2,7 @@
 // 信只核一遍：这里核、填空，结果随这一轮带到出口（exitCheck）；信一个字没变就不再问判断模型和填空模型，变了照原样再核。
 import type { BrainState } from "./brain";
 import { fillHis, rightYear } from "./letter-blanks";
+import { fileOf } from "./case-file";
 import { fromSaid } from "./letter-shorten";
 import { noBlanks } from "./no-blanks";
 import { ownLetter, sealLetter } from "./own-letter";
@@ -24,7 +25,7 @@ export const settler = (state: BrainState | undefined, said: string, gate: typeo
     // 认“他说过没有”的证据：他的全部原话、这次传的文件、卷宗里他以前发来的。
     // 别人的回信、系统通知不算他说的，也不带那一轮的附件。
     const more = isNotice(said) ? [] : [wroteThemselves(said), attached].filter(Boolean);
-    let written = rightYear(fillHis(fromSaid(letter, [words, ...ownCameIn(state?.matter), attached].join("\n")), selfFacts(words)), words);
+    let written = rightYear(fillHis(fromSaid(letter, [words, ...ownCameIn(fileOf(state)), attached].join("\n")), selfFacts(words)), words);
     // 没读到原文的条文在开口前就从信里拿掉，话才不会讲一句信里已经没有的。
     let lawNote = "", lawSteps: string[] = [];
     if (original) {
