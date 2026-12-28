@@ -70,5 +70,9 @@ export const GOAL = "Your goal is to uphold this user's lawful rights. For anyth
 /** 头一句话进来时，一次性的小 AI 只看用户原话和这一句问话，答的一两句跟在他的话后面（jimmy 2026-12-28）。一个字不改。 */
 export const ONE_POINT = "The text above concerns a homeowners association: its owners, board, manager, rules and shared property. What is the one point it all turns on, the one that would change everything if it flipped? Answer in one or two sentences.";
 
+/** 说出关键点以后，同一个 AI 接着去把答案查出来（jimmy 2026-12-28 同意的原句）。
+ *  以前只交出一个问题，主 AI 从没去查它：斧头案三遍都没查“一个董事说了算不算”，回话里也就没有。 */
+export const SETTLE_IT = "Look up what settles it, then say what you found in one or two sentences.";
+
 /** 循环里的回头看（jimmy 2026-12-28：每个环节都能随时换去别的工具、回去想）：把他此刻会收到的整份摆给它看，工具全在手上。没有要改的才算完。 */
 export const ONCE_MORE = (now: string) => `[From our system, not from the person] They have not got your reply yet. This is what they would get now:\n\n"""\n${now}\n"""\n\nLook at it once more, with the turning point and what was found in mind. If something that matters is missing or wrong, put it right yourself with your tools, then say your whole reply again. If not, answer NOTHING.`;

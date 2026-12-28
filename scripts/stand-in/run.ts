@@ -122,7 +122,7 @@ async function main() {
     asked.push({ model: q.model, as: model, ...(tools.length ? { tools } : {}) });
     // --answer tools：不问任何模型，只看它手里有哪些工具。
     if (how === "tools") return Promise.resolve<Answer>(kind === "decide" ? { decisions: (q.questions ?? []).map(() => 0) } : { content: tools.length ? "Noted." : "NOTHING" });
-    return paused(how === "cli" ? (model === "websearch" ? searchCli(q) : kind === "chat" && tools.includes("write_letter") ? byTalk(q, model) : byCli(page, model)) : byMail(out, page, model)).then((got) => { calls.push(...(got.tool_calls ?? [])); if (page.includes("You have just sent the reply above.")) second = String(got.content ?? ""); return got; }, (e: Error) => { errors.push(e.message); throw e; });
+    return paused(how === "cli" ? (model === "websearch" ? searchCli(q) : kind === "chat" && tools.includes("read_law") ? byTalk(q, model) : byCli(page, model)) : byMail(out, page, model)).then((got) => { calls.push(...(got.tool_calls ?? [])); if (page.includes("You have just sent the reply above.")) second = String(got.content ?? ""); return got; }, (e: Error) => { errors.push(e.message); throw e; });
   } });
   const { POST } = require_("../../app/api/open/brain/route") as { POST: (r: Request) => Promise<Response> };
   const state = arg("state") ? JSON.parse(readFileSync(arg("state") as string, "utf8")) : undefined;
