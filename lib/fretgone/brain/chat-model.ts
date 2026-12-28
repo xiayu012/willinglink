@@ -4,21 +4,24 @@ import type { LanguageModelV3, LanguageModelV3Prompt } from "@ai-sdk/provider";
 import { ENGINE_MODEL } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 
-type Ask = { call: typeof gateway; /** 为了什么叫的，只写进记录。 */ why?: string; /** 这一回带的照片，跟着最后一条他的话。 */ images?: string[]; onText?: (piece: string) => void; spent: (usd: number) => void; /** 问不成时，还来不来得及再问一次。 */ again: () => boolean; /** 这一问最多等多久。 */ timeout: () => number };
+type Ask = { call: typeof gateway; /** 为了什么叫的，只写进记录。 */ why?: string; /** 这一回带的照片，跟着他这一回发来的那句。 */ images?: string[]; onText?: (piece: string) => void; spent: (usd: number) => void; /** 问不成时，还来不来得及再问一次。 */ again: () => boolean; /** 这一问最多等多久。 */ timeout: () => number };
 
 const textOf = (content: readonly { type: string }[]) => content.flatMap((p) => (p.type === "text" ? [(p as { type: "text"; text: string }).text] : [])).join("\n\n");
 
 export function chatModel({ call, why = "chat", images = [], onText, spent, again, timeout }: Ask): LanguageModelV3 {
   // 带工具的下一步要把思考记录原样交回。只在这一回里用，不进来往。
   const thought = new Map<string, unknown[]>();
+  const said = (t: string) => `said:${t}`;
+  let withPhotos = -1;
   const messagesOf = (prompt: LanguageModelV3Prompt): GatewayMessage[] => {
-    const last = prompt.findLastIndex((m) => m.role === "user");
+    // 照片一直跟着他发来的那一句。循环里回头看时后面又多了一条，照片挪过去就等于改了前面说过的话，接口会拒收。
+    if (withPhotos < 0) withPhotos = prompt.findLastIndex((m) => m.role === "user");
     return prompt.flatMap((m, i): GatewayMessage[] => {
-      if (m.role === "user") return [{ role: "user", content: textOf(m.content), ...(i === last && images.length ? { images } : {}) }];
+      if (m.role === "user") return [{ role: "user", content: textOf(m.content), ...(i === withPhotos && images.length ? { images } : {}) }];
       if (m.role === "tool") return m.content.map((p) => ({ role: "tool", tool_call_id: p.toolCallId, content: "value" in p.output ? (typeof p.output.value === "string" ? p.output.value : JSON.stringify(p.output.value)) : "" }));
       if (m.role !== "assistant") return [];
       const calls = m.content.flatMap((p) => (p.type === "tool-call" ? [{ id: p.toolCallId, type: "function" as const, function: { name: p.toolName, arguments: JSON.stringify(p.input ?? {}) } }] : []));
-      const kept = thought.get(calls[0]?.id ?? "");
+      const kept = thought.get(calls[0]?.id ?? said(textOf(m.content)));
       return [{ role: "assistant", content: textOf(m.content) || null, ...(calls.length ? { tool_calls: calls } : {}), ...(kept ? { reasoning_details: kept } : {}) }];
     });
   };
@@ -36,7 +39,9 @@ export function chatModel({ call, why = "chat", images = [], onText, spent, agai
         try { const x = JSON.parse(c.function.arguments || "{}"); if (x && typeof x === "object" && !Array.isArray(x)) input = JSON.stringify(x); } catch {}
         return { type: "tool-call" as const, toolCallId: c.id, toolName: c.function.name, input };
       });
-      if (calls.length && r.message.reasoning_details) thought.set(calls[0].toolCallId, r.message.reasoning_details);
+      // 说话那一步想过的也留着：循环里回头看时它还记得自己为什么这么说（2026-12-28 查出来：只有动工具那几步的留着）。
+      const mind = r.thought ?? r.message.reasoning_details;
+      if (mind) thought.set(calls[0]?.toolCallId ?? said(r.message.content ?? ""), mind);
       const none = undefined;
       return { content: [...(r.message.content ? [{ type: "text" as const, text: r.message.content }] : []), ...calls], finishReason: calls.length ? "tool-calls" : r.finish === "length" ? "length" : "stop", usage: { inputTokens: { total: none, noCache: none, cacheRead: none, cacheWrite: none }, outputTokens: { total: none, text: none, reasoning: none } }, warnings: [] };
     },
