@@ -132,12 +132,17 @@ export function unmentioned(passages: { text: string; head?: boolean }[], readin
 export const lawCode = (state: string) => stateCode(state) || "US";
 
 /** 问法里点名的条号（“Civil Code 5551”“765 ILCS 605/14.5”“42-1903.10”）。光秃秃的整数（10 days、20 percent、2025）不算。 */
+/** 点名的是联邦法（“42 U.S.C. 3617”“24 CFR 100.7”）：条号也到联邦那一份里找。 */
+const FEDERAL_NAMED = /\bU\.?\s?S\.?\s?C\b|\bC\.?\s?F\.?\s?R\b|\bfederal\b/i;
 export function sectionNumbers(questions: string[]): string[] {
   const text = questions.join("\n");
   const found: { at: number; n: string }[] = [];
   // 跟在 § / Section / Code 这类记号后面的：三个字以上就算（“Section 8”不算）。
-  for (const m of text.matchAll(/(?<!\b(?:zip|area|postal|dress|building) )(?:§+|\b(?:sections?|sec\.|code|stat(?:\.|utes?)|rcw|nrs|ors|ilcs|rsmo|mcl))\s*(?:§+\s*)?(\d+[A-Za-z]?(?:[.:/\-]\d+[A-Za-z]?)*)/gi))
-    if (m[1].length >= 3) found.push({ at: m.index + m[0].length - m[1].length, n: m[1] });
+  for (const m of text.matchAll(/(?<!\b(?:zip|area|postal|dress|building) )(?:§+|\b(?:sections?|sec\.|code|stat(?:\.|utes?)|rcw|nrs|ors|ilcs|rsmo|mcl|u\.?\s?s\.?\s?c\.?(?:\s?a\.?)?|c\.?\s?f\.?\s?r\.?))\s*(?:§+\s*)?(\d+[A-Za-z]?(?:[.:/\-]\d+[A-Za-z]?)*)((?:(?:\([A-Za-z0-9]{1,4}\))*(?:,\s*(?:and\s+|or\s+)?|\s+(?:and|or|&)\s+)\d{3,}[A-Za-z]?(?![\w%.:/\-]*\d)(?!\s*(?:percent|days?|months?|years?|hours?|weeks?|times|units?|homes?|owners?)\b))*)/gi)) {
+    if (m[1].length >= 3) found.push({ at: m.index + m[0].length - m[2].length - m[1].length, n: m[1] });
+    // “42 U.S.C. 3604, 3617”：后面跟着的也是条号（年份不算）。
+    for (const more of m[2].matchAll(/(?<![\w(])\d{3,}[A-Za-z]?/g)) if (!/^(?:19|20)\d\d$/.test(more[0])) found.push({ at: m.index + m[0].length - m[2].length + more.index, n: more[0] });
+  }
   // 没有记号的：得是带 . : / - 的写法，且不是日期、区间、钱数、小数。
   for (const m of text.matchAll(/(?<![\w$.,:/\-])\d+[A-Za-z]?(?:[.:/\-]\d+[A-Za-z]?)+(?![\w%]|[.:/\-]\d|\s*(?:percent|days?|months?|years?|hours?|weeks?|times)\b)/g)) {
     const parts = m[0].split(/[.:/\-]/);
@@ -158,8 +163,41 @@ export const startsHere = (n: string) => `(§|&sect;|Sec\\.)\\s*${reText(n)}\\.?
 /** 只是目录的段落：一串条号加标题，没有一句规定。 */
 export const onlyContents = (text: string) => (text.match(/(?:^|\s)(?:§\s*)?\d{1,5}[A-Za-z]?(?:[\-.:]\d+)*\.?\s+[A-Z]/g)?.length ?? 0) >= 5 && !/\b(?:shall|may|must|means)\b/i.test(text);
 
+// 库里不少段落是整页网页存下来的：前面带着下载记录（里面那句“找什么”像极了问句，语义上总排最前），字里留着 &ldquo; 这类记号。
+// 2026-12-28：32 次查法条，读的人拿到的段落里常有三四成是导航栏、目录和重复的，点名的那条反倒排到 56 段以外被切掉。
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ensp: " ", emsp: " ", thinsp: " ", shy: "", sect: "§", para: "¶", mdash: "—", ndash: "–", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”", hellip: "…", bull: "•", middot: "·", copy: "©", times: "×", deg: "°" };
+export const cleanText = (body: string) => body
+  .replace(/&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|([a-z]+));/gi, (all, hex, dec, name) => { if (name) return ENTITIES[name.toLowerCase()] ?? all; const n = hex ? Number.parseInt(hex, 16) : Number(dec); return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : all; })
+  .replace(/[\u00a0\u2000-\u200a\u202f]/g, " ").replace(/[\u00ad\u200b]/g, "")
+  .replace(/^\s*SOURCE: \S+\s*\n(?:[A-Z-]+: [^\n]*\n)*/, "").trim();
+
+/** 一句规定也没有：网页导航、目录、修订记录。看两样：没有立规矩的动词，虚词又少得不像句子（条文、列举的残段虚词都在两成上下）。西班牙文的波多黎各一起算。 */
+export function noRule(text: string): boolean {
+  if (/\b(?:shall|must|may|means|unlawful|guilty|entitled|liable|void|punishable)\b/.test(text)) return false;
+  const words = text.match(/\S+/g) ?? [];
+  return words.length >= 20 && words.filter((w) => /^(?:the|a|an|to|or|by|that|this|is|are|in|for|with|from|any|not|be|been|has|have|el|la|los|las|de|del|que|en|por|una?)$/.test(w)).length < words.length * 0.13;
+}
+
+/** 同一章在库里存了好几份（佛州 718 四份、720 五份），切的位置还不一样，号对不出来：看字。六个词一串，八成五以上前面已经有了的不再要。 */
+export function newOnly(): (text: string) => boolean {
+  const seen = new Set<string>();
+  return (text) => {
+    const w = text.toLowerCase().match(/[a-z0-9]+/g) ?? [], runs: string[] = [];
+    for (let i = 0; i < Math.max(1, w.length - 5); i++) runs.push(w.slice(i, i + 6).join(" "));
+    if (runs.filter((x) => seen.has(x)).length >= runs.length * 0.85) return false;
+    for (const x of runs) seen.add(x);
+    return true;
+  };
+}
+
+/** 库里有这一条本身（号后面跟着标题或正文），不只是别的条文提到它。 */
+const holds = (n: string, text: string) => new RegExp(`(?<!\\b(?:s|ss|sections?|or|and|to|under|by|in|of|with)\\.?\\s*)(?<![\\w.:/-])${reText(n)}(?:\\.|\\s|, continued\\]|–|—)\\s*\\S`).test(text);
+
+/** 读的人最多拿这么多段。联邦的几段和点名的条号先占位置，剩下的几路轮流各出一段：要丢也丢各自排在最后的。 */
+export const LAW_MAX = 56;
+
 type Passage = { url: string; text: string; head?: boolean; old?: boolean };
-export type LawFound = { url: string; text: string; head?: boolean }[] & { /** 向量接口没通，只靠标题和词面找的。 */ wordsOnly?: boolean; /** 说了州但认不出：什么都没查。 */ unknownState?: boolean };
+export type LawFound = { url: string; text: string; head?: boolean }[] & { /** 向量接口没通，只靠标题和词面找的。 */ wordsOnly?: boolean; /** 说了州但认不出：什么都没查。 */ unknownState?: boolean; /** 问法里点了名、库里却没有的条号。 */ notHeld?: string[] };
 
 /** 找过、没找到返回空；没查成（哪一路出错而什么都没拿到）就抛错，让外面照实说“没查成”。 */
 export async function searchLaw(state: string, questions: string[], { sql, request = fetch }: { sql?: ReturnType<typeof postgres>; request?: typeof fetch } = {}): Promise<LawFound> {
@@ -184,29 +222,39 @@ export async function searchLaw(state: string, questions: string[], { sql, reque
     miss("embedding")(e);
   }
   const conn = sql ?? (db ??= postgres(url!, { max: 1, idle_timeout: 5, prepare: false }));
-  const found = new Map<string, Passage>();
-  const add = (r: Record<string, unknown>, head?: boolean) => {
+  const found = new Map<string, Passage>(), fresh = newOnly();
+  /** 收下了（或早就有了）返回 true；目录、导航、和前面重复的不收。 */
+  const add = (r: Record<string, unknown>, head?: boolean): boolean => {
     const had = found.get(r.id as string);
-    if (had) { if (!head) had.old = true; }
-    else found.set(r.id as string, { url: r.url as string, text: (r.body as string).slice(0, 1800), ...(head ? { head } : {}) });
+    if (had) { if (head && !had.head) Object.assign(had, { head, old: true }); else if (!head) had.old = true; return true; }
+    const text = cleanText(r.body as string);
+    if (noRule(text) || !fresh(text)) return false;
+    found.set(r.id as string, { url: r.url as string, text, ...(head ? { head } : {}) });
+    return true;
   };
   // 点名的条号最先：很多段落是从条文中间切开的、没有抬头，光靠意思找不到。段首写着这个号的排前面。
+  // 没说州时只查了联邦，点名的州法条没找到不算“库里没有”。
+  const usToo = FEDERAL_NAMED.test(asked.slice(0, 2).join("\n")), notHeld: string[] = [];
   for (const n of sectionNumbers(asked.slice(0, 2))) {
     // “605/19” 是 605 号法的第 19 条。
     const [, act, part] = /^(\d+)\/(.+)$/.exec(n) ?? [];
-    const re = whole(n);
+    const re = whole(n), before = failed.length;
     const own = act ? `^\\s*(\\[§\\s*|Sec\\.\\s*|Section\\s+|§\\s*)${reText(part)}($|[^0-9A-Za-z.]|\\.($|[^0-9]))` : re;
-    const rows = await conn`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and (body ~ ${re} or (${Boolean(act)} and body ~ ${own} and (coalesce(url, '') || ' ' || body) ~ ${`(^|[^0-9])${reText(act ?? n)}($|[^0-9])`})) order by (body ~ ${startsHere(part ?? n)}) desc, (left(body, 90) ~ ${re} or left(body, 90) ~ ${own}) desc, id limit 8`.catch(miss(`section ${n}`));
-    for (const r of [...rows].sort((a, b) => Number(onlyContents(a.body as string)) - Number(onlyContents(b.body as string))).slice(0, 3)) add(r, true);
+    const rows = await conn`select id, url, body from fretgone.law_passage where (state = ${code} or (${usToo} and state = 'US')) and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and (body ~ ${re} or (${Boolean(act)} and body ~ ${own} and (coalesce(url, '') || ' ' || body) ~ ${`(^|[^0-9])${reText(act ?? n)}($|[^0-9])`})) order by (body ~ ${startsHere(part ?? n)}) desc, (left(body, 90) ~ ${re} or left(body, 90) ~ ${own}) desc, id limit 24`.catch(miss(`section ${n}`));
+    let kept = 0;
+    for (const r of [...rows].sort((a, b) => Number(onlyContents(a.body as string)) - Number(onlyContents(b.body as string)))) if (kept < 3 && add(r, true)) kept++;
+    if (failed.length === before && (code !== "US" || usToo) && !rows.some((r) => holds(part ?? n, cleanText(r.body as string)))) notHeld.push(n);
   }
+  /** 每一路找到的（各自从近到远）和最多要几段。 */
+  const lines: { rows: readonly Record<string, unknown>[]; most: number; head?: boolean; at?: number; took?: number }[] = [];
   // 标题一路（2026-12-24 线上罢免：读法说“没有这条法”，库里有 Bus. Orgs. Code §22.211 REMOVAL OF DIRECTOR，
   // 按全文词面它排第 60）。只看段首是条号抬头的段落，问法里的词对前 90 个字符。
   for (const q of asked.slice(0, 2)) {
     const words = headWords(q);
     if (!words.length) continue;
     const tq = words.join(" | ");
-    const rows = await conn`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and body ~ '^\\s*(Sec\\.|Section|§|[0-9])' and to_tsvector('english', left(body, 90)) @@ to_tsquery('english', ${tq}) order by ts_rank(to_tsvector('english', left(body, 90)), to_tsquery('english', ${tq})) desc, length(body) limit 4`.catch(miss("headings"));
-    for (const r of rows) add(r, true);
+    const rows = await conn`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and body ~ '^\\s*(Sec\\.|Section|§|[0-9])' and to_tsvector('english', left(body, 90)) @@ to_tsquery('english', ${tq}) order by ts_rank(to_tsvector('english', left(body, 90)), to_tsquery('english', ${tq})) desc, length(body) limit 16`.catch(miss("headings"));
+    lines.push({ rows, most: 4, head: true });
   }
   const federal: { id: string; url: string; body: string; dist: number }[] = [];
   for (const [i, q] of asked.entries()) {
@@ -214,7 +262,7 @@ export async function searchLaw(state: string, questions: string[], { sql, reque
     if (data[i]) {
       const v = data[i].embedding.slice(0, DIM), n = Math.hypot(...v) || 1;
       const vq = `[${v.map((x) => (x / n).toFixed(4)).join(",")}]`;
-      byVec = await conn`select id, url, body, (v <=> ${vq}::halfvec)::float8 as dist from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) order by v <=> ${vq}::halfvec limit 20`.catch(miss("meaning"));
+      byVec = await conn`select id, url, body, (v <=> ${vq}::halfvec)::float8 as dist from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) order by v <=> ${vq}::halfvec limit 100`.catch(miss("meaning"));
       const us = await conn`select id, url, body, (v <=> ${vq}::halfvec)::float8 as dist from fretgone.law_passage where state = 'US' order by v <=> ${vq}::halfvec limit ${FEDERAL_MAX}`.catch(miss("federal"));
       federal.push(...federalPick(byVec.map((r) => r.dist as number), us as unknown as typeof federal));
     }
@@ -224,13 +272,22 @@ export async function searchLaw(state: string, questions: string[], { sql, reque
     let byWord: Record<string, unknown>[] = [];
     if (words.length >= 3) {
       const tq = words.join(" | ");
-      byWord = await conn`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and to_tsvector('english', body) @@ to_tsquery('english', ${tq}) order by ts_rank_cd(to_tsvector('english', body), to_tsquery('english', ${tq})) desc limit 12`.catch(miss("words"));
+      byWord = await conn`select id, url, body from fretgone.law_passage where state = ${code} and (coalesce(url, '') !~* ${BILL} or url ~* ${CODE_ANYWAY}) and to_tsvector('english', body) @@ to_tsquery('english', ${tq}) order by ts_rank_cd(to_tsvector('english', body), to_tsquery('english', ${tq})) desc limit 40`.catch(miss("words"));
     }
     // 语义那一路没拿到时，词面就是主力，多取几段。
-    for (const r of [...byVec, ...byWord.slice(0, byVec.length ? 3 : 12)]) add(r);
+    lines.push({ rows: byVec, most: 20 }, { rows: byWord, most: byVec.length ? 3 : 20 });
   }
   const extra = [...new Map(federal.sort((a, b) => a.dist - b.dist).map((r) => [r.id, r])).values()].filter((r) => !found.has(r.id)).slice(0, FEDERAL_MAX);
-  const out: LawFound = [...withScope(code, [...found.values()]), ...extra.map((r) => ({ url: r.url, text: r.body.slice(0, 1800) }))];
+  const room = LAW_MAX - extra.length - (SCOPE[code] ? 1 : 0);
+  for (let more = true; more; ) {
+    more = false;
+    for (const l of lines) {
+      if (found.size >= room || (l.took ?? 0) >= l.most) continue;
+      for (l.at ??= 0; l.at < l.rows.length; ) if (add(l.rows[l.at++], l.head)) { l.took = (l.took ?? 0) + 1; more = true; break; }
+    }
+  }
+  const out: LawFound = [...withScope(code, [...found.values()]), ...extra.map((r) => ({ url: r.url, text: cleanText(r.body) }))];
+  if (notHeld.length) out.notHeld = notHeld;
   if (!out.length && failed.length) throw new Error(`law search failed: ${failed.join(", ")}`);
   if (failed.includes("embedding")) out.wordsOnly = true;
   return out;
