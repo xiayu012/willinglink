@@ -433,7 +433,17 @@ export function BrainChat() {
         <GuideLetters home={home} zh={zh} fresh={fresh && !written.length} items={others} onOpen={(id) => beacon("chat_letter", id)} />
       </div>
       {/* AI 自己填好的法院表格：在他浏览器里生成，不经过我们。 */}
-      {Boolean(chat.forms?.length) && !busy && <div style={{ marginBottom: 20 }}><CourtForms forms={chat.forms ?? []} blanks={[]} zh={zh} /></div>}
+      {Boolean(chat.forms?.length) && !busy && <div style={{ marginBottom: 20 }}><CourtForms forms={chat.forms ?? []} blanks={[]} zh={zh} onRest={(page, from) => {
+        // 功能页认的就是这几格（use-prefill.ts）：带着已经知道的打开，补齐了在那一页重新生成。
+        const href = featureById(page.id)?.href;
+        if (!href) return;
+        try {
+          sessionStorage.setItem(`fg-prefill:${page.id}`, JSON.stringify(page.values));
+          window.dispatchEvent(new CustomEvent("fg-prefill", { detail: { feature: page.id, values: page.values } }));
+        } catch {}
+        if (href.startsWith("/#") && window.location.pathname === "/") openHere(href.slice(2), from);
+        else window.location.href = withLang(href, zh);
+      }} /></div>}
       {/* 购物车（2026-12-21 jimmy：“我没有看到购物车呀”）：要一眼认得出是购物车——有名字、有件数，一样一行。 */}
       {(() => {
         const items = busy ? [] : (chat.cart ?? []).filter((x) => !chat.drafts?.some((d) => d.id === x.id));

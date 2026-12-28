@@ -5,6 +5,7 @@ const ITEM_2A_MAX = 300;
 
 /** 2026-12-09 → 12/09/2026（加州法院表格的日期写法）。 */
 export function usDate(ymd) {
+  if (/^\[~\w+~\]$/.test(ymd || '')) return ymd; // 还不知道的日子占位的记号
   const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? `${m[2]}/${m[3]}/${m[1]}` : '';
 }

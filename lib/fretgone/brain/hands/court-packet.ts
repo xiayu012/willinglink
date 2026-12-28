@@ -5,24 +5,19 @@
 // 规矩：缺什么退回去让 AI 问；他没打过的名字、地址、数字不写进材料（核对用 fill-form 传进来的那一个）；不替人递交、不寄；不做被起诉后的答辩（jimmy 2026-12-23）。
 import { towNotice } from "@/lib/fretgone/features/defs/tow-notice";
 import { urgentStop } from "@/lib/fretgone/features/defs/urgent-stop";
-import type { Answers, FeatureField, FeatureManifest } from "@/lib/fretgone/features/types";
+import type { Answers, FeatureManifest } from "@/lib/fretgone/features/types";
 import { buildBindingPacket } from "@/workers/gmail/binding-order.mjs";
+import { OFFICES } from "@/workers/gmail/state-offices.mjs";
 import { californiaToday } from "@/workers/gmail/court-records.mjs";
 import { TOW_DAYS } from "@/workers/gmail/tow-notice.mjs";
 import { buildCaseFile } from "@/workers/gmail/injunctive-relief.mjs";
 import { signedFor, signedTexts } from "@/workers/gmail/signed-texts.mjs";
-import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
-import { stateNamed } from "../states";
+import { token } from "./fact-names";
 
 export const PACKET_FORMS = ["urgent_stop", "binding_order", "injunctive_relief", "tow_report", "tow_card_dispute", "tow_court", "tow_letter", "court_window"] as const;
 export type PacketForm = (typeof PACKET_FORMS)[number];
 export const isPacket = (form: unknown): form is PacketForm => (PACKET_FORMS as readonly unknown[]).includes(form);
 
-/** 接线时拼在 fill_form 的 facts 说明后面（给模型读的）。 */
-export const PACKET_FACTS = "Papers: lists are arrays, one item each; write dates as they said them and ask for any you lack. urgent_stop (only when something that cannot be undone happens within days): state, act, facts (as I, with dates), next (day or time only), harm, asked, reasons (only what the board said, never their own aim), proof, witnesses, place (county), hoaName, name, home; with place it already gives the court window, so do not also call court_window. binding_order (the HOA still breaks the law after written requests): state, hoaName, issues (list), fix, name, home, tried, discovered. injunctive_relief (written requests or mediation already failed): state, hoaName, orders (list), name, home, tried. tow_report, tow_card_dispute, tow_court, tow_letter: state, when, where, company, amount, whose, name, home, phone, and true only if they said it: noSign, noNotice, noAuth, nobodyThere, notReleased. court_window (where to file): state, county, kind (harassment, urgent-stop, small-claims or civil-claim). Neighbors who saw it each write their own statement: ask_people, answer write, statement_state.";
-
-/** fill-form 里的那一个：这一格能不能照填，不能就说为什么。 */
-export type Wrong = (said: string, key: string, value: string, exact: boolean) => string | undefined;
 export type CourtKind = "harassment" | "urgent-stop" | "small-claims" | "civil-claim";
 export type Lookup = (ask: { state: string; place: string; kind: CourtKind }, ip: string) => Promise<Record<string, unknown> | null>;
 type Result = Record<string, unknown>;
@@ -40,45 +35,10 @@ export const live: Lookup = async (ask, ip) => {
 const text = (v: unknown, most = 3000) => (typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, most) : "");
 const list = (v: unknown) => (Array.isArray(v) ? v : text(v).split(/\n|;\s+/)).map((x) => text(x, 600)).filter(Boolean).slice(0, 15);
 
-function read(field: FeatureField, raw: unknown): string | boolean | string[] | undefined {
-  if (field.kind === "check") return raw === true ? true : undefined;
-  if (field.kind === "choices" || field.kind === "choice") {
-    const pick = (v: unknown) => field.options.find((o) => [o.id, o.label].some((x) => x.toLowerCase() === String(v).trim().toLowerCase()))?.id;
-    if (field.kind === "choice") return pick(raw);
-    const got = (Array.isArray(raw) ? raw : []).map(pick).filter((x): x is string => Boolean(x));
-    return got.length ? got : undefined;
-  }
-  return (Array.isArray(raw) ? list(raw).join("\n") : text(raw)) || undefined;
-}
-
-/** 州必须是他自己说过的那个。 */
-function stateOf(facts: Record<string, unknown>, said: string): { state?: string; error?: string } {
-  const named = stateNamed(said);
-  const asked = text(facts.state).toLowerCase();
-  const state = (MEETING_STATES as readonly string[]).find((s) => s.toLowerCase() === asked);
-  if (state && named.length && !named.includes(state.toLowerCase())) return { error: `they named ${named.join(" and ")}, not ${state}` };
-  return state && named.length ? { state } : {};
-}
-
-/** 按页面的格子读、核对；缺的和没填的照实退回。 */
-function fromPage(m: FeatureManifest, facts: Record<string, unknown>, said: string, wrong: Wrong, fixed: Answers, required: string[]) {
-  const answers: Answers = { ...fixed };
-  for (const f of m.fields) {
-    if (answers[f.key] !== undefined || f.key === "state") continue;
-    const v = read(f, facts[f.key]);
-    if (v !== undefined) answers[f.key] = v;
-  }
-  for (const f of m.fields) if (f.when && !f.when(answers)) delete answers[f.key];
-  const problems = m.fields.flatMap((f) => {
-    const v = answers[f.key];
-    if (f.key === "state" || typeof v !== "string" || f.kind !== "text") return [];
-    return wrong(said, f.key, v, Boolean(f.exact)) ?? [];
-  });
-  const open = m.fields.filter((f) => answers[f.key] === undefined && (!f.when || f.when(answers))).map((f) => ({ key: f.key, about: f.about }));
-  const missing = required.filter((k) => answers[k] === undefined);
-  const ticked = m.fields.filter((f) => f.kind === "check" && answers[f.key] === true).map((f) => f.label);
-  return { answers, problems, open, missing, ticked };
-}
+type Facts = Record<string, unknown>;
+const has = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v === true || Boolean(text(v)));
+/** 缺的那几样放占位记号（fill-form.ts 最后换成方括号里的名字）。事实都已经在那里核过。 */
+const holes = (facts: Facts, want: string[]) => { const left = want.filter((k) => !has(facts[k])); return { left, all: { ...facts, ...Object.fromEntries(left.map((k) => [k, token(k)])) } as Facts }; };
 
 // 页面邮件里的几句只在邮件里成立（回这封信、去首页、案号、FretGone 代调解）：换掉。
 const inChat = (body: string) =>
@@ -93,78 +53,50 @@ const inChat = (body: string) =>
     .trim();
 
 const stepsOf = (m: FeatureManifest, a: Answers) => (typeof m.steps === "function" ? m.steps(a) : (m.steps ?? []));
-const done = (document: string, more: Result = {}): Result => ({ document, ...more, filed_by_us: false, sent: false });
+const done = (document: string, left: string[], more: Result = {}): Result => ({ document, left, ...more });
 
 const URGENT_OTHER = /\bforeclos|\bevict|(utility|water|power|gas|electric\w*) (shut ?off|disconnect)|shut(ting)? off (my |the |our )?(water|power|gas|electric)/i;
 
-async function urgentPapers(facts: Record<string, unknown>, said: string, ip: string, wrong: Wrong, lookup: Lookup): Promise<Result> {
-  const s = stateOf(facts, said);
-  if (s.error) return { sent: false, error: s.error };
-  const p = fromPage(urgentStop, facts, said, wrong, s.state ? { state: s.state } : {}, ["state", "act", "facts"]);
-  if (p.missing.length) return { sent: false, missing: p.missing, fields: p.open };
-  if (p.problems.length) return { sent: false, error: p.problems.join("; ") };
-  if (URGENT_OTHER.test(String(p.answers.act))) return { sent: false, error: "foreclosure, eviction and utility shutoff have their own urgent court rules; these papers are not for them" };
-  const answers: Answers = { pauses: ["work", "contract", "evidence"], ...p.answers };
-  const place = typeof answers.place === "string" ? answers.place : "";
-  return done(urgentStop.letter!(answers), {
-    steps: stepsOf(urgentStop, answers).map((x) => `${x.title}. ${x.text}`),
-    court: place ? await windowOf(s.state!, place, "urgent-stop", ip, lookup) : { not_looked_up: "Tell us the county and we look up which court window takes this." },
-    not_filled: p.open,
+async function urgentPapers(facts: Facts, want: string[], ip: string, lookup: Lookup): Promise<Result> {
+  if (URGENT_OTHER.test(text(facts.act))) return { error: "foreclosure, eviction and utility shutoff have their own urgent court rules; these papers are not for them" };
+  const { left, all } = holes(facts, want), place = text(facts.place);
+  return done(urgentStop.letter!({ pauses: ["work", "contract", "evidence"], ...all } as Answers), left, {
+    steps: stepsOf(urgentStop, facts as Answers).map((x) => `${x.title}. ${x.text}`),
+    court: place ? await windowOf(text(facts.state), place, "urgent-stop", ip, lookup) : { not_looked_up: "Tell us the county and we look up which court window takes this." },
   });
 }
 
-async function towPapers(form: PacketForm, facts: Record<string, unknown>, said: string, wrong: Wrong): Promise<Result> {
-  const s = stateOf(facts, said);
-  if (s.error) return { sent: false, error: s.error };
+function towPapers(form: PacketForm, facts: Facts, want: string[]): Result {
   const path = { tow_report: "report", tow_card_dispute: "card", tow_court: "court", tow_letter: "letter" }[form as "tow_report"];
-  const required = ["state", "when", "name", ...(path === "card" ? ["amount", "company"] : [])];
-  const p = fromPage(towNotice, facts, said, wrong, { path, ...(s.state ? { state: s.state } : {}) }, required);
-  if (p.missing.length) return { sent: false, missing: p.missing, fields: p.open };
-  if (p.problems.length) return { sent: false, error: p.problems.join("; ") };
-  const written = towNotice.letter!(p.answers);
+  const { left, all } = holes(facts, want), written = towNotice.letter!({ ...all, path } as Answers);
   // 这封要当正文信寄出去。代码算的答复日期他没说过，出口把关会挖成空、寄不出去：改说“几天内”。
-  return done(path === "letter" ? written.replace(/by \d{4}-\d{2}-\d{2}/g, `within ${TOW_DAYS} days of the date of this letter`) : written, {
-    steps: stepsOf(towNotice, p.answers).slice(1).map((x) => `${x.title}. ${x.text}`),
+  return done(path === "letter" ? written.replace(/by \d{4}-\d{2}-\d{2}/g, `within ${TOW_DAYS} days of the date of this letter`) : written, left, {
+    steps: stepsOf(towNotice, { ...facts, path } as Answers).slice(1).map((x) => `${x.title}. ${x.text}`),
     ...(path === "court" ? { court: { not_looked_up: NOT_LOOKED } } : {}),
-    ticked_for_them: p.ticked,
-    not_filled: p.open,
+    ticked: towNotice.fields.filter((f) => f.kind === "check" && facts[f.key] === true).map((f) => f.key),
   });
 }
 
 export type Signed = { ref: string; text: string; lines: string[]; signed: { name: string; home: string }[]; homes: number };
 export type Signatures = (key: string) => Promise<Signed[]>;
 // 他以前收到的签名（workers/gmail/signed-texts.mjs）。查不到就照常出材料。
-const onFile: Signatures = async (key) => {
+export const onFile: Signatures = async (key) => {
   const { withDb } = await import("@/lib/fretgone/violation/store");
   return (await withDb((sql) => signedTexts(sql, key))) as Signed[];
 };
 
 /** binding-order 和 injunctive-relief：页面是邮件收进来再回一份材料，这里直接拿同一个函数出材料。 */
-async function hoaPapers(form: "binding_order" | "injunctive_relief", facts: Record<string, unknown>, said: string, wrong: Wrong, now: Date, key: string, signatures: Signatures): Promise<Result> {
-  const s = stateOf(facts, said);
-  if (s.error) return { sent: false, error: s.error };
-  const binding = form === "binding_order";
-  const field = binding ? "issues" : "orders";
-  if (facts[field] && !Array.isArray(facts[field])) return { sent: false, error: `${field} has to be a list, one item each` };
-  const items = list(facts[field]);
-  const one = (k: string, most = 600) => text(facts[k], most);
-  const p = { state: s.state ?? "", hoaName: one("hoaName", 200), name: one("name", 100), home: one("home", 150), tried: one("tried"), fix: one("fix"), discovered: one("discovered", 100) };
-  const required = { state: p.state, hoaName: p.hoaName, [field]: items.length, name: p.name, ...(binding ? { fix: p.fix } : {}) };
-  const missing = Object.entries(required).filter(([, v]) => !v).map(([k]) => k);
-  if (missing.length) return { sent: false, missing };
-  const signed = binding || !key ? [] : await signatures(key).catch((e) => (console.warn("signatures not read", e instanceof Error ? e.message.slice(0, 120) : "unknown"), [] as Signed[]));
-  const problems = [
-    ...["hoaName", "name", "home"].map((k) => p[k as "name"] && wrong(said, k, p[k as "name"], true)),
-    ...["tried", "fix", "discovered"].map((k) => p[k as "fix"] && wrong(said, k, p[k as "fix"], false)),
-    // 照抄签过的那一句，不算编的。
-    ...items.map((x) => (signed.some((r) => signedFor(r, x)) ? undefined : wrong(said, field, x, false))),
-  ].filter(Boolean);
-  if (problems.length) return { sent: false, error: [...new Set(problems)].join("; ") };
-  if (binding) return done(inChat(buildBindingPacket("", { ...p, issues: items }).body));
+async function hoaPapers(form: "binding_order" | "injunctive_relief", facts: Facts, want: string[], now: Date, key: string, signatures: Signatures): Promise<Result> {
+  const { left, all } = holes(facts, want), one = (k: string, most = 600) => (Array.isArray(all[k]) ? (all[k] as string[]).join("; ") : text(all[k])).slice(0, most);
+  const items = list(all[form === "binding_order" ? "issues" : "orders"]);
+  const p = { state: one("state"), hoaName: one("hoaName", 200), name: one("name", 100), home: one("home", 150), tried: one("tried"), fix: one("fix"), discovered: one("discovered", 100) };
+  if (form === "binding_order" && !["Arizona", "Nevada"].includes(p.state) && !(OFFICES as Record<string, unknown>)[p.state]) return { error: `we have found no state agency in ${p.state} that can order an association to act; a court can: use injunctive_relief` };
+  if (form === "binding_order") return done(inChat(buildBindingPacket("", { ...p, issues: items }).body), left);
+  const signed = key ? await signatures(key).catch((e) => (console.warn("signatures not read", e instanceof Error ? e.message.slice(0, 120) : "unknown"), [] as Signed[])) : [];
   const file = buildCaseFile("", { ...p, orders: items, earlier: null, earlierText: "" }, null, californiaToday(now), signed).body;
   // 签过的是别的字：不算进材料，只告诉 AI 有这么一段。
   const other = signed.filter((r) => !items.some((x) => signedFor(r, x))).map((r) => ({ homes_signed: r.homes, signed_text: r.text.slice(0, 1500) }));
-  return done(inChat(file), { court: { not_looked_up: NOT_LOOKED }, ...(other.length ? { other_signatures: other, about_other_signatures: "Not counted: they signed other words. Only if one asks for the same thing, call again with its sentence as an order, word for word." } : {}) });
+  return done(inChat(file), left, { court: { not_looked_up: NOT_LOOKED }, ...(other.length ? { other_signatures: other, about_other_signatures: "Not counted: they signed other words. Only if one asks for the same thing, call again with its sentence as an order, word for word." } : {}) });
 }
 
 type Sheet = { title?: string; head?: string; rows?: { label: string; text: string }[]; ask?: string[]; sources?: string[]; checked?: string; not_looked_up?: string };
@@ -184,19 +116,11 @@ export async function windowOf(state: string, county: string, kind: CourtKind, i
   return sheet ?? { not_looked_up: NO_WINDOW };
 }
 
-export async function run(form: PacketForm, facts: Record<string, unknown>, ctx: { said: string; ip?: string; key?: string }, wrong: Wrong, { now = new Date(), lookup = live, signatures = onFile }: { now?: Date; lookup?: Lookup; signatures?: Signatures } = {}): Promise<Result> {
-  const { said } = ctx;
-  const ip = ctx.ip || "unknown";
-  if (form === "urgent_stop") return urgentPapers(facts, said, ip, wrong, lookup);
-  if (form === "binding_order" || form === "injunctive_relief") return hoaPapers(form, facts, said, wrong, now, ctx.key || "", signatures);
-  if (form !== "court_window") return towPapers(form, facts, said, wrong);
-  const s = stateOf(facts, said);
-  if (s.error) return { sent: false, error: s.error };
-  const county = text(facts.county, 40);
-  const kind = (["urgent-stop", "small-claims", "civil-claim"] as const).find((k) => k === facts.kind) ?? "harassment";
-  const missing = [!s.state && "state", !county && "county"].filter(Boolean);
-  if (missing.length) return { sent: false, missing };
-  const why = wrong(said, "county", county, true);
-  if (why) return { sent: false, error: why };
-  return { court: await windowOf(s.state!, county, kind, ip, lookup), filed_by_us: false, sent: false };
+export async function run(form: PacketForm, facts: Facts, { ip = "unknown", key = "", want }: { ip?: string; key?: string; want: string[] }, { now = new Date(), lookup = live, signatures = onFile }: { now?: Date; lookup?: Lookup; signatures?: Signatures } = {}): Promise<Result> {
+  if (form === "urgent_stop") return urgentPapers(facts, want, ip, lookup);
+  if (form === "binding_order" || form === "injunctive_relief") return hoaPapers(form, facts, want, now, key, signatures);
+  if (form !== "court_window") return towPapers(form, facts, want);
+  const county = text(facts.county, 40), kind = (["urgent-stop", "small-claims", "civil-claim"] as const).find((k) => k === facts.kind) ?? "harassment";
+  if (!county) return { court: { not_looked_up: `Where to file in ${text(facts.state)}: tell us the county and we look up the window, the fee and what to bring.` }, left: ["county"] };
+  return { court: await windowOf(text(facts.state), county, kind, ip, lookup), left: [] };
 }

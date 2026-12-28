@@ -4,6 +4,8 @@ import { beyondLetter, beyondOn, NEEDS } from "./beyond-letter";
 import { beforeLetter, formsOf, photoLine, type SendAsk } from "./hands/connect";
 import { shownText } from "./hands/court-packet";
 import { courtBook, type Court } from "./hands/photo-record";
+import { bareKey, filledLine, paperLine } from "./hands/fact-names";
+import { outsideKey } from "./hands/form-guide";
 import { meetingLine } from "./hands/call-board-meeting";
 import { phoneLine } from "./hands/phone-call";
 import { claimLine } from "./hands/open-claim";
@@ -269,7 +271,7 @@ export function corrected(letter: string, changes: unknown, source: string): str
 /** 转过身告诉他。他的原话整段摆着：2026-12-27 之前故意遮住（怕它跟着最吓人的那件事走），结果 12 个帖子有 7 个没答他真正想知道的。 */
 export async function tell(work: Work, letter: string, came: string, first: boolean, earlier: string, lang: string, call: typeof gateway, forms: CourtForm[] = [], onText?: (piece: string) => void, sms = false) {
   const names = filledNames(forms);
-  const done = [...(names ? [`- Court forms ${names} are already filled in and handed to them. Say how to file them first; do not push them to send another demand letter.`] : []), ...work.facts.map((x) => `- ${x}`), ...(letter ? [`\n${letter}`] : [])].join("\n");
+  const done = [...(names ? [`- Court forms ${names} are handed to them with what they told us, blanks marked. Never call them finished. Say how to file them first; do not push them to send another demand letter.`] : []), ...work.facts.map((x) => `- ${x}`), ...(letter ? [`\n${letter}`] : [])].join("\n");
   // 后面几句是 2026-12-27 加的：线上两回，回话把帮忙的业主当成董事、对着本人说“Olivia 和 Ned”；查到的要紧话（通知要提前几天、只有业主能罢免他）留在笔记里没告诉他。
   // 短信：只说得下一两句；整封信另走邮件（sms-case.ts）。
   const short = `This reaches them as a text message: one or two plain sentences, under 300 characters, ${/[\u4e00-\u9fff]/.test(lang) ? "in Chinese" : "in their language"}, no lists. Say the one thing that matters for them now and what to do next.${letter ? " A letter is written for them: say what it is for, not its words." : ""} Talk to them as "you".`;
@@ -293,12 +295,11 @@ export function waitingLine(got: Record<string, unknown>[], zh: boolean, letter:
 
 /** 表名只取逗号前那截（“CH-100, your request to the court”→CH-100）；空白的豁免表不算“填好了”。 */
 const filledNames = (forms: CourtForm[]) => [...new Set(forms.filter((f) => Object.keys(f.values).length).map((f) => f.title.split(",")[0]))].join(", ");
-/** 表填好了这句由代码写，放在回话最前：2026-12-27 线上，表框在下面，回话只讲那封信，没提表。 */
-export function formsLine(forms: CourtForm[], zh: boolean, mail: boolean): string {
+/** 表旁边那句由代码写，放在回话最前：2026-12-27 线上，表框在下面，回话只讲那封信，没提表。
+ *  2026-12-28 起表可以有空：空着几处、哪几处在这里说，从来不说“填好了”（hands/fact-names.ts）。 */
+export function formsLine(forms: CourtForm[], zh: boolean, mail: boolean, ticked: string[] = []): string {
   const names = filledNames(forms);
-  if (!names) return "";
-  if (zh) return `法院的表已经替您填好（${names}），${mail ? "在这封邮件的附件里" : "就在下面"}。请逐张核对、签字，自己递交。`;
-  return `We filled in your court forms (${names}); they are ${mail ? "attached to this email" : "right below"}. Check every box, sign, and file them yourself.`;
+  return names ? filledLine(names, [...new Set(forms.flatMap((f) => f.left ?? []))], ticked, zh, mail) : "";
 }
 
 /** 按猜的州查了法：由代码照实说一次。 */
@@ -313,7 +314,7 @@ type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 /** 几只手交回来的东西：代码要照着说的话、要放进信框和信前面的原文，都从 got 里拿。卷宗和聊天两条路共用。 */
 export function hearHands(court: Court | undefined, guess?: Guess) {
   const none = (): Record<string, unknown>[] => [];
-  const got = { waiting: none(), photos: none(), meetings: none(), calls: none(), claims: none(), court, forms: [] as CourtForm[], /** 照表出的信，原样进信框。 */ ready: "", /** 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。 */ papers: new Map<string, string>(), byGuess: false };
+  const got = { waiting: none(), photos: none(), meetings: none(), calls: none(), claims: none(), court, forms: [] as CourtForm[], /** 照表出的信，原样进信框。 */ ready: "", /** 每张表空着哪几处、替他勾了什么。 */ made: new Map<string, { left: string[]; ticked: string[] }>(), /** 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。 */ papers: new Map<string, string>(), byGuess: false };
   const through = (use: Use): Use => async (name, args) => {
     if (guess && /^(?:read_law|state_office)$/.test(name) && stateCode(String(args.state ?? "")) === stateCode(guess.state)) got.byGuess = true;
     if (name === "fill_form") got.court = courtBook(args.form, args.facts, got.court);
@@ -326,18 +327,32 @@ export function hearHands(court: Court | undefined, guess?: Guess) {
     if (name === "call_board_meeting") got.meetings.push(back);
     if (name === "open_claim") got.claims.push(back);
     if (name === "fill_form") {
-      const f = formsOf(back);
-      if (f.forms.length) got.forms = f.forms;
-      if (typeof back.document !== "string" && !back.court) return f.told;
+      const form = String(args.form), { forms } = formsOf(back), strings = (x: unknown) => (Array.isArray(x) ? x.map(String) : []);
+      if (typeof back.error === "string") return back;
+      if (guess && back.guessed) got.byGuess = true;
+      const left = strings(back.left);
+      got.made.set(form, { left, ticked: strings(back.ticked) });
+      if (forms.length) got.forms = [...got.forms.filter((x) => !forms.some((y) => y.file === x.file && y.name === x.name)), ...forms];
+      const document = typeof back.document === "string" ? back.document : "";
       // 给董事会和拖车公司的那封是正文信，直接进信那一格。
-      if (args.form === "tow_letter" || args.form === "adr_request") { got.ready = String(back.document); return { ...back, note: "Code puts this in the letter box word for word." }; }
-      got.papers.set(String(args.form), shownText(back));
-      return { ...back, note: "Shown to them word for word below your words. Do not copy it." };
+      const letter = document && (form === "tow_letter" || form === "adr_request");
+      if (letter) got.ready = document;
+      else if (document || back.court) got.papers.set(form, shownText(back));
+      // 给 AI 的结果要短：写了什么、空着什么、他自己看得到。不是叫它去追问。
+      return {
+        written: forms.length ? forms.map((x) => x.title) : form,
+        ...(left.length ? { left_blank: left.map((k) => outsideKey(bareKey(k))) } : {}),
+        ...(back.not_used ? { not_used: back.not_used } : {}),
+        ...(letter ? { letter: document } : {}), ...(form === "court_window" ? { court: back.court } : {}), ...(back.filing ? { filing: back.filing } : {}),
+        ...(back.other_signatures ? { other_signatures: back.other_signatures, about_other_signatures: back.about_other_signatures } : {}),
+        ...(back.also ? { also: back.also } : {}),
+        note: `${letter ? "It is in their letter box word for word." : "They see it with your reply."} The blanks are marked, and listed to them beside it: do not list them, do not ask for them, and do not call it finished. If they already told you one of them, call again with just that; what you gave before is kept. Now go on with the rest of their matter, including any letter it needs.`,
+      };
     }
     return out;
   };
   /** 回话前后由代码说的几句：第一句（表填好了）放在话前面，其余接在话后面。 */
-  const lines = ({ zh, letter, before, channel }: { zh: boolean; letter: boolean; before?: BrainState; channel?: string }) => [formsLine(got.forms, zh, channel === "email"), waitingLine(got.waiting, zh, letter), photoLine(got.photos, zh), meetingLine(got.meetings, zh), phoneLine(got.calls, zh), claimLine(got.claims, zh), got.byGuess && guess ? guessLine(guess, zh, before, channel === "sms") : ""];
+  const lines = ({ zh, letter, before, channel }: { zh: boolean; letter: boolean; before?: BrainState; channel?: string }) => [[formsLine(got.forms, zh, channel === "email", got.made.get("protection_order")?.ticked), ...[...got.made].filter(([form]) => got.papers.has(form) || (got.ready && (form === "tow_letter" || form === "adr_request"))).map(([form, x]) => paperLine(form, x.left, x.ticked, zh, !got.papers.has(form)))].filter(Boolean).join("\n\n"), waitingLine(got.waiting, zh, letter), photoLine(got.photos, zh), meetingLine(got.meetings, zh), phoneLine(got.calls, zh), claimLine(got.claims, zh), got.byGuess && guess ? guessLine(guess, zh, before, channel === "sms") : ""];
   /** 已经用上、问过的几样，不再递（beyond-letter.ts）。 */
   const had = (before?: BrainState) => {
     const askedFor = (id: keyof typeof NEEDS) => (before?.messages ?? []).some((m) => m.role === "assistant" && Object.values(NEEDS[id]).some((x) => String(m.content ?? "").includes(x)));

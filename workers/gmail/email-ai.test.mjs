@@ -145,7 +145,7 @@ assert.equal((await run(['promo'], '', { text: 'x' })).siteAsked.length, 0);
 {
   const form = { file: 'fw001.pdf', name: 'FW-001.pdf', title: 'FW-001', values: {}, todo: 'Blank.' };
   const [one] = (await run(['in1'], '', { text: '', forms: [form] })).sent;
-  assert.match(one.body, /^Your forms are below\.\n\nFretGone AI assistant\n\nAttached are the official forms, filled in on our server[\s\S]*- FW-001\.pdf \(FW-001\): Blank\.$/);
+  assert.match(one.body, /^Your forms are below\.\n\nFretGone AI assistant\n\nAttached are the official forms with what you told us written in, done on our server[\s\S]*- FW-001\.pdf \(FW-001\): Blank\.$/);
   assert.deepEqual(one.files.map((f) => [f.filename, f.contentType, f.bytes.subarray(0, 5).toString()]), [['FW-001.pdf', 'application/pdf', '%PDF-']]);
 }
 // 它觉得不用回就不回；有人危险先写 911

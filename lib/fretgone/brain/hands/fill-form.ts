@@ -1,21 +1,25 @@
-// 第四只手：用本人给的事实填好官方的法院表格，交给他自己核对、签字、递交（jimmy 2026-12-27 同意把一页页功能融成几只手）。
-// 表从现成功能来：禁止令申请（加州一套 + 有可填原件的各州，defs/harassment-order.ts）、加州查账小额诉讼（court-forms.mjs 的 SC-100 一套）。
-// 这里只管三件事：缺什么如实退回去让 AI 问；他没打过的名字、地址、数字、引号里的话一律不写上表；我们从不替人递交。
-// 表格在他自己的浏览器里填（app/court-forms.tsx），这里只给“哪张表、哪一格写什么”，不发信、不写库。
+// 第四只手：把本人说过的写进官方的法院表格或材料，交给他自己核对、签字、递交（jimmy 2026-12-27 同意把一页页功能融成几只手）。
+// 2026-12-28 jimmy 同意：缺的留空，表当场给他，像信里留着 [Your name] 一样。原来缺一样就整张不填，AI 只好一轮轮追着他问。
+// 这里管三件事：他没说过的名字、日子、数字、引号里的话一律不写上表，那一处留空并报出来；空着的是哪几格算清楚；签名、日期、宣誓从不替他填。
+// 表格在他自己的浏览器里填（app/court-forms.tsx），这里只给“哪张表、哪一格写什么、哪几格空着”，不发信、不写库。
+import type { ModelMessage } from "ai";
 import { harassmentOrder } from "@/lib/fretgone/features/defs/harassment-order";
-import type { Answers, CourtForm, FeatureField } from "@/lib/fretgone/features/types";
+import { type Answers, blanksOf, type CourtForm, type FeatureField } from "@/lib/fretgone/features/types";
 import { addBusinessDays, californiaToday } from "@/workers/gmail/court-records.mjs";
 import { filingFormValues } from "@/workers/gmail/court-form-values.mjs";
 import { formFor } from "@/workers/gmail/harassment-forms.mjs";
 import { PARTNER_NOTE, partnerCase } from "@/workers/gmail/harassment-order.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { stateNamed } from "../states";
-import { AGENCY_FACTS, AGENCY_FORM, agencyComplaint } from "./agency-complaint";
-import { isPacket, PACKET_FACTS, PACKET_FORMS, run as packet } from "./court-packet";
-import { FILING_FACTS, FILING_FORMS, isFiling, run as filing } from "./filing";
+import { signedFor } from "@/workers/gmail/signed-texts.mjs";
+import { AGENCY_FORM, agencyComplaint } from "./agency-complaint";
+import { isPacket, live as lookupLive, type Lookup, onFile, run as packet, type Signatures, type Signed } from "./court-packet";
+import { keyOn, named, TOKEN, token } from "./fact-names";
+import { isFiling, run as filing } from "./filing";
+import { FORM_NAMES, type FormName, guideOf, insideKey, isForm, LISTS, namesOf, pageField } from "./form-guide";
 
-/** 前两句是 jimmy 2026-12-27 批准的原句；最后一句是接上材料包时加的。 */
-export const DESCRIPTION = "Fill in an official court or government form for this person from the facts they gave. Say which form. They check it, sign it and file it themselves. Where no official form fits, it writes the papers.";
+/** 这几句还会单独给别的步骤看（route.ts 的 can），怎么填写在 facts 那一格里。 */
+export const DESCRIPTION = "Fill in an official court or government form, or write the papers where there is none, from what this person already told you. One call gives them the form; what they have not said stays blank and marked. Use it when their next step is one of the forms listed. It does not replace a letter: write that with write_letter. Never for answering a lawsuit against them. They check, sign and file it themselves.";
 
 export const fillFormTool = {
   type: "function" as const,
@@ -24,13 +28,18 @@ export const fillFormTool = {
     description: DESCRIPTION,
     parameters: {
       type: "object",
-      properties: { form: { type: "string", enum: ["protection_order", "records_small_claims", ...PACKET_FORMS, AGENCY_FORM, ...FILING_FORMS] }, facts: { type: "object", description: "Only what they said. protection_order: state, name, other, relation, incidents (as I, English), asks (contact, away, family, property). records_small_claims: name, hoaName, records (list), first_request_on and, if sent, final_request_on and final_due (YYYY-MM-DD). " + PACKET_FACTS + " " + AGENCY_FACTS + " " + FILING_FACTS } },
+      properties: {
+        form: { type: "string", enum: FORM_NAMES, description: `When to use it. Its facts.\n${FORM_NAMES.map((f) => `${f}: ${guideOf(f).pick}. ${guideOf(f).facts}`).join("\n")}` },
+        facts: { type: "object", description: "All they already said that fits, in English, accounts written as I with their dates; leave out the rest. Several items: an array. Every form also takes state, name, home. other = the other side's name, hoaName = the association." },
+      },
       required: ["form", "facts"],
     },
   },
 };
 
-export type HandContext = { key: string; said: string; ip?: string; team?: boolean };
+export type Facts = Record<string, unknown>;
+/** earlier：这段对话里以前为同一张表给过的事实，后来只说一样也接得上。 */
+export type HandContext = { key: string; said: string; ip?: string; team?: boolean; earlier?: Facts };
 export type FillArgs = { form?: unknown; facts?: unknown };
 type Result = Record<string, unknown>;
 
@@ -45,19 +54,34 @@ function invented(said: string, value: string): string | undefined {
   return digits(value).split(" ").find((n) => n.length >= 3 && !heard.has(n));
 }
 
-/** 这一格能不能照填；不能就说为什么。法院的表只收英文。 */
-function wrong(said: string, key: string, value: string, exact: boolean): string | undefined {
-  const blank = /\[[^\]\n]{1,60}\]/.exec(value)?.[0];
-  if (blank) return `${key} still has a blank: ${blank}`;
-  if (/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(value)) return `${key} has to be in English`;
-  if (exact) {
-    // 家里人一行一个“姓名, 年龄, 关系”：只要求姓名和数字是他打过的。
-    const parts = key === "others" ? value.split("\n").map((l) => l.split(",")[0]) : [value];
-    const unheard = key === "phone" ? !digits(said).replace(/ /g, "").includes(digits(value).replace(/ /g, "")) : parts.some((p) => p.trim() && !typed(said, p));
-    if (unheard) return `they never typed this ${key}`;
-  }
+const FOREIGN = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
+/** 他亲口给的名字、地址、电话：能照填就回空，不能就说为什么。法院的表只收英文。 */
+function wrong(said: string, key: string, value: string): string | undefined {
+  if (/\[[^\]\n]{1,60}\]/.test(value)) return "a blank";
+  if (FOREIGN.test(value)) return "has to be in English";
+  // 家里人一行一个“姓名, 年龄, 关系”：只要求姓名和数字是他打过的。
+  const part = key === "others" ? value.split(",")[0] : value;
+  if (key === "phone" ? !digits(said).replace(/ /g, "").includes(digits(value).replace(/ /g, "")) : part.trim() && !typed(said, part)) return `they never typed this: ${value.slice(0, 80)}`;
   const made = invented(said, value);
-  return made ? `${key} has something they never typed: ${made}` : undefined;
+  return made ? `has something they never typed: ${made}` : undefined;
+}
+
+/** 一段经过：他没说过的日子、数字、引号里的话换成方括号，别的照留。不是英文的、换完一个字都不剩的，算没有。 */
+function onlySaid(said: string, key: string, value: string, today: string): { text: string; why: string[] } {
+  if (FOREIGN.test(value)) return { text: "", why: ["has to be in English"] };
+  const why: string[] = [];
+  let text = value.replace(/["“]([^"“”]{3,})["”]/g, (all, words: string) => (typed(said, words) ? all : (why.push(`words they never typed: "${words}"`), "[exact words]")));
+  text = text.replace(DATES, (raw) => {
+    const iso = isoDate(raw, today);
+    if (!typed(said, raw) && !saidDate(said, iso)) return (why.push(`a date they never gave: ${raw}`), "[date]");
+    if (PAST.has(key) && /^\d{4}-/.test(iso) && iso > today) return (why.push(`a date that has not come yet: ${raw}`), "[date]");
+    // 日子说过、年份没说过：年份去掉。
+    const year = /,?\s+(\d{4})$/.exec(raw);
+    return year && !typed(said, year[1]) ? raw.slice(0, year.index) : raw;
+  });
+  const heard = new Set(digits(said).split(" "));
+  text = text.replace(/\[[^\]\n]*\]|\d[\d,]*/g, (raw) => (raw.startsWith("[") || digits(raw).split(" ").every((n) => n.length < 3 || heard.has(n)) || typed(said, raw) ? raw : (why.push(`a number they never gave: ${raw}`), "[number]")));
+  return { text: /[a-z0-9]/i.test(text.replace(/\[[^\]\n]*\]/g, "")) ? text : "", why };
 }
 
 const DIGITS_ONLY = new Set(["age", "otherAge", "yards"]);
@@ -74,50 +98,51 @@ function read(field: FeatureField, raw: unknown): string | boolean | string[] | 
   return text ? text.slice(0, 3000) : undefined;
 }
 
-const PROTECTION_REQUIRED = ["state", "incidents", "name", "other", "asks"];
+type Known = { form: FormName; state: string; facts: Facts };
+const isText = (f: FeatureField) => f.kind === "text";
 
-function protectionOrder(facts: Record<string, unknown>, said: string, now: Date): Result {
+/** 同一套表排两遍：只用他说过的排一遍，缺的放占位记号再排一遍。记号落在哪一格，哪一格就空着、要标出来。 */
+function withOpen(made: (a: Facts) => CourtForm[], facts: Facts, texts: string[], choices: FeatureField[] = []): { forms: CourtForm[]; left: string[] } {
+  const seen = new Set<string>(), like = (all: CourtForm[], f: CourtForm) => all.find((x) => x.file === f.file && x.name === f.name);
+  const holes = made({ ...facts, ...Object.fromEntries(texts.map((k) => [k, token(k)])) });
+  // 有几个选项的格子：每个选项各试一次，多出来的勾就是空着的那几个框。
+  const tries = choices.flatMap((f) => (f.kind === "choice" || f.kind === "choices" ? f.options.slice(0, 5).map((o) => ({ key: f.key, forms: made({ ...facts, [f.key]: f.kind === "choices" ? [o.id] : o.id }) })) : []));
+  const forms = made(facts).map((f) => {
+    // 文字照放了记号的那一遍（算出来的金额才对），勾只照他说过的那一遍。
+    const again = like(holes, f)?.values ?? {}, values: CourtForm["values"] = { ...f.values, ...Object.fromEntries(Object.entries(again).filter(([, v]) => typeof v === "string")) }, open: string[] = [];
+    for (const [k, v] of Object.entries(again)) {
+      const keys = typeof v === "string" ? [...v.matchAll(TOKEN)].map((m) => m[1]) : [];
+      if (!keys.length) continue;
+      open.push(k);
+      for (const x of keys) seen.add(x);
+      // 整格就是一个空：留白。夹在一句话里的：写上方括号。
+      if (/[a-z0-9]/i.test(String(v).replace(TOKEN, ""))) values[k] = named(String(v));
+      else delete values[k];
+    }
+    for (const t of tries) for (const k of Object.keys(like(t.forms, f)?.values ?? {})) if (!(k in f.values)) { open.push(k); seen.add(t.key); }
+    // 写了、里头有一小处空着的，那一格也标。
+    for (const [k, v] of Object.entries(values)) if (typeof v === "string" && /\[(?:exact words|date|number)\]/.test(v)) open.push(k);
+    return { ...f, values, ...(open.length ? { open: [...new Set(open)] } : {}) };
+  });
+  return { forms, left: [...texts, ...choices.map((f) => f.key)].filter((k) => seen.has(k)) };
+}
+export type WithOpen = typeof withOpen;
+
+function protectionOrder({ state, facts }: Known, want: string[], now: Date): Result {
   const m = harassmentOrder;
-  const named = stateNamed(said);
-  const asked = String(facts.state ?? "").trim().toLowerCase();
-  const state = (MEETING_STATES as readonly string[]).find((s) => s.toLowerCase() === asked);
-  if (state && named.length && !named.includes(state.toLowerCase())) return { sent: false, error: `they named ${named.join(" and ")}, not ${state}` };
-
-  const answers: Answers = state && named.length ? { state } : {};
-  for (const f of m.fields) {
-    if (f.key === "state") continue;
-    const v = read(f, facts[f.key]);
-    if (v !== undefined) answers[f.key] = v;
-  }
-  // 只在某些答案下才有的格子（别的州、没勾紧急保护）不带。
+  // 没说要法院命令什么的，照页面的默认（别联系、别靠近），并告诉他。只在某些答案下才有的格子（别的州、没勾紧急保护）不带。
+  const answers = { ...m.defaults, state, ...facts } as Answers;
   for (const f of m.fields) if (f.when && !f.when(answers)) delete answers[f.key];
-  const problems: string[] = [];
-  for (const f of m.fields) {
-    const v = answers[f.key];
-    if (f.key === "state" || typeof v !== "string" || f.kind !== "text") continue;
-    const why = DIGITS_ONLY.has(f.key) ? (digits(said).split(" ").includes(digits(v)) ? undefined : `they never gave this number: ${f.key}`) : wrong(said, f.key, v, Boolean(f.exact));
-    if (why) problems.push(why);
-  }
-  if (problems.length) return { sent: false, error: problems.join("; ") };
-
   if (partnerCase(String(answers.relation ?? ""), String(answers.incidents ?? ""))) return { sent: false, error: PARTNER_NOTE };
-  const open = m.fields.filter((f) => answers[f.key] === undefined && (!f.when || f.when(answers))).map((f) => ({ key: f.key, about: f.about, ...(f.kind === "choice" || f.kind === "choices" ? { options: f.options.map((o) => o.id) } : {}) }));
-  const missing = PROTECTION_REQUIRED.filter((k) => answers[k] === undefined);
-  if (missing.length) return { sent: false, missing, fields: open };
-
-  const forms = m.forms?.(answers) ?? [];
-  const official = state === "California" ? null : (formFor(state ?? "") as { form: string; url: string; sign: string; note?: string } | null);
+  const court = new Set(blanksOf(m, answers)), missing = m.fields.filter((f) => answers[f.key] === undefined && (want.includes(f.key) || court.has(f.label)));
+  const ticked = [...m.fields.filter((f) => f.kind === "check" && answers[f.key] === true).map((f) => f.key), ...(facts.asks ? [] : ["asks"])];
+  const { forms, left } = withOpen((a) => m.forms?.(a as Answers) ?? [], answers, missing.filter(isText).map((f) => f.key), missing.filter((f) => !isText(f)));
   const filing = m.filing?.(answers, californiaToday(now)) ?? null;
-  return {
-    filled: forms.length > 0,
-    // 没有能电子填写的原件的州：给陈述和官方表格的地址，照实说没填成表。
-    ...(forms.length ? { forms } : { statement: m.letter(answers), ...(official ? { official_form: { name: official.form, url: official.url } } : {}) }),
-    ...(official?.sign ? { sign: [official.note, official.sign].filter(Boolean).join(" ") } : {}),
-    ...(filing ? { filing } : {}),
-    not_filled: open,
-    ticked_for_them: m.fields.filter((f) => f.kind === "check" && answers[f.key] === true).map((f) => f.label),
-    filed_by_us: false,
-  };
+  // 接着填的那一页跟着头一张走；空着哪几样在 run 里加上。
+  if (forms.length) return { filled: true, forms: forms.map((x, i) => (i ? x : { ...x, page: { id: m.id, values: answers } })), left, ticked, ...(filing ? { filing } : {}) };
+  // 没有能电子填写的原件的州：给陈述，和去哪里拿官方表格、怎么抄。
+  const open = missing.map((f) => f.key), steps = (typeof m.steps === "function" ? m.steps(answers) : (m.steps ?? [])).slice(1, 3).map((x) => `${x.title}. ${x.text}${x.href ? ` ${x.href}` : ""}`);
+  return { filled: true, document: m.letter?.({ ...answers, ...Object.fromEntries(open.map((k) => [k, token(k)])) }), steps, left: open, ticked };
 }
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
@@ -153,68 +178,146 @@ const TODO: Record<string, string> = {
   fw001: "Blank. Only if you want the court to waive the filing fee.",
 };
 
-function recordsClaim(facts: Record<string, unknown>, said: string, now: Date): Result {
-  const named = stateNamed(said);
-  if (named.length && !named.includes("california")) return { sent: false, error: `these forms are California's; they named ${named.join(" and ")}` };
-  const text = (k: string) => String(facts[k] ?? "").trim().slice(0, 300);
-  // 模型常把清单写成一句话。
-  const list = Array.isArray(facts.records) ? facts.records : String(facts.records ?? "").split(/[;,\n]|\band\b/);
-  const records = list.map((r) => String(r).trim().slice(0, 300)).filter(Boolean).slice(0, 20);
-  const date = (k: string) => isoDate(text(k), californiaToday(now));
-  const c = { hoa_name: text("hoaName"), records, request_sent_on: date("first_request_on"), final_sent_on: date("final_request_on"), final_due: date("final_due") };
-  const missing = [!named.length && "state", !c.hoa_name && "hoaName", !records.length && "records", !c.request_sent_on && "first_request_on"].filter(Boolean);
-  if (missing.length) return { sent: false, missing };
-  const me = text("name");
-  const problems = [me ? wrong(said, "name", me, true) : undefined, wrong(said, "hoaName", c.hoa_name, true), ...records.map((r) => wrong(said, "records", r, false))].filter(Boolean) as string[];
-  if (!saidDate(said, c.request_sent_on)) problems.push(`they never gave this date: first_request_on ${c.request_sent_on}`);
-  // 第二封和它的期限可有可无：他没说过（模型常自己算一个）就不上表，别因此整套不填。
-  if (c.final_sent_on === c.request_sent_on || !saidDate(said, c.final_sent_on)) c.final_sent_on = "";
-  if (!saidDate(said, c.final_due)) c.final_due = "";
-  if (problems.length) return { sent: false, error: [...new Set(problems)].join("; ") };
+function recordsClaim({ facts }: Known, want: string[], now: Date): Result {
+  const today = californiaToday(now), first = String(facts.first_request_on ?? "");
   // 协会还在法定期限内就不能说它“不给”（Civ. Code §5210：最短十个工作日）。
-  const earliest = addBusinessDays(new Date(`${c.request_sent_on}T00:00:00Z`), 10).toISOString().slice(0, 10);
-  if (californiaToday(now) <= earliest) return { sent: false, error: `the association still has until ${earliest} to answer, so there is no claim yet` };
-
-  const v = filingFormValues(c) as Record<string, Record<string, string | boolean> | null>;
-  const sc100 = v.sc100 ?? {}, amount = "SC-100[0].Page3[0].List3[0].Lic[0].FillField1[0]";
-  sc100[amount] = String(sc100[amount]).replace("made 1 written requests", "made 1 written request");
-  // 他自己的名字他打过就写上，签字那一下仍是他的。
-  if (me) {
-    for (const k of ["Page2[0].List1[0].Item1[0].PlaintiffName1[0]", "Page2[0].PxCaption[0].Plaintiff[0]", "Page3[0].PxCaption[0].Plaintiff[0]", "Page4[0].PxCaption[0].Plaintiff[0]", "Page4[0].Sign[0].PlaintiffName1[0]"]) sc100[`SC-100[0].${k}`] = me;
-    if (v.sc107) v.sc107["SC-107[0].Page2[0].Header[0].TitlePartyName[0].Party1_ft[0]"] = me;
+  if (first) {
+    const earliest = addBusinessDays(new Date(`${first}T00:00:00Z`), 10).toISOString().slice(0, 10);
+    if (today <= earliest) return { sent: false, error: `the association still has until ${earliest} to answer, so there is no claim yet` };
   }
-  const forms: CourtForm[] = (["sc100", "sc107", "mc025", "sc104", "fw001"] as const)
-    .filter((k) => k === "fw001" || v[k])
-    .map((k) => ({ file: `${k}.pdf`, name: `${k.toUpperCase()}.pdf`, title: `${k.toUpperCase().replace(/(\d)/, "-$1")}`, values: v[k] ?? {}, todo: TODO[k] }));
-  return { filled: true, forms, filed_by_us: false };
+  const second = facts.final_request_on === first ? "" : String(facts.final_request_on ?? "");
+  const made = (a: Facts): CourtForm[] => {
+    const text = (k: string) => String(a[k] ?? ""), me = text("name");
+    const v = filingFormValues({ hoa_name: text("hoaName"), records: Array.isArray(a.records) ? a.records : [text("records")].filter(Boolean), request_sent_on: text("first_request_on"), final_sent_on: second, final_due: text("final_due") }) as Record<string, Record<string, string | boolean> | null>;
+    const sc100 = v.sc100 ?? {}, amount = "SC-100[0].Page3[0].List3[0].Lic[0].FillField1[0]";
+    sc100[amount] = String(sc100[amount]).replace("made 1 written requests", "made 1 written request");
+    // 他自己的名字他打过就写上，签字那一下仍是他的。
+    if (me) {
+      for (const k of ["Page2[0].List1[0].Item1[0].PlaintiffName1[0]", "Page2[0].PxCaption[0].Plaintiff[0]", "Page3[0].PxCaption[0].Plaintiff[0]", "Page4[0].PxCaption[0].Plaintiff[0]", "Page4[0].Sign[0].PlaintiffName1[0]"]) sc100[`SC-100[0].${k}`] = me;
+      if (v.sc107) v.sc107["SC-107[0].Page2[0].Header[0].TitlePartyName[0].Party1_ft[0]"] = me;
+    }
+    return (["sc100", "sc107", "mc025", "sc104", "fw001"] as const).filter((k) => k === "fw001" || v[k]).map((k) => ({ file: `${k}.pdf`, name: `${k.toUpperCase()}.pdf`, title: `${k.toUpperCase().replace(/(\d)/, "-$1")}`, values: v[k] ?? {}, todo: TODO[k] }));
+  };
+  return { filled: true, ...withOpen(made, facts, want.filter((k) => facts[k] === undefined)) };
 }
 
 const MONTH = `(?:${MONTHS.join("|")}|${MONTHS.map((x) => x.slice(0, 3)).join("|")})`;
 const DATES = new RegExp(`\\b${MONTH}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?!\\d)(?:,?\\s+\\d{4})?|\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b|\\b\\d{4}-\\d{2}-\\d{2}\\b|\\b\\d{1,2}/\\d{1,2}(?:/\\d{4})?\\b`, "gi");
 /** 已经发生的那几格，日子不能在今天以后。 */
 const PAST = new Set(["when", "discovered", "tried", "events", "asked", "delivered"]);
-/** 材料里写的日子得是他说过的（模型常自己编一个）。 */
-export function madeUpDate(said: string, key: string, value: string, today: string): string | undefined {
-  for (const [raw] of value.matchAll(DATES)) {
-    const iso = isoDate(raw, today);
-    if (!typed(said, raw) && !saidDate(said, iso)) return `${key} has a date they never gave: ${raw}; leave it out or ask`;
-    if (PAST.has(key) && /^\d{4}-/.test(iso) && iso > today) return `${key} has a date that has not come yet: ${raw}`;
+/** 换了一个对方、换了一家拖车公司，就是另一件事：以前给的不接。名字写全了（Dan 变成 Dan Roe）还是同一个。 */
+const SAME = ["other", "company", "hoaName", "act", "against"];
+export function together(before: Facts | undefined, now: Facts): Facts {
+  if (!before) return now;
+  const other = SAME.some((k) => { const [a, b] = [before[k], now[k]].map((x) => flat(String(x ?? "")).trim()); return a && b && !a.includes(b) && !b.includes(a); });
+  return other ? now : { ...before, ...now };
+}
+const empty = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
+export const factsIn = (args: FillArgs): Facts => Object.fromEntries(Object.entries(args.facts && typeof args.facts === "object" ? args.facts : {}).filter(([, v]) => !empty(v)));
+/** 来往里它以前给每张表的事实，一回回接起来。 */
+export function earlierFacts(list: ModelMessage[]): Record<string, Facts> {
+  const out: Record<string, Facts> = {};
+  for (const m of list) if (m.role === "assistant" && typeof m.content !== "string") for (const p of m.content) {
+    if (p.type !== "tool-call" || p.toolName !== "fill_form") continue;
+    const args = p.input as FillArgs, form = String(args.form ?? "");
+    out[form] = together(out[form], factsIn(args));
   }
+  return out;
 }
 
-/** 只返回事实：缺什么、为什么不能填，或者填好的表。 */
-export async function run(args: FillArgs, ctx: HandContext, now = new Date()): Promise<Result> {
-  const facts = (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>;
-  if (args.form === "protection_order") return protectionOrder(facts, ctx.said, now);
-  if (args.form === "records_small_claims") return recordsClaim(facts, ctx.said, now);
-  if (isFiling(args.form)) {
-    const check: typeof wrong = (said, key, value, exact) => wrong(said, key, value, exact) ?? madeUpDate(said, key, value, californiaToday(now));
-    return filing(args.form, facts, ctx.said, check, { now, iso: isoDate, ip: ctx.ip });
+const DAYS = new Set(["first_request_on", "final_request_on", "final_due", "delivered"]), COUNTS = new Set(["signed", "homes", "amount"]);
+const EXACT = new Set(["name", "home", "other", "otherAddress", "county", "hoaName", "place", "against", "email", "phone"]);
+/** AI 挑的、不是他说的事实：州、哪一级部门、递什么、部门网页。 */
+const CHOSEN = new Set(["state", "level", "kind", "website"]);
+
+/** 一样样过：他说过的留下，没说过的不写，说清哪一样为什么没用上。inside：写了、但里头有一小处空着的。 */
+function usable(form: FormName, given: Facts, said: string, today: string, trusted: (key: string, item: string) => boolean) {
+  const facts: Facts = {}, not_used: string[] = [], inside = new Set<string>();
+  for (const [name, raw] of Object.entries(given)) {
+    const no = (why: string) => { not_used.push(`${name}: ${why}`); };
+    if (!namesOf(form).includes(name)) { no("not a fact of this form"); continue; }
+    if (CHOSEN.has(name)) { facts[name] = raw; continue; }
+    const key = insideKey(name), field = pageField(form, name);
+    if (field && field.kind !== "text") {
+      const v = read(field, raw);
+      if (v === undefined) { if (raw !== false) no("not one of the choices"); }
+      else if (key === "county" && !typed(said, String(v))) no("they never typed this");
+      else facts[key] = v;
+      continue;
+    }
+    const line = Array.isArray(raw) ? raw.map(String).join("\n") : String(raw).trim().slice(0, 3000);
+    if (field && DIGITS_ONLY.has(key)) {
+      if (digits(said).split(" ").includes(digits(line))) facts[key] = line;
+      else no("they never gave this number");
+      continue;
+    }
+    if (DAYS.has(key)) {
+      const iso = isoDate(line, today);
+      if (!saidDate(said, iso)) no(`they never gave this date: ${line}`);
+      else facts[key] = key === "delivered" ? line : iso;
+      continue;
+    }
+    // 拖车那几张的金额照他打的写（field.exact）。
+    if (COUNTS.has(key) && !field) {
+      const n = digits(line.replace(/\.00$/, "")).split(" ")[0];
+      if (Number(n) > 0 && digits(said.replace(/\.00(?!\d)/g, "")).split(" ").includes(n)) facts[key] = line;
+      else no(`they never gave this ${key === "amount" ? "amount" : "number"}: ${line}`);
+      continue;
+    }
+    if (field ? field.kind === "text" && field.exact : EXACT.has(key)) {
+      const kept = line.split("\n").filter((x) => { const why = x.trim() ? wrong(said, key, x) : undefined; if (why) no(why); return !why; });
+      if (kept.length) facts[key] = kept.join("\n");
+      continue;
+    }
+    // 模型常把清单写成一句话。
+    const many = LISTS.has(key) && !field, items = (many ? (Array.isArray(raw) ? raw.map(String) : line.split(key === "records" ? /[;,\n]|\band\b/ : /\n|;\s+/)) : [line]).map((x) => x.trim().slice(0, many ? 600 : 3000)).filter(Boolean).slice(0, 20);
+    const kept = items.map((x) => {
+      if (trusted(key, x)) return x;
+      const { text, why } = onlySaid(said, key, x, today);
+      if (why.length) no(why.join("; "));
+      if (/\[[^\]\n]+\]/.test(text)) inside.add(key);
+      return text;
+    }).filter(Boolean);
+    if (kept.length) facts[key] = many ? kept : kept[0];
   }
-  if (args.form === AGENCY_FORM) return agencyComplaint(facts, ctx.said, (said, key, value, exact) => wrong(said, key, value, exact) ?? madeUpDate(said, key, value, californiaToday(now)));
-  if (isPacket(args.form)) {
-    const check: typeof wrong = (said, key, value, exact) => wrong(said, key, value, exact) ?? madeUpDate(said, key, value, californiaToday(now));
-    return packet(args.form, facts, ctx, check, { now });
-  }
-  return { sent: false, missing: ["form"] };
+  return { facts, not_used, inside: [...inside] };
+}
+
+export type FillDeps = { lookup?: Lookup; signatures?: Signatures };
+/** 他说过的写上，没说过的留空：给 forms 或 document；left 是还空着的，not_used 是没用上的和为什么，ticked 是替他勾的。
+ *  只有这几种出不来：没说哪张表、哪个州；这个州没有；还没到能递的时候；是被起诉后的答辩；一样事实都没有。 */
+export async function run(args: FillArgs, ctx: HandContext, now = new Date(), { lookup = lookupLive, signatures = onFile }: FillDeps = {}): Promise<Result> {
+  const { form } = args;
+  if (!isForm(form)) return { sent: false, error: "say which form", missing: ["form"] };
+  const { want, note } = guideOf(form), given = together(ctx.earlier, factsIn(args)), says = stateNamed(ctx.said);
+  // 照大家签过的那一句抄的，不算编的。
+  const signed: Signed[] = form === "injunctive_relief" && ctx.key ? await signatures(ctx.key).catch((e) => (console.warn("signatures not read", e instanceof Error ? e.message.slice(0, 120) : "unknown"), [])) : [];
+  const { facts, not_used, inside } = usable(form, given, ctx.said, californiaToday(now), (key, x) => key === "orders" && signed.some((r) => signedFor(r, x)));
+  const unused = not_used.length ? { not_used } : {};
+  const asked = String(facts.state ?? "").trim().toLowerCase() || (says.length === 1 ? says[0] : "");
+  const state = (MEETING_STATES as readonly string[]).find((x) => x.toLowerCase() === asked);
+  if (state && says.length && !says.includes(state.toLowerCase())) return { sent: false, error: `they named ${says.join(" and ")}, not ${state}` };
+  if (form === "records_small_claims" && state && says.length && state !== "California") return { sent: false, error: `these forms are California's; they named ${state}` };
+  if (form !== "court_window" && !Object.keys(facts).some((k) => !CHOSEN.has(k))) return { sent: false, error: "nothing they said is on it yet: call it with what they told you", ...unused };
+  // 查账那套只有加州有；投诉信只有州级部门那种看州。
+  if ((!state || !says.length) && form !== "records_small_claims" && !(form === "agency_complaint" && facts.level !== "state")) return { sent: false, error: "this form differs by state, and they have not said which state", missing: ["state"], ...unused };
+  const { state: _given, ...rest } = facts;
+  const out = await fill({ form, state: state ?? "", facts: { ...rest, ...(state && says.length ? { state } : {}) } }, want, ctx, now, lookup, signed);
+  if (out.error) return { sent: false, ...out, ...unused };
+  // 这份材料里没有那一格的（有的州材料里不写），不算空着。
+  const holes = ((out.left as string[] | undefined) ?? []).filter((k) => typeof out.document !== "string" || out.document.includes(token(k)));
+  const left = [...new Set([...holes, ...inside.map((k) => `${k}*`)])].map((k) => keyOn(form, k));
+  if (Array.isArray(out.forms) && out.forms.length) out.forms = (out.forms as CourtForm[]).map((x, i) => (i ? x : { ...x, left }));
+  return { ...out, ...(typeof out.document === "string" ? { document: named(out.document, form) } : {}), left, ...unused, ...(note ? { also: note } : {}), filed_by_us: false, sent: false };
+}
+
+/** 事实都核过了，各张表自己的代码只管排版：缺的那几样写成占位记号。 */
+async function fill(known: Known, want: string[], ctx: HandContext, now: Date, lookup: Lookup, signed: Signed[]): Promise<Result> {
+  const { form, facts } = known;
+  if (form === "protection_order") return protectionOrder(known, want, now);
+  if (form === "records_small_claims") return recordsClaim(known, want, now);
+  if (isFiling(form)) return filing(form, facts, ctx.said, want, { now, iso: isoDate, ip: ctx.ip, lookup, withOpen });
+  if (form === AGENCY_FORM) return agencyComplaint(facts, want);
+  if (isPacket(form)) return packet(form, facts, { ip: ctx.ip, key: ctx.key, want }, { now, lookup, signatures: async () => signed });
+  return { error: "say which form" };
 }
