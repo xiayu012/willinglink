@@ -4,7 +4,8 @@ import { test } from "node:test";
 import { corrected } from "./case-file";
 import { cleanBrainState, talk, type BrainState } from "./brain";
 import { chatRoadOn, chatTurn } from "./chat-road";
-import { chatOf, cleanChat, keepFinal } from "./chat-state";
+import { chatOf, cleanChat, cleanKept, keepFinal, keptOf } from "./chat-state";
+import { fileOf, keepInFile } from "./case-file";
 import { GOAL, ONE_POINT } from "./own-words";
 import { exitCheck, settler } from "./settle-letter";
 
@@ -128,7 +129,7 @@ test("问模型问不成：再问一次，还不成就交回外面直接回答�
   const bad = model([null, null]), t = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, bad.call);
   assert.equal(bad.main.length, 2);
   assert.deepEqual([t.reply, t.failed, t.retried], [undefined, "work", ["work"]]);
-  assert.ok(t.kept!.entries[0].includes(POST));
+  assert.ok(String(t.keptChat!.messages[0].content).includes(POST));
   const once = await turn(undefined, POST, model([null, words("Fine.")]));
   assert.match(once.text, /Fine\./);
 }));
@@ -157,13 +158,37 @@ test("换路以前的对话：说过的话、查到的、信都接上；中间�
   const letter = "Subject: Siding\n\nDear Board,\n\nPlease confirm.\n\nSincerely,\n[Your name]";
   const old = { drafts: [], messages: [{ role: "user", content: POST }, { role: "assistant", content: `They cannot.\n\n\u2063\u2063\u2063\n${letter}\n\u2063\u2063` }], matter: { point: "Is approval needed?", entries: [`Came in:\n"""\n${POST}\n"""`, "Found:\n- Only sheds need approval.", `Letter written for them. Whether and how it was sent is only what they say.\n"""\n${letter}\n"""`] } } as unknown as BrainState;
   const chat = chatOf(cleanBrainState(JSON.parse(JSON.stringify(old))));
-  assert.equal(chat.length, 2);
+  assert.deepEqual(chat.map((m) => m.role), ["user", "assistant", "tool", "assistant"], "信照写信时的样子放，寄信、核信都认得");
   const head = String(chat[0].content);
   assert.ok(head.includes("The turning point: Is approval needed?") && head.includes("Only sheds need approval.") && head.split(POST).length === 2, head);
-  assert.ok(JSON.stringify(chat[1]).includes("They cannot.") && JSON.stringify(chat[1]).includes("Please confirm.") && !JSON.stringify(chat).includes("\u2063"));
+  assert.ok(JSON.stringify(chat[3]).includes("They cannot.") && JSON.stringify(chat[1]).includes("Please confirm.") && !JSON.stringify(chat).includes("\u2063"));
   const later = { ...old, chat: { messages: chat, seen: 2 }, messages: [...old.messages, { role: "user", content: "thanks" }, { role: "assistant", content: "You're welcome." }] } as BrainState;
-  assert.deepEqual(chatOf(later).slice(2).map((m) => m.role), ["user", "assistant"]);
+  assert.deepEqual(chatOf(later).slice(4).map((m) => m.role), ["user", "assistant"]);
 });
+
+test("一件事一份记录：卷宗不另存，要看时从来往里算出来，和旧卷宗一个样", () => judged(async () => {
+  const first = (await turn(undefined, POST, model([calls("They have no say.", write())]))).state!;
+  const state = (await turn(first, "They wrote back: no such rule.", model([words("Good.")]))).state!;
+  assert.ok(!("matter" in state) && state.chat);
+  const file = fileOf(state)!;
+  assert.equal(file.point, "Whether siding needs approval at all.");
+  assert.deepEqual(file.entries.map((e) => e.split("\n")[0].slice(0, 23)), ["Came in:", "Letter written for them", "Came in:"]);
+  // 代码垫的日期和关键点不算他说的话。
+  assert.equal(file.entries[0], `Came in:\n"""\n${POST}\n"""`);
+  assert.ok(!file.entries[1].includes("has told me"));
+  // 老路接着走一回合：只留卷宗；再回来，说过的一样不丢。
+  const old = keepInFile({ text: "", steps: [], state: { ...state, chat: undefined } } as never, file).state;
+  assert.deepEqual(fileOf({ ...old, chat: { messages: chatOf(old), seen: old.messages.length } })!.entries, file.entries);
+}));
+
+test("邮件往来存的是同一种记录，以前存的光卷宗照样认", () => judged(async () => {
+  const state = (await turn(undefined, POST, model([calls("They have no say.", write())]))).state!;
+  const kept = cleanKept(JSON.parse(JSON.stringify(keptOf({ ...state, cid: "abcdefabcdef" }))))!;
+  assert.deepEqual([kept.cid, "matter" in kept, chatOf({ messages: [], drafts: [], ...kept }).length], ["abcdefabcdef", false, state.chat!.messages.length]);
+  const legacy = cleanKept({ point: "P", entries: [`Came in:\n"""\n${POST}\n"""`] })!;
+  assert.ok(String(chatOf({ messages: [], drafts: [], ...legacy })[0].content).includes(POST));
+  assert.equal(cleanKept({ x: 1 }), undefined);
+}));
 
 test("开关", () => {
   assert.equal(chatRoadOn(), true);
