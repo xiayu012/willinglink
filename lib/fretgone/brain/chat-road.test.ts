@@ -293,3 +293,19 @@ test("回头看那一问断了：已经写好的照样给他", async () => {
   const got = await turn(undefined, POST, model([calls(null, write(CLEAN)), words("Send this."), null, null]));
   assert.ok(got.text.startsWith("Send this.") && got.text.includes(CLEAN));
 });
+
+test("照片一直跟着他发来的那句：回头看时不挪到后面那一条", async () => {
+  const seen: { content: string | null; images?: string[] }[][] = [];
+  const call = (async (a: { messages: { content: string | null; images?: string[] }[]; tools: unknown[] }) => { if (a.tools.length) seen.push(structuredClone(a.messages)); return words(/answer NOTHING\.$/.test(a.messages.at(-1)?.content ?? "") ? "NOTHING" : "Nice fence."); }) as never;
+  await chatTurn(talk, undefined, POST, POST, { channel: "web" }, call, undefined, { look: async () => ["data:image/png;base64,AA"] });
+  assert.equal(seen.length, 2);
+  for (const messages of seen) assert.deepEqual(messages.flatMap((m, i) => (m.images ? [i] : [])), [0]);
+});
+
+test("说话那一步想过的，回头看时原样带着；不存进会话", async () => {
+  const seen: { role: string; reasoning_details?: unknown[] }[][] = [], mind = [{ type: "reasoning.text", text: "WHY I SAID IT", signature: "s" }];
+  const call = (async (a: { messages: { role: string; content: string | null; reasoning_details?: unknown[] }[]; tools: unknown[] }) => { if (a.tools.length) seen.push(structuredClone(a.messages)); return /answer NOTHING\.$/.test(a.messages.at(-1)?.content ?? "") ? words("NOTHING") : { ...words("They have no say."), thought: mind }; }) as never;
+  const t = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, call, undefined, { look: async () => [] });
+  assert.deepEqual(seen[1].at(-2)!.reasoning_details, mind);
+  assert.ok(!JSON.stringify(t.reply!.state).includes("WHY I SAID IT"));
+});
