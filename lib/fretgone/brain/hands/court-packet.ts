@@ -13,13 +13,11 @@ import { buildCaseFile } from "@/workers/gmail/injunctive-relief.mjs";
 import { signedFor, signedTexts } from "@/workers/gmail/signed-texts.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { stateNamed } from "../states";
+import { factOf } from "./form-guide";
 
 export const PACKET_FORMS = ["urgent_stop", "binding_order", "injunctive_relief", "tow_report", "tow_card_dispute", "tow_court", "tow_letter", "court_window"] as const;
 export type PacketForm = (typeof PACKET_FORMS)[number];
 export const isPacket = (form: unknown): form is PacketForm => (PACKET_FORMS as readonly unknown[]).includes(form);
-
-/** 接线时拼在 fill_form 的 facts 说明后面（给模型读的）。 */
-export const PACKET_FACTS = "Papers: lists are arrays, one item each; write dates as they said them and ask for any you lack. urgent_stop (only when something that cannot be undone happens within days): state, act, facts (as I, with dates), next (day or time only), harm, asked, reasons (only what the board said, never their own aim), proof, witnesses, place (county), hoaName, name, home; with place it already gives the court window, so do not also call court_window. binding_order (the HOA still breaks the law after written requests): state, hoaName, issues (list), fix, name, home, tried, discovered. injunctive_relief (written requests or mediation already failed): state, hoaName, orders (list), name, home, tried. tow_report, tow_card_dispute, tow_court, tow_letter: state, when, where, company, amount, whose, name, home, phone, and true only if they said it: noSign, noNotice, noAuth, nobodyThere, notReleased. court_window (where to file): state, county, kind (harassment, urgent-stop, small-claims or civil-claim). Neighbors who saw it each write their own statement: ask_people, answer write, statement_state.";
 
 /** fill-form 里的那一个：这一格能不能照填，不能就说为什么。 */
 export type Wrong = (said: string, key: string, value: string, exact: boolean) => string | undefined;
@@ -74,7 +72,7 @@ function fromPage(m: FeatureManifest, facts: Record<string, unknown>, said: stri
     if (f.key === "state" || typeof v !== "string" || f.kind !== "text") return [];
     return wrong(said, f.key, v, Boolean(f.exact)) ?? [];
   });
-  const open = m.fields.filter((f) => answers[f.key] === undefined && (!f.when || f.when(answers))).map((f) => ({ key: f.key, about: f.about }));
+  const open = m.fields.filter((f) => answers[f.key] === undefined && (!f.when || f.when(answers))).map(factOf);
   const missing = required.filter((k) => answers[k] === undefined);
   const ticked = m.fields.filter((f) => f.kind === "check" && answers[f.key] === true).map((f) => f.label);
   return { answers, problems, open, missing, ticked };
@@ -193,10 +191,10 @@ export async function run(form: PacketForm, facts: Record<string, unknown>, ctx:
   const s = stateOf(facts, said);
   if (s.error) return { sent: false, error: s.error };
   const county = text(facts.county, 40);
-  const kind = (["urgent-stop", "small-claims", "civil-claim"] as const).find((k) => k === facts.kind) ?? "harassment";
-  const missing = [!s.state && "state", !county && "county"].filter(Boolean);
+  const kind = (["harassment", "urgent-stop", "small-claims", "civil-claim"] as const).find((k) => k === facts.kind);
+  const missing = [!s.state && "state", !county && "county", !kind && "kind"].filter(Boolean);
   if (missing.length) return { sent: false, missing };
   const why = wrong(said, "county", county, true);
   if (why) return { sent: false, error: why };
-  return { court: await windowOf(s.state!, county, kind, ip, lookup), filed_by_us: false, sent: false };
+  return { court: await windowOf(s.state!, county, kind!, ip, lookup), filed_by_us: false, sent: false };
 }

@@ -38,8 +38,10 @@ import { courtBook, description, name, parameters, photoRecord, type Ctx, type D
   assert.deepEqual(courtBook("records_small_claims", {}, harass), harass);
   assert.deepEqual(courtBook("court_window", { kind: "harassment" }, harass), harass);
   assert.deepEqual(courtBook("protection_order", {}, harass), harass);
-  assert.equal(courtBook("tow_report", {}, harass), undefined);
-  assert.deepEqual(courtBook("urgent_stop", {}, harass), { book: "urgent-stop" });
+  assert.equal(courtBook("tow_report", { when: "May 2" }, harass), undefined);
+  assert.deepEqual(courtBook("tow_report", {}, harass), harass);
+  assert.equal(courtBook("urgent_stop", {}), undefined);
+  assert.deepEqual(courtBook("urgent_stop", { act: "cut trees" }, harass), { book: "urgent-stop" });
   started.length = 0;
   const h = await photoRecord({ ...ask, about: "Notes left on my door" }, { ...ctx, court: harass }, deps);
   assert.deepEqual([h.court_book, h.photos_come_back_here], ["harassment", false]);

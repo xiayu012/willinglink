@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { isPacket, PACKET_FACTS, PACKET_FORMS, run, type Lookup, type PacketForm, type Wrong } from "./court-packet";
+import { isPacket, PACKET_FORMS, run, type Lookup, type PacketForm, type Wrong } from "./court-packet";
+import { isForm } from "./form-guide";
 
 const now = new Date("2026-12-27T18:00:00Z");
 // 真正的核对在 fill-form 里，接线时传进来；这里只认“exact 的格子必须是他打过的”。
@@ -17,7 +18,7 @@ const clean = (d: unknown) => {
   const me = { state: "California", hoaName: "Fernhill Community Association", name: "Priya Raman", home: "12 Alder Court" };
 
   assert.ok(isPacket("tow_court") && !isPacket("protection_order"));
-  for (const f of PACKET_FORMS) assert.ok(PACKET_FACTS.includes(f), f);
+  for (const f of PACKET_FORMS) assert.ok(isForm(f), f);
 
   // 缺什么退回去问；州和名字不是他说的不写。
   assert.deepEqual((await call("urgent_stop", {})).missing, ["state", "act", "facts"]);
@@ -51,9 +52,9 @@ const clean = (d: unknown) => {
   assert.match(String((await call("tow_court", tow, towSaid)).document), /22658/);
   assert.deepEqual((await call("tow_card_dispute", { state: "California" }, towSaid)).missing, ["when", "name", "amount", "company"]);
 
-  assert.deepEqual((await call("court_window", {})).missing, ["state", "county"]);
-  assert.match(String((await call("court_window", { state: "California", county: "Marin" })).error), /county/);
-  const down = await run("court_window", { state: "California", county: "Alameda" }, { said }, wrong, { lookup: async () => null });
+  assert.deepEqual((await call("court_window", {})).missing, ["state", "county", "kind"]);
+  assert.match(String((await call("court_window", { state: "California", county: "Marin", kind: "harassment" })).error), /county/);
+  const down = await run("court_window", { state: "California", county: "Alameda", kind: "harassment" }, { said }, wrong, { lookup: async () => null });
   assert.match(JSON.stringify(down.court), /could not look up/);
   console.log("court-packet ok");
 })();
