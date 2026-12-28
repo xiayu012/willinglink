@@ -239,13 +239,21 @@ function givenIn(args: FillArgs): Facts {
 export const factsIn = (args: FillArgs): Facts => Object.fromEntries(Object.entries(givenIn(args)).filter(([, v]) => !empty(v)));
 /** 来往里以前读过的法条。 */
 export const lawRead = (list: ModelMessage[]) => list.flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.toolName === "read_law" && p.output.type === "text" ? [p.output.value] : [])).join("\n");
+/** 改表上的一处：哪一样事实里有这几个字，就在哪一样里换。没有就回空。 */
+export function changedFacts(facts: Facts | undefined, was: string, now: string): Facts | undefined {
+  let hit = false;
+  const swap = (v: unknown): unknown => (typeof v === "string" && was && v.includes(was) ? ((hit = true), v.split(was).join(now).trim()) : Array.isArray(v) ? v.map(swap).filter((x) => x !== "") : v);
+  const next = Object.fromEntries(Object.entries(facts ?? {}).map(([k, v]) => [k, swap(v)]).filter(([, v]) => !empty(v)));
+  return hit ? next : undefined;
+}
 /** 来往里它以前给每张表的事实，一回回接起来。 */
 export function earlierFacts(list: ModelMessage[]): Record<string, Facts> {
   const out: Record<string, Facts> = {};
   for (const m of list) if (m.role === "assistant" && typeof m.content !== "string") for (const p of m.content) {
     if (p.type !== "tool-call" || p.toolName !== "fill_form") continue;
-    const args = p.input as FillArgs, form = String(args.form ?? "");
-    out[form] = together(out[form], factsIn(args));
+    const args = p.input as FillArgs & { whole?: boolean }, form = String(args.form ?? "");
+    // whole：那一回合最后定下的整份，改掉、删掉的已经不在里面，不再往以前的上面加。
+    out[form] = args.whole === true ? factsIn(args) : together(out[form], factsIn(args));
   }
   return out;
 }

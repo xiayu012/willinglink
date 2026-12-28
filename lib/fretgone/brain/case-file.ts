@@ -316,10 +316,10 @@ type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 /** 几只手交回来的东西：代码要照着说的话、要放进信框和信前面的原文，都从 got 里拿。卷宗和聊天两条路共用。 */
 export function hearHands(court: Court | undefined, guess?: Guess, /** 他自己的话：AI 没说这个州是不是猜的时，看话里有没有。 */ said = "") {
   const none = (): Record<string, unknown>[] => [];
-  const got = { waiting: none(), photos: none(), meetings: none(), calls: none(), claims: none(), court, forms: [] as CourtForm[], /** 照表出的信，原样进信框。 */ ready: "", /** 每张表空着哪几处、替他勾了什么。 */ made: new Map<string, { left: string[]; ticked: string[] }>(), /** 这一回读到的法条，填表时核条号用。 */ read: "", /** 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。 */ papers: new Map<string, string>(), byGuess: false };
+  const got = { waiting: none(), photos: none(), meetings: none(), calls: none(), claims: none(), court, forms: [] as CourtForm[], /** 照表出的信，原样进信框。 */ ready: "", /** 每张表空着哪几处、替他勾了什么。 */ made: new Map<string, { left: string[]; ticked: string[] }>(), /** 这一回读到的法条，填表时核条号用。 */ read: "", /** 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。 */ papers: new Map<string, string>(), byGuess: false, /** 每张表这一回最后定下的事实。 */ given: new Map<string, object>() };
   const through = (use: Use): Use => async (name, args) => {
     if (guess && /^(?:read_law|state_office)$/.test(name) && stateCode(String(args.state ?? "")) === stateCode(guess.state) && (typeof args.state_is_a_guess === "boolean" ? args.state_is_a_guess : !mentions(said, guess.state))) got.byGuess = true;
-    if (name === "fill_form") got.court = courtBook(args.form, args.facts, got.court);
+    if (name === "fill_form") got.court = courtBook(args.form, args.facts ?? {}, got.court);
     const out = await use(name, name === "fill_form" ? { ...args, read: got.read } : args);
     if (name === "read_law") got.read += `\n${JSON.stringify(out) ?? ""}`;
     if (!out || typeof out !== "object") return out;
@@ -335,6 +335,7 @@ export function hearHands(court: Court | undefined, guess?: Guess, /** 他自己
       const form = String(args.form), { forms } = formsOf(back), strings = (x: unknown) => (Array.isArray(x) ? x.map(String) : []);
       if (typeof back.error === "string") return back;
       if (guess && back.guessed) got.byGuess = true;
+      if (back.given && typeof back.given === "object") got.given.set(form, back.given);
       const left = strings(back.left);
       got.made.set(form, { left, ticked: strings(back.ticked) });
       if (forms.length) got.forms = [...got.forms.filter((x) => !forms.some((y) => y.file === x.file && y.name === x.name)), ...forms];

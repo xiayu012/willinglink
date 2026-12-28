@@ -10,7 +10,7 @@ import { toldBefore } from "../same-tongue";
 import { TOOL as boardTool, run as boardLetter } from "./board-letter";
 import { stateName } from "../state-name";
 import { mentions, stateNamed } from "../states";
-import { type FillArgs, type Facts, factsIn, fillFormTool, run as fillForm, together } from "./fill-form";
+import { type FillArgs, type Facts, changedFacts, factsIn, fillFormTool, run as fillForm, together } from "./fill-form";
 import { openClaim, tool as claimTool } from "./open-claim";
 import { description as photoWords, name as photoName, parameters as photoArgs, run as photoRecord, courtBook, type Court } from "./photo-record";
 import { name as phoneName, phoneHandOn, run as phoneCall, tool as phoneTool } from "./phone-call";
@@ -50,13 +50,14 @@ export function hands({ key, ip, team, court, facts = {}, read = "", guess, type
     [meetingName]: { tool: meetingTool, use: (args, said) => callMeeting(args, ctx(said)) },
     ...(phoneHandOn() ? { [phoneName]: { tool: phoneTool, use: (args: Record<string, unknown>, said: string) => phoneCall(args, ctx(said)) } } : {}),
     fill_form: { tool: fillFormTool, use: async (args, said) => {
-      court = courtBook(args.form, args.facts, court);
-      const form = String(args.form), maybe = guess?.(), given = factsIn(args as FillArgs), earlier = facts[form];
+      court = courtBook(args.form, args.facts ?? {}, court);
+      const form = String(args.form), maybe = guess?.(), change = args.change as { was: string; now: string } | undefined, fixed = change && changedFacts(facts[form], change.was, change.now), given = fixed ?? factsIn(args as FillArgs), earlier = change ? undefined : facts[form];
+      if (change && !fixed) return { error: facts[form] ? "those words are not in the facts on that form" : "that form is not filled yet: use fill_form", ...(facts[form] ? { facts: facts[form] } : {}) };
       // 代码认不准他说的州：先听 AI 从他话里读出来的，它没填才用猜的。是猜的，回话里由代码说明，和查法条一样。
       const state = stateNamed(said).length ? undefined : stateName(given.state) || maybe;
       const out = await fillForm({ form, facts: state ? { ...given, state } : given }, { ...ctx(state ? `${said}\nIn the state of ${state}.` : said), earlier, read: `${read}\n${args.read ?? ""}` });
-      facts[form] = together(earlier, given);
-      return state && state === maybe && !mentions(said, state) && !out.error ? { ...out, guessed: true } : out;
+      facts[form] = fixed ?? together(earlier, given);
+      return { ...out, given: facts[form], ...(state && state === maybe && !mentions(said, state) && !out.error ? { guessed: true } : {}) };
     } },
     open_claim: { tool: claimTool, use: (args, said) => openClaim(args, ctx(said)) },
   };
