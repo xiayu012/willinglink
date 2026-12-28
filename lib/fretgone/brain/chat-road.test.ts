@@ -1,6 +1,7 @@
 // 聊天那条路（chat-road.ts）：第二回合看得到第一回合说的、查到的、信最后的样子；编的那句信里和来往里都没有；洗、接旧对话、开关、问不成。
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { corrected } from "./case-file";
 import { cleanBrainState, talk, type BrainState } from "./brain";
 import { chatRoadOn, chatTurn } from "./chat-road";
 import { chatOf, cleanChat, keepFinal } from "./chat-state";
@@ -83,6 +84,27 @@ test("他叫我们寄：上一回那封原样摆回信框，带上收信地址",
   assert.deepEqual(got.t.reply?.send?.to, ["b@example.com"]);
   assert.match(got.text, /On its way to you first\.[\s\S]*Subject: Siding/);
 }));
+
+test("还在查的时候说的话不进回话，也不进来往；全程都在查的，用最后那句", () => judged(async () => {
+  const look: [string, object] = ["state_office", { state: "Wyoming" }];
+  const got = await turn(undefined, POST, model([calls("Let me check the law first.", look), calls("They have no say over siding.", write())]));
+  assert.ok(got.text.startsWith("They have no say over siding.") && !got.text.includes("Let me check"));
+  assert.ok(!JSON.stringify(got.state!.chat).includes("Let me check") && JSON.stringify(got.state!.chat).includes("They have no say over siding."));
+  const only = await turn(undefined, POST, model([calls("First.", look), calls("Second.", look), ...Array.from({ length: 8 }, () => calls(null, look))]));
+  assert.match(only.text, /^Second\./);
+}));
+
+test("校信的不许把领头底下的请求整条删掉；领头不会剩下没下文", async () => {
+  const letter = "Subject: Rules\n\nTo the Board,\n\nHe came out with an axe. He owes me money.\n\nI request that the Board:\n1. Send me the current rules.\n2. State in writing whether he acted under any board authority.\n3. Confirm in writing that the Board will address this conduct.\n\nSincerely,\n[Your name]";
+  const gone = (...list: string[]) => list.map((sentence) => ({ sentence, instead: "" }));
+  const out = corrected(letter, [...gone("State in writing whether he acted under any board authority.", "Confirm in writing that the Board will address this conduct.", "He owes me money."), { sentence: "Send me the current rules.", instead: "Send me every current rule." }], "");
+  assert.match(out, /1\. Send me every current rule\.\n2\. State in writing[^\n]*\n3\. Confirm in writing/);
+  assert.ok(!out.includes("owes me money"));
+  // 把关把底下全拿掉的（没读过的条文）：领头一起去掉。
+  const law = letter.replace(/1\. [\s\S]*conduct\./, "1. Follow § 9999.123 of the code.");
+  const got = await judged(() => turn(undefined, `${POST} He came out with an axe. He owes me money.`, model([calls("Send this.", ["write_letter", { to: "Board", asks_for: "x", subject: "Rules", text: law.replace("Subject: Rules\n\n", "") }])])));
+  assert.ok(!got.text.slice(got.text.indexOf("\u2063")).includes("I request that the Board:"), got.text);
+});
 
 test("别处的记录只给这一回看，不记进来往", () => judged(async () => {
   const m = model([words("Fine.")]), got = await turn(undefined, POST, m, { status: "YOUR RECORD: roof leak last May." });

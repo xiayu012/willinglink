@@ -245,13 +245,22 @@ export async function proofread(letter: string, facts: string[], words: string, 
   for (const f of r?.message.tool_calls ?? []) { try { out = corrected(out, JSON.parse(f.function.arguments || "{}").changes, `${words}\n${facts.join("\n")}`); } catch {} }
   return { letter: out, usd: r?.usd ?? 0 };
 }
-/** 照它说的改。只换信里真有的那句；换上的话里有谁都没说过的数字、条号的不换。source：他的话和查到的事实。 */
+const ITEM = /^[ \t]*(?:[-•*]|\d{1,2}[.)]|\([a-h]\))[ \t]+/;
+/** 这一句占着整条，而且往上是一行冒号结尾的领头（“I request that the Board:”）：删了它，清单就缺一条，全删了就剩一个没下文的领头。 */
+function ledItem(letter: string, sentence: string): boolean {
+  const lines = letter.split("\n"), at = lines.findIndex((l) => l.replace(ITEM, "").trim() === sentence);
+  if (at < 0) return false;
+  let up = at - 1;
+  while (up >= 0 && (!lines[up].trim() || ITEM.test(lines[up]))) up--;
+  return up >= 0 && /[:：]\s*$/.test(lines[up]);
+}
+/** 照它说的改。领头底下的整条不删（2026-12-28 斧头案：校信的把“请书面答复”“请书面确认”两条请求当成编的删掉，只剩第 1 条）。只换信里真有的那句；换上的话里有谁都没说过的数字、条号的不换。source：他的话和查到的事实。 */
 export function corrected(letter: string, changes: unknown, source: string): string {
   const numbers = (t: string) => t.match(/\d[\d.,:\-]*\d|\d/g) ?? [], known = new Set(numbers(`${letter}\n${source}`));
   let out = letter;
   for (const x of (Array.isArray(changes) ? changes : []).slice(0, 6) as { sentence?: unknown; instead?: unknown }[]) {
     const old = String(x?.sentence ?? "").trim(), next = String(x?.instead ?? "").trim();
-    if (old.length < 12 || !out.includes(old) || numbers(next).some((n) => !known.has(n))) continue;
+    if (old.length < 12 || !out.includes(old) || numbers(next).some((n) => !known.has(n)) || (!next && ledItem(out, old))) continue;
     out = out.replace(old, () => next);
   }
   if (out === letter) return letter;

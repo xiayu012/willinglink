@@ -2,6 +2,8 @@
 // 信里的 [date] 由代码填（遇周末顺延），回话里的日子是模型自己写的，常差几天。
 
 import { citations, durations, sentences } from "./cited";
+import { letters } from "./letter-gate";
+import { toFill } from "./no-blanks";
 import { letterSpan, ownLetter } from "./own-letter";
 
 type Reply = { text: string; steps: string[]; drafts?: { body?: string }[]; state: { messages: { role: string; content?: unknown }[] } };
@@ -126,12 +128,35 @@ export function onlyWhatLetterHas(text: string, drafts: { body?: string }[] = []
   return changed ? out.trim() : text;
 }
 
+const EN_BLANK = "(?:fill(?:ing|ed)?(?: in| out)?|complet(?:e|ed|ing)|replac(?:e|ed|ing)) (?:in )?(?:(?:the|any|all|every|each|your|remaining|empty|details|information|parts|items|in|of|with|square|own) )*(?:brackets?|blanks?|placeholders?|bracketed \\w+)";
+const ZH_BLANK = "(?:填|补)[^，。！？；（）()\\n]{0,8}(?:空白|空格|空处|括号)(?:[里中内]?的?(?:信息|内容|部分))?|(?:空白|空格|空处|括号)[^，。！？；（）()\\n]{0,8}(?:填|补)(?:好|上|完|写|齐)?";
+const ANY_BLANK = new RegExp(`${EN_BLANK}|${ZH_BLANK}`, "i");
+/** 话是在信改定之前说的，信里的空后来都填好了：叫他去填空的那半句去掉，同一句里别的交代留着；去不干净的整句不要。 */
+export function noFillAsk(text: string): string {
+  const spans = letters(text);
+  if (!spans.length || !ANY_BLANK.test(text)) return text;
+  if (spans.some((at) => { const own = ownLetter(text.slice(at.start, at.end)); return !own || toFill(own.subject, own.body) > 0; })) return text;
+  const cut = (s: string) => s
+    .replace(new RegExp(`[，,] ?(?:你|您)?(?:需要|请|还要|要)?(?:${ZH_BLANK})(?=[）)])`), "")
+    .replace(new RegExp(`(?:先|把)?(?:${ZH_BLANK})(?:以后|之后|后|，再|，然后|再)`), "")
+    .replace(new RegExp(`,? (?:after|once|when) you(?:['’]ve| have)? ${EN_BLANK}`, "i"), "")
+    .replace(new RegExp(`^(\\W*(?:\\d+[.)] )?)(?:please )?${EN_BLANK}(?:,? (?:and|then)(?: then)?) (\\w)`, "i"), (_, head: string, c: string) => head + c.toUpperCase());
+  const fix = (part: string) => part.split("\n").flatMap((line) => {
+    if (!ANY_BLANK.test(line)) return [line];
+    const item = ITEM.exec(line)?.[0] ?? "", rest = sentences(line.slice(item.length)).map((s) => (ANY_BLANK.test(s) ? cut(s) : s)).filter((s) => !ANY_BLANK.test(s)).join("").trimEnd();
+    return rest.trim() ? [item + rest] : [];
+  }).join("\n");
+  let out = "", from = 0;
+  for (const at of spans) { out += fix(text.slice(from, at.start)) + text.slice(at.start, at.end); from = at.end; }
+  return out + fix(text.slice(from));
+}
+
 /** 整条回话和会话里这一轮的回话一起改。from 是这一轮开始前会话里的条数。 */
 export function talkMatchesLetter<R extends Reply>(reply: R, from: number): R {
   const drafts = reply.drafts ?? [];
-  const dated = sameDate(reply.text), text = onlyWhatLetterHas(dated, drafts);
+  const dated = noFillAsk(sameDate(reply.text)), text = onlyWhatLetterHas(dated, drafts);
   if (text === reply.text) return reply;
-  const fix = (t: string) => onlyWhatLetterHas(sameDate(t), drafts);
+  const fix = (t: string) => onlyWhatLetterHas(noFillAsk(sameDate(t)), drafts);
   reply.state.messages = reply.state.messages.map((m, i) => (i >= from && m.role === "assistant" && typeof m.content === "string" ? { ...m, content: fix(m.content) } : m));
   return { ...reply, text, steps: [...reply.steps, ...(dated !== reply.text ? ["same-date"] : []), ...(text !== dated ? ["not-in-letter"] : [])] };
 }

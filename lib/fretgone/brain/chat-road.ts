@@ -46,11 +46,19 @@ const ASKS = /^\W*(?:please|dear|to the|thank)\b/i;
  *  只剩一个没有下文的“请停止以下行为：”）：一句不删，照旧列出来请他核对。 */
 const MOST_CUT = 2;
 
+const lead = (l: string) => /[:：]\s*$/.test(l);
+/** 原来底下有东西、现在什么都没了的领头（“…the following:”），整行去掉。 */
+function noBareLead(before: string, after: string): string {
+  const under = (list: string[], i: number) => list.slice(i + 1).find((l) => l.trim()) ?? "", was = before.split("\n"), now = after.split("\n");
+  return now.filter((l, i) => { const at = lead(l) ? was.indexOf(l) : -1; return at < 0 || !/^[ \t]*(?:[-•*]|\d{1,2}[.)])/.test(under(was, at)) || /^[ \t]*(?:[-•*]|\d{1,2}[.)])/.test(under(now, i)); }).join("\n").replace(/\n{3,}/g, "\n\n");
+}
+
 /** 一封信改定：校一遍，过把关、填空，他没说过的句子拿掉（拿掉了什么告诉他）。开口之前就做完，来往里存的也是这一封。 */
 async function settled(letter: string, { facts, own, call, settle, original, zh }: { facts: string[]; own: string; call: typeof gateway; settle?: Settle; original?: () => string; zh: boolean }): Promise<Settled> {
   const p = await proofread(letter, facts, own, call), clean = unheard(p.letter) || p.letter;
   const s = settle ? await settle(clean, original) : { letter: clean, note: "", usd: 0 };
-  const got: Settled = { check: [], removed: [], unchecked: false, steps: [], ...s, usd: p.usd + s.usd };
+  // 把关拿掉的（没读过的条文、他没有的证据）不放回去；底下全拿光了的那句领头也跟着去掉。
+  const got: Settled = { check: [], removed: [], unchecked: false, steps: [], ...s, letter: noBareLead(clean, s.letter), usd: p.usd + s.usd };
   if (p.letter !== letter) got.steps = [...got.steps, "letter-fixed"];
   const lies = got.check.filter((x) => !ASKS.test(x));
   if (!lies.length || lies.length > MOST_CUT) return got;
@@ -113,7 +121,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       return got.out;
     };
 
-    // 每一轮说的话都算数，都边写边给他看，中间空一行。
+    // 每一轮说的话都边写边给他看，中间空一行；答完页面换成定稿（brain-chat.tsx）。
     let heard = false, fresh = false;
     const model = chatModel({ call, images, spent: (x) => { usd += x; }, timeout: () => Math.min(90_000, Math.max(15_000, SPOKEN_BY_MS - (now() - began))), again: () => { if (now() - began > RETRY_BY_MS) return false; retried = true; return true; }, onText: a.onText && ((piece) => { if (fresh && heard) a.onText?.("\n\n"); fresh = false; heard = true; a.onText?.(piece); }) });
     const finished: StepResult<ToolSet>[] = [];
@@ -154,8 +162,9 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     if (send && !sealed.length && old) { letters.push(whole(old)); sealed.push(sealLetter(whole(old), old.to)); }
     if (fixed.length && !hand.got.ready) last = { ...fixed.at(-1)!, usd: 0, check: fixed.flatMap((x) => x.check), removed: fixed.flatMap((x) => x.removed), unchecked: fixed.some((x) => x.unchecked), steps: fixed.flatMap((x) => x.steps) };
 
-    // 几轮里换几个词又说一遍的整段只留头一遍。
-    const spoken = finished.map((s) => plain(s.text).trim()).filter(Boolean).reduce((all, x) => [all, notAgain(x, all)].filter(Boolean).join("\n\n"), "");
+    // 还在查的时候说的不算回答（“我再查一下”“先把文件发我”）：只要没去查东西的那几轮说的；一轮都没有，就用最后说的那句。换几个词又说一遍的整段只留头一遍。
+    const answers = finished.filter((s) => !s.toolCalls.some((c) => LOOKUPS.test(c.toolName)) && s.text.trim()), heardLast = finished.findLast((s) => s.text.trim());
+    const spoken = (answers.length ? answers : heardLast ? [heardLast] : []).map((s) => plain(s.text).trim()).filter(Boolean).reduce((all, x) => [all, notAgain(x, all)].filter(Boolean).join("\n\n"), "");
     if (!spoken && !sealed.length) throw new Error("the turn ended without a word");
     const [formsSaid, ...lines] = hand.lines({ zh, letter: sealed.length > 0, before, channel: options.channel });
     chat = [...past, say([]), ...kept];
