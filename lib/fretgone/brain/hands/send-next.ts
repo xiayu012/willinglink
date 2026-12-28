@@ -1,6 +1,7 @@
 // 我们代寄过的信有了回复、或过了答复日，AI 在原对话里写了下一步（jimmy 2026-12-27：本人也只回一个 YES 就寄）。
 // 模型不决定寄给谁：收件地址、名字、本人邮箱只取他上次点头寄出的那封存稿，对方回信里写什么都改不了。
 // 这一步他只收一封邮件：能寄的是确认信（AI 的话在信上面，回 YES 才寄）；有空格没填或起不了草稿的，是一封说明。
+import { isChinese } from "@/workers/gmail/talk-language.mjs";
 import { escalationTag } from "@/workers/gmail/thread-tags.mjs";
 import type { BrainReply } from "../brain";
 import { mailLetter, UNCHECKED } from "../web-path";
@@ -15,7 +16,7 @@ export async function sendNext(reply: BrainReply, { caseRef, team, unchecked = f
   if (!last) return { reply, mailed: false };
   const clean: BrainReply = { ...reply, send: undefined };
   const { own, others = [], talk } = mailLetter(clean.text);
-  const zh = /[\u4e00-\u9fff]/.test(last.letter) || /[\u4e00-\u9fff]/.test(talk);
+  const zh = isChinese(last.letter) || isChinese(talk);
   // 信没核对成：talk 开头已经有那句提示，确认信里挪到 YES 说明上面。
   const words = talk.replace(/\u2063/g, "").replace(UNCHECKED.zh, "").replace(UNCHECKED.en, "").trim() + others.map((x) => `\n\n-----\nSubject: ${x.subject}\n\n${x.body}`).join("");
   let got: Record<string, unknown> = {};

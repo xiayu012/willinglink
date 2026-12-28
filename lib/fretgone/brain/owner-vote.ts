@@ -8,6 +8,7 @@ export type Vote = {
   documents_quorum_percent?: unknown; documents_notice_days?: unknown; documents_count?: unknown; online_voting?: unknown;
   motion?: unknown; person?: unknown; candidates?: unknown; seats?: unknown; they_are_a_director?: unknown; threshold_unknown?: unknown;
 };
+import { stateName } from "./state-name";
 import { amendmentShare } from "@/workers/gmail/amendment-vote-law.mjs";
 import { MOTION_KINDS } from "@/workers/gmail/owner-motion.mjs";
 import { selfCallRule, selfCallText } from "@/workers/gmail/self-call.mjs";
@@ -77,7 +78,7 @@ export async function ownerVote(ask: Vote, said: string, start: Start): Promise<
   const dues = ask.for === "dues", charge = ask.for === "charge", kind = MOTION_KINDS.find((k) => k === ask.for) ?? "";
   const motion = line(ask.motion, 6000), person = line(ask.person, 100), candidates = list(ask.candidates);
   const name = line(ask.their_name, 100), email = line(ask.their_email, 254).toLowerCase(), homes = list(ask.homes), directors = list(ask.other_directors);
-  const association = line(ask.association, 200), state = line(ask.state, 40), budget = String(ask.budget ?? "").trim().slice(0, 6000);
+  const association = line(ask.association, 200), state = stateName(ask.state) || line(ask.state, 40), budget = String(ask.budget ?? "").trim().slice(0, 6000);
   const zone = line(ask.time_zone, 60), at = localTime(line(ask.meeting, 40), zone);
   const missing = [
     !dues && !charge && !kind && "for", !association && "association", !state && "state", !name && "their_name", !email && "their_email", !homes.length && "homes",

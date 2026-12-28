@@ -8,7 +8,6 @@ import { fileOf, keepInFile } from "./case-file";
 import { BEYOND, HANDS } from "./beyond-letter";
 import { GOAL, ONE_POINT } from "./own-words";
 import { LOOK_AGAIN_CHAT, secondThought } from "./second-thought";
-import { exitCheck, settler } from "./settle-letter";
 
 process.env.AI_GATEWAY_API_KEY = "test";
 process.env.FRETGONE_BEYOND_LETTER = "0";

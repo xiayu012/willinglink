@@ -1,3 +1,4 @@
+import { isChinese } from './talk-language.mjs';
 import { signWho } from './who.mjs';
 import { escalationTag, newEscalationRef } from './thread-tags.mjs';
 // 邮件渠道上的 AI（2026-12-13 jimmy："在那个对话的渠道上安装上 AI 就好了，不用按一个个功能看"）。
@@ -42,7 +43,7 @@ export async function askTheBrain({ text, background, outsider = false, mayBuild
       ? `----- Letter: ${d.title} -----\nSubject: ${d.subject || d.title}${d.cc ? `\nCc: ${d.cc}` : ''}\n\n${d.body}`
       : `${d.title}: ${SITE}${d.href}`));
     const mine = (done.owns ?? [done.own]).filter((x) => x?.body);
-    for (const x of mine) letters.push(ownBlock(x, /[\u4e00-\u9fff]/.test(text), priorFor(x, prior, mine.length)));
+    for (const x of mine) letters.push(ownBlock(x, isChinese(text), priorFor(x, prior, mine.length)));
     return { reply: /^NOTHING\.?$/i.test(said) && !letters.length ? '' : said.replace(/\n*^NOTHING\.?$/im, '').trim(), letters, build: done.build, forms: done.forms };
   } catch (e) {
     console.error('site AI did not answer:', e.message);
@@ -185,7 +186,7 @@ async function answerOne(row, { msg, h, email, message, hasFiles }, deps) {
     const [told] = await sql`select 1 from fretgone.funnel_event where flow = 'ai_email' and step = 'over_limit' and ref = ${email} and created_at > now() - interval '1 day' limit 1`;
     if (told) return 'daily limit';
     const own = `${h.get('subject') || ''}\n${String(await bodyOf(msg.payload, row.source_ref)).split(/\n\s*On .{5,80}wrote:|\n>/)[0]}`;
-    await overLimitSend(email, { subject: `Re: ${String(h.get('subject') || 'your message').replace(/^re:\s*/i, '')}`, body: /[\u4e00-\u9fff]/.test(own) ? OVER_LIMIT.zh : OVER_LIMIT.en });
+    await overLimitSend(email, { subject: `Re: ${String(h.get('subject') || 'your message').replace(/^re:\s*/i, '')}`, body: isChinese(own) ? OVER_LIMIT.zh : OVER_LIMIT.en });
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_email', 'over_limit', ${email})`;
     return 'daily limit: told them';
   }

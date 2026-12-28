@@ -1,5 +1,6 @@
 // 短信走卷宗（case-file.ts），做法同邮件（jimmy 2026-12-27）。开关 FRETGONE_SMS_CASE_FILE=1，默认关；关着时照旧走 sms-ai.ts 的老办法。
 // 卷宗按验过签名的手机号存。回话只有一两句；写了整封信的，短信里放不下：请他发邮箱，代码把信寄到那个邮箱。
+import { isChinese } from "@/workers/gmail/talk-language.mjs";
 import { talk } from "@/lib/fretgone/brain/brain";
 import { cameIn, caseTurn, fileFinalLetter, filedLetter, keepInFile, type CaseFile } from "@/lib/fretgone/brain/case-file";
 import { gateway } from "@/lib/fretgone/brain/gateway";
@@ -24,7 +25,7 @@ export async function mailFiled(text: string, file: CaseFile | undefined, send: 
   if (!to || !letter) return;
   const subject = /^Subject:[ \t]*(.+)$/im.exec(letter)?.[1].trim() || "Your letter";
   const sent = await send(to, { subject, body: letter.replace(/^Subject:.*\n+/i, "") });
-  const zh = /[\u4e00-\u9fff]/.test(`${text}\n${file?.entries.join("")}`);
+  const zh = isChinese(`${text}\n${file?.entries.join("")}`);
   if (sent === "failed") return zh ? "刚才没寄出去。请核对邮箱再发一次。" : "That did not send. Please check the address and text it again.";
   return zh ? `信已经寄到 ${to}。没看到的话看一下垃圾邮件箱。` : `We emailed the letter to ${to}. If you do not see it, check your spam folder.`;
 }
@@ -47,7 +48,7 @@ export async function smsCaseTurn(said: string, file: CaseFile | undefined, opti
   const at = reply.text.indexOf(SEAL);
   // “下面这封信没核对过”是给看得到信的人的：短信里没有信。没核对过的信也不提寄它。
   let words = (at < 0 ? reply.text : reply.text.slice(0, at)).replace(UNCHECKED.en, "").replace(UNCHECKED.zh, "").trim();
-  if (at >= 0 && !unchecked) words = `${words}\n${/[\u4e00-\u9fff]/.test(words) ? WANT.zh : WANT.en}`;
+  if (at >= 0 && !unchecked) words = `${words}\n${isChinese(words) ? WANT.zh : WANT.en}`;
   // 没核对过的信不留在卷宗里，免得之后一发邮箱就寄了出去。
   const m = reply.state.matter, kept = unchecked && m && filedLetter(m) ? { ...m, entries: m.entries.slice(0, -1) } : m;
   return { words, file: kept, usd: reply.usd };

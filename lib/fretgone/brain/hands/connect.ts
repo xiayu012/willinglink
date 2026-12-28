@@ -1,12 +1,15 @@
 // 把几只手接到网站 AI 手里（jimmy 2026-12-27：分身各做一只，最后由一处连起来）。
 // 第一只 ask_people 早就接在 talk 里；这里接另外三只：寄信、拍照、填表。
 // 寄信的特别：它不是 AI 去叫的工具，是卷宗里的一格（case-file.ts 的 send_to）：AI 只写“寄给谁、他是谁”，信用卷宗那一格里的，等出口把关改定以后才真去起草（sendFinal），免得寄出去的是没核过的那一版。
+import { isChinese } from "@/workers/gmail/talk-language.mjs";
 import type { CourtForm } from "@/lib/fretgone/features/types";
 import type { BrainReply } from "../brain";
 import { type Box, lettersIn } from "../letter-boxes";
 import { isPleading } from "../own-letter";
+import { toldBefore } from "../same-tongue";
 import { TOOL as boardTool, run as boardLetter } from "./board-letter";
-import { stateNamed } from "../states";
+import { stateName } from "../state-name";
+import { mentions, stateNamed } from "../states";
 import { type FillArgs, type Facts, factsIn, fillFormTool, instead, run as fillForm, together } from "./fill-form";
 import { openClaim, tool as claimTool } from "./open-claim";
 import { description as photoWords, name as photoName, parameters as photoArgs, run as photoRecord, courtBook, type Court } from "./photo-record";
@@ -21,7 +24,7 @@ type Who = { key: string; ip: string; team: boolean; /** 卷宗里记着的：�
 
 const line = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, most);
 const MAIL = /[\w.+%-]+@[\w-]+(?:\.[\w-]+)+/g;
-const zhIn = (t: string) => /[\u4e00-\u9fff]/.test(t);
+const zhIn = (t: string) => isChinese(t);
 
 const SEND_TOOL = { type: "function" as const, function: { name: "send_letter", description: "Email a letter you wrote for this person, as it stands in its box. If there is more than one, give the subject of the one that goes. Use it only when they want us to send it. Nothing goes out until they say yes.", parameters: { type: "object", properties: { to: { type: "array", items: { type: "string" }, maxItems: 5 }, their_name: { type: "string" }, their_email: { type: "string" }, letter: { type: "string", description: "its subject" } }, required: ["to", "their_name", "their_email"] } } };
 
@@ -50,13 +53,14 @@ export function hands({ key, ip, team, court, facts = {}, read = "", guess, type
     ...(phoneHandOn() ? { [phoneName]: { tool: phoneTool, use: (args: Record<string, unknown>, said: string) => phoneCall(args, ctx(said)) } } : {}),
     fill_form: { tool: fillFormTool, use: async (args, said) => {
       court = courtBook(args.form, args.facts, court);
-      const form = String(args.form), state = stateNamed(said).length ? undefined : guess?.(), fix = args.instead === true;
+      const form = String(args.form), maybe = guess?.(), fix = args.instead === true;
       turn[form] = fix ? instead(turn[form], args as FillArgs) : together(turn[form], factsIn(args as FillArgs));
       const given = fix ? turn[form] : factsIn(args as FillArgs), earlier = fix ? start[form] : facts[form];
-      // 没说在哪个州、有猜的：照猜的那个州出，和查法条一样，回话里由代码说明是猜的。
+      // 代码认不准他说的州：先听 AI 从他话里读出来的，它没填才用猜的。是猜的，回话里由代码说明，和查法条一样。
+      const state = stateNamed(said).length ? undefined : stateName(given.state) || maybe;
       const out = await fillForm({ form, facts: state ? { ...given, state } : given }, { ...ctx(state ? `${said}\n${state}` : said), earlier, read: `${read}\n${args.read ?? ""}` });
       facts[form] = together(earlier, given);
-      return state && !out.error ? { ...out, guessed: true } : out;
+      return state && state === maybe && !mentions(said, state) && !out.error ? { ...out, guessed: true } : out;
     } },
     open_claim: { tool: claimTool, use: (args, said) => openClaim(args, ctx(said)) },
   };
@@ -140,7 +144,7 @@ export async function sendFinal(reply: BrainReply, { key, ip, team, said, notice
     adds.push(add);
     steps.push(step);
   }
-  if (!asks.length && !notice && !signing && !reply.state.messages.some((m) => m.role === "assistant" && Object.values(WANT).some((w) => String(m.content ?? "").includes(w))) && !Object.values(WANT).some((w) => JSON.stringify(reply.state.chat?.messages ?? "").includes(w))) {
+  if (!asks.length && !notice && !signing && !Object.values(WANT).some((w) => toldBefore(reply.state, w))) {
     adds.push(zh ? `${WANT.zh}要的话说一声，附上收信人的邮箱；您的名字和邮箱还没说过，也一起告诉我们。您点头以后才寄。` : `${WANT.en} If you want that, say so, with the email address it goes to, and your name and email if you have not given them yet. It goes out only after you say yes.`);
   }
   if (!adds.length) return reply;

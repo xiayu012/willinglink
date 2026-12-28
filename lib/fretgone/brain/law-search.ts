@@ -1,5 +1,6 @@
 // 问到时现查本州法条（2026-12-21 jimmy 同意）：全部州的法条段落建一次语义索引放在 fretgone.law_passage，
 // 用问的话和“法条腔”两种问法各找几段。考题（含例外推翻一般规定的刁钻题）见本地工具目录 lawindex.mjs 那一套。
+import { isChinese } from "@/workers/gmail/talk-language.mjs";
 import { noted } from "./call-log";
 import postgres from "postgres";
 import { lawFits } from "@/lib/fretgone/features/home-kind";
@@ -65,7 +66,7 @@ const COUNTY_LIMITS: Record<string, { in: RegExp; says: string }> = {
 /** 回话里引了只限部分县的那一章、却没说限县：末尾由代码补一句。 */
 export function countyFooter(reply: string): string {
   if (!/(?:§+|\b(?:section|sec\.|code|chapter|ch\.))\s*204(?![\d])/i.test(reply) || /\bpopulation\b|\bHarris\b|\bHouston\b|\bcount(?:y|ies)\b|县/i.test(reply)) return reply;
-  return `${reply}\n\n${/[\u4e00-\u9fff]/.test(reply)
+  return `${reply}\n\n${isChinese(reply)
     ? "（得州 Property Code 第 204 章只适用于部分县：人口 330 万以上的县（休斯敦所在的 Harris）和个别相邻县的住宅小区，不含公寓。先确认您在哪个县。）"
     : "Texas Property Code chapter 204 applies only in some counties: Harris County (Houston) and a few next to it, and not to condominiums. Check which county your home is in before relying on it."}`;
 }

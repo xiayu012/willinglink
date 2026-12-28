@@ -43,7 +43,7 @@ void (async () => {
   const write = { who: "named_people", answer: "write", title: "What you saw", association: "Oak HOA", their_name: "Ann", their_email: "ann@example.com", list: ["Bob, bob@example.com"] };
   const said = "ann@example.com bob@example.com";
   assert.match(String((await askHomes({ ...write, statement_state: "Narnia" }, said, keep)).error), /state/);
-  assert.ok((await askHomes({ ...write, statement_state: "california" }, said, keep)).statements);
+  assert.ok((await askHomes({ ...write, statement_state: "CA" }, said, keep)).statements);
   assert.equal(bodies[0].statement, "California");
   await askHomes({ ...write, answer: "choose", choices: ["a", "b"], statement_state: "California" }, said, keep);
   assert.equal(bodies[1].statement, undefined);

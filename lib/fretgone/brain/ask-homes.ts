@@ -3,7 +3,7 @@
 // 底下是现成的征询（lib/fretgone/owner-survey）：先只给发起人自己发一封，他点头之前别的人一个都不联系；收齐、够数或到期，结果回到这段对话。
 // 这里只管：收信地址必须是他自己打过的（AI 不许编邮箱），缺什么如实退回去让 AI 去问。
 export type Ask = { who?: unknown; list?: unknown; answer?: unknown; title?: unknown; what_they_read?: unknown; choices?: unknown; signatures_needed?: unknown; association?: unknown; their_name?: unknown; their_email?: unknown; last_day?: unknown; for_board?: unknown; statement_state?: unknown };
-import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
+import { stateName } from "./state-name";
 
 type Start = (body: Record<string, unknown>) => Promise<string>;
 
@@ -26,9 +26,9 @@ export async function askHomes(ask: Ask, said: string, start: Start, now = new D
   const unheard = [email, ...people.flatMap((h) => h.match(MAIL) ?? [])].map((x) => x.toLowerCase()).filter((x) => !heard.has(x));
   if (unheard.length) return { sent: false, error: `they never gave this address: ${[...new Set(unheard)].slice(0, 3).join(", ")}` };
   // 证人陈述（法院或机关用）：州决定签名上面写什么、要不要公证（workers/gmail/statement-rules.mjs）。
-  const wanted = how === "write" ? line(ask.statement_state, 40).toLowerCase() : "";
-  const statement = (MEETING_STATES as readonly string[]).find((x) => x.toLowerCase() === wanted);
-  if (wanted && !statement) return { sent: false, error: "statement_state is the state’s full name" };
+  const wanted = how === "write" ? line(ask.statement_state, 40) : "";
+  const statement = stateName(wanted) || undefined;
+  if (wanted && !statement) return { sent: false, error: "statement_state is not a US state" };
   const day = /^\d{4}-\d{2}-\d{2}$/.test(line(ask.last_day, 10)) ? line(ask.last_day, 10) : new Date(now.getTime() + DAYS * 864e5).toISOString().slice(0, 10);
   try {
     // 截止算到那天晚上八点（加州）。

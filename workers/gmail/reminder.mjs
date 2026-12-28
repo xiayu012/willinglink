@@ -1,3 +1,4 @@
+import { isChinese } from './talk-language.mjs';
 // 提醒：交到网站 AI 手里的第一个办事的轮子（jimmy 2026-12-26：“AI 特别的聪明，我们摆放轮子给它用”）。
 // 哪天提醒、提醒什么，由它定；代码只管记下，到那天写进发件表 fretgone.outbox，由送达层去说（只说给他本人，不惊动别人）。
 // 借用 fretgone.funnel_event：flow='reminder'，step=这个人的键（web:… / email:…），ref 是 waiting / sent。
@@ -23,7 +24,7 @@ export async function setReminder(sql, key, ask, today) {
   return { set: true, on, reaches_them: mail ? 'by email' : 'on this page, when they open it' };
 }
 
-export const reminderWords = ({ about }) => (/[\u4e00-\u9fff]/.test(about) ? `今天的提醒：${about}` : `Your reminder for today: ${about}`);
+export const reminderWords = ({ about }) => (isChinese(about) ? `今天的提醒：${about}` : `Your reminder for today: ${about}`);
 
 /** 到了日子的，每条只说一次。 */
 export async function reminderClock({ sql, today }) {

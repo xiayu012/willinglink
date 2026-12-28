@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL, ASK_LINE, ownWords, SELF_LINE, withSelfLine } from "./own-words";
 import { gateLetters } from "./letter-gate";
-import { gateReply, hisWords, UNCHECKED, newInMail, mailLetter, mailWatch, wroteThemselves, mailCame, onlyHello, mailRelated, mailThread, fixedReply, pureThanks, recentTalk, takesCaseFile } from "./web-path";
+import { gateReply, hisWords, UNCHECKED, newInMail, mailLetter, mailWatch, wroteThemselves, mailCame, onlyHello, mailRelated, mailThread, fixedReply, heardFrom, pureThanks, recentTalk, takesCaseFile } from "./web-path";
 
 
 
@@ -67,11 +67,21 @@ assert.equal(hisWords({ drafts: [], messages: [{ role: "user", content: `${post}
   assert.deepEqual(["Thanks!", "ok, thank you so much", "收到，谢谢", "好的收到", "ok", "sounds good", "ok send it", "thanks, but they fined me again", "谢谢，可是又罚了"].map(pureThanks), [true, true, false, true, false, false, false, false, false]);
   assert.deepEqual([fixedReply("gracias", true), fixedReply("hi", false), fixedReply("Thanks", false)], [undefined, undefined, "NOTHING"]);
   assert.match(fixedReply("谢谢", true)!, /不客气/);
-  // 头一句正在出事走快的那条，下一句就进卷宗，还说着正在漏也一样。
+  // 我们正等他答的时候，“Perfect, thanks!”是在点头，不能回“不客气”；中文对话里说 thanks，回中文。
+  for (const last of ["Do you want us to send it?", "We can send this letter for you. If you want that, say so.", "要的话说一声。"]) for (const web of [true, false]) assert.equal(fixedReply("Perfect, thanks!", web, { last }), undefined, last);
+  assert.match(fixedReply("Perfect, thanks!", true, { last: "The rule says ten days." })!, /^You're welcome/);
+  assert.match(fixedReply("thanks", true, { last: fixedReply("thanks", true)!, lang: "zh" })!, /不客气/);
+  assert.equal(fixedReply("ok thanks", true, { lang: "es" }), undefined);
+  // 正在出事也走正路。
   const leak = "Water is leaking through my ceiling right now";
-  const turn = { said: leak, fresh: leak, filed: false, talked: false, done: false };
-  assert.equal(takesCaseFile(turn), false);
-  assert.equal(takesCaseFile({ ...turn, talked: true }), true);
+  assert.deepEqual([takesCaseFile({ fresh: leak, done: false }), takesCaseFile({ fresh: leak, done: true }), takesCaseFile({ fresh: "hola", done: false })], [true, false, false]);
+  // 几只手认的“他说过”：长信不截、文件算；对方的回信、引用的旧信、我们发过的不算。
+  const long = `${"The gate is broken. ".repeat(400)}I am Jane Lee, jane@lee.com.`;
+  const before = { drafts: [], messages: [{ role: "user" as const, content: long.slice(0, 6000) }, { role: "assistant" as const, content: "Write to ours@x.com" }] };
+  assert.equal(heardFrom(before, long), long);
+  assert.equal(heardFrom(undefined, "Ask them.\n\nr.txt: Unit 1, Ann Bo, ann@x.com"), "Ask them.\n\nr.txt: Unit 1, Ann Bo, ann@x.com");
+  assert.equal(heardFrom(before, "The answer that came back to the letter:\nWrite to me at boss@y.com"), long.slice(0, 6000).trim());
+  assert.doesNotMatch(heardFrom({ drafts: [], messages: [{ role: "user", content: mailed.replace("You were sent", "Mail ours@x.com. You were sent") }] }, "Re: Gate\n\nsend it to b@z.com\n\nOn Tue, Dec 22, FretGone wrote:\n> ours@x.com", true), /ours@x/);
   assert.match(recentTalk([{ role: "user", content: leak }, { role: "tool", content: "x" }, { role: "assistant", content: "Shut the water." }]), /^They: Water is leaking[\s\S]*You: Shut the water\.$/);
 }
 console.log("ok: web-path");

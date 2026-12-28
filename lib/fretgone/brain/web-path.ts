@@ -1,12 +1,12 @@
 // 网页和邮件这条路上的小判断：走不走卷宗、要不要追问、固定回话、信出口把关。
-import { activeNow } from "./urgent";
+import { isChinese, spokenIn } from "@/workers/gmail/talk-language.mjs";
 import type { BrainState } from "./brain";
 import { fileOf } from "./case-file";
 import { besideLetter, dropUnreadLaw, leftOutNote } from "./letter-law";
 import { earlierLetters, saidByDay } from "./chat-state";
 import { doubtKey, gateLetters, letterDoubts, letterSentences } from "./letter-gate";
 import { judgeSentences } from "./letter-judge";
-import { ANSWERED, eventFacts, isNotice, isSelfLine, ownCameIn, personTurns, PHOTO_LABEL } from "./own-words";
+import { ANSWERED, ANSWERS_LABEL, eventFacts, isNotice, isSelfLine, ownCameIn, personTurns, PHOTO_LABEL } from "./own-words";
 import { typedInBoxes } from "./letter-boxes";
 import { letterWatch, type OwnLetter, ownLetters, unsealed } from "./own-letter";
 
@@ -37,6 +37,23 @@ function mailParts(content: string): { earlier: string[]; fresh: string } {
     return m ? [m[1]] : [];
   });
   return { earlier, fresh: unquoted(content.slice(at + MARK.length)) };
+}
+
+/** 几只手核对地址、名字、数字用的：他本人在这件事里打过的全部的字和传的文件，从早到晚，一句不截（会话里那条只留了前 6000 字、不带文件）。
+ *  别人的回信、各户的回答、我们自己发过的邮件都不算。came：这一回来的整段。mail：这是邮件。 */
+export function heardFrom(state: BrainState | undefined, came: string, mail = false): string {
+  const flat = (t: string) => t.replace(/\s+/g, " ").trim(), list: string[] = [];
+  // 邮件里引用的往来不是他写的；他转来的那封算他给的文件。
+  const own = (t: string) => { const x = mail ? unquoted(t) : t; return mail && !/^\s*(?:fwd?\s*:|转发)/i.test(t) ? x.split(/\n[ \t]*On .{5,120}wrote:|\n[ \t]*-{3,}[ \t]*Original Message/)[0] : x; };
+  const put = (text: string) => {
+    const t = own(text).trim(), x = flat(t), at = list.findIndex((y) => x.includes(flat(y)));
+    if (!x || x.startsWith(ANSWERED) || x.startsWith(ANSWERS_LABEL) || isNotice(t) || list.some((y) => flat(y).includes(x))) return;
+    if (at < 0) list.push(t); else list[at] = t;
+  };
+  for (const m of personTurns(state?.messages ?? [])) { const { earlier, fresh } = mailParts(String(m.content ?? "")); [...earlier, fresh].forEach(put); }
+  if (state) { for (const x of saidByDay(state)) put(x.text); for (const x of ownCameIn(fileOf(state))) put(x); }
+  put(came);
+  return list.join("\n");
 }
 
 /** 给判断模型和校信的看：和 hisWords 同样的话，知道是哪天说的写上哪天（以前说的“昨天”不是今天的昨天），重复的只留一份。
@@ -75,10 +92,14 @@ export const onlyHello = (t: string) => /^\s*(?:(?:hi|hello|hey|good (?:morning|
 export const pureThanks = (t: string) => /^\s*(?:(?:ok(?:ay)?|great|perfect|got it|thanks?(?: you)?(?: so much| very much)?|received)[\s,.!~]+)*(?:got it|thanks?(?: you)?(?: so much| very much)?|received)[\s,.!~]*$|^\s*(?:好的?[，, ]*)?(?:收到了?|谢谢(?:你们?|您)?啦?|非常感谢|多谢)[\s,，。.!！~～]*$/i.test(t);
 /** 别的语言的招呼和道谢：不用固定话（免得用错语言回人），走短说明那条路。 */
 export const otherSmall = (t: string) => /^\s*(?:hola|gracias|muchas gracias|bonjour|salut|merci(?: beaucoup)?|hallo|danke(?: schön)?|ciao|grazie|olá|obrigad[oa]|привет|спасибо|안녕하세요|감사합니다|こんにちは|ありがとう(?:ございます)?|xin chào|cảm ơn)[\s!,.?~¡！。？～]*$/i.test(t);
-/** 固定回话。web：这一轮是网页。邮件里的道谢回 NOTHING（收信程序就不回信）。 */
-export function fixedReply(t: string, web: boolean): string | undefined {
-  const zh = /[\u4e00-\u9fff]/.test(t);
-  if (pureThanks(t)) return !web ? "NOTHING" : zh ? "不客气。有新情况随时告诉我。" : "You're welcome. Tell me when something changes.";
+const BYE = { en: "You're welcome. Tell me when something changes.", zh: "不客气。有新情况随时告诉我。" };
+/** 上一句话在等他答：问了话，或者说了“要的话说一声”。拿不准就算在等，交给 AI 去接。 */
+const WAITS = /[?？]|\b(?:say (?:so|yes|the word)|tell (?:me|us)|let (?:me|us) know|send (?:me|us)|give (?:me|us)|reply|answer|confirm|if you (?:want|would like|'d like|prefer|agree)|want (?:me|us) to|shall|should I|can (?:write|send|call|do)|ready to)\b|说一声|告诉我|告诉我们|回复|回一个|要不要|要的话|如果您?你?(?:想|要|愿意|同意)|发给我|可以替/i;
+const awaits = (last: string) => { const t = last.replace(/\u2063{3}\n[\s\S]*?\n\u2063{2}(?!\u2063)/g, ""); return Boolean(t.trim()) && !Object.values(BYE).some((b) => t.trim() === b) && WAITS.test(t); };
+/** 固定回话。web：这一轮是网页。邮件里的道谢回 NOTHING（收信程序就不回信）。last：我们上一句说的，在等他答的（“Perfect, thanks!”多半是在点头）不用固定话。lang：这段对话说的是哪种话。 */
+export function fixedReply(t: string, web: boolean, { last = "", lang = "" }: { last?: string; lang?: string } = {}): string | undefined {
+  const mine = spokenIn(t), tongue = mine === "zh" || !lang ? mine : lang, zh = tongue === "zh";
+  if (pureThanks(t)) return awaits(last) ? undefined : !web ? "NOTHING" : zh ? BYE.zh : tongue === "en" ? BYE.en : undefined;
   if (web && onlyHello(t)) return zh ? "您好。您的房子或小区遇到什么事了？" : "Hi. What is going on with your home or HOA?";
 }
 
@@ -87,9 +108,8 @@ export const recentTalk = (messages: { role: string; content?: unknown }[]) =>
   messages.filter((m) => (m.role === "user" || m.role === "assistant") && m.content).slice(-6)
     .map((m) => `${m.role === "user" ? "They" : "You"}: ${(m.role === "user" ? wroteThemselves(String(m.content)) : String(m.content)).slice(0, 1500)}`).join("\n\n");
 
-/** 这一轮走不走卷宗（case-file.ts）。开发好了的通知、别的语言的招呼道谢不走；正在出事的只有头一句不走（急事要快），下一句就进卷宗。 */
-export const takesCaseFile = (t: { said: string; fresh: string; filed: boolean; talked: boolean; done: boolean }) =>
-  !t.done && !otherSmall(t.fresh) && (t.filed || t.talked || !activeNow([t.said]));
+/** 这一轮走不走正路。只有开发好了的通知、别的语言的招呼道谢不走。正在出事的也走（2026-12-28：原来头一句绕去老说明，“管不了董事会”被当成停电也绕了过去）；急事的头一句由代码先说（urgent.ts）。 */
+export const takesCaseFile = (t: { fresh: string; done: boolean }) => !t.done && !otherSmall(t.fresh);
 
 /** 这封是不是接着前面的：带 In-Reply-To / References（收信程序看信头），或标题带回复、转发前缀。新标题的信自己开一份卷宗。 */
 export const mailRelated = (subject: string, header: boolean) => header || /^\s*(?:re|fwd?|回复|答复|转发)\s*[:：]/i.test(subject);
@@ -144,7 +164,7 @@ export async function gateReply<R extends { text: string; state: BrainState; ste
   if (!changed && !unchecked && !verdict.usd) return { reply, blanks, unchecked, check, removed };
   const steps = [...reply.steps, ...(blanks ? [`letter-gate:${blanks}`] : []), ...(check.length ? [`letter-check:${check.length}`] : []), ...(removed.length ? [`letter-cut:${removed.length}`] : []), ...(dropped.length ? [`letter-law:${dropped.join("+").slice(0, 120)}`] : []), ...(unchecked ? ["letter-unchecked"] : [])];
   // 提示放在信前面，免得被当成信的一部分带走。
-  const zh = /[\u4e00-\u9fff]/.test(said);
+  const zh = isChinese(said);
   const notes = [...(removed.length ? [removedNote(removed, zh)] : []), ...(dropped.length ? [leftOutNote(dropped, zh)] : [])].join("\n\n");
   // 挨着信放，不抢在答案前头。
   const withNotes = (t: string) => besideLetter(t, notes);

@@ -1,3 +1,4 @@
+import { isChinese } from "@/workers/gmail/talk-language.mjs";
 // “他本人说过的话”只在这里认（2026-12-24）。会话里 role=user 的消息不全是他打的：还有系统通知（开发好了、信到期、对方回信到了，
 // 后两种里带着信或别人的回信原文）和代码替他追加的那一句。挑功能、拒绝规则、填卡、法院表格里的“经过”、出信把关都只能看他自己的话。
 // 只有一处例外：核对回话里条号和期限的那份“读过的材料”（brain.ts material）要连通知一起看，不在这里取。
@@ -9,7 +10,7 @@ export const SELF_LINE = "Write out the message I should send.";
 /** 他用中文聊的：信是寄给美国的董事会、物业的，要写成英文（斧头案线上六次有三次没出信，至少两次是写成了中文、认不出来）。
  *  jimmy 2026-12-26 点赞批准的原句：一个字不改、不加。用英文聊的照旧是上面那一句。 */
 export const SELF_LINE_EN = "Write out the message I should send, in English.";
-export const selfLineFor = (wrote: string) => (/[\u4e00-\u9fff]/.test(wrote) ? SELF_LINE_EN : SELF_LINE);
+export const selfLineFor = (wrote: string) => (isChinese(wrote) ? SELF_LINE_EN : SELF_LINE);
 export const isSelfLine = (x: unknown) => x === SELF_LINE || x === SELF_LINE_EN;
 export const withSelfLine = (wrote: string) => `${wrote}\n\n${selfLineFor(wrote)}`;
 /** 第一次说一件事时，想的那一轮放在说明最前面（jimmy 2026-12-26 批准的原文，不改）：不加这段，斧头案 6 次都只盯着斧头；加了 5 次都看整个 HOA 怎么运转。 */

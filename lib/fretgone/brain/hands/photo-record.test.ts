@@ -12,9 +12,10 @@ import { courtBook, description, name, parameters, photoRecord, type Ctx, type D
   const ask = { about: "A truck blocking my driveway", state: "florida", association: "Palm HOA", their_name: "Ana", their_email: "Ana@example.com" };
   assert.equal(name, "photo_record");
   assert.match(description, /^Keep a dated photo record/);
-  assert.deepEqual([...parameters.required], ["about"]);
+  assert.deepEqual([...parameters.required], ["about", "state", "their_name", "their_email"]);
 
   assert.deepEqual((await photoRecord({}, ctx, deps)).missing, ["about", "state", "their_name", "their_email"]);
+  assert.equal((await photoRecord({ ...ask, state: "FL" }, ctx, { isOpen: async () => true, start: async () => {} })).already_open, true);
   assert.deepEqual((await photoRecord({ ...ask, state: "Narnia" }, ctx, deps)).missing, ["state"]);
   assert.match(String((await photoRecord({ ...ask, about: "The [item] on my lawn" }, ctx, deps)).error), /blank/);
   // AI 编的邮箱不发。

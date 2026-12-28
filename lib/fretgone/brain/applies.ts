@@ -1,5 +1,6 @@
 // 法条管哪种房子、哪种身份（2026-12-24 二十帖测试：佛州独栋小区题，回话说“挂号信起算佛州 30 天答复”，那是只管公寓业主的 §718.112(2)(a)2）。
 // 条号和期限读到过还不够：读到的是别人那部法，一样不能说。对不上的整句不发。宁漏不错：认不出他住哪种时，只拦下面“必须先确认”的那几条。
+import { chineseLine, isChinese } from "@/workers/gmail/talk-language.mjs";
 import { sentences } from "./cited";
 import { homeKind, isBuyer, isRenter } from "@/lib/fretgone/features/home-kind";
 import { stateNamed } from "./states";
@@ -60,7 +61,7 @@ export function withException(text: string, said: string): string {
     if (done || !SAYS_HEARING.test(s) || /\b(no|not|without)\b[^.]{0,30}hearing|n['’]t\b[^.]{0,30}hearing/i.test(s)) return s;
     if (!inState && !/north carolina|47[CF]-|北卡/i.test(s)) return s;
     done = true;
-    const zh = /[\u4e00-\u9fff]/.test(s);
+    const zh = chineseLine(s);
     const note = zh ? "（章程另外写了罚款程序的，按章程）" : " (unless the declaration sets out its own procedure for this, which then applies)";
     return s.replace(/([.!?。！？:;]?["”]?\s*)$/, (end) => `${note}${end}`);
   }).join("");
@@ -124,5 +125,5 @@ export function onlyHis(input: string, said: string, cut?: string[]): string {
   }
   if (!dropped) return text;
   const rest = kept.join("").replace(/(^|\n) (?=\S)/g, "$1").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-  return `${rest}${rest ? "\n\n" : ""}${leftOut(/[\u4e00-\u9fff]/.test(text))}`;
+  return `${rest}${rest ? "\n\n" : ""}${leftOut(isChinese(text))}`;
 }
