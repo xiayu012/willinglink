@@ -1,5 +1,5 @@
 // 库的替身。有 POSTGRES_URL（jimmy 的电脑）：读照常，任何写语句当场吞掉。
-// 没有（云端）：法条和章程样本从 --law 给的本地 JSON 里按词面挑，其余一律空。
+// 没有（云端）：法条和章程样本读本机装好的库（law-db.mjs，STAND_IN_PG），或从 --law 给的本地 JSON 里按词面挑；其余一律空。
 const fs = require("node:fs");
 const WRITES = /\b(insert|update|delete|alter|create|drop|truncate|grant)\b/i;
 const words = require("./words.cjs");
@@ -23,13 +23,16 @@ function pick(sql, values) {
 }
 module.exports = function standInPostgres(url, options) {
   const real = url && !url.startsWith("stand-in:") ? require("postgres")(url, options) : undefined;
+  // 本机那份库只读这两张表。
+  const local = !real && !process.env.STAND_IN_LAW && process.env.STAND_IN_PG ? require("postgres")(process.env.STAND_IN_PG, { max: 2, idle_timeout: 5, prepare: false }) : undefined;
   const sql = (strings, ...values) => {
     if (!Array.isArray(strings) || !strings.raw) return real ? real(strings, ...values) : strings;
     const text = strings.join("?");
     if (WRITES.test(text)) return Promise.resolve([]);
-    return real ? real(strings, ...values) : Promise.resolve(pick(text, values));
+    if (real) return real(strings, ...values);
+    return local && /fretgone\.(law_passage|sample_passage)/.test(text) ? local(strings, ...values) : Promise.resolve(pick(text, values));
   };
-  sql.end = async () => real?.end();
+  sql.end = async () => (real ?? local)?.end();
   sql.json = (x) => (real ? real.json(x) : x);
   sql.begin = async () => [];
   sql.unsafe = async () => [];

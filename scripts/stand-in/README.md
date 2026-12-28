@@ -14,6 +14,24 @@ NODE_USE_ENV_PROXY=1 npx tsx scripts/stand-in/run.ts --text-file case.txt --out 
 - 请求固定带测试 cookie、`channel: web`、`test`、`more`（再想一下），`levers` 默认开。
 - 结果：`reply.txt`、`state.json`、`result.json`（步骤、给了什么、问了几次模型、拦下了什么）。
 
+## 云端从头到尾跑一帖（没有库连接串、没有网关钥匙）
+
+在仓库根目录，依次：
+
+```bash
+pnpm install                                   # 装过就跳过
+node scripts/stand-in/law-db.mjs               # 一条命令：起本机 Postgres，装全部法条和章程样本（几秒）；也可只装几州：… law-db.mjs IL FL
+printf '%s\n' "把帖子正文放这里" > /tmp/case.txt
+STAND_IN_HAIKU=1 NODE_USE_ENV_PROXY=1 npx tsx scripts/stand-in/run.ts --text-file /tmp/case.txt --out /tmp/run1 > /tmp/run1.log 2>&1 &
+node scripts/stand-in/next.mjs /tmp/run1       # 反复跑它，按下面“云端（默认 mail）”答请求，直到打印 DONE
+cat /tmp/run1/reply.txt
+```
+
+- 资料在 `/mnt/project-files`（`law-am.jsonl.gz`、`law-nz.jsonl.gz`、`samples.jsonl.gz`；换目录设 `STAND_IN_FILES`）。仓库是公开的，这些文件和里面的行都不许提交。
+- 装过之后 `run.ts` 自动读本机这份（`/tmp/stand-in-pg.url`），查法条用的就是网站自己的 SQL。容器重启过就再跑一次 `law-db.mjs`。
+- **云端只按词查，不按意思查**（没有向量），找到的可能比线上少，看步骤里的 `words-only`。
+- `STAND_IN_HAIKU=1`：本该 Sonnet 答的请求也交给 Haiku（省，和线上差得更远）。
+
 ## 谁来回答
 
 **claude 命令行已登录的电脑**：加 `--answer cli`，全自动（claude 在空文件夹里跑、工具全关；它塞进上下文的登录邮箱关不掉，回来的字里把邮箱和从它猜出的名字换掉）。
@@ -60,5 +78,5 @@ git worktree add /tmp/old c9f2e532 && cp -r scripts/stand-in /tmp/old/scripts/ &
 
 - 思考强度、思考过程：子代理调不了 effort，请求里只写着线上要的强度。
 - 模型版本是子代理当时的 Sonnet/Haiku。
-- 没有库连接的机器：法条和章程样本只有 `--law` 给的那些（`{"law_passage":[{state,title,url,read,body}],"sample_passage":[…]}`），按词面挑；招的向量按词面算。有 `POSTGRES_URL` 时读照常、写全部吞掉；有网关钥匙时向量照线上算（余额低于 0.20 美元不跑）。
+- 没有库连接的机器：法条和章程样本读 `law-db.mjs` 装的本机库（只按词查）；给了 `--law` 就只用它给的那些（`{"law_passage":[{state,title,url,read,body}],"sample_passage":[…]}`），按词面挑；招的向量按词面算。有 `POSTGRES_URL` 时读照常、写全部吞掉；有网关钥匙时向量照线上算（余额低于 0.20 美元不跑）。
 - 发信、短信、电话的钥匙从环境里拿掉，非 GET 的外部请求一律拦下。
