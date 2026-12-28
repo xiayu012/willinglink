@@ -162,7 +162,7 @@ export function callLog({ test = false, sql }: { test?: boolean; sql?: Sql } = {
             insert into fretgone.ai_call_text (hash, body) select hash, body from jsonb_to_recordset(${JSON.stringify(texts)}::text::jsonb) as x(hash text, body text)
             on conflict (hash) do update set seen_at = now())
           insert into fretgone.ai_call (at, cid, turn, step, kind, name, why, fixed, input, output, ms, usd, error, test)
-          select at, ${cid}, ${nth}, step, kind, name, why, fixed, input, output, ms, usd, error, ${test}
+          select at, ${cid}::text, ${nth}::int, step, kind, name, why, fixed, input, output, ms, usd, error, ${test}::boolean
           from jsonb_to_recordset(${JSON.stringify(list)}::text::jsonb) as x(at timestamptz, step int, kind text, name text, why text, fixed text, input text, output text, ms int, usd numeric, error text)`;
         await db`with old as (delete from fretgone.ai_call_text where hash in (select hash from fretgone.ai_call_text where seen_at < now() - ${KEEP_DAYS}::int * interval '1 day' limit ${MOST_DELETED}))
           delete from fretgone.ai_call where id in (select id from fretgone.ai_call where at < now() - ${KEEP_DAYS}::int * interval '1 day' order by at limit ${MOST_DELETED})`;
