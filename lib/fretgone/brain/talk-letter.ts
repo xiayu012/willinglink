@@ -4,7 +4,7 @@
 import { citations, durations, sentences } from "./cited";
 import { letters } from "./letter-gate";
 import { toFill } from "./no-blanks";
-import { letterSpan, ownLetter } from "./own-letter";
+import { letterSpan, letterSpans, ownLetter } from "./own-letter";
 
 type Reply = { text: string; steps: string[]; drafts?: { body?: string }[]; state: { messages: { role: string; content?: unknown }[] } };
 
@@ -39,9 +39,10 @@ export function sameDate(text: string): string {
         return said === due || Math.abs(said - due) > 14 * DAY ? m : en ? `${by}${dates[0]}` : zhDay;
       })
     : s)).join("");
-  const before = text.slice(0, at.start), after = text.slice(at.end);
+  // 前面还有别的信：只动最后那封两边的话。
+  const from = letterSpans(text).filter((x) => x.end <= at.start).at(-1)?.end ?? 0, before = text.slice(from, at.start), after = text.slice(at.end);
   const [head, tail] = [fix(before), fix(after)];
-  return head === before && tail === after ? text : `${head}${text.slice(at.start, at.end)}${tail}`;
+  return head === before && tail === after ? text : `${text.slice(0, from)}${head}${text.slice(at.start, at.end)}${tail}`;
 }
 
 /** 主语明说是那封信。 */
@@ -107,15 +108,14 @@ function finished(text: string, drafts: { body?: string }[]): string {
   const all: string[] = [];
   const own = ownLetter(text);
   if (own) all.push(own.subject, own.body);
-  for (let rest = text, at = letterSpan(rest); at; rest = rest.slice(at.end), at = letterSpan(rest)) all.push(rest.slice(at.start, at.end));
+  for (const at of letterSpans(text)) all.push(text.slice(at.start, at.end));
   return [...all, ...drafts.map((d) => d.body ?? "")].join("\n");
 }
 
 export function onlyWhatLetterHas(text: string, drafts: { body?: string }[] = [], now = Date.now()): string {
   const letters = finished(text, drafts);
   if (!letters.trim()) return text;
-  const spans: { start: number; end: number }[] = [];
-  for (let from = 0, at = letterSpan(text); at; from += at.end, at = letterSpan(text.slice(from))) spans.push({ start: from + at.start, end: from + at.end });
+  const spans = letterSpans(text);
   let out = "", last = 0, changed = false;
   for (const span of [...spans, { start: text.length, end: text.length }]) {
     const talk = text.slice(last, span.start), next = prune(talk, letters, now);

@@ -16,9 +16,10 @@ import { gateway } from "./gateway";
 import { LETTER_TOOL } from "./hand-in";
 import { missingLetter } from "./letter-watch";
 import type { SendAsk } from "./hands/connect";
+import { sending } from "./hands/which-letter";
 import { stateCode } from "./law-search";
 import type { Guess } from "./levers/clues";
-import { ownLetter, sealLetter } from "./own-letter";
+import { MOST_LETTER, ownLetter, sealLetter } from "./own-letter";
 import { ANSWERED, GOAL, ONE_POINT, ownCameIn } from "./own-words";
 import { pageParts } from "./page-parts";
 import type { Settle, Settled } from "./settle-letter";
@@ -40,7 +41,7 @@ type Deps = { pages?: typeof pageParts; look?: typeof photosFor; now?: () => num
 /** 来往里查到过的东西和写过的信：核信时认得“以前查到过”。 */
 const resultsIn = (list: ModelMessage[]) => list.flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.output.type === "text" && p.output.value !== shownCall ? [p.output.value] : []));
 const written = (list: ModelMessage[]) => list.flatMap((m) => (m.role === "assistant" && typeof m.content !== "string" ? m.content : [])).flatMap((p) => (p.type === "tool-call" && p.toolName === "write_letter" ? [{ id: p.toolCallId, ...(p.input as { to?: string; subject?: string; text?: string }) }] : []));
-const whole = (x: { subject?: string; text?: string }) => `Subject: ${String(x.subject ?? "").replace(/\s+/g, " ").trim().slice(0, 200)}\n\n${String(x.text ?? "").trim().replace(/^\s*subject:[^\n]*\n+/i, "").slice(0, 8000)}`;
+const whole = (x: { subject?: string; text?: string }) => `Subject: ${String(x.subject ?? "").replace(/\s+/g, " ").trim().slice(0, 200)}\n\n${String(x.text ?? "").trim().replace(/^\s*subject:[^\n]*\n+/i, "").slice(0, MOST_LETTER)}`;
 /** 判断模型爱把请求和称呼也当成“他没说过”：这几种开头的不删。 */
 const ASKS = /^\W*(?:please|dear|to the|thank)\b/i;
 /** 一封信最多删这么多句。校信的已经整封看过、没说有错，判断模型却说一大片都是编的，多半是它看错了（2026-12-28 斧头案：他用中文说过的六句全被删掉，
@@ -76,7 +77,7 @@ async function settled(letter: string, { facts, own, earlier, call, settle, orig
 export async function chatTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options, call: typeof gateway = gateway, about = options.background, { pages = pageParts, look = photosFor, now = Date.now }: Deps = {}): Promise<CaseTurn> {
   const began = now(), ms: Ms = {}, steps: string[] = [];
   const file = fileOf(before), past = chatOf(before), first = !past.length, own = [...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came])].join("\n\n");
-  const hand = hearHands(file?.court, options.guess), zh = /[\u4e00-\u9fff]/.test(`${ownCameIn(file)[0] ?? ""}\n${came}`);
+  const mail = sending(past), hand = hearHands(file?.court, options.guess), zh = /[\u4e00-\u9fff]/.test(`${ownCameIn(file)[0] ?? ""}\n${came}`);
   // 以前跟他说过什么从来往里看：邮件每封单独来，会话是空的，只看会话会把问过的又问一遍。
   const shown: BrainState = { ...(before ?? { drafts: [] }), messages: past.flatMap((m) => (m.role === "tool" || m.role === "system" ? [] : [{ role: m.role, content: typeof m.content === "string" ? m.content : m.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n") }])) };
   // 核条号、核信时算读过的：以前查到的、写过的信、卷宗。
@@ -101,13 +102,13 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const list = [...a.tools.filter((t) => t.function.name !== "write_letter"), deskTool(LETTER_TOOL)];
     const tools: ToolSet = Object.fromEntries(list.map(({ function: f }) => [f.name, tool({
       description: f.description, inputSchema: jsonSchema<Record<string, unknown>>(f.parameters as object),
-      execute: (args) => noteTool(f.name, args, async () => {
+      execute: (args, { toolCallId }) => noteTool(f.name, args, async () => {
         // 漏填了必填的格子：照实告诉它，让它自己补上再叫。
         const empty = ((f.parameters as { required?: string[] }).required ?? []).filter((k) => args[k] === undefined || args[k] === null || !String(args[k]).trim());
         if (empty.length) return JSON.stringify({ error: `not run: ${empty.join(", ")} was empty` });
-        if (f.name === "write_letter") { options.onStep?.("writing"); return shownCall; }
+        if (f.name === "write_letter") { options.onStep?.("writing"); return mail.wrote(toolCallId, args, shownCall); }
         const out = await timed(ms, `tool:${f.name}`, f.name === "open_page" ? openPage(args) : use(f.name, args)).catch(() => ({ error: "that did not work" }));
-        if (f.name === "send_letter") send = (out as { ready?: SendAsk } | undefined)?.ready ?? send;
+        if (f.name === "send_letter") return fit(await mail.send(args, out, hand.got.ready), "");
         return fit(out, stateCode(String(args.state ?? "")));
       }),
     })]));
@@ -141,6 +142,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       if (!finished.some((s) => s.toolResults.some((x) => x.output === shownCall))) throw e;
       console.warn("chat road cut short", e instanceof Error ? e.message.slice(0, 200) : "unknown");
     });
+    send = mail.asks();
     // 同一个主题写了两遍的，只留后写的那封。
     const back = finished.at(-1)!.response.messages as ModelMessage[], done = new Set(finished.flatMap((s) => s.toolResults).filter((x) => x.toolName === "write_letter" && x.output === shownCall).map((x) => x.toolCallId));
     const mine = written(back).filter((x) => done.has(x.id)), keep = mine.filter((x, i) => !mine.slice(i + 1).some((y) => y.subject === x.subject && y.to === x.to));
@@ -176,9 +178,11 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const sealed = fixed.map((x, i) => sealLetter(x.letter, String(keep[i].to ?? "")));
     // 照表出的信一个字不动，自己占信框。
     if (hand.got.ready) { letters.push(hand.got.ready); sealed.push(sealLetter(hand.got.ready)); }
-    // 他叫我们寄，这一回又没另写信：寄的是来往里最后那封，原样摆回信框。
-    const old = written(past).at(-1);
-    if (send && !sealed.length && old) { letters.push(whole(old)); sealed.push(sealLetter(whole(old), old.to)); }
+    // 他叫我们寄的是以前写的：原样摆回信框，放在这一回的信后面。
+    const again = mail.again();
+    for (const x of again) { letters.push(whole(x)); sealed.push(sealLetter(whole(x))); }
+    // 他在框里改过的：就寄他改的那封，不再核、不再动。
+    if (sealed.length === 1 && again[0]?.edited_by_them) last = { letter: whole(again[0]), note: "", usd: 0, check: [], removed: [], unchecked: false, steps: [] };
     if (fixed.length && !hand.got.ready) last = { ...fixed.at(-1)!, usd: 0, check: fixed.flatMap((x) => x.check), removed: fixed.flatMap((x) => x.removed), unchecked: fixed.some((x) => x.unchecked), steps: fixed.flatMap((x) => x.steps) };
 
     if (!spoken && !sealed.length) throw new Error("the turn ended without a word");

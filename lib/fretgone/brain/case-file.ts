@@ -325,6 +325,8 @@ export function hearHands(court: Court | undefined, guess?: Guess) {
     if (name === "photo_record") got.photos.push(back);
     if (name === "call_board_meeting") got.meetings.push(back);
     if (name === "open_claim") got.claims.push(back);
+    // 紧急维修给董事会的那封：和拖车那封一样由代码放进信框（2026-12-28：说“信在下面”，下面没有）。
+    if (name === "repair_board_letter" && back.letter) { got.ready = `Subject: ${back.subject}\n\n${back.letter}`; return { ...back, note: `Code puts this in the letter box word for word. ${back.note}` }; }
     if (name === "fill_form") {
       const f = formsOf(back);
       if (f.forms.length) got.forms = f.forms;

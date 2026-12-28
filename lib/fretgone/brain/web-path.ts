@@ -7,17 +7,18 @@ import { earlierLetters, saidByDay } from "./chat-state";
 import { doubtKey, gateLetters, letterDoubts, letterSentences } from "./letter-gate";
 import { judgeSentences } from "./letter-judge";
 import { ANSWERED, eventFacts, isNotice, isSelfLine, ownCameIn, personTurns, PHOTO_LABEL } from "./own-words";
-import { isPleading, letterSpan, letterWatch, ownLetter, unsealed } from "./own-letter";
+import { typedInBoxes } from "./letter-boxes";
+import { letterWatch, type OwnLetter, ownLetters, unsealed } from "./own-letter";
 
 /** 给用户看的：这封没核对过。 */
 export const UNCHECKED = { en: "I could not check the facts in the letter below this time. Please read them over before you send it.", zh: "下面这封信里的事实这次没能核对，寄出前请您自己看一遍。" };
 
 /** 把关时认的证据：他自己打的话和传的文件。代码替他说的那句、系统通知都不算。
  *  会话里那条只留了前 6000 字、不带文件：这一轮的全文和文件由 more 给，以前几轮的在卷宗里（ownCameIn）。 */
-export const hisWords = (state: BrainState, more: string[] = []) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages), ...ownCameIn(fileOf(state)), ...more].join("\n\n");
+export const hisWords = (state: BrainState, more: string[] = []) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages), ...ownCameIn(fileOf(state)), ...typedInBoxes(state.chat?.messages), ...more].join("\n\n");
 
 /** 他本人说的话加他照片记录里添的东西；对方回信里提到照片，不等于他有照片。 */
-export const ownFacts = (state: BrainState, more: string[] = []) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages).filter((x) => x.startsWith(PHOTO_LABEL)), ...ownCameIn(fileOf(state)), ...more].join("\n\n");
+export const ownFacts = (state: BrainState, more: string[] = []) => [personTurns(state.messages).map((m) => wroteThemselves(String(m.content ?? ""))).join("\n"), ...eventFacts(state.messages).filter((x) => x.startsWith(PHOTO_LABEL)), ...ownCameIn(fileOf(state)), ...typedInBoxes(state.chat?.messages), ...more].join("\n\n");
 
 const MARK = "\nWhat they just wrote:\n";
 
@@ -102,16 +103,17 @@ export function mailCame(said: string, filed: boolean): string {
   return !filed || !fresh || /^\s*(?:fwd?\s*:|转发)/i.test(subject) ? said : `${subject}\n\n${fresh}`;
 }
 
-/** 邮件里的自写信和剩下说给他的话：信要单独放在署名后面。信怎么认和网页同一处（own-letter.ts letterSpan）。 */
-export function mailLetter(text: string): { own?: { subject: string; body: string }; talk: string } {
+/** 邮件里的自写信和剩下说给他的话：信要单独放在署名后面。信怎么认和网页同一处（own-letter.ts）。
+ *  own 是最后一封，others 是它前面的几封。 */
+export function mailLetter(text: string): { own?: OwnLetter; others?: OwnLetter[]; talk: string } {
   const tidy = (t: string) => t.replace(/^[ \t]*(```|>)[ \t]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
   // 法院答辩状不给信（own-letter.ts isPleading）。
-  if (isPleading(text)) return { talk: text };
-  const at = letterSpan(text), found = ownLetter(text);
-  if (!at || !found) return { talk: text };
+  const found = ownLetters(text);
+  if (!found.length) return { talk: text };
   // 紧挨着信的分隔线一起去掉。
-  const before = text.slice(0, at.start).replace(/\n[ \t]*-{3,}[ \t]*\s*$/, ""), after = text.slice(at.end).replace(/^\s*-{3,}[ \t]*(?=\n|$)/, "");
-  return { own: found, talk: tidy(unsealed(`${before}\n\n${after}`)) };
+  const talk = found.reduceRight((t, { at }) => `${t.slice(0, at[0]).replace(/\n[ \t]*-{3,}[ \t]*\s*$/, "")}\n\n${t.slice(at[1]).replace(/^\s*-{3,}[ \t]*(?=\n|$)/, "")}`, text);
+  const [own, ...others] = found.map(({ at: _at, n: _n, ...x }): OwnLetter => x).reverse();
+  return { own, ...(others.length ? { others: others.reverse() } : {}), talk: tidy(unsealed(talk)) };
 }
 
 /** 删了哪几句告诉他；开头的 “I left out ” 让把关认得这行不是信。 */
@@ -157,8 +159,10 @@ export async function gateReply<R extends { text: string; state: BrainState; ste
 
 /** 邮件里的自写信常常没有称呼行，收信人写在信外面那句“Send this to your manager”里（上线抽问）。
  *  信里认不出是给谁的，就看那一句：是董事会、经理、管理公司才带追踪编号；提到外人的不带。 */
-export function mailWatch(body: string, talk: string, other?: string, said?: string): true | "remind" {
-  if (/^[ \t>*]*(?:dear\b|to\b|hello\b|hi\b|attn|attention)/im.test(body)) return letterWatch(body, other, said);
-  const line = /\b(?:send|email|copy)\b[^.!?\n]{0,80}\b(?:board|manager|management|president)\b[^.!?\n]{0,40}/i.exec(talk)?.[0];
-  return line ? letterWatch(`To ${line}`, other) : letterWatch(body, other, said);
+export function mailWatch(body: string, talk: string, other?: string, said?: string, to = ""): true | "remind" {
+  if (/^[ \t>*]*(?:dear\b|to\b|hello\b|hi\b|attn|attention)/im.test(body)) return letterWatch(body, other, said, to);
+  if (to) return letterWatch("", other, said, to);
+  // “send this to your claims manager”：只取收信人那几个字，前面的词一起带上，分得出是不是外人。
+  const line = /\b(?:send|email|copy)\b[^.!?\n]{0,60}?\b((?:the|your|my|our)\s+(?:[\w'’-]+\s+){0,4}?(?:board(?: (?:president|of \w+))?|manager|management(?: company)?|president))\b/i.exec(talk)?.[1];
+  return line ? letterWatch(`To: ${line}`, other) : letterWatch(body, other, said);
 }

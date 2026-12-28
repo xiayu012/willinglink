@@ -6,6 +6,7 @@ import type { ModelMessage } from "ai";
 import type { BrainState } from "./brain";
 import { type CaseFile, cleanCaseFile, fileOf, LETTER, quoted, trimmed } from "./case-file";
 import type { Court } from "./hands/photo-record";
+import { letterInput, lettersWritten, sameLetter, typedInBoxes, withEdits } from "./letter-boxes";
 import { unsealed } from "./own-letter";
 import { ANSWERED, CAME, isNotice } from "./own-words";
 import { wroteThemselves } from "./web-path";
@@ -49,9 +50,9 @@ function tidy(raw: unknown[]): ModelMessage[] {
     const calls: Call[] = [];
     for (const p of parts(m.content)) {
       if (p.type !== "tool-call" || !isId(p.toolCallId) || used.has(p.toolCallId) || !results.has(p.toolCallId)) continue;
-      if (typeof p.toolName !== "string" || !/^[a-z_]{2,40}$/.test(p.toolName) || !record(p.input) || JSON.stringify(p.input).length > MOST_ARGS) continue;
+      if (typeof p.toolName !== "string" || !/^[a-z_]{2,40}$/.test(p.toolName) || !record(p.input) || (p.toolName !== "write_letter" && JSON.stringify(p.input).length > MOST_ARGS)) continue;
       used.add(p.toolCallId);
-      calls.push({ type: "tool-call", toolCallId: p.toolCallId, toolName: p.toolName, input: p.input });
+      calls.push({ type: "tool-call", toolCallId: p.toolCallId, toolName: p.toolName, input: p.toolName === "write_letter" ? letterInput(p.input) : p.input });
     }
     const text = words(m.content);
     if (text || calls.length) out.push({ role: "assistant", content: [...(text ? [{ type: "text", text } satisfies Text] : []), ...calls] });
@@ -60,21 +61,29 @@ function tidy(raw: unknown[]): ModelMessage[] {
   return out;
 }
 
-/** 太长：头一句永远留着，从最早的回合起整回合地丢。只剩最近这一回合还太长，就只留他的话和最后的回话。 */
+/** 最近写的几封信永远留着：页面上框还在，他说“寄出去”就得找得到（2026-12-28：聊了十四回，信丢了，说寄没寄）。 */
+const LETTERS_KEPT = 4;
+/** 太长：头一句和最近几封信永远留着，从最早的回合起整回合地丢。只剩最近这一回合还太长，就只留他的话、信和最后的回话。 */
 function shorter(list: ModelMessage[]): ModelMessage[] {
   const long = (x: ModelMessage[]) => x.length > MOST_COUNT || size(x) > MOST_ALL;
   if (!long(list)) return list;
   const [first, ...rest] = list, turns: ModelMessage[][] = [[]];
   for (const m of rest) { if (m.role === "user") turns.push([]); turns.at(-1)!.push(m); }
-  while (turns.length > 1 && long([first, ...turns.flat()])) turns.shift();
-  if (!long([first, ...turns.flat()])) return [first, ...turns.flat()];
+  const all = lettersWritten(list), ids = new Set(all.filter((x, i) => !all.slice(i + 1).some((y) => sameLetter(x, y))).slice(-LETTERS_KEPT).map((x) => x.id)), gone: ModelMessage[] = [];
+  const letters = (from: ModelMessage[]) => from.flatMap((m): ModelMessage[] => {
+    if ((m.role !== "assistant" && m.role !== "tool") || typeof m.content === "string") return [];
+    const content = m.content.filter((p) => (p.type === "tool-call" || p.type === "tool-result") && ids.has(p.toolCallId));
+    return content.length ? [{ ...m, content } as ModelMessage] : [];
+  });
+  while (turns.length > 1 && long([first, ...gone, ...turns.flat()])) gone.push(...letters(turns.shift()!));
+  if (!long([first, ...gone, ...turns.flat()])) return [first, ...gone, ...turns.flat()];
   const last = turns[0], said = last.findLast((m) => m.role === "assistant" && words(m.content));
-  return [first, ...last.filter((m) => m.role === "user"), ...(said ? [{ role: "assistant" as const, content: [{ type: "text" as const, text: words(said.content) }] }] : [])];
+  return [first, ...gone, ...last.filter((m) => m.role === "user"), ...letters(last), ...(said ? [{ role: "assistant" as const, content: [{ type: "text" as const, text: words(said.content) }] }] : [])];
 }
 
 export function cleanChat(raw: unknown): Chat | undefined {
   if (!record(raw) || !Array.isArray(raw.messages)) return undefined;
-  const all = tidy(raw.messages.slice(0, 1000)), from = all.findIndex((m) => m.role === "user");
+  const all = withEdits(tidy(raw.messages.slice(0, 1000)), raw.edits), from = all.findIndex((m) => m.role === "user");
   if (from < 0) return undefined;
   const court = cleanCaseFile({ point: "x", entries: [], court: raw.court })?.court;
   return { ...(court ? { court } : {}), messages: shorter(all.slice(from)), seen: Number.isInteger(raw.seen) && Number(raw.seen) > 0 ? Number(raw.seen) : 0 };
@@ -82,6 +91,7 @@ export function cleanChat(raw: unknown): Chat | undefined {
 
 /** 信照着它写信时的样子放：以后“把那封寄出去”、核信、算卷宗都从 write_letter 里找信，只认这一种样子。 */
 const asLetter = (letter: string): Call => ({ type: "tool-call", toolCallId: `said_${randomUUID()}`, toolName: "write_letter", input: { to: "", subject: /^Subject:[ \t]*([^\n]*)/.exec(letter)?.[1] ?? "", text: letter.replace(/^Subject:[^\n]*\n+/, "") } });
+const lettered = (calls: Call[]): ModelMessage[] => (calls.length ? [{ role: "assistant", content: calls }, { role: "tool", content: calls.map((c): Result => ({ type: "tool-result", toolCallId: c.toolCallId, toolName: c.toolName, output: { type: "text", value: shownCall } })) }] : []);
 /** 屏幕上说过的话，变成来往里的一条条。 */
 const spoken = (messages: BrainState["messages"]): ModelMessage[] => messages.flatMap((m): ModelMessage[] => {
   const shown = String(m.content ?? "");
@@ -89,7 +99,7 @@ const spoken = (messages: BrainState["messages"]): ModelMessage[] => messages.fl
   if (m.role !== "assistant") return [];
   const calls = [...shown.matchAll(SEAL)].map((x) => asLetter(x[1].trim())), text = unsealed(shown.replace(SEAL, "")).replace(/\n{3,}/g, "\n\n").trim();
   return [
-    ...(calls.length ? [{ role: "assistant" as const, content: calls }, { role: "tool" as const, content: calls.map((c): Result => ({ type: "tool-result", toolCallId: c.toolCallId, toolName: c.toolName, output: { type: "text", value: shownCall } })) }] : []),
+    ...lettered(calls),
     ...(text ? [{ role: "assistant" as const, content: [{ type: "text" as const, text }] }] : []),
   ];
 });
@@ -115,6 +125,8 @@ const asSaid = (text: string) => (/^Today: [\d-]+\./.test(text) ? text.replace(/
 const dayOf = (text: string) => /^Today: ([\d-]+)\./.exec(text)?.[1];
 /** 来往里他每次说的话，和说的那天。对方的回信、系统通知、旧卷宗那一段（没记日子）不在内。 */
 export const saidByDay = (state: BrainState): { day?: string; text: string }[] => (state.chat?.messages ?? []).flatMap((m) => {
+  // 他在信框里改的字也是他自己写的。
+  if (m.role === "assistant") return typedInBoxes([m]).map((text) => ({ text }));
   if (m.role !== "user") return [];
   const whole = words(m.content), text = asSaid(whole);
   return whole.startsWith(FILE_HEAD) || text.startsWith(ANSWERED) || isNotice(text) ? [] : [{ day: dayOf(whole), text }];
@@ -179,7 +191,7 @@ export function chatOf(before: BrainState | undefined): ModelMessage[] {
   return cleanChat({ messages: list })?.messages ?? [];
 }
 
-type Reply = { text: string; state: BrainState; steps: string[] };
+type Reply = { text: string; state: BrainState; steps: string[]; send?: { letter?: string; also?: { letter?: string }[] } };
 /** 这一回的回话和信全部改定以后才记：信照他看到的那封记回 write_letter，话也只记他看到的那些。
  *  不然下一回它看到的还是改之前的信，会把删掉的那句又当真（2026-12-28 外墙板那封）。 */
 export function keepFinal<R extends Reply>(reply: R): R {
@@ -187,7 +199,7 @@ export function keepFinal<R extends Reply>(reply: R): R {
   if (!chat) return reply;
   // 这一回不是聊天那条路答的（没走成、开发好了的通知）：屏幕上说的照样接进来。邮件的会话不另存，不接就没了。
   if (!reply.steps.includes("chat-road")) return { ...reply, state: { ...reply.state, chat: cleanChat({ ...chat, messages: chatOf(reply.state), seen: reply.state.messages.length }) } };
-  const letters = [...reply.text.matchAll(SEAL)].map((m) => m[1].trim());
+  const letters = [...reply.text.matchAll(SEAL)].map((m) => m[1].trim()), parted = (final: string) => { const subject = /^Subject:[ \t]*([^\n]*)/.exec(final)?.[1]; return { ...(subject === undefined ? {} : { subject }), text: final.replace(/^Subject:[^\n]*\n+/, "") }; };
   const at = chat.messages.findLastIndex((m) => m.role === "user"), old = chat.messages.slice(0, at + 1);
   const before = flat(JSON.stringify(old));
   // 没写成的那次（漏填了格子）没有信，不占位子。
@@ -197,14 +209,17 @@ export function keepFinal<R extends Reply>(reply: R): R {
     const calls = m.content.filter((p): p is Call => p.type === "tool-call").map((p) => {
       const final = p.toolName === "write_letter" && shown.has(p.toolCallId) ? letters.shift() : undefined;
       if (final === undefined) return p;
-      const subject = /^Subject:[ \t]*([^\n]*)/.exec(final)?.[1];
-      return { ...p, input: { ...p.input, ...(subject === undefined ? {} : { subject }), text: final.replace(/^Subject:[^\n]*\n+/, "") } };
+      return { ...p, input: { ...p.input, ...parted(final) } };
     });
     return calls.length ? [{ role: "assistant", content: calls }] : [];
   });
-  // 不是它这一回写的信（代码照表出的、上一回那封又摆出来寄的）：来往里没有的才补上。
-  const more = letters.filter((x) => !before.includes(flat(JSON.stringify(x).slice(1, -1))));
-  const said = [reply.text.replace(SEAL, "").replace(/\n{3,}/g, "\n\n").trim(), ...more].filter(Boolean).join("\n\n");
-  const messages = [...old, ...turn, ...(said ? [{ role: "assistant" as const, content: [{ type: "text" as const, text: said }] }] : [])];
+  // 上一回那封又摆出来寄的：还是那一封，把关改了字就写回去；他自己改过的一个字不动。
+  const back = [reply.send, ...(reply.send?.also ?? [])].flatMap((x) => (x?.letter ? [x.letter] : []));
+  const again = lettersWritten(old).filter((x) => back.includes(x.id)), finals = new Map(letters.splice(Math.max(0, letters.length - again.length), again.length).map((x, i) => [again[i].id, x]));
+  const past = old.map((m) => (m.role !== "assistant" || typeof m.content === "string" ? m : { ...m, content: m.content.map((p) => { const final = p.type === "tool-call" ? finals.get(p.toolCallId) : undefined; return p.type === "tool-call" && final !== undefined && !(p.input as { edited_by_them?: string }).edited_by_them ? { ...p, input: { ...(p.input as object), ...parted(final) } } : p; }) }));
+  // 代码照表出的信：照它写信时的样子补进来往，下一回才找得到、寄得出。
+  const more = letters.filter((x) => !before.includes(flat(JSON.stringify(x.replace(/^Subject:[^\n]*\n+/, "")).slice(1, -1)))).map(asLetter);
+  const said = reply.text.replace(SEAL, "").replace(/\n{3,}/g, "\n\n").trim();
+  const messages: ModelMessage[] = [...past, ...turn, ...lettered(more), ...(said ? [{ role: "assistant" as const, content: [{ type: "text" as const, text: said }] }] : [])];
   return { ...reply, state: { ...reply.state, chat: cleanChat({ ...chat, messages, seen: reply.state.messages.length }) } };
 }
