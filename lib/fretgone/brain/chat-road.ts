@@ -113,7 +113,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     // 每一轮说的话都边写边给他看，中间空一行；答完页面换成定稿（brain-chat.tsx）。自己改的那一次不往屏幕上写。
     let heard = false, fresh = false, by = SPOKEN_BY_MS;
     const since = () => now() - began;
-    const model = chatModel({ call, images, spent: (x) => { usd += x; }, timeout: () => Math.min(90_000, Math.max(15_000, by - since())), again: () => { if (since() > RETRY_BY_MS) return false; retried = true; return true; }, onText: a.onText && ((piece) => { if (again) return; if (fresh && heard) a.onText?.("\n\n"); fresh = false; heard = true; a.onText?.(piece); }) });
+    const model = chatModel({ call, images, spent: (x) => { usd += x; }, timeout: () => Math.min(90_000, Math.max(15_000, by - since())), again: () => { if (again || since() > RETRY_BY_MS) return false; retried = true; return true; }, onText: a.onText && ((piece) => { if (again) return; if (fresh && heard) a.onText?.("\n\n"); fresh = false; heard = true; a.onText?.(piece); }) });
     const loop = (messages: ModelMessage[], most: number, lookUntil: number, onStep: (s: StepResult<ToolSet>) => void) => generateText({
       model, system: GOAL, messages, tools, maxRetries: 0,
       // 话说了、信也写好了就停：再叫它开一次口，它会把说过的又说一遍（2026-12-28 斧头案）。
@@ -188,13 +188,14 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     // 草稿里说的话、换掉的信都不进来往：下一回它看到的就是他看到的。请他核对的那几句跟着那封信记。
     const ids = new Set(mine.map((x) => x.id)), listed = new Map(mine.map((x) => [x.id, seen!.check.filter((l) => x.text.includes(l))]));
     // 重填过的表只记最后那一次、带着改定的事实：下一回照来往接着填，改掉的那句不会又回来。
-    const lastForm = new Map(kept.flatMap((m) => (m.role === "assistant" && typeof m.content !== "string" ? m.content : [])).flatMap((p) => (p.type === "tool-call" && p.toolName === "fill_form" ? [[String((p.input as { form?: unknown }).form), p.toolCallId] as const] : [])));
+    const bad = new Set(kept.flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.output.type === "text" && /^\{"(?:sent":false|error")/.test(p.output.value) ? [p.toolCallId] : [])));
+    const lastForm = new Map(kept.flatMap((m) => (m.role === "assistant" && typeof m.content !== "string" ? m.content : [])).flatMap((p) => (p.type === "tool-call" && p.toolName === "fill_form" && !bad.has(p.toolCallId) ? [[String((p.input as { form?: unknown }).form), p.toolCallId] as const] : [])));
     kept = kept.flatMap((m): ModelMessage[] => {
       if (m.role === "tool") return [{ ...m, content: m.content.map((p) => (p.type === "tool-result" && listed.has(p.toolCallId) ? { ...p, output: { type: "text" as const, value: shownWith(listed.get(p.toolCallId)!) } } : p)) }];
       if (m.role !== "assistant" || typeof m.content === "string") return [];
       const calls = m.content.filter((p) => p.type === "tool-call" && (p.toolName !== "write_letter" || ids.has(p.toolCallId))).flatMap((p) => {
         const form = p.type === "tool-call" && p.toolName === "fill_form" ? String((p.input as { form?: unknown }).form) : "", facts = hand.got.given.get(form);
-        return !again || !facts ? [p] : lastForm.get(form) === (p as { toolCallId: string }).toolCallId ? [{ ...p, input: { form, facts } }] : [];
+        return !again || !facts || bad.has((p as { toolCallId: string }).toolCallId) ? [p] : lastForm.get(form) === (p as { toolCallId: string }).toolCallId ? [{ ...p, input: { form, facts } }] : [];
       });
       return calls.length ? [{ ...m, content: calls }] : [];
     });

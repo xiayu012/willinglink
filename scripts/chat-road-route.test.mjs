@@ -39,8 +39,8 @@ globalThis.fetch = fakeFetch({ real: (async () => new Response("", { status: 503
   if (/^You have just sent the reply above/.test(q.messages.at(-1).content)) return { content: "Keep a copy of what you send." };
   if (has("put_in_file")) return { tool_calls: [{ name: "put_in_file", arguments: { who: "owner", point: "P", facts: [], letter: "Subject: Siding\\n\\n" + LETTER } }] };
   if (has("correct_letter")) return { content: "NOTHING" };
-  if (tells && tools.length > 1 && has("write_letter")) return { content: tells };
-  if (tells && tools.join() === "write_letter") return { content: "Sure.", tool_calls: [{ name: "write_letter", arguments: { to: "Board", asks_for: "x", subject: "Parking rule", text: LETTER } }] };
+  if (tells && has("write_letter") && !/From our system/.test(q.messages.at(-1).content)) return { content: tells };
+  if (tells) return { content: "Send this to the board.", tool_calls: [{ name: "write_letter", arguments: { to: "Board", asks_for: "x", subject: "Parking rule", text: LETTER } }] };
   if (hand && has("write_letter") && q.messages.at(-1).role === "user") return { tool_calls: [hand] };
   if (hand && has("write_letter")) return { content: "Done." };
   if (has("write_letter") && !q.messages.some((m) => m.role === "assistant")) return { content: "They have no say over siding.", tool_calls: [{ name: "write_letter", arguments: { to: "Board", asks_for: "x", subject: "Siding", text: LETTER } }] };
@@ -102,7 +102,7 @@ void (async () => {
   logged.length = 0;
   tells = "Write to the board and ask for the rule.";
   const told = await letterIn("Parking\\n\\nThey towed my car.");
-  assert.ok(told.done.steps.includes("letter-watch") && told.done.own.subject === "Parking rule" && !told.done.text.includes("Sure."), JSON.stringify(told.done).slice(0, 600));
+  assert.ok(told.done.steps.some((s) => s.startsWith("corrected:")) && told.done.own.subject === "Parking rule" && told.done.text.startsWith("Send this to the board."), JSON.stringify(told.done).slice(0, 600));
   await flush();
   tells = "";
   asked = [];
@@ -111,7 +111,7 @@ void (async () => {
   const again = asked.find((q) => (q.tools ?? []).some((t) => t.function.name === "write_letter"));
   assert.ok(again.messages.some((m) => (m.tool_calls ?? []).some((c) => c.function.name === "write_letter" && c.function.arguments.includes("Parking rule"))));
   assert.deepEqual(logged.map((x) => [x.cid, x.turn]), [[told.done.state.cid, 1], [told.done.state.cid, 2]]);
-  assert.ok(logged[0].steps.some((x) => x.kind === "model" && x.why === "letter-watch"));
+  assert.equal(logged[0].steps.filter((x) => x.kind === "model" && x.why === "chat").length, 2);
   // 退回卷宗：上一回合的事还在。
   process.env.FRETGONE_CHAT_ROAD = "0";
   asked = [];

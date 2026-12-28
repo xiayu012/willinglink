@@ -71,7 +71,7 @@ export async function look({ reply, letters, papers, talk, words, own, law, foun
     ...(blanks.length ? [`The letter still has these blanks: ${blanks.join(", ")}. What they already told you belongs in the letter; for what only they know, leave the blank and tell them.`] : []),
   ];
   const listed = lines.filter((s) => lies.includes(s) || missing.some((d) => d.sentence === s) || inLetter.some((x) => x.s === s) || others.includes(s) || (body.has(s) && unsaidPromise(s, words)));
-  return { doubts, check: listed.filter((s) => body.has(s)), onPaper: listed.filter((s) => !body.has(s)), law: [...new Set([...inLetter, ...told].flatMap((x) => x.what))], blanks, unchecked: lines.length > 0 && !v.ok, usd: v.usd, asked: new Set([...asked, ...lines, ...facts.map(doubtKey)]), verdict };
+  return { doubts, check: listed.filter((s) => body.has(s)), onPaper: listed.filter((s) => !body.has(s)), law: [...new Set([...inLetter, ...told].flatMap((x) => x.what))], blanks, unchecked: lines.length > 0 && !v.ok, usd: v.usd, asked: v.ok ? new Set([...asked, ...lines, ...facts.map(doubtKey)]) : asked, verdict };
 }
 
 /** 交回给它的那一条。 */
