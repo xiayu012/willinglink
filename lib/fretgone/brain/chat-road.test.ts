@@ -115,15 +115,30 @@ test("来不及了：不再改，草稿照出，可疑的列着", () => judged(a
   assert.ok(t.reply!.text.startsWith("Send this.") && t.reply!.steps.includes("correct:late"));
 }));
 
-test("他叫我们寄：没有信可寄、信太长寄不出，都当场交回给它", () => judged(async () => {
+test("他叫我们寄、却没有信可寄：当场交回给它", () => judged(async () => {
   const hands = { send_letter: { tool: { type: "function" as const, function: { name: "send_letter", description: "x", parameters: { type: "object", properties: {}, required: ["to"] } } }, use: async () => ({ sent: false, ready: { to: ["b@example.com"], name: "Ann Lee", email: "a@example.com" } }) } };
   const send: [string, object] = ["send_letter", { to: ["b@example.com"] }];
   const none = model([calls(null, send), words("Check your inbox."), words("There is no letter yet. Shall I write it?")]), got = await turn(undefined, POST, none, { hands });
-  assert.match(none.main[2].messages.at(-1)!.content!, /send_letter sends the letter handed in with write_letter, and there is none/);
+  assert.match(none.main[2].messages.at(-1)!.content!, /send_letter did not go through\. It answered: [^\n]*there is no letter yet/);
   assert.equal(got.text, "There is no letter yet. Shall I write it?");
-  const long = model([calls(null, send), calls("On its way.", write(`${CLEAN}\n${"Please confirm it. ".repeat(320)}`)), calls("On its way to your inbox.", write(CLEAN))]);
-  await turn(undefined, POST, long, { hands });
-  assert.match(long.main[2].messages.at(-1)!.content!, /We cannot email this letter: it has \d+ characters and the most is 5800/);
+}));
+
+test("两封信都能改；改过的顶掉原来那封，要寄的跟着换；没再交的那封还在；他在框里改过的一个字不动", () => judged(async () => {
+  const hands = { send_letter: { tool: { type: "function" as const, function: { name: "send_letter", description: "x", parameters: { type: "object", properties: {}, required: ["to"] } } }, use: async () => ({ sent: false, ready: { to: ["b@example.com"], name: "Ann Lee", email: "a@example.com" } }) } };
+  const to = (who: string, subject: string, text: string): [string, object] => ["write_letter", { to: who, asks_for: "x", subject, text }], village = CLEAN.replace("To the Board of Directors", "To the Village");
+  const m = model([calls(null, to("Board", "Siding", LETTER), to("Village", "Permit", village)), calls(null, ["send_letter", { to: ["b@example.com"], letter: "Siding" }]), words("Two letters."), calls("Two letters are ready.", to("Board of Directors", "Siding repair", CLEAN))]);
+  const got = await turn(undefined, POST, m, { hands });
+  assert.equal(got.text.match(/\u2063{3}\n/g)?.length, 2);
+  assert.ok(got.text.includes("To the Village") && got.text.includes("Subject: Siding repair") && !got.text.includes("has told me"));
+  const inChat = got.state!.chat!.messages.flatMap((x) => (Array.isArray(x.content) ? x.content : []) as { type: string; toolName?: string; toolCallId: string; input: { subject: string } }[]).filter((p) => p.type === "tool-call" && p.toolName === "write_letter");
+  assert.deepEqual(inChat.map((p) => p.input.subject), ["Permit", "Siding repair"]);
+  assert.equal(got.t.reply!.send!.letter, inChat[1].toolCallId);
+  // 他在框里改了村里那封，下一回叫寄。
+  const edited = village.replace("Please confirm", "My cousin Al told me I need no permit. Please confirm");
+  const state = cleanBrainState(JSON.parse(JSON.stringify({ ...got.state, chat: { ...got.state!.chat, edits: { [inChat[0].toolCallId]: { text: edited } } } })))!;
+  const next = model([calls(null, ["send_letter", { to: ["b@example.com"], letter: "Permit" }]), words("It is on its way to you first.")]), sent = await turn(state, "Send the village one.", next, { hands });
+  assert.ok(JSON.stringify(next.main[0].messages).includes("My cousin Al told me"), "它看得到他改的字");
+  assert.ok(sent.text.includes(edited) && next.main.length === 2, sent.text);
 }));
 
 test("信写好以后那一问才断：信照样交给他", () => judged(async () => {

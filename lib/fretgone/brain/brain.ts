@@ -72,7 +72,7 @@ import { rightYear, fillHis } from "./letter-blanks";
 import { fromSaid } from "./letter-shorten";
 import { LETTER_TOOL } from "./hand-in";
 import { OWNER_VOTE_TOOL } from "./owner-vote";
-import { letterSpan, sealLetter } from "./own-letter";
+import { letterSpan, letterSpans, sealLetter } from "./own-letter";
 import { selfFacts } from "./self-facts";
 import { neighborNeeds } from "@/workers/gmail/shared-spot.mjs";
 import { boardAnswersChange, onTheirRoof } from "@/workers/gmail/answer-change-request.mjs";
@@ -884,14 +884,14 @@ const codeDrafts = (text: string) => {
 export function besideLetters(text: string): { outside: string; letters: string; fix: (change: (talk: string) => string) => string } {
   const parts: { t: string; ours: boolean }[] = [];
   const talk = (t: string) => { for (const [i, x] of t.split(/(^(?:I left out of the letter|信里引 ).*$)/m).entries()) parts.push({ t: x, ours: i % 2 === 1 }); };
-  let rest = text, letters = "";
-  for (let at = letterSpan(rest); at && at.end > at.start; at = letterSpan(rest)) {
-    talk(rest.slice(0, at.start));
-    parts.push({ t: rest.slice(at.start, at.end), ours: true });
-    letters += `${rest.slice(at.start, at.end)}\n`;
-    rest = rest.slice(at.end);
+  let last = 0, letters = "";
+  for (const at of letterSpans(text)) {
+    talk(text.slice(last, at.start));
+    parts.push({ t: text.slice(at.start, at.end), ours: true });
+    letters += `${text.slice(at.start, at.end)}\n`;
+    last = at.end;
   }
-  talk(rest);
+  talk(text.slice(last));
   return { letters, outside: parts.filter((x) => !x.ours).map((x) => x.t).join("\n"), fix: (change) => parts.map(({ t, ours }) => (ours || !t.trim() ? t : `${/^\s*/.exec(t)![0]}${change(t).trim()}${/\s*$/.exec(t)![0]}`)).join("") };
 }
 

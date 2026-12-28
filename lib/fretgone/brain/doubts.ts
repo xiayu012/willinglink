@@ -9,11 +9,10 @@ import { judgeSentences, type Verdict } from "./letter-judge";
 import { unsaidDuesStop, unsaidPromise } from "./letter-promises";
 import { sigLine } from "./letter-shorten";
 import { blanksToFill } from "./no-blanks";
-import { ownLetter, sealLetter } from "./own-letter";
+import { type Letter, sameLetter } from "./letter-boxes";
+import { MOST_LETTER, ownLetter, sealLetter } from "./own-letter";
 
-/** 收下的一封信。 */
-export type Letter = { id: string; to: string; subject: string; text: string };
-export const whole = (x: { subject?: string; text?: string }) => `Subject: ${String(x.subject ?? "").replace(/\s+/g, " ").trim().slice(0, 200)}\n\n${String(x.text ?? "").trim().replace(/^\s*subject:[^\n]*\n+/i, "").slice(0, 8000)}`;
+export const whole = (x: { subject?: string; text?: string }) => `Subject: ${String(x.subject ?? "").replace(/\s+/g, " ").trim().slice(0, 200)}\n\n${String(x.text ?? "").trim().replace(/^\s*subject:[^\n]*\n+/i, "").slice(0, MOST_LETTER)}`;
 
 type Seen = { reply: string; letters: Letter[]; /** 它写上表、写进法院材料的话（case-file.ts sworn）：本人要签字担保。 */ papers: string[]; /** 整段来往（chat-state.ts exchange）。 */ talk: string; /** 他的话；own 不含对方的回信。 */ words: string; own: string; /** 读到过的法条原文；found 连搜网摘要在内的一切。 */ law: string; found: string; /** 这一回没信可看时，问不问“叫他写信、信却没写”。 */ mayMiss: boolean; now: Date };
 export type Look = { /** 交回给它看的。 */ doubts: string[]; /** 信里请他核对的句子。 */ check: string[]; /** 表和材料里的。 */ onPaper: string[]; /** 没读到原文的条号和期限。 */ law: string[]; /** 信里剩下的空。 */ blanks: string[]; /** 判断模型没答上。 */ unchecked: boolean; usd: number; asked: Set<string>; verdict: Verdict };
@@ -89,11 +88,15 @@ export function plainly({ law, blanks, onPaper }: Pick<Look, "law" | "blanks" | 
   ];
 }
 
-/** 改过的信顶掉草稿里的那几封。它没再交的那封照旧留着，不许丢。 */
-export function swapIn(drafts: Letter[], now: Letter[]): Letter[] {
-  const same = (a: Letter, b: Letter) => a.to.trim().toLowerCase() === b.to.trim().toLowerCase();
-  const left = drafts.filter((d) => !now.some((n) => same(n, d)));
-  return [...left.slice(now.filter((n) => !drafts.some((d) => same(n, d))).length), ...now];
+/** 改过的信顶掉草稿里的那一封：先照主题和收信人认，再照收信人，再照主题里的字。它没再交的那封照旧留着，不许丢。moved：草稿那封换成了哪封。 */
+export function swapIn(drafts: Letter[], now: Letter[]): { letters: Letter[]; moved: Map<string, string> } {
+  const words = (t: string) => new Set(t.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []), share = (a: string, b: string, most: number) => { const [x, y] = [words(a), words(b)], n = [...x].filter((w) => y.has(w)).length; return n > 0 && n >= Math.min(x.size, y.size) * most; };
+  const moved = new Map<string, string>(), free = [...now];
+  for (const same of [sameLetter, (a: Letter, b: Letter) => share(a.to, b.to, 0.5), (a: Letter, b: Letter) => share(a.subject, b.subject, 0.5)]) for (const d of drafts) {
+    const at = moved.has(d.id) ? -1 : free.findIndex((n) => same(d, n));
+    if (at >= 0) moved.set(d.id, free.splice(at, 1)[0].id);
+  }
+  return { letters: [...drafts.filter((d) => !moved.has(d.id)), ...now], moved };
 }
 /** 信直接写在话里、没交上来。 */
 export const inWords = (reply: string) => Boolean(ownLetter(reply));

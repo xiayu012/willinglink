@@ -34,6 +34,7 @@ import { useZhPanel } from "./panel-zh";
 import { DraftLinks, MailedIt } from "./webmail-links";
 import { blanksIn, fillBlankSlots, NAME_BLANK, UNIT_BLANK } from "@/lib/fretgone/brain/letter-blanks";
 import { stillIn } from "@/lib/fretgone/brain/check-list";
+import type { Edit } from "@/lib/fretgone/brain/letter-boxes";
 
 // 手写页面的功能：原样搬进对话里，答案经 use-prefill 自己填上。页面本身没有 id，放两份不打架。
 const PAGES: Record<string, () => React.ReactNode> = {
@@ -156,11 +157,11 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true, home }: 
 /** 中文页面里最常留下的几格写中文，信里照旧是英文。 */
 const ZH_LABEL: Record<string, string> = { "your name": "您的姓名（英文）", "your name and unit": "您的姓名（英文）和门牌或单元号", "name": "姓名（英文）", "your name and title": "您的姓名（英文）和职务", "title": "职务", "role": "职务", "your unit": "您的单元号", "your address": "您的地址", "signature": "签名（英文姓名）" };
 
-export function OwnLetter({ subject, body, check = [], notes = [], unchecked = false, watch = "remind", zh = false, fresh = true, onOpen }: { /** 这一轮刚写好的才展开；接着聊别的时收成一行，别让旧信占满屏幕（2026-12-26 手机走查）。 */ fresh?: boolean; subject: string; body: string; blanks?: number; /** 从信里拿出来、要他或律师确认的话。 */ notes?: string[]; /** 信里他没跟我们说过的句子：留在信里，请他核对。 */ check?: string[]; /** 这封信的事实没能核对。 */ unchecked?: boolean; watch?: true | "remind"; zh?: boolean; onOpen: () => void }) {
-  const [text, setText] = useState(body);
-  const [to, setTo] = useState("");
+export function OwnLetter({ subject, body, check = [], notes = [], unchecked = false, watch = "remind", zh = false, fresh = true, many = false, edit: was, onEdit, onOpen }: { /** 不止一封：标题上写是哪一封。 */ many?: boolean; /** 他以前在这个框里改过的。 */ edit?: Edit; /** 他改了字、填了空或邮箱：告诉对话，AI 替他寄的也是这一份。 */ onEdit?: (e: Edit) => void; /** 这一轮刚写好的才展开；接着聊别的时收成一行，别让旧信占满屏幕（2026-12-26 手机走查）。 */ fresh?: boolean; subject: string; body: string; blanks?: number; /** 从信里拿出来、要他或律师确认的话。 */ notes?: string[]; /** 信里他没跟我们说过的句子：留在信里，请他核对。 */ check?: string[]; /** 这封信的事实没能核对。 */ unchecked?: boolean; watch?: true | "remind"; zh?: boolean; onOpen: () => void }) {
+  const [text, setText] = useState(was?.text ?? body);
+  const [to, setTo] = useState(was?.to ?? "");
   // 标题里常带 [unit number] 这类空，给他改（2026-12-24 走查）。
-  const [title, setTitle] = useState(subject);
+  const [title, setTitle] = useState(was?.subject ?? subject);
   // 剩下的空：一个不同的空一格，填一次信里处处换上；姓名和门牌记在这个浏览器里，下封自动带出。
   const [filled, setFilled] = useState<Record<string, string>>({});
   const slots = blanksIn(title, text);
@@ -168,16 +169,26 @@ export function OwnLetter({ subject, body, check = [], notes = [], unchecked = f
   useEffect(() => {
     const saved: Record<string, string> = {};
     try {
-      for (const { key, blank: b } of blanksIn(subject, body)) { const v = kept(b) && (localStorage.getItem(kept(b)) || (kept(b) === "fg.sign" ? [localStorage.getItem("fg.name"), localStorage.getItem("fg.unit")].filter(Boolean).join(", ") : "")); if (v) saved[key] = v; }
+      for (const { key, blank: b } of blanksIn(title, text)) { const v = kept(b) && (localStorage.getItem(kept(b)) || (kept(b) === "fg.sign" ? [localStorage.getItem("fg.name"), localStorage.getItem("fg.unit")].filter(Boolean).join(", ") : "")); if (v) saved[key] = v; }
     } catch {}
     setFilled((x) => ({ ...saved, ...x }));
   }, [subject, body]);
   const shown = fillBlankSlots(text, filled), shownTitle = fillBlankSlots(title, filled, text);
+  // 和刚写好时不一样了就记下。
+  const tell = useRef(onEdit);
+  tell.current = onEdit;
+  const told = useRef(JSON.stringify([was?.subject ?? subject, was?.text ?? body, was?.to ?? ""]));
+  useEffect(() => {
+    const now = JSON.stringify([shownTitle, shown, to]);
+    if (now === told.current) return;
+    told.current = now;
+    tell.current?.({ subject: shownTitle, text: shown, to });
+  }, [shownTitle, shown, to]);
   // 他直接改信：格子里填过的已经写进字里，格子清掉重数，不然后面的 [date] 会串位。
   const edit = (t: string, b: string) => { setTitle(t); setText(b); setFilled({}); };
   return (
     <details className={`${styles.idrDraftWrap} ${styles.letterCard}`} open={fresh}>
-      <summary style={{ minHeight: 48, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 700, fontSize: 16, lineHeight: 1.35 }}>{zh ? "写好了：您的信" : "Ready: your letter"}</summary>
+      <summary style={{ minHeight: 48, display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontWeight: 700, fontSize: 16, lineHeight: 1.35 }}><span style={{ flex: 1, minWidth: 0 }}>{many ? `${zh ? "写好了：" : "Ready: "}${shownTitle}` : zh ? "写好了：您的信" : "Ready: your letter"}</span>{many && fresh && <span style={{ flex: "none", padding: "2px 8px", borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 12, fontWeight: 600 }}>{zh ? "最新" : "Newest"}</span>}</summary>
       {/* 三格都在上面写名字，长得一样（2026-12-26 手机走查：只有这一格把名字写在框里）。 */}
       <p aria-hidden="true" style={{ margin: "0 0 2px", fontSize: 15, lineHeight: 1.35 }}>{zh ? "收信人邮箱" : "Who it goes to (email)"}</p>
       <input type="email" multiple className={styles.idrTo} placeholder="name@example.com" aria-label={zh ? "收信人邮箱" : "Who it goes to (email)"} value={to} onChange={(e) => setTo(e.target.value)} />
