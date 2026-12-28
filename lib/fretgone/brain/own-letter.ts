@@ -15,6 +15,9 @@ const AFTER = /^[ \t>*#]*(?:-{3,}|_{3,}|\*{3,}|[-•] |before you|send |attach |
 /** 落款下面的署名行：短、不像一句话（名字、房号、电话、[Your name]）。 */
 const signature = (line: string) => PLACEHOLDER.test(line) || (line.trim().length <= 60 && !/[.!?…。！？:：*]$/.test(line.trim()) && !AFTER.test(line));
 
+/** 一封信最多多少字：写的时候、改的时候、替他寄的时候都是这一个数。 */
+export const MOST_LETTER = 8000;
+
 type Span = { start: number; end: number };
 const linesOf = (text: string) => [...text.matchAll(/^.*$/gm)].map((m) => ({ text: m[0], start: m.index, end: m.index + m[0].length }));
 
@@ -126,6 +129,15 @@ export function letterSpan(text: string): Span | undefined {
   return open ?? unsigned(text);
 }
 
+/** 回话里每一封信的起止，从前往后。单独交上来的有几封算几封。 */
+export function letterSpans(text: string): Span[] {
+  const sure = [...text.matchAll(SEALED)].map((m) => ({ start: m.index, end: m.index + m[0].length }));
+  if (sure.length) return sure;
+  const all: Span[] = [];
+  for (let from = 0, at = letterSpan(text); at && at.end > at.start; at = letterSpan(text.slice(from))) { all.push({ start: from + at.start, end: from + at.end }); from += at.end; }
+  return all;
+}
+
 export type OwnLetter = { subject: string; body: string; /** 从信里拿出来的、要人确认的话。 */ notes?: string[] };
 
 /** “Re:” 行：没有 Subject 行时拿它当主题，正文里照样留着（打印出来的信要有这一行）。 */
@@ -174,21 +186,25 @@ export function letterAt(text: string): [number, number] | undefined {
 }
 
 /** 交给法院的答辩状（2026-12-24 轻测：离答辩期限 10 天时网站自己起草了，照交可能算承认）：jimmy 12-23 定不做答辩，不给发送框。
- *  回话里有诉状的样子就整个不给框，宁可少给。 */
+ *  看的是这张纸是什么，不看写给谁：请书记官寄一份登记过的规约是普通信（2026-12-28）。写给法院、又像在答辩或提动议的才算。 */
+const TO_COURT = /^[ \t>*]*(?:dear|to)\b:?(?: the)? (?:[\w.]+ ){0,3}?(?:clerk|judge|court|honou?rable)\b/im;
+const ARGUES = /\b(?:this is|here is|enclosed is|attached is|please (?:file|accept|enter)|i (?:submit|file|am filing))\b[^.\n]{0,60}\b(?:response|answer|motion|defen[sc]es?|counterclaim|objection)\b|\bI (?:hereby )?(?:deny|admit|move (?:the court|to|for))\b|\b(?:I|we) (?:ask|request) (?:that )?(?:the|this) court\b|^[ \t]*(?:\d+[.)][ \t]*)?(?:denied|admitted)\b/im;
 const PLEADING = [
   /^[ \t>*#]*IN THE [^\n]{0,100}\bCOURT\b/m,
   /\bPlaintiff\b[^\n]{0,80}\bv(?:s)?\.[^\n]{0,80}\bDefendant\b/i,
   /^[ \t>*#]*(?:DEFENDANT'?S )?ANSWER(?: AND (?:AFFIRMATIVE )?DEFENSES| TO (?:THE )?COMPLAINT)?[ \t*:]*$/m,
   /\bWHEREFORE\b/,
-  /^[ \t>*]*(?:dear|to)(?: the)? (?:clerk|judge|court|honou?rable)\b/im,
+  /^[ \t>*#]*(?:(?:DEFENDANT|PLAINTIFF|RESPONDENT)['’]?S?['’]? )?MOTION (?:TO|FOR)\b[A-Z ,'’-]*[ \t*:]*$/m,
+  /^[ \t>*]*subject\b[^\n]*\bmotion (?:to (?:dismiss|vacate|strike|quash|set aside|stay|compel)|for (?:summary|default|judgment|continuance|more time|extension))\b/im,
   /^[ \t>*]*subject\b[^\n]*\banswer\b[^\n]*\b(?:complaint|summons|lawsuit|civil action)\b/im,
 ];
-export const isPleading = (text: string) => PLEADING.some((r) => r.test(text));
+export const isPleading = (text: string) => PLEADING.some((r) => r.test(text)) || (TO_COURT.test(text) && ARGUES.test(text));
 
 /** 回话里的信：主题和正文。落款后的聊天话、法条闸脚注不进信。 */
 export function ownLetter(text: string): OwnLetter | undefined {
   const at = letterSpan(text);
-  if (!at || isPleading(text)) return;
+  // 单独交上来的只看这一封：回话里另附的法院材料不连累它。
+  if (!at || isPleading(sealed(text) ? text.slice(at.start, at.end) : text)) return;
   const box = boxed(text);
   const from = box && box.start === at.start ? at.start : headStart(text, at.start);
   const letter = box && box.start === at.start ? box.inner : text.slice(from, at.end);
@@ -200,6 +216,14 @@ export function ownLetter(text: string): OwnLetter | undefined {
   const told = /\bsubject\b[^"“\n]{0,20}["“]([^"”\n]+?)[.,]?["”]/i.exec(text.slice(0, above?.start ?? at.start))?.[1];
   const { body: kept, notes } = takeNotes(body);
   return body ? { subject: tidySubject(subject || RE_LINE.exec(letter)?.[1].trim() || told || "A written request"), body: tidyBlanks(kept), ...(notes.length ? { notes } : {}) } : undefined;
+}
+
+/** 回话里的每一封信，各占一个框。n 是第几封（诉状不给框，数还占着）。没单独交上来的还是只认一封。 */
+export function ownLetters(text: string): (OwnLetter & { at: [number, number]; n: number })[] {
+  const all = sealed(text) ? letterSpans(text) : [];
+  if (all.length > 1) return all.flatMap(({ start, end }, n) => { const own = ownLetter(text.slice(start, end)); return own ? [{ ...own, at: [start, end] as [number, number], n }] : []; });
+  const own = ownLetter(text), at = letterAt(text);
+  return own && at ? [{ ...own, at, n: 0 }] : [];
 }
 
 const INSIDE_DEPARTMENT = /\b(?:accounting|accounts(?: receivable)?|billing|assessments?|management|resident services|customer service) department\b/gi;
@@ -233,17 +257,51 @@ function insideByName(name: string, said: string): boolean {
   return inside;
 }
 
-/** 收信的是小区里的人（董事会、经理、管理公司）：发信按钮直接抄送我们带案号（watch=true）。其余一律 "remind"，信里没有我们
- * （jimmy 2026-12-10：小区以外的人不抄送、不报名字）。称呼行写着外人时，不管卡上怎么填都算外人。 */
-export function letterWatch(body: string, other?: string, said?: string): true | "remind" {
-  const greeting = body.split("\n").find((l) => /^[ \t>*]*(?:dear\b|to\b|hello\b|hi\b|attn|attention)/i.test(l)) ?? "";
-  // 物业公司里的“Accounting Department”不是政府部门。
-  // 董事写给业主的和写给邻居的一样：照旧不抄送。“homeowners association”不是业主。
-  if (/neighbou?r|\b(?:home)?owners?\b(?!['’]?\s+association)|\bresidents?\b|county|city of|department|insur|contractor|vendor|attorney|counsel|law (?:firm|office)|collection/i.test(greeting.replace(INSIDE_DEPARTMENT, ""))) return "remind";
-  if (/\b(board|manager|management|directors|president|secretary|treasurer)\b/i.test(greeting)) return true;
-  // 称呼是人名（Hi Bo,）时只认他自己话里写在这个名字旁边的身份（2026-12-26：“The board president Bo …”写成 “Hi Bo,”，整件事就丢了）。
-  const names = said === undefined ? [] : greetingNames(greeting);
-  if (names.length) return names.every((name) => insideByName(name, said!)) ? true : "remind";
+/** 写明是业主协会的叫法。光一个 association 不算（仲裁协会、律师协会也叫这个）。 */
+const STRONG = /\b(?:(?:home|property|unit|condo(?:minium)?|lot|town ?home)?[ -]?owners?['’]?s?['’]? association|(?:community|condo(?:minium)?|town ?home) association|condominiums?|condos?|HOA|POA|COA)\b(?:['’]s)?/gi;
+/** 一看就是外人的身份。 */
+const OUT = /neighbou?r|\b(?:home)?owners?\b|\bresidents?\b|\btenants?\b|county|city of|department|insur|\bclaims?\b|adjuster|contractor|vendor|attorney|counsel|law (?:firm|office)|collection|\bclerk\b|\bcourt (?:clerk|of)\b|\bcommission|\bcouncil|\bmayor\b|\bpolice\b|\bsheriff|\bombuds|\bappeals\b|\bsupervisors\b|\beducation\b/i;
+/** 也叫 board、manager 的外面单位。 */
+const PUBLIC = /\b(?:village|town|township|city|state|school|district|municipal|borough|parish|federal|water|sewer|utilit(?:y|ies)|library|hospital|university|bank|mortgage|insurance|branch|regional|zoning|planning|health|licensing|towing|agency|authority)\b/i;
+const CORE = /^(?:board|directors?|manager|management|president|secretary|treasurer|chair(?:man|woman|person)?|hoa)$/i;
+const FILL = /^(?:the|to|my|our|your|of|for|at|or|dear|hello|hi|there|all|fellow|members?|property|community|managing|agent|company|office|team|association|officers?|vice|sir|madam|whom|it|may|concern|everyone|names?|full|last|mr|mrs|ms|mx|miss|dr|re|attn|attention)$/i;
+type Side = { side: "in" | "out" | "unsure" | "names" | "none"; names: string[] };
+/** 一行收信人是谁：明明白白是自己的协会或它的经理才是 in；“Village Board”“Claims Manager”这种前面还有别的词的，说不准。 */
+function sideOf(line: string): Side {
+  const p = line.replace(/<[^>]*>|\S+@\S+/g, " ").replace(/[*[\]()]/g, " ").replace(INSIDE_DEPARTMENT, "management").replace(STRONG, " HOA ");
+  if (OUT.test(p)) return { side: "out", names: [] };
+  const strong = /\bHOA\b/.test(p), names: string[] = [];
+  if (PUBLIC.test(p) && !strong) return { side: "unsure", names };
+  let sure = strong || /\bboard\b|\bdirectors\b|\b(?:property|community) manage/i.test(p), found = false, loose = false;
+  for (const [i, part] of p.split(/([,;:]|\band\b|&|\/)/i).entries()) {
+    if (i % 2) { loose = !/[,;:]/.test(part); continue; }
+    const all = part.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? [], core = all.findIndex((w) => CORE.test(w)), odd = all.map((w, n) => ({ w, n })).filter(({ w }) => !CORE.test(w) && !FILL.test(w));
+    const named = odd.length > 0 && odd.length <= 4 && odd.every(({ w }) => /^\p{Lu}/u.test(w));
+    if (core < 0) { if (!odd.length) continue; if (!named) return { side: "unsure", names }; if (loose || !found) names.push(odd.map((x) => x.w).join(" ")); continue; }
+    // “President Bo”“Oak Hills HOA Board”“ABC Property Management”可以；“Water Board”“Board of Zoning”不行。
+    const titled = named && odd[0].n > core && !/^(?:of|at|for)$/i.test(all[odd[0].n - 1]);
+    if (odd.length && !(named && (strong || /\b(?:property|community) manage/i.test(part))) && !titled) return { side: "unsure", names };
+    found = true;
+  }
+  if (!found) return { side: names.length ? "names" : "none", names };
+  sure ||= !names.length;
+  return { side: sure ? "in" : "unsure", names };
+}
+
+/** 收信的明明白白是他自己小区的董事会、经理、管理公司：发信按钮直接抄送我们带案号（watch=true）。其余、说不准的一律 "remind"，信里没有我们
+ * （jimmy 2026-12-10：小区以外的人不抄送、不报名字；2026-12-28：村委会、理赔经理也叫 board、manager，曾经照抄送了）。
+ * to 是写信时填的收信人：和称呼行两处都不能像外人。 */
+export function letterWatch(body: string, other?: string, said?: string, to = ""): true | "remind" {
+  const first = body.split("\n").find((l) => /^[ \t>*]*(?:dear\b|to\b|hello\b|hi\b|attn|attention)/i.test(l)) ?? "", greeting = /^[ \t>*]*to\b(?!\*{0,2}:).*[.?!]$/i.test(first) ? "" : first;
+  const line = sideOf(greeting.replace(/^[ \t>*]*(?:dear|to|hello|hi|attn|attention)\b\*{0,2}:?/i, "")), who = sideOf(to);
+  if ([line, who].some((x) => x.side === "out" || x.side === "unsure")) return "remind";
+  // 名字：他自己话里写在旁边的身份才算（2026-12-26：“The board president Bo …”写成 “Hi Bo,”，整件事就丢了）。
+  const known = (names: string[]) => names.every((name) => insideByName(name, said ?? ""));
+  if (who.side === "in") return line.side === "names" || known(line.names) ? true : "remind";
+  if (who.side === "names" && !who.names.some((n) => n.split(" ").some((w) => greeting.includes(w))) && !known(who.names)) return "remind";
+  if (line.side === "in") return known(line.names) ? true : "remind";
+  const names = said === undefined ? [] : [...greetingNames(greeting), ...(line.side === "none" ? who.names : [])];
+  if (names.length) return known(names) ? true : "remind";
   // 没有称呼名字的（Hello,）和没给他的话时看卡上的对方。fellow_directors 是董事写给其他董事。
   return ["board", "manager", "management_company", "fellow_directors"].includes(other ?? "") ? true : "remind";
 }

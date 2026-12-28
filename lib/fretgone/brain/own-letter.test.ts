@@ -83,7 +83,6 @@ assert.ok(ownLetter("Dear Board,\nI was served with your lawsuit. Please agree t
 // 聊天话里的 “To:” 没有署名，不算信。
 assert.equal(ownLetter("Send it like this.\n\nTo: the board and the manager\n\nThen wait ten days."), undefined);
 console.log("ok: own-letter");
-process.exit(0);
 
 // 发信按钮给谁直接抄送带案号。
 assert.equal(letterWatch("Dear Board of Directors,\nPlease fix it."), true);
