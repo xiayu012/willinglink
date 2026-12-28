@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { onlyWhatLetterHas, sameDate } from "./talk-letter";
+import { sealLetter } from "./own-letter";
+import { noFillAsk, onlyWhatLetterHas, sameDate } from "./talk-letter";
 
 const letter = (body: string) => `Dear Board,\n\n${body}\n\nSincerely,\n[Your name]`;
 const one = letter("The stair light has been out since October. Please fix it, and tell me in writing by January 11, 2027 when that will be.");
@@ -34,3 +35,15 @@ for (const talk of [
 ]) assert.equal(only(talk), `${talk}\n\n${one}`);
 assert.equal(only("It asks for a reply within 7 days.", "No letter here."), "It asks for a reply within 7 days.\n\nNo letter here.");
 console.log("talk-letter ok");
+
+// 信里的空都填好了（只剩签名）：叫他去填空的话去掉，同一句里别的交代留着；还有空的照说（2026-12-28 外墙板、斧头案）。
+{
+  const letter = (body: string) => sealLetter(`Subject: Siding\n\nDear Board,\n\n${body}\n\nSincerely,\n[Your name and unit]`), full = letter("Please confirm in writing.");
+  const en = noFillAsk(`Fill in the brackets and check each letter before sending. Send it after you fill in the brackets, and don't pay any fee. Please complete the blanks.\n\n${full}`);
+  assert.ok(en.startsWith("Check each letter before sending. Send it, and don't pay any fee."), en);
+  assert.ok(!/bracket|blanks/i.test(en) && en.endsWith(full));
+  const zh = noFillAsk(`请把下面这封信（英文，需要填写括号中的信息）发给业委会。\n1. 你填上空白后寄出，并保留凭证。\n2. 请填好括号里的内容。\n\n${full}`);
+  assert.ok(zh.startsWith("请把下面这封信（英文）发给业委会。\n1. 你寄出，并保留凭证。\n\n"), zh);
+  const open = `Fill in the brackets.\n\n${letter("You owe me $[amount] for the door.")}`;
+  assert.equal(noFillAsk(open), open);
+}

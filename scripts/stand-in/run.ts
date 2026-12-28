@@ -51,8 +51,8 @@ export function fakeFetch({ real, answer, key, log }: { real: typeof fetch; answ
   }) as typeof fetch;
 }
 
-/** 谁来答。STAND_IN_HAIKU=1：本该 Sonnet 答的也换 Haiku。 */
-export const answeredBy = (model: string, env: NodeJS.ProcessEnv = process.env) => { const as = standIn(model); return as === "sonnet" && env.STAND_IN_HAIKU === "1" ? "haiku" : as; };
+/** 谁来答。STAND_IN_HAIKU=1：本该 Sonnet 答的也换 Haiku，只有看关键点那一问仍用 Sonnet。 */
+export const answeredBy = (model: string, env: NodeJS.ProcessEnv = process.env, messages?: unknown) => { const as = standIn(model); return as === "sonnet" && env.STAND_IN_HAIKU === "1" && !JSON.stringify(messages ?? "").includes("the one point it all turns on") ? "haiku" : as; };
 
 /** 这几类错再跑下去也一样：停，别把排着的活一条条烧掉。 */
 export const fatal = (message: string) => /authenticat|not logged in|\/login|api key|oauth|usage limit|rate limit|limit reached|credit balance|余额/i.test(message);
@@ -88,7 +88,7 @@ async function main() {
   require_("./hooks.cjs");
   const paused = stoppedClock();
   globalThis.fetch = fakeFetch({ real: globalThis.fetch, key, log: (x) => notes.push(x), answer: (q, kind) => {
-    const model = answeredBy(q.model), page = requestPage(q, kind);
+    const model = answeredBy(q.model, process.env, q.messages), page = requestPage(q, kind);
     asked.push({ model: q.model, as: model });
     return paused(how === "cli" ? (model === "websearch" ? searchCli(q) : byCli(page, model)) : byMail(out, page, model)).then((got) => { calls.push(...(got.tool_calls ?? [])); return got; }, (e: Error) => { errors.push(e.message); throw e; });
   } });

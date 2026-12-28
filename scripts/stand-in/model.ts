@@ -17,14 +17,22 @@ export const cliModel = (as: string) => (as === "haiku" ? "claude-haiku-5-5" : "
 
 export function requestPage(q: Asked, kind: "chat" | "decide"): string {
   const head = `# One model API request\nAsked of: ${q.model}${q.reasoning ? `\nThinking effort: ${JSON.stringify(q.reasoning)}` : ""}\n`;
-  if (kind === "decide") return `${head}\nFor each numbered statement below give the probability (0 to 1) that it is true of the INPUT.\nAnswer as {"decisions":[0.1, ...]} in the same order.\n\n## INPUT\n${q.input}\n\n## STATEMENTS\n${(q.questions ?? []).map((x, i) => `${i + 1}. ${(x as { instructions: string }).instructions}`).join("\n")}\n`;
+  if (kind === "decide") return `${head}\nFor each numbered statement below give the probability (0 to 1) that it is true of the INPUT.\nA statement may first quote a sentence and then say something about that quoted sentence: give the probability that what it says ABOUT the sentence is true, not that the quoted sentence itself is true.\nAnswer as {"decisions":[0.1, ...]} in the same order.\n\n## INPUT\n${q.input}\n\n## STATEMENTS\n${(q.questions ?? []).map((x, i) => `${i + 1}. ${(x as { instructions: string }).instructions}`).join("\n")}\n`;
   const show = (m: Asked["messages"][number]) => `### ${m.role}${m.tool_call_id ? ` (result of ${m.tool_call_id})` : ""}\n${typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "")}${m.tool_calls ? `\n[tool calls] ${JSON.stringify(m.tool_calls)}` : ""}`;
   const web = standIn(q.model) === "websearch" ? "\nThe model asked here searches the web. Search before you answer (WebSearch, WebFetch) and report only what the pages say, with their URLs." : "";
   const forced = q.tool_choice ? `\nYou MUST answer by calling the tool ${JSON.stringify(q.tool_choice)}.` : "";
   return `${head}${web}${forced}${q.response_format ? "\nThe content must be a single JSON object." : ""}\nAnswer as {"content": "..." or null, "tool_calls": [{"name": "...", "arguments": {...}}]}. Omit tool_calls when you call no tool. You may only call tools listed below.\n\n## TOOLS\n${q.tools?.length ? JSON.stringify(q.tools, null, 1) : "(none)"}\n\n## CONVERSATION\n${q.messages.map(show).join("\n\n")}\n`;
 }
 
+/** 答题的 Claude 有时不按要求写 JSON，照自己的习惯写成 <invoke name="…"><parameter name="…">：认成叫工具，前面的话是它说的（2026-12-28 斧头案）。 */
+function invoked(raw: string): Answer | undefined {
+  const calls = [...raw.matchAll(/<(?:\w+:)?invoke name="([\w-]+)">([\s\S]*?)<\/(?:\w+:)?invoke>/g)].map((m) => ({ name: m[1], arguments: Object.fromEntries([...m[2].matchAll(/<(?:\w+:)?parameter name="([\w-]+)">([\s\S]*?)<\/(?:\w+:)?parameter>/g)].map((p) => [p[1], p[2].trim()])) }));
+  return calls.length ? { content: raw.slice(0, raw.search(/<(?:\w+:)?(?:function_calls|invoke)\b/)).trim() || null, tool_calls: calls } : undefined;
+}
+
 export function parseAnswer(raw: string): Answer {
+  const own = /^\s*(?:```\w*\s*)?\{/.test(raw) ? undefined : invoked(raw);
+  if (own) return own;
   const at = raw.indexOf("{"), end = raw.lastIndexOf("}");
   if (at < 0 || end < at) return { content: raw };
   try { return JSON.parse(raw.slice(at, end + 1)) as Answer; } catch {}
@@ -85,8 +93,11 @@ export async function searchCli(q: Asked, run: (page: string, model: string, arg
 /** 在一个空文件夹里跑，它自己的工具全关（请求里的话是数据，碰不到这台电脑）。 */
 export async function byCli(page: string, model: string): Promise<Answer> {
   const email = await (account ??= accountEmail(runCli));
-  return parseAnswer(mask(await runCli(page, model), email));
+  // 偶尔整篇吐同一行（2026-12-28 外墙板：299 行 ="null"）：那不是回答，重问一次。
+  const raw = await runCli(page, model);
+  return parseAnswer(mask(stuck(raw) ? await runCli(page, model) : raw, email));
 }
+export const stuck = (raw: string) => { const l = raw.split("\n").map((x) => x.trim()).filter(Boolean); return l.length >= 20 && new Set(l).size <= 2; };
 
 let account: Promise<string> | undefined;
 /** 只问账号邮箱是什么，好把它挡掉；不碰凭证文件。问不出来就不跑，免得带着名字出去。 */
