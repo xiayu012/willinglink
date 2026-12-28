@@ -8,7 +8,7 @@ const Q = "The reply tells this person to write, email or send a letter, request
 /** 主模型用的那一代不收“必须叫这个工具”（接口直接退回 400），所以只给这一样工具，再用这一句说明。 */
 const WRITE = "Write that letter for me now with write_letter.";
 
-type Watch = { reply: string; /** 以前说过的、写过的信，这一回照表出的材料。 */ earlier: string; messages: ModelMessage[]; system: string; model: LanguageModel; tool: ToolSet[string]; /** execute 收下一封信时交回的那个字。 */ ok: string; ask?: typeof judge };
+type Watch = { reply: string; /** 以前说过的、写过的信，这一回照表出的材料和他说的话。 */ earlier: string; messages: ModelMessage[]; system: string; model: LanguageModel; tool: ToolSet[string]; /** execute 收下一封信时交回的那个字。 */ ok: string; ask?: typeof judge };
 
 /** 补写出来的信（一次调用配一个结果，直接接进来往）；不用补、没写成，就是空的。它顺带说的话不要。 */
 export async function missingLetter({ reply, earlier, messages, system, model, tool, ok, ask = judge }: Watch): Promise<{ messages: ModelMessage[]; usd: number }> {
