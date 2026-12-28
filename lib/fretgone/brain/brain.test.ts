@@ -218,15 +218,6 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
     assert.deepEqual(kept, ["Please keep the evidence and any video from that week."]);
   }
   {
-    // 调过写信但缺州、没有正文的，不算写成：不能把它自己写的那封换成“信在屏幕上了”（2026-12-23 读帖 107ta7y）
-    const { letterDone } = await import("./brain");
-    const step = ["pick:x", "draft_letter:change-request"];
-    assert.equal(letterDone(step, [{ id: "change-request", missing: ["state"] }]), false);
-    assert.equal(letterDone(step, [{ id: "change-request", missing: [], body: "To the Board" }]), true);
-    assert.equal(letterDone(step, [{ id: "group-action", missing: [] }]), false);
-    assert.equal(letterDone(["draft_letter:group-action"], [{ id: "group-action", missing: [] }]), true);
-  }
-  {
     // 补法律依据：引文必须逐字在条文里
     const found = (async () => [{ url: "u", text: "Sec. 5. The association shall make records available within ten business days of a written request by a member." }]) as never;
     const good = await legalBasis("Ohio", "records", async () => '{"cite":"Sec. 5","quote":"The association shall make records available within ten business days of a written request by a member."}', found);

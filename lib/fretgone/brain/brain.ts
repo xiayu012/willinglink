@@ -1,3 +1,4 @@
+import { noteTool } from "./call-log";
 import { meantInCart, nearFeatures } from "./near-features";
 import { personSaid, personTurns } from "./own-words";
 import { honest, cartSaid } from "./claimed";
@@ -834,9 +835,6 @@ export function nuisanceAsk(reply: string, o: { tools: string[]; theirs: string;
   return /[\u4e00-\u9fff]/.test(o.theirs) ? NUISANCE_ASK_ZH : NUISANCE_ASK;
 }
 
-/** 这一轮真的写成了一封信：调过写信、而且不缺东西。只调过、因为缺州没出信的不算
- *  （2026-12-23 读帖 107ta7y：信没出来，它自己写了一封完整的，却被“回复要短”换成一句“信在屏幕上了”，屏幕上是空的）。 */
-export const letterDone = (steps: string[], drafts: Pick<Draft, "id" | "body" | "missing">[]) => drafts.some((d) => steps.includes(`draft_letter:${d.id}`) && (Boolean(d.body) || !d.missing.length));
 function lettersSoFar(state: BrainState | undefined) {
   const lines = (state?.drafts ?? []).slice(-6).flatMap((d) => {
     const m = manifestById(d.id);
@@ -956,7 +954,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let seen = "";
   /** 执行一个工具。老循环和引擎（engine.ts）共用，行为一致。 */
   let ownWritten = "";
-  const useTool = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
+  const useTool = (name: string, args: Record<string, unknown>) => noteTool(name, args, () => runTool(name, args));
+  const runTool = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
       const id = String(args.id ?? "");
       onStep?.(name);
       steps.push(`${name}:${id || (Array.isArray(args.ids) ? args.ids.join("+") : String(args.words ?? args.file ?? ""))}`);
@@ -1117,7 +1116,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (f) steps.push(`cartstart:${f.id}`);
     // 新路上写信类的功能不再由代码起模板信（2026-12-24）：这句话当普通的话交给 AI，由它自己写。
     // 照旧起草稿的两类：自带页面的功能（联名、问每一户、照片记录等），和信下面挂着块的功能（法院表格、举报递交、盯期限等）。
-    const aiWrites = f && stripped && !codeDrafts(text) && process.env.FRETGONE_BARE_DRAFT !== "1";
+    const aiWrites = f && stripped && !codeDrafts(text);
     if (f && !aiWrites && !gateFor(state, f.id)) {
       const every = needsEveryHome(theirWords(state));
       if (every?.add === f.id) steps.push(`forkstart:${every.fork}`);
@@ -1271,13 +1270,12 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   };
   let system = outsider ? OUTSIDER : SHORT;
   if (stripped || leanMail) {
-    // 网页新路不给 draft_letter：信由 AI 自己写（2026-12-24 走查：功能信和自写信一轮出两封，功能信缺日期、没落款）。FRETGONE_BARE_DRAFT=1 放回。
-    // 邮件新路同样（FRETGONE_EMAIL_DRAFT=1 放回）：模板信 AI 改不动。
+    // 网页新路不给 draft_letter：信由 AI 自己写（2026-12-24 走查：功能信和自写信一轮出两封，功能信缺日期、没落款）。
+    // 邮件同样：模板信 AI 改不动。
     // 例外：这段对话里有挂着块的草稿、或点过这种功能的“开始”时网页保留它，只许写那几份（必填项靠它填，填上了块才出得来）。
-    const webOff = stripped && process.env.FRETGONE_BARE_DRAFT !== "1";
-    const clicks = webOff ? personTurns(state.messages).flatMap((m) => startClicked(String(m.content ?? ""))?.id ?? []) : [];
-    const open = webOff ? [...new Set([...state.drafts.map((d) => d.id), ...clicks])].filter((id) => { const m = manifestById(id); return m && hasBlocks(m); }) : [];
-    const noDraft = (webOff && !open.length) || (leanMail && process.env.FRETGONE_EMAIL_DRAFT !== "1");
+    const clicks = stripped ? personTurns(state.messages).flatMap((m) => startClicked(String(m.content ?? ""))?.id ?? []) : [];
+    const open = stripped ? [...new Set([...state.drafts.map((d) => d.id), ...clicks])].filter((id) => { const m = manifestById(id); return m && hasBlocks(m); }) : [];
+    const noDraft = !open.length;
     for (let i = tools.length - 1; i >= 0; i--) if ((!BARE_TOOLS.has(tools[i].function.name) && !BARE_KEPT.has(tools[i].function.name) && !hands?.[tools[i].function.name]) || (noDraft && tools[i].function.name === "draft_letter")) tools.splice(i, 1);
     if (open.length) {
       const at = tools.findIndex((t) => t.function.name === "draft_letter");
@@ -1460,11 +1458,21 @@ export const stateFromLetters = (letters: unknown): BrainState | undefined => {
   return drafts.length ? { messages: [], drafts } : undefined;
 };
 
-/** 会话暂时由浏览器每轮带上来，不可信：只留认得的角色和功能，太长的不要。 */
+/** 聊得太长：头一句留着，从最早的回合起整回合地丢。原来超过 80 条就整段不认，聊了四十来回的人忽然成了生人。gone：丢了几条。 */
+function recentOnly(messages: GatewayMessage[]): { messages: GatewayMessage[]; gone: number } | undefined {
+  const sizes = messages.map((m) => JSON.stringify(m).length);
+  let count = messages.length, total = sizes.reduce((n, x) => n + x, 0), cut = 1;
+  while ((count > 80 || total > 160_000) && cut < messages.length) do { total -= sizes[cut++]; count--; } while (cut < messages.length && messages[cut].role !== "user");
+  return count > 80 || total > 160_000 ? undefined : { messages: [messages[0], ...messages.slice(cut)], gone: cut - 1 };
+}
+
+/** 会话暂时由浏览器每轮带上来，不可信：只留认得的角色和功能，太长的丢最早的回合。 */
 export function cleanBrainState(raw: unknown): BrainState | undefined {
   const r = raw as Partial<BrainState> | null;
-  if (!r || !Array.isArray(r.messages) || !r.messages.length || r.messages.length > 80 || JSON.stringify(r.messages).length > 160_000) return undefined;
+  if (!r || !Array.isArray(r.messages) || !r.messages.length) return undefined;
   if (r.messages[0]?.role !== "user" || r.messages.some((m) => !["user", "assistant", "tool"].includes(m?.role) || (m.content != null && typeof m.content !== "string"))) return undefined;
+  const kept = recentOnly(r.messages);
+  if (!kept) return undefined;
   const drafts = cleanDrafts(r.drafts);
-  return { messages: r.messages, ...(typeof r.point === "string" && r.point ? { point: r.point.slice(0, 1500) } : {}), ...(cleanCaseFile(r.matter) ? { matter: cleanCaseFile(r.matter) } : {}), ...(((chat) => (chat ? { chat } : {}))(cleanChat(r.chat))), builds: (Array.isArray(r.builds) ? r.builds : []).filter(signedBuild).slice(-6), drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, ...(Array.isArray(r.cart) ? { cart: r.cart.filter((x) => listed.some((f) => f.id === x)).slice(-6) } : {}), ...(Array.isArray(r.shown) ? { shown: r.shown.filter((x) => listed.some((f) => f.id === x)).slice(0, 3) } : {}), cost: Number(r.cost) || 0 };
+  return { messages: kept.messages, ...(typeof r.point === "string" && r.point ? { point: r.point.slice(0, 1500) } : {}), ...((chat) => { const matter = chat ? undefined : cleanCaseFile(r.matter); return { ...(chat ? { chat: { ...chat, seen: Math.max(Math.min(chat.seen, 1), chat.seen - kept.gone) } } : {}), ...(matter ? { matter } : {}) }; })(cleanChat(r.chat)), builds: (Array.isArray(r.builds) ? r.builds : []).filter(signedBuild).slice(-6), drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, ...(Array.isArray(r.cart) ? { cart: r.cart.filter((x) => listed.some((f) => f.id === x)).slice(-6) } : {}), ...(Array.isArray(r.shown) ? { shown: r.shown.filter((x) => listed.some((f) => f.id === x)).slice(0, 3) } : {}), cost: Number(r.cost) || 0 };
 }

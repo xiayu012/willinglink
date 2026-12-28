@@ -4,7 +4,8 @@ import { test } from "node:test";
 import { corrected } from "./case-file";
 import { cleanBrainState, talk, type BrainState } from "./brain";
 import { chatRoadOn, chatTurn } from "./chat-road";
-import { chatOf, cleanChat, keepFinal } from "./chat-state";
+import { chatOf, cleanChat, cleanKept, keepFinal, keptOf } from "./chat-state";
+import { fileOf, keepInFile } from "./case-file";
 import { GOAL, ONE_POINT } from "./own-words";
 import { exitCheck, settler } from "./settle-letter";
 
@@ -124,11 +125,67 @@ test("信写好以后那一问才断：信照样交给他", () => judged(async (
   assert.match(got.text, /Subject: Siding/);
 }));
 
+/** 判断模型对“话里叫他寄信、却没写出来”这一问怎么答；null 是没问成。数一数问了几次。 */
+const watched = async (p: number | null, work: (asked: string[]) => Promise<void>) => {
+  const real = globalThis.fetch, asked: string[] = [];
+  globalThis.fetch = (async (_u: unknown, init: { body: string }) => {
+    const q = JSON.parse(init.body) as { input: string; questions: { name: string; instructions: string }[] }, mine = q.questions[0].instructions.startsWith("The reply tells this person to write");
+    if (mine) asked.push(q.input);
+    return mine && p === null ? new Response("no", { status: 402 }) : new Response(JSON.stringify({ answers: q.questions.map((x) => ({ name: x.name, probability: mine ? p : 0.05 })) }));
+  }) as never;
+  try { await work(asked); } finally { globalThis.fetch = real; }
+};
+const TELLS = "Write to the board and ask for the rule they rely on.";
+
+test("话里叫他写信、信没交：补写一封，记进来往；它顺带说的话不给他看", () => watched(0.9, async (asked) => {
+  const m = model([words(TELLS), calls("Sure, here you go.", write())]), heard: string[] = [];
+  const got = await turn(undefined, POST, m, { onText: (p: string) => heard.push(p) });
+  assert.deepEqual([asked.length, m.main.length], [1, 2]);
+  assert.deepEqual(m.main[1].tools.map((t) => t.function.name), ["write_letter"]);
+  assert.ok(m.main[1].messages.some((x) => x.role === "assistant" && x.content === TELLS));
+  assert.match(got.text, /^Write to the board[\s\S]*\u2063{3}\nSubject: Siding/);
+  assert.ok(!got.text.includes("here you go") && !heard.join("").includes("here you go"));
+  assert.ok(got.steps!.includes("letter-watch"));
+  const kept = JSON.stringify(got.state!.chat!.messages);
+  assert.ok(kept.includes("write_letter") && kept.includes("confirm in writing") && !kept.includes("here you go") && !kept.includes("Write that letter for me"));
+  // 下一回合：判断模型看得到这封已经写过。
+  await turn(got.state, "Now what?", model([words("Send the letter above to the board."), null]));
+  assert.ok(asked[1].includes("Letter to Board") && asked[1].includes("confirm in writing"));
+}));
+
+test("不补写：信已经交了、只叫他打 911、判断没问成、太晚了、补写没写成", async () => {
+  await watched(0.9, async (asked) => {
+    const m = model([calls(TELLS, write())]);
+    await turn(undefined, POST, m);
+    assert.deepEqual([asked.length, m.main.length], [0, 1]);
+  });
+  await watched(0.05, async (asked) => {
+    const m = model([words("Call 911 now.")]), got = await turn(undefined, POST, m);
+    assert.deepEqual([asked.length, m.main.length, got.text], [1, 1, "Call 911 now."]);
+  });
+  await watched(null, async () => {
+    const m = model([words(TELLS)]), got = await turn(undefined, POST, m);
+    assert.deepEqual([m.main.length, got.text], [1, TELLS]);
+  });
+  await watched(0.9, async (asked) => {
+    let at = 0;
+    const m = model([words(TELLS)]), slow = (async (a: Asked) => { at += 80_000; return (m.call as (a: Asked) => unknown)(a); }) as never;
+    const t = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, slow, undefined, { now: () => at });
+    assert.deepEqual([asked.length, m.main.length, t.reply?.text], [0, 1, TELLS]);
+  });
+  // 主模型断了、只说话不写、漏填：回话照旧，不再问第三次。
+  for (const bad of [null, words("I would rather not."), calls(null, ["write_letter", { to: "Board", text: LETTER }])]) await watched(0.9, async () => {
+    const m = model([words(TELLS), bad]), got = await turn(undefined, POST, m);
+    assert.deepEqual([m.main.length, got.text], [2, TELLS]);
+    assert.ok(!JSON.stringify(got.state!.chat).includes("write_letter"));
+  });
+});
+
 test("问模型问不成：再问一次，还不成就交回外面直接回答，他的话照样记下", () => judged(async () => {
   const bad = model([null, null]), t = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, bad.call);
   assert.equal(bad.main.length, 2);
   assert.deepEqual([t.reply, t.failed, t.retried], [undefined, "work", ["work"]]);
-  assert.ok(t.kept!.entries[0].includes(POST));
+  assert.ok(String(t.keptChat!.messages[0].content).includes(POST));
   const once = await turn(undefined, POST, model([null, words("Fine.")]));
   assert.match(once.text, /Fine\./);
 }));
@@ -157,12 +214,53 @@ test("换路以前的对话：说过的话、查到的、信都接上；中间�
   const letter = "Subject: Siding\n\nDear Board,\n\nPlease confirm.\n\nSincerely,\n[Your name]";
   const old = { drafts: [], messages: [{ role: "user", content: POST }, { role: "assistant", content: `They cannot.\n\n\u2063\u2063\u2063\n${letter}\n\u2063\u2063` }], matter: { point: "Is approval needed?", entries: [`Came in:\n"""\n${POST}\n"""`, "Found:\n- Only sheds need approval.", `Letter written for them. Whether and how it was sent is only what they say.\n"""\n${letter}\n"""`] } } as unknown as BrainState;
   const chat = chatOf(cleanBrainState(JSON.parse(JSON.stringify(old))));
-  assert.equal(chat.length, 2);
+  assert.deepEqual(chat.map((m) => m.role), ["user", "assistant", "tool", "assistant"], "信照写信时的样子放，寄信、核信都认得");
   const head = String(chat[0].content);
   assert.ok(head.includes("The turning point: Is approval needed?") && head.includes("Only sheds need approval.") && head.split(POST).length === 2, head);
-  assert.ok(JSON.stringify(chat[1]).includes("They cannot.") && JSON.stringify(chat[1]).includes("Please confirm.") && !JSON.stringify(chat).includes("\u2063"));
+  assert.ok(JSON.stringify(chat[3]).includes("They cannot.") && JSON.stringify(chat[1]).includes("Please confirm.") && !JSON.stringify(chat).includes("\u2063"));
   const later = { ...old, chat: { messages: chat, seen: 2 }, messages: [...old.messages, { role: "user", content: "thanks" }, { role: "assistant", content: "You're welcome." }] } as BrainState;
-  assert.deepEqual(chatOf(later).slice(2).map((m) => m.role), ["user", "assistant"]);
+  assert.deepEqual(chatOf(later).slice(4).map((m) => m.role), ["user", "assistant"]);
+});
+
+test("一件事一份记录：卷宗不另存，要看时从来往里算出来，和旧卷宗一个样", () => judged(async () => {
+  const first = (await turn(undefined, POST, model([calls("They have no say.", write())]))).state!;
+  const state = (await turn(first, "They wrote back: no such rule.", model([words("Good.")]))).state!;
+  assert.ok(!("matter" in state) && state.chat);
+  const file = fileOf(state)!;
+  assert.equal(file.point, "Whether siding needs approval at all.");
+  assert.deepEqual(file.entries.map((e) => e.split("\n")[0].slice(0, 23)), ["Came in:", "Letter written for them", "Came in:"]);
+  // 代码垫的日期和关键点不算他说的话。
+  assert.equal(file.entries[0], `Came in:\n"""\n${POST}\n"""`);
+  assert.ok(!file.entries[1].includes("has told me"));
+  // 老路接着走一回合：只留卷宗；再回来，说过的一样不丢。
+  const old = keepInFile({ text: "", steps: [], state: { ...state, chat: undefined } } as never, file).state;
+  assert.deepEqual(fileOf({ ...old, chat: { messages: chatOf(old), seen: old.messages.length } })!.entries, file.entries);
+}));
+
+test("邮件往来存的是同一种记录，以前存的光卷宗照样认", () => judged(async () => {
+  const state = (await turn(undefined, POST, model([calls("They have no say.", write())]))).state!;
+  const kept = cleanKept(JSON.parse(JSON.stringify(keptOf({ ...state, cid: "abcdefabcdef" }))))!;
+  assert.deepEqual([kept.cid, "matter" in kept, chatOf({ messages: [], drafts: [], ...kept }).length], ["abcdefabcdef", false, state.chat!.messages.length]);
+  const legacy = cleanKept({ point: "P", entries: [`Came in:\n"""\n${POST}\n"""`] })!;
+  assert.ok(String(chatOf({ messages: [], drafts: [], ...legacy })[0].content).includes(POST));
+  assert.equal(cleanKept({ x: 1 }), undefined);
+}));
+
+test("聊得很长：最早的回合先丢，头一句和最近的留着，不把整段对话当成坏的扔掉", () => {
+  const messages = [{ role: "user", content: "FIRST" }, ...Array.from({ length: 60 }, (_, i) => [{ role: "assistant", content: `answer ${i}` }, { role: "user", content: `turn ${i}` }]).flat()];
+  const got = cleanBrainState({ messages, drafts: [], cid: "abcdefabcdef", chat: { messages: [{ role: "user", content: "FIRST" }], seen: messages.length } })!;
+  assert.ok(got && got.messages.length <= 80 && got.cid === "abcdefabcdef");
+  assert.deepEqual([got.messages[0].content, got.messages.at(-1)!.content, got.messages[1].role], ["FIRST", "turn 59", "user"]);
+  // 已经在来往里的，丢掉几条以后不能又被当成新的接一遍。
+  assert.equal(got.chat!.seen, got.messages.length);
+  assert.equal(chatOf(got).length, 1);
+  assert.equal(cleanBrainState({ messages: [{ role: "user", content: "x".repeat(200_000) }], drafts: [] }), undefined);
+});
+
+test("没走成、直接回答的那句也存进往来：邮件下一封看得到", () => {
+  const reply = { text: "Call 911.", steps: ["case-file:kept"], state: { drafts: [], messages: [{ role: "user", content: POST }, { role: "assistant", content: "Call 911." }], chat: { messages: [{ role: "user", content: POST }], seen: 1 } } };
+  const kept = cleanKept(JSON.parse(JSON.stringify(keptOf(keepFinal(reply as never as { text: string; steps: string[]; state: BrainState }).state))))!;
+  assert.match(JSON.stringify(chatOf({ messages: [], drafts: [], ...kept })), /Call 911/);
 });
 
 test("开关", () => {

@@ -87,13 +87,13 @@ export async function smsAi(from: string, body: string, codeReply: string | null
     const known = await recall(`sms:${phone}`, "", "sms", false);
     // 走卷宗（开关默认关）。修理公司、开着的报修单、固定代码已经回过话的、打招呼道谢，照旧走下面。
     if (smsCaseOn() && !outsider && !job && !codeReply && (attached || !onlyCommand(body))) {
-      const file = await mailFile(`sms:${phone}`, "sms");
+      const file = (await mailFile(`sms:${phone}`, "sms"))?.matter;
       const said = [body, attached].filter(Boolean).join("\n\n");
       let words = await mailFiled(body, file, mail);
       if (!words && !fixedReply(body, false) && takesCaseFile({ said: body, fresh: body, filed: Boolean(file), talked: Boolean(file), done: false })) {
         const turn = await smsCaseTurn(said, file, { guess: phoneGuess(phone, [...(file?.entries ?? []), said].join("\n")), status: known, background: [facts && `What we know about them:\n${facts}`, texts && `Our texts with them, oldest first:\n${texts}`].filter(Boolean).join("\n\n") });
         await recordPaid("sms_ai", turn.usd);
-        if (turn.file) await saveMailFile(`sms:${phone}`, "sms", turn.file);
+        if (turn.file) await saveMailFile(`sms:${phone}`, "sms", { matter: turn.file });
         words = turn.words;
       }
       if (words) {

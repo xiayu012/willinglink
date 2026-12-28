@@ -1,8 +1,8 @@
 import { after } from "next/server";
 import postgres from "postgres";
-import { cleanCaseFile, caseFileOn, caseTurn, fileFinalLetter, fileOf, keepInFile, timed, type CaseTurn } from "@/lib/fretgone/brain/case-file";
+import { cleanCaseFile, caseTurn, fileFinalLetter, fileOf, keepInFile, timed, type CaseTurn } from "@/lib/fretgone/brain/case-file";
 import { chatRoadOn, chatTurn } from "@/lib/fretgone/brain/chat-road";
-import { keepFinal } from "@/lib/fretgone/brain/chat-state";
+import { cleanChat, keepFinal, keptOf } from "@/lib/fretgone/brain/chat-state";
 import { ANSWERED } from "@/lib/fretgone/brain/own-words";
 import { keepAdded, secondOn, secondThought } from "@/lib/fretgone/brain/second-thought";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
@@ -39,6 +39,7 @@ import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { scrub } from "@/workers/gmail/brain.mjs";
 import { logIntake } from "@/lib/fretgone/intake";
 import { recordPaid } from "@/lib/fretgone/brain/spend";
+import { callLog, noted } from "@/lib/fretgone/brain/call-log";
 import { readTeam, readVid } from "@/lib/fretgone/visit";
 import { HOTLINE, isHappening } from "@/workers/gmail/emergency-intake.mjs";
 import { MAX_FILES, readFiles } from "@/workers/gmail/read-files.mjs";
@@ -153,8 +154,11 @@ export async function POST(request: Request) {
     await note?.();
     for (const [step, detail] of marks) await recordStep("brain", step, null, `${detail}${team ? "|team" : ""}`, vid);
   });
+  // 这一回合每次叫模型、叫工具都记一笔，回话发完再存（call-log.ts）。
+  const calls = callLog({ test: team });
+  after(() => calls.save());
   const stream = new ReadableStream({
-    async start(controller) {
+    start: (controller) => calls.run(async () => {
       const send = (x: unknown) => {
         try {
           controller.enqueue(encoder.encode(`${JSON.stringify(x)}\n`));
@@ -189,17 +193,18 @@ export async function POST(request: Request) {
       const resumed = found && cleanBrainState(found.state) ? found : undefined;
       const mailDue = Boolean(dueWho && letter);
       const dueFile = mailDue ? await mailFileFor(dueKey, mailThread(claimed.thread), letter) : undefined;
-      const given = mailDue ? { messages: [], drafts: [], ...(dueFile ? { matter: dueFile } : {}) } as NonNullable<ReturnType<typeof cleanBrainState>> : cleanBrainState(letter ? await trialState(dueKey, letter) : resumed ? resumed.state : body.state);
+      const given = mailDue ? { messages: [], drafts: [], ...dueFile } as NonNullable<ReturnType<typeof cleanBrainState>> : cleanBrainState(letter ? await trialState(dueKey, letter) : resumed ? resumed.state : body.state);
       // 他不在的时候对方回过信、信到过期：AI 已经在服务器那份里接着走了，用那一份（due-step.ts ahead）。
       const later = !letter && !resumed && given?.cid && vid && channel === "web" ? cleanBrainState(await newerState(`web:${vid}`, given)) : undefined;
       const before = later ?? given;
+      calls.mark(before?.cid, (before?.turns ?? 0) + 1);
       if (due && !(letter && before)) {
         if (letter) await finishDue(dueKey, due, "");
         send({ t: "failed" });
         controller.close();
         return;
       }
-      const read = channel === "web" && files.length ? await readFiles(files).catch(() => null) : null;
+      const read = channel === "web" && files.length ? await readFiles(files, { request: noted(fetch) }).catch(() => null) : null;
       const attached = read?.attached || (channel === "email" && typeof body.attached === "string" ? body.attached : "");
       const statuses = before?.builds?.length ? await buildStatuses(before.builds) : [];
       const done = ready ? statuses.find((x) => x.id === ready && x.status !== "writing") : undefined;
@@ -227,13 +232,16 @@ export async function POST(request: Request) {
       // 和开发好了的通知一样：不是他说的话，不找记录、不记进他的记录。
       const notice = Boolean(done) || Boolean(letter) || (channel === "email" && text.includes("\nThis is an automatic notice, not typed by the person: they have added photos"));
       const said = letter ? (theirs ? replyWords(letter, theirs) : claimed.answers ? answersWords(lastLetter(before?.messages ?? []) || letter, claimed.answers) : claimed.photos ? photoWords(letter, claimed.photos) : dueWords(letter, claimed.days)) : words;
-      const known = notice || resumed ? "" : await recall(key, where, channel, !before, on, before?.cid);
-      const bare = channel === "web";
-      const inviting: string[] = [];
-      const options: Parameters<typeof talk>[2] = { ...(asking && !notice && body.outsider !== true ? { invite: inviteOn(asking, inviting) } : {}), ...(team && body.test === true && (body.effort === "medium" || body.effort === "high") ? { effort: body.effort } : {}), status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs && !mailDue ? startBuild : undefined, channel: mailDue ? "email" : channel, background: resumed ? "" : background, attached, notice: Boolean(letter), /* 带着别人写的话进来的（对方回信、大家写的回答）：这一轮只给查资料的工具。 */ inbound: Boolean(theirs) || claimed.words, testModel: stronger(body.model), outsider: channel === "email" && body.outsider === true, mayBuild: !theirs && !mailDue && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: holdLetter((piece) => send({ t: "text", piece })), onStep: (tool) => send({ t: "doing", tool }), ...(key && !notice && body.outsider !== true ? { remind: remindOn(key), hands: hands({ key, ip, team, court: before?.matter?.court }), holdVote: (ask: Record<string, unknown>, said: string) => ownerVote(ask, key.startsWith("email:") ? `${said}\n${who}` : said, (b) => startAssessment(b, ip, team)), askEvery: (ask: Record<string, unknown>, said: string) => askHomes(ask, key.startsWith("email:") ? `${said}\n${who}` : said, async (b) => { const ref = await startSurvey(b, ip, team); if (vid) await noteSurveyTap(ref, vid); return ref; }) } : {}), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
+      // 这件事的记录：网页的在会话里，邮件的按往来存着。
       const ownMail = channel === "email" && body.outsider !== true;
       const earlier = before ?? (ownMail && related ? stateFromLetters(await lettersBefore(key)) : undefined);
-      const start = filed ? { ...(earlier ?? { messages: [], drafts: [] }), matter: filed } : earlier;
+      const start = filed ? { ...(earlier ?? { messages: [], drafts: [] }), ...filed } : earlier;
+      if (filed) calls.mark(filed.cid, (filed.turns ?? 0) + 1);
+      // 邮件往来也带着对话编号：这一件自己的那几轮不再当成“以前聊过的”又递一遍。
+      const known = notice || resumed ? "" : await recall(key, where, channel, !start?.cid && !before, on, start?.cid);
+      const bare = channel === "web";
+      const inviting: string[] = [];
+      const options: Parameters<typeof talk>[2] = { ...(asking && !notice && body.outsider !== true ? { invite: inviteOn(asking, inviting) } : {}), ...(team && body.test === true && (body.effort === "medium" || body.effort === "high") ? { effort: body.effort } : {}), status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs && !mailDue ? startBuild : undefined, channel: mailDue ? "email" : channel, background: resumed ? "" : background, attached, notice: Boolean(letter), /* 带着别人写的话进来的（对方回信、大家写的回答）：这一轮只给查资料的工具。 */ inbound: Boolean(theirs) || claimed.words, testModel: stronger(body.model), outsider: channel === "email" && body.outsider === true, mayBuild: !theirs && !mailDue && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: holdLetter((piece) => send({ t: "text", piece })), onStep: (tool) => send({ t: "doing", tool }), ...(key && !notice && body.outsider !== true ? { remind: remindOn(key), hands: hands({ key, ip, team, court: fileOf(start)?.court }), holdVote: (ask: Record<string, unknown>, said: string) => ownerVote(ask, key.startsWith("email:") ? `${said}\n${who}` : said, (b) => startAssessment(b, ip, team)), askEvery: (ask: Record<string, unknown>, said: string) => askHomes(ask, key.startsWith("email:") ? `${said}\n${who}` : said, async (b) => { const ref = await startSurvey(b, ip, team); if (vid) await noteSurveyTap(ref, vid); return ref; }) } : {}), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
       const began = Date.now();
       const mail = channel === "email" && body.outsider !== true;
       // 邮件只看这次新写的话。
@@ -252,9 +260,9 @@ export async function POST(request: Request) {
       // 一条路：网页和邮件都走卷宗（case-file.ts），长短都走。哪几种不走见 web-path.ts takesCaseFile。哪一步没成重跑一次，再不成用短说明直接回答。
       const filedAlready = Boolean(fileOf(start));
       const talked = related || Boolean(start?.messages.some((m) => m.role === "user"));
-      const road = caseFileOn() && (bare || mail) && !natural && takesCaseFile({ said, fresh, filed: filedAlready, talked, done: Boolean(done) });
-      // 网页走聊天那条路（chat-road.ts）：整段来往每回都带给它。邮件、短信、从邮件寄出的到期那一步还走卷宗。FRETGONE_CHAT_ROAD=0 网页也退回卷宗。
-      const chatting = road && channel === "web" && !mailDue && chatRoadOn();
+      const road = (bare || mail) && !natural && takesCaseFile({ said, fresh, filed: filedAlready, talked, done: Boolean(done) });
+      // 网页和邮件都走聊天那条路（chat-road.ts）：整段来往每回都带给它。FRETGONE_CHAT_ROAD=0 都退回卷宗那条老路，只留这一条退路。
+      const chatting = road && chatRoadOn();
       // 没有卷宗的旧对话转过来：带上最近几句，和邮件往来一起只给这一轮看。
       const about = [background, !filedAlready && start && !chatting ? recentTalk(start.messages) : ""].filter(Boolean).join("\n\n");
       const came = theirs ? `${ANSWERED}\n${theirs.slice(0, 4000)}` : [mail ? mailCame(said, filedAlready) : said, options.attached].filter(Boolean).join("\n\n");
@@ -302,6 +310,8 @@ export async function POST(request: Request) {
         }
       }
       if (reply && turned.kept) reply = keepInFile(reply, turned.kept);
+      // 聊天那条路没成、直接回答的：他的话照样进来往，回话下一轮从会话里接上。
+      if (reply && turned.keptChat) reply = { ...reply, steps: [...reply.steps, "case-file:kept"], state: { ...reply.state, matter: undefined, chat: cleanChat(turned.keptChat) } };
       if (reply) reply = fileFinalLetter(reply);
       // 这段对话的编号在存底稿、起草之前定好：到期那一步、换渠道回话、改过的信都接着记在同一件事上。
       if (reply) reply.state.cid ??= crypto.randomUUID().replace(/-/g, "").slice(0, 12);
@@ -334,6 +344,11 @@ export async function POST(request: Request) {
       if (reply) reply = keepFinal(reply);
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0);
       down = !reply;
+      // 第几回合、累计花多少，存记录之前就加上：邮件下一封、到期那一步接着数。
+      if (reply) {
+        reply.state.turns = (reply.state.turns ?? 0) + 1;
+        reply.state.cost = Math.round(((reply.state.cost ?? 0) + usd) * 1e6) / 1e6;
+      }
       const dueCase = letter ? await finishDue(dueKey, due, reply?.text ?? "", nextMailed) : undefined;
       // 团队测试的网页对话在服务器上留一份底稿，到期那一步要用。
       if (reply && vid && channel === "web" && team && body.test === true && body.bare === true) await saveTrialState(`web:${vid}`, reply.state);
@@ -343,13 +358,13 @@ export async function POST(request: Request) {
       // 它自己记了提醒的，不再按字面猜一遍。
       const watchKey = bare && vid ? `web:${vid}` : mail ? key : "";
       if (reply && watchKey && !notice && !reply.steps.some((x) => x.startsWith("reminder:"))) await queueFiling(watchKey, mail ? fresh : words, theirLines(reply.state.messages).join("\n"));
-      // 邮件这一轮走了卷宗的，按寄件人加标题存下；我们起的信另有标题的，对方照那个标题回来也认得。接着网页对话的那种记回原对话（下面）。
-      if (reply && ownMail && key && !resumed && reply.state.matter && reply.steps.some((x) => x.startsWith("case-file"))) {
-        for (const thread of new Set([mailThread(subject), ...(own?.subject ? [mailThread(own.subject)] : [])])) await saveMailFile(key, thread, reply.state.matter);
+      // 邮件这一轮的记录，按寄件人加标题存下；我们起的信另有标题的，对方照那个标题回来也认得。接着网页对话的那种记回原对话（下面）。
+      if (reply && ownMail && key && !resumed && (reply.state.chat || reply.state.matter) && reply.steps.some((x) => x.startsWith("case-file"))) {
+        for (const thread of new Set([mailThread(subject), ...(own?.subject ? [mailThread(own.subject)] : [])])) await saveMailFile(key, thread, keptOf(reply.state));
       }
-      // 邮件代寄的信走完这一步，卷宗照样存回去：原来的标题、下一封的标题都认得。
-      if (reply && mailDue && reply.state.matter) {
-        for (const thread of new Set([mailThread(claimed.thread), ...(own?.subject ? [mailThread(own.subject)] : [])])) await saveMailFile(dueKey, thread, reply.state.matter);
+      // 邮件代寄的信走完这一步，记录照样存回去：原来的标题、下一封的标题都认得。
+      if (reply && mailDue && (reply.state.chat || reply.state.matter)) {
+        for (const thread of new Set([mailThread(claimed.thread), ...(own?.subject ? [mailThread(own.subject)] : [])])) await saveMailFile(dueKey, thread, keptOf(reply.state));
       }
       // 换渠道的这一轮也记回原对话，下一封接着它。
       if (reply && resumed) await saveTrialState(resumed.origin, reply.state);
@@ -365,9 +380,8 @@ export async function POST(request: Request) {
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。
         const s = reply.state;
-        s.turns = (s.turns ?? 0) + 1;
-        s.cost = Math.round(((s.cost ?? 0) + usd) * 1e6) / 1e6;
         const cid = s.cid!;
+        calls.mark(cid, s.turns ?? 1);
         note = async () => {
           const { turns, cost = 0 } = s;
           await recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`);
@@ -416,7 +430,7 @@ export async function POST(request: Request) {
       try {
         controller.close();
       } catch {}
-    },
+    }),
   });
   return new Response(stream, { headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" } });
 }

@@ -4,7 +4,7 @@
 // 借用 fretgone.funnel_event，step 都是 web:<浏览器号>：
 //   flow='due_step'：ref 是 waiting（待走）/ told（正在走）/ said（话得出来了），detail 是 {case, letter, days?, reply?, photos?, words?}。
 //   flow='trial_state' / 'trial_state_live'：团队测试 / 真用户对话的底稿（整段 state）。
-import { cleanCaseFile, type CaseFile } from "./case-file";
+import { cleanKept, type Kept } from "./chat-state";
 import { setReminder } from "@/workers/gmail/reminder.mjs";
 import postgres from "postgres";
 import { datesToWatch } from "@/workers/gmail/filing-watch.mjs";
@@ -83,25 +83,25 @@ export const saveTrialState = (key: string, state: unknown, live = false) =>
       'trial_state'), ${key}, ${JSON.stringify(state)})`;
   });
 
-// 邮件每封单独来，不带会话：卷宗（case-file.ts）按寄件人加往来（标题）存，不相干的事不混在一份里。只读 60 天以内的。
+// 邮件每封单独来，不带会话：这件事的记录（chat-state.ts，和网页同一种）按寄件人加往来（标题）存，不相干的事不混在一份里。只读 60 天以内的。
 export const mailFile = (key: string, thread: string) =>
-  withDb<CaseFile | undefined>(undefined, async (sql) => {
+  withDb<Kept | undefined>(undefined, async (sql) => {
     const [r] = await sql`select detail from fretgone.funnel_event where flow = 'case_file' and step = ${`${key} ${thread}`} and created_at > now() - interval '60 days' order by id desc limit 1`;
-    return r ? cleanCaseFile(parse(r.detail)) : undefined;
+    return r ? cleanKept(parse(r.detail)) : undefined;
   });
-export const saveMailFile = (key: string, thread: string, file: CaseFile) =>
+export const saveMailFile = (key: string, thread: string, file: Kept) =>
   withDb(undefined, async (sql) => {
     await sql`insert into fretgone.funnel_event (flow, step, detail) values ('case_file', ${`${key} ${thread}`}, ${JSON.stringify(file)})`;
   });
 
 /** 邮件代寄的信到了下一步时找它的卷宗：先按信的标题，没有就找这个人名下写过这封信的那份。 */
 export const mailFileFor = (key: string, thread: string, letter: string) =>
-  withDb<CaseFile | undefined>(undefined, async (sql) => {
+  withDb<Kept | undefined>(undefined, async (sql) => {
     const head = JSON.stringify(letter.trim().slice(0, 60)).slice(1, -1);
     const [r] = await sql`select detail from fretgone.funnel_event where flow = 'case_file' and created_at > now() - interval '60 days'
       and (step = ${`${key} ${thread}`} or (starts_with(step, ${`${key} `}) and strpos(detail, ${head}) > 0))
       order by (step = ${`${key} ${thread}`}) desc, id desc limit 1`;
-    return r ? cleanCaseFile(parse(r.detail)) : undefined;
+    return r ? cleanKept(parse(r.detail)) : undefined;
   });
 
 /** 几份底稿（新的在前）里挑写过这封信的那段；认不出就用最新的。 */

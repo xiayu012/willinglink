@@ -44,6 +44,8 @@ console.log("talk-letter ok");
   assert.ok(!/bracket|blanks/i.test(en) && en.endsWith(full));
   const zh = noFillAsk(`请把下面这封信（英文，需要填写括号中的信息）发给业委会。\n1. 你填上空白后寄出，并保留凭证。\n2. 请填好括号里的内容。\n\n${full}`);
   assert.ok(zh.startsWith("请把下面这封信（英文）发给业委会。\n1. 你寄出，并保留凭证。\n\n"), zh);
+  // “请填好空格后，用邮件寄出”只去掉半句时曾剩下“请，用邮件”（2026-12-28 斧头案）。
+  for (const x of ["请填好括号里的内容后，用邮件寄给警长。", "请填好空格，用邮件寄给警长。"]) assert.ok(noFillAsk(`我写好了信，${x}\n\n${full}`).startsWith("我写好了信，请用邮件寄给警长。"), noFillAsk(`${x}\n\n${full}`).slice(0, 60));
   const open = `Fill in the brackets.\n\n${letter("You owe me $[amount] for the door.")}`;
   assert.equal(noFillAsk(open), open);
 }

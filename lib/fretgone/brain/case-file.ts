@@ -25,13 +25,13 @@ import { renumber } from "./letter-gate";
 import { stateCode } from "./law-search";
 import { stateZh } from "./case-law";
 import { stateNamed } from "./states";
+import { type Chat, fileFromChat } from "./chat-state";
 import type { Settle, Settled } from "./settle-letter";
 import { scrub } from "@/workers/gmail/brain.mjs";
 
-// 网页只有一条路：围着卷宗转，不围着聊天转（jimmy 2026-12-26 同意：“让网站每一回合都走这条路”）。
-// 不管来的是第一次说事、对方的回信、随口追问还是新出的事，都一样：卷宗加上刚来的话 → 想、自己去翻、做 → 放回卷宗 → 转过身告诉他。
-// 聊天记录不给它看。
-// 斧头案本机走了四回合到了结，没有跑偏。FRETGONE_CASE_FILE=0 可关，每一轮都用短说明直接回答。
+// 老路：围着卷宗转，每回换一个新的 AI，只递给它卷宗加上刚来的话 → 想、自己去翻、做 → 放回卷宗 → 转过身告诉他。聊天记录不给它看。
+// 网页和邮件 2026-12-28 起走 chat-road.ts。这里只为两样留着：FRETGONE_CHAT_ROAD=0 时的退路（只有这一条），和还没开的短信卷宗（sms-case.ts）。
+// 卷宗本身不再另存：有整段来往的，要看时从来往里算（chat-state.ts fileFromChat）。
 /** 答之前它先对自己说一句：整件事的扭转点在哪（jimmy 2026-12-26：“不是去问用户，而是一个提醒 AI 的动作”）。只有方向，不教规矩。 */
 export const FIND_POINT = "What is the turning point of this whole matter: the one point that, if it flipped, the way one fact proven the other way can flip a court case, would change everything?";
 // 从他现在该做什么讲起，不从内部的关键点讲起，也不叫他自己去查。
@@ -64,7 +64,6 @@ const SEND_SLOTS = {
 const DONE_SEND = { type: "function" as const, function: { ...DONE.function, parameters: { type: "object", properties: { ...SLOTS, ...SEND_SLOTS }, required: ["who", "point", "facts", "letter", "send_to"] } } };
 
 export type CaseFile = { point: string; entries: string[]; /** 这件事走哪种法院证据册（hands/photo-record.ts）。 */ court?: Court };
-export const caseFileOn = () => process.env.FRETGONE_CASE_FILE !== "0";
 const MOST = 24_000, STEPS = 8, STOP_LOOKING_MS = 110_000;
 /** 过了这么久还没成就不重跑了，直接回答：整个请求只有 300 秒。 */
 const RETRY_BY_MS = 150_000;
@@ -72,7 +71,7 @@ export const quoted = (t: string) => `"""\n${t.trim()}\n"""`;
 /** 想和说两步的用户消息第一行：卷宗这条路上说明里的日期带不过来。 */
 export const today = (at = Date.now()) => `Today: ${new Date(at).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })}.\n\n`;
 /** jimmy 2026-12-27 批准的原文，不改：线上第二回合把自己信里“挂号寄”的建议当成真寄了，还告诉了用户。 */
-const LETTER = "Letter written for them. Whether and how it was sent is only what they say.\n";
+export const LETTER = "Letter written for them. Whether and how it was sent is only what they say.\n";
 const OLD_LETTER = "Letter written for them:\n";
 
 export function cleanCaseFile(raw: unknown): CaseFile | undefined {
@@ -88,7 +87,7 @@ export const fileTurn = (file: CaseFile | undefined, { point, came, facts, lette
   trimmed({ ...(court ? { court } : {}), point, entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...found(facts), ...letters.map((x) => `${LETTER}${quoted(x)}`)] });
 /** 太长时先丢最早的信和查到的事实，他自己说的话最后才丢，原帖永远留着。
  *  2026-12-27 北卡案：第四回合存完，最先被丢掉的正是原帖，再聊下去就真的忘了。 */
-function trimmed(f: CaseFile): CaseFile {
+export function trimmed(f: CaseFile): CaseFile {
   const entries = f.entries.slice(0, 1).concat(f.entries.slice(1).slice(-59));
   const long = () => entries.length > 1 && entries.join("").length > MOST;
   // 最近这一回合的（最后三条）不丢。
@@ -100,9 +99,10 @@ function trimmed(f: CaseFile): CaseFile {
   while (long()) entries.splice(1, 1);
   return { ...f, entries };
 }
-/** 以前的对话还没有卷宗的：有点、有信就从那里立一份。 */
+/** 这件事的卷宗。记录是整段来往的，从来往里算；以前的对话还没有卷宗的，有点、有信就从那里立一份。 */
 export function fileOf(state: BrainState | undefined): CaseFile | undefined {
   if (!state) return undefined;
+  if (state.chat) return fileFromChat(state);
   if (state.matter) return state.matter;
   const letter = lastLetter(state.messages);
   return state.point ? { point: state.point, entries: letter ? [`${LETTER}${quoted(letter)}`] : [] } : undefined;
@@ -142,7 +142,7 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   const images = await look(came);
   // 先想定关键点，再去查（2026-12-27 斧头案：手边有了州，边查边想，查到跟踪禁制令就跟着跑，“他凭什么管孩子”丢了）。
   const opening = `${today(began)}${worth}${file ? `The file on this matter.\n\n${file.point ? `The turning point: ${file.point}\n\n` : ""}${file.entries.join("\n\n")}\n\n` : ""}${past ? `From before, not part of this matter:\n${quoted(past)}\n\n` : ""}${about ? `What we already had about them:\n${quoted(about)}\n\n` : ""}What just came in:\n${quoted(came)}\n\n${images.length ? `${LOOK}\n\n` : ""}`, ask = (end: string): GatewayMessage => ({ role: "user", ...(images.length ? { images } : {}), content: `${opening}${end}` });
-  const thought = await call({ system: WHOLE_MATTER, note: "", messages: [ask(FIND_POINT)], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000 }).catch(() => null);
+  const thought = await call({ why: "point", system: WHOLE_MATTER, note: "", messages: [ask(FIND_POINT)], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000 }).catch(() => null);
   const turning = String(thought?.message.content ?? "").trim();
   // 想定的点放进同一段话里，不当成它答过的一句：放成对话时，它对用户说“更正一下之前的回答”，用户从没见过（2026-12-27 缅因空调帖）。
   // 这时还什么都没查，里面的法条是凭记忆写的。没想成的，照旧和下一步一起问。
@@ -158,7 +158,7 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
   for (let i = 0; i < STEPS; i++) {
     // 查得太久就只留“交回来”这一样。
     const last = i >= STEPS - 2 || now() - began > patience;
-    const r = await call({ system, note: "", messages, tools: (last ? [finish] : [...hands, finish]) as never, model: ENGINE_MODEL, effort: "high", timeout: 90_000, maxTokens: 20_000 }).catch(() => null);
+    const r = await call({ why: "work", system, note: "", messages, tools: (last ? [finish] : [...hands, finish]) as never, model: ENGINE_MODEL, effort: "high", timeout: 90_000, maxTokens: 20_000 }).catch(() => null);
     if (!r) return { usd };
     usd += r.usd;
     messages.push(r.message);
@@ -240,7 +240,7 @@ const FIX = { type: "function" as const, function: { name: "correct_letter", des
 export const PROOF = "Does this letter say anything that they did not say and that was not found? Correct only that. If there is nothing, answer NOTHING.";
 export async function proofread(letter: string, facts: string[], words: string, call: typeof gateway): Promise<{ letter: string; usd: number }> {
   const found = facts.map((x) => `- ${x}`).join("\n");
-  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${today()}What they wrote:\n\n${quoted(words)}\n\nWhat was found:\n\n${found}\n\nThe letter written for them:\n\n${quoted(letter)}\n\n${PROOF}` }], tools: [FIX] as never, model: ENGINE_MODEL, effort: "medium", timeout: 60_000, maxTokens: 5000 }).catch(() => null);
+  const r = await call({ why: "proofread", system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${today()}What they wrote:\n\n${quoted(words)}\n\nWhat was found:\n\n${found}\n\nThe letter written for them:\n\n${quoted(letter)}\n\n${PROOF}` }], tools: [FIX] as never, model: ENGINE_MODEL, effort: "medium", timeout: 60_000, maxTokens: 5000 }).catch(() => null);
   let out = letter;
   for (const f of r?.message.tool_calls ?? []) { try { out = corrected(out, JSON.parse(f.function.arguments || "{}").changes, `${words}\n${facts.join("\n")}`); } catch {} }
   return { letter: out, usd: r?.usd ?? 0 };
@@ -278,7 +278,7 @@ export async function tell(work: Work, letter: string, came: string, first: bool
   // 有人身危险的先说一句，只一句：这一步看到的点、事实、信都是要记录的事，斧头被排到了寄信后面（2026-12-27）；说多了又会盖过整件事。
   const why = sms ? short : `If someone is in danger, say what to do about that first, in one sentence. If they asked something, start with the answer itself: yes, no, probably, or what it depends on, in the first sentence. If they did not, start with what matters most for them now. Then: ${letter ? sayWhy(lang) : sayWhy(lang).replace("what this letter is for", "what this work is for")}${first ? "" : " Begin with what the thing that just came in means for them."} Pass on any finding that changes what they should do next. ${letter ? "The letter is proofread separately. " : ""}Short enough to read on a phone in one go. Talk to them as "you".`;
   const messages: GatewayMessage[] = [{ role: "user", content: `${today()}${work.who ? `Who you are talking to: ${work.who}\n\n` : ""}Someone's matter turns on this:\n\n${work.point}\n\n${earlier ? `${earlier}\n\n` : ""}${first ? "What they wrote" : "What just came in"}:\n\n${quoted(came.slice(0, 8000))}\n\nThis was done for them:\n\n${quoted(done)}\n\n${why}` }];
-  const r = await call({ system: WHOLE_MATTER, note: "", messages, tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000, onText }).catch(() => null);
+  const r = await call({ why: "tell", system: WHOLE_MATTER, note: "", messages, tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000, onText }).catch(() => null);
   return { said: plain(String(r?.message.content ?? "")).trim(), usd: r?.usd ?? 0 };
 }
 
@@ -364,7 +364,7 @@ export function stateLine(said: string, guess?: Guess): { line: string; /** 只�
 
 type Options = NonNullable<Parameters<typeof talk>[2]>;
 export type Step = "work" | "tell";
-export type CaseTurn = { reply?: BrainReply; usd: number; /** 失败过、重跑了的步骤。 */ retried?: Step[]; /** 重跑也没成的那一步；这一轮由外面直接回答。 */ failed?: Step; /** 没成时他说的话照样记进卷宗（keepInFile）。 */ kept?: CaseFile; /** 没成时仍要告诉他的那句（发给大家的那一份正等他点头）。 */ line?: string; /** 开口前核信的结果，出口接着用（settle-letter.ts）。 */ settled?: Settled };
+export type CaseTurn = { reply?: BrainReply; usd: number; /** 失败过、重跑了的步骤。 */ retried?: Step[]; /** 重跑也没成的那一步；这一轮由外面直接回答。 */ failed?: Step; /** 没成时他说的话照样记进卷宗（keepInFile）。 */ kept?: CaseFile; /** 聊天那条路没成时，记进来往的样子。 */ keptChat?: Chat; /** 没成时仍要告诉他的那句（发给大家的那一份正等他点头）。 */ line?: string; /** 开口前核信的结果，出口接着用（settle-letter.ts）。 */ settled?: Settled };
 const found = (facts: string[] = []) => (facts.length ? [`Found:\n${facts.map((x) => `- ${x}`).join("\n")}`] : []);
 
 /** 直接回答的那一轮：他的话（和查到的）照样进卷宗，回话里的信也记上，下一轮接得上。 */
@@ -461,7 +461,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
   const w = work as Work;
   const text = hand.withPapers(reply), { forms, papers } = hand.got;
   const matter = fileTurn(file, { point: w.point, came, facts: w.facts, letters: letter ? [letter] : [], court: hand.got.court });
-  return { usd, ...more, ...(settled ? { settled } : {}), reply: { ...reply, text, ...(send && letter ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", ...leverSteps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...reply.state, point: w.point.slice(0, 1500), matter } } };
+  return { usd, ...more, ...(settled ? { settled } : {}), reply: { ...reply, text, ...(send && letter ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", ...leverSteps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, /* 一件事一份记录：老路走过的只留卷宗，下一回聊天那条路从卷宗和说过的话接上。 */ state: { ...reply.state, point: w.point.slice(0, 1500), matter, chat: undefined } } };
 }
 
 /** 卷宗里最近那封信（短信里要它寄到邮箱时用）。 */
