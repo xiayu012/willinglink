@@ -11,7 +11,7 @@ export const NO_BLANKS = "Rewrite this letter so it can be sent without filling 
 
 type Ask = (prompt: string) => Promise<{ text: string; usd: number } | null>;
 const ask: Ask = async (prompt) => {
-  const got = await gateway({ system: "", note: "", messages: [{ role: "user", content: prompt }], tools: [], model: HELPER_MODEL, timeout: 25_000, maxTokens: 3000 }).catch(() => null);
+  const got = await gateway({ why: "no blanks", system: "", note: "", messages: [{ role: "user", content: prompt }], tools: [], model: HELPER_MODEL, timeout: 25_000, maxTokens: 3000 }).catch(() => null);
   return got ? { text: String(got.message.content ?? ""), usd: got.usd } : null;
 };
 

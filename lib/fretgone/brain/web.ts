@@ -1,3 +1,4 @@
+import { noted } from "./call-log";
 import { scrub } from "@/workers/gmail/brain.mjs";
 
 // 搜索框 AI 的联网搜索（jimmy 2026-12-20：“要给它装载上网络搜索的能力……根据具体的 case 搜到具体的法条”）。
@@ -9,7 +10,7 @@ export async function searchWeb(query: string): Promise<{ out: unknown; usd: num
   const q = String(scrub(query)).trim().slice(0, 400);
   if (!key || !q) return { out: { error: "search is not available" }, usd: 0 };
   try {
-    const res = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
+    const res = await noted(fetch)("https://ai-gateway.vercel.sh/v1/chat/completions", {
       method: "POST",
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
       body: JSON.stringify({

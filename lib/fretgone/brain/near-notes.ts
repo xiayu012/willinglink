@@ -2,6 +2,7 @@
  * 读帖时记下的实用提醒（fretgone.route_book 里 note: 开头的行），招数库翻的时候用（moves.ts）。没配置返回空，出错返回 null。
  * MODEL、unit 装库脚本也用（scripts/route-load.mjs、route-english.mjs）。
  */
+import { noted } from "./call-log";
 import postgres from "postgres";
 import { stateCode } from "./law-search";
 import { stateNamed } from "./states";
@@ -28,7 +29,7 @@ async function asked(said: string): Promise<{ q: string; sql: ReturnType<typeof 
   if (!words || !key || !url) return undefined;
   if (last?.words !== words) {
     const q = (async () => {
-      const res = await fetch("https://ai-gateway.vercel.sh/v1/embeddings", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: words }), signal: AbortSignal.timeout(8000) });
+      const res = await noted(fetch)("https://ai-gateway.vercel.sh/v1/embeddings", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: words }), signal: AbortSignal.timeout(8000) });
       if (!res.ok) throw new Error(`route embed ${res.status}`);
       const { data } = (await res.json()) as { data: { embedding: number[] }[] };
       return `[${unit(data[0].embedding).join(",")}]`;

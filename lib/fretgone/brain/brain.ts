@@ -1,3 +1,4 @@
+import { noteTool } from "./call-log";
 import { meantInCart, nearFeatures } from "./near-features";
 import { personSaid, personTurns } from "./own-words";
 import { honest, cartSaid } from "./claimed";
@@ -953,7 +954,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   let seen = "";
   /** 执行一个工具。老循环和引擎（engine.ts）共用，行为一致。 */
   let ownWritten = "";
-  const useTool = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
+  const useTool = (name: string, args: Record<string, unknown>) => noteTool(name, args, () => runTool(name, args));
+  const runTool = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
       const id = String(args.id ?? "");
       onStep?.(name);
       steps.push(`${name}:${id || (Array.isArray(args.ids) ? args.ids.join("+") : String(args.words ?? args.file ?? ""))}`);

@@ -26,7 +26,7 @@ export function chatModel({ call, images = [], onText, spent, again, timeout }: 
     specificationVersion: "v3", provider: "fretgone-gateway", modelId: ENGINE_MODEL, supportedUrls: {},
     async doGenerate({ prompt, tools = [] }) {
       const system = prompt.flatMap((m) => (m.role === "system" ? [m.content] : [])).join("\n\n");
-      const ask = () => call({ system, note: "", messages: messagesOf(prompt), tools: tools.flatMap((t) => (t.type === "function" ? [{ type: "function", function: { name: t.name, description: t.description, parameters: t.inputSchema } }] : [])), model: ENGINE_MODEL, effort: "high", timeout: timeout(), maxTokens: 20_000, onText }).catch(() => null);
+      const ask = () => call({ why: "chat", system, note: "", messages: messagesOf(prompt), tools: tools.flatMap((t) => (t.type === "function" ? [{ type: "function", function: { name: t.name, description: t.description, parameters: t.inputSchema } }] : [])), model: ENGINE_MODEL, effort: "high", timeout: timeout(), maxTokens: 20_000, onText }).catch(() => null);
       const r = (await ask()) ?? (again() ? await ask() : null);
       if (!r) throw new Error("no answer from the model");
       spent(r.usd);

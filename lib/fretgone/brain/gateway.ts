@@ -1,3 +1,5 @@
+import { noteModel } from "./call-log";
+
 // 带工具的模型调用（Vercel AI Gateway，OpenAI 兼容格式）。系统提示逐字不变，打上缓存断点：目录很长，每一步都重付一遍太贵。
 export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 export type GatewayMessage = { role: "user" | "assistant" | "tool"; content: string | null; /** 一起递给它看的图（data URL）。 */ images?: string[]; tool_calls?: ToolCall[]; tool_call_id?: string; /** 模型的思考记录，带工具的下一步要原样交回。 */ reasoning_details?: unknown[] };
@@ -15,9 +17,11 @@ export function withImages<M extends { content: string | null; images?: string[]
 }
 
 /** 逐字流回：onText 每收到一小段就叫一次，人不用对着空白等。 */
-export async function gateway({ system, note, messages, tools, model = BRAIN_MODEL, onText, urgent = false, json = false, timeout = 50_000, maxTokens = 4000, effort, toolChoice }: { /** 思考力度。 */ effort?: string; urgent?: boolean; json?: boolean; timeout?: number; maxTokens?: number; system: string; note: string; messages: GatewayMessage[]; tools: unknown[]; model?: string; onText?: (piece: string) => void; /** 指定必须调的那个工具。 */ toolChoice?: string }): Promise<{ message: GatewayMessage; usd: number; /** “length”：写到上限被截断了。 */ finish?: string } | null> {
+export async function gateway({ system, note, messages, tools, model = BRAIN_MODEL, onText, urgent = false, json = false, timeout = 50_000, maxTokens = 4000, effort, toolChoice, why }: { /** 为了什么叫的，只写进记录（call-log.ts）。 */ why?: string; /** 思考力度。 */ effort?: string; urgent?: boolean; json?: boolean; timeout?: number; maxTokens?: number; system: string; note: string; messages: GatewayMessage[]; tools: unknown[]; model?: string; onText?: (piece: string) => void; /** 指定必须调的那个工具。 */ toolChoice?: string }): Promise<{ message: GatewayMessage; usd: number; /** “length”：写到上限被截断了。 */ finish?: string } | null> {
   const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
   if (!key) return null;
+  const answered = noteModel({ name: model, why, system, note, messages, tools });
+  let content = "";
   try {
     const res = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
       method: "POST",
@@ -38,7 +42,6 @@ export async function gateway({ system, note, messages, tools, model = BRAIN_MOD
       signal: AbortSignal.timeout(timeout),
     });
     if (!res.ok || !res.body) throw new Error(`gateway ${res.status} ${(await res.text()).slice(0, 200)}`);
-    let content = "";
     let usage: Usage = {};
     const calls: ToolCall[] = [];
     const thought: Record<string, unknown>[] = [];
@@ -86,8 +89,10 @@ export async function gateway({ system, note, messages, tools, model = BRAIN_MOD
     // 说完话顺手做了个动作，下一步常常就没有话可补了（2026-12-20 实测：整条回复因此作废）。正常收尾的空回复照样交回去。
     if (!content && !tool_calls.length && !finish) throw new Error("empty reply");
     const usd = Number(usage.cost ?? 0);
+    answered({ content, tool_calls, usd });
     return { usd, ...(finish ? { finish } : {}), message: { role: "assistant", content: content || null, ...(tool_calls.length ? { tool_calls } : {}), ...(thought.length && tool_calls.length ? { reasoning_details: thought.filter(Boolean) } : {}) } };
   } catch (error) {
+    answered({ content, error: error instanceof Error ? error.message : "unknown" });
     console.warn("Brain model failed", error instanceof Error ? error.message.slice(0, 260) : "unknown");
     return null;
   }
