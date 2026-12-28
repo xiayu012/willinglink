@@ -75,7 +75,7 @@ export async function look({ reply, letters, papers, talk, words, own, law, foun
 }
 
 /** 交回给它的那一条。 */
-export const correction = (doubts: string[], beside: string[] = []) => `${FROM_US} The person has not been shown your last reply or letter yet. Before they see it, check these doubts against the conversation:\n${[...new Set(doubts)].slice(0, 14).map((x) => `- ${x}`).join("\n")}\nThey are only doubts: keep what the person said in any words and what follows from it, and correct the rest. Do not ask the person to confirm these points. Then give your whole reply again, and every letter again with write_letter, the way the person should read them. They see only that, so do not mention this check or an earlier version.${beside.length ? ` Next to your reply they already see ${beside.join("; ")}: no need to repeat those.` : ""}`;
+export const correction = (doubts: string[], beside: string[] = []) => `${FROM_US} What you give now replaces your last reply and letter on the person's screen. First check these doubts against the conversation:\n${[...new Set(doubts)].slice(0, 14).map((x) => `- ${x}`).join("\n")}\nThey are only doubts: keep what the person said in any words and what follows from it, and correct the rest. Do not ask the person to confirm these points. Then give your whole reply again, and every letter again with write_letter, the way the person should read them. They keep only that, so do not mention this check or the earlier version.${beside.length ? ` Next to your reply they already see ${beside.join("; ")}: no need to repeat those.` : ""}`;
 
 /** 还没读到原文的、信里还空着的，由代码照实说；它自己已经说了哪几格的不重复。 */
 export function plainly({ law, blanks, onPaper }: Pick<Look, "law" | "blanks" | "onPaper">, reply: string, zh: boolean): string[] {

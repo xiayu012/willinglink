@@ -34,6 +34,8 @@ export const chatRoadOn = () => process.env.FRETGONE_CHAT_ROAD !== "0";
 const STEPS = 10;
 /** 查到这么久就只许写信和说话；过了这么久没答上就不再问第二次。整个请求只有 300 秒。 */
 const STOP_LOOKING_MS = 110_000, RETRY_BY_MS = 150_000, SPOKEN_BY_MS = 200_000;
+/** 查一样东西最多等这么久：数据库或网页卡住时照实说没查到，不让整个回合陪着等（2026-12-28 查法条卡过五分钟）。办事的不掐，免得办成了却以为没办。 */
+const LOOK_MOST_MS = 75_000;
 /** 自己改那一次：过了这么久就不开始，到这个点一定收手；最多几轮（中间还能再查）。 */
 const CORRECT_FROM_MS = 215_000, CORRECT_BY_MS = 265_000, CORRECT_LOOK_MS = 190_000, CORRECT_STEPS = 5;
 
@@ -51,6 +53,12 @@ const READ = /^(?:read_law|read_sample_documents|open_page)$/;
 const long = (t: string) => t.length + 2 * (t.match(/[\u3040-\u9fff]/g) ?? []).length >= 120;
 /** 真去办事的那几样（open_claim 名字像查东西，也是办事）。 */
 const acts = (name: string) => name !== "write_letter" && (!LOOKUPS.test(name) || name === "open_claim");
+/** 查东西的，到点就不等了。 */
+export const inTime = <T>(name: string, work: Promise<T>, most = LOOK_MOST_MS): Promise<T | { error: string }> => {
+  if (acts(name)) return work;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([work, new Promise<{ error: string }>((go) => { timer = setTimeout(() => go({ error: "that took too long, nothing came back" }), most); })]).finally(() => clearTimeout(timer));
+};
 /** 没办成：报了错、缺了东西，或者只说没寄出、又没说在等什么。 */
 const refused = (out: unknown) => { const x = (out ?? {}) as Record<string, unknown>; return Boolean(x.error || (Array.isArray(x.missing) && x.missing.length) || (x.sent === false && !x.ready && !x.waiting_for && !x.sent_to)); };
 
@@ -96,7 +104,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
         if (f.name === "write_letter") { options.onStep?.("writing"); return mail.wrote(toolCallId, args, shownCall); }
         // 填表不是办事，改了可以重填。
         if (again && did.has(f.name) && f.name !== "fill_form") return did.get(f.name);
-        const out = await timed(ms, `tool:${f.name}`, f.name === "open_page" ? openPage(args) : use(f.name, again ? { ...args, instead: true } : args)).catch(() => ({ error: "that did not work" }));
+        const out = await timed(ms, `tool:${f.name}`, inTime(f.name, f.name === "open_page" ? openPage(args) : use(f.name, again ? { ...args, instead: true } : args))).catch(() => ({ error: "that did not work" }));
         const got = f.name === "send_letter" ? await mail.send(args, out, hand.got.ready) : out;
         return tell(got, fit(got, stateCode(String(args.state ?? ""))));
       }),

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cleanBrainState, talk, type BrainState } from "./brain";
-import { chatRoadOn, chatTurn } from "./chat-road";
+import { chatRoadOn, chatTurn, inTime } from "./chat-road";
 import { chatOf, cleanChat, cleanKept, keepFinal, keptOf } from "./chat-state";
 import { fileOf, keepInFile } from "./case-file";
 import { BEYOND, HANDS } from "./beyond-letter";
@@ -327,4 +327,11 @@ test("开关", () => {
   assert.equal(chatRoadOn(), true);
   process.env.FRETGONE_CHAT_ROAD = "0";
   try { assert.equal(chatRoadOn(), false); } finally { delete process.env.FRETGONE_CHAT_ROAD; }
+});
+test("查东西卡住了到点就不等；办事的一直等到有结果", async () => {
+  const slow = () => new Promise((go) => setTimeout(() => go({ ok: true }), 60));
+  assert.match(JSON.stringify(await inTime("read_law", slow(), 10)), /took too long/);
+  assert.deepEqual(await inTime("read_law", slow(), 500), { ok: true });
+  assert.deepEqual(await inTime("send_letter", slow(), 10), { ok: true });
+  assert.deepEqual(await inTime("fill_form", slow(), 10), { ok: true });
 });
