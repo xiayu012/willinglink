@@ -41,7 +41,8 @@ export async function askTheBrain({ text, background, outsider = false, mayBuild
     const letters = (done.drafts || []).map(d => (d.body
       ? `----- Letter: ${d.title} -----\nSubject: ${d.subject || d.title}${d.cc ? `\nCc: ${d.cc}` : ''}\n\n${d.body}`
       : `${d.title}: ${SITE}${d.href}`));
-    if (done.own?.body) letters.push(ownBlock(done.own, /[\u4e00-\u9fff]/.test(text), prior));
+    const mine = (done.owns ?? [done.own]).filter((x) => x?.body);
+    for (const x of mine) letters.push(ownBlock(x, /[\u4e00-\u9fff]/.test(text), priorFor(x, prior, mine.length)));
     return { reply: /^NOTHING\.?$/i.test(said) && !letters.length ? '' : said.replace(/\n*^NOTHING\.?$/im, '').trim(), letters, build: done.build, forms: done.forms };
   } catch (e) {
     console.error('site AI did not answer:', e.message);
@@ -49,6 +50,12 @@ export async function askTheBrain({ text, background, outsider = false, mayBuild
     if (e.name === 'TimeoutError') break;
   }
   return null;
+}
+
+/** 这一封接着以前哪一封：同一个主题的才算；双方都只有一封时，换了主题也算同一封。 */
+export function priorFor({ subject }, prior, count = 1) {
+  const all = [prior ?? []].flat(), flat = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return all.find((x) => flat(x.subject) === flat(subject)) ?? (count === 1 && all.length === 1 ? all[0] : undefined);
 }
 
 /** AI 自己写的信（网页上是单独的信框）：邮件里放在署名后面。写给董事会、经理的，主题带追踪编号并抄送我们，
@@ -88,15 +95,15 @@ export const displayName = (from) => (/^\s*"?([^"<]*?)"?\s*</.exec(String(from |
 const addressOf = (s) => (String(s || '').match(/[^\s<>,;"]+@[^\s<>,;"]+/) || [''])[0].toLowerCase();
 const headersOf = (msg) => new Map((msg.payload?.headers || []).map(x => [x.name.toLowerCase(), x.value]));
 
-/** 我们发过的一封信里的主题和案号。 */
-function letterHead(body) {
-  const line = /\n----- Your letter -----\r?\nSubject: ([\s\S]*?)\r?\n(?:Cc:|\r?\n)/.exec(`\n${body}`)?.[1].replace(/\s+/g, ' ').trim();
-  if (!line) return undefined;
-  const tag = /\[FG-ES-[a-z0-9]+\]/i.exec(line)?.[0] ?? '';
-  return { subject: line.replace(tag, '').trim(), tag };
+/** 我们发过的一封邮件里，每封信的主题和案号。 */
+export function letterHeads(body) {
+  return [...`\n${body}`.matchAll(/\n----- Your letter -----\r?\nSubject: ([\s\S]*?)\r?\n(?=Cc:|\r?\n)/g)].map((m) => {
+    const line = m[1].replace(/\s+/g, ' ').trim(), tag = /\[FG-ES-[a-z0-9]+\]/i.exec(line)?.[0] ?? '';
+    return { subject: line.replace(tag, '').trim(), tag };
+  }).filter((x) => x.subject);
 }
 
-/** 这个人最近和我们的往来，从旧到新；prior 是这条邮件往来里我们给的第一封信。 */
+/** 这个人最近和我们的往来，从旧到新；prior 是这条邮件往来里我们给过的信，同一个主题只留头一次。 */
 async function historyWith(email, currentId, threadId, { api, bodyOf }) {
   const q = encodeURIComponent(`{from:${email} to:${email}} newer_than:14d`);
   const list = (await api(`/messages?q=${q}&maxResults=10`)).messages || [];
@@ -109,11 +116,11 @@ async function historyWith(email, currentId, threadId, { api, bodyOf }) {
     // 我们给过信的那封要整封带上：只留开头 600 字，下一封补了新情况时 AI 看不到原信，只能叫他自己往里插一段（2026-12-24 实测）。
     const body = String(await bodyOf(msg.payload, id)).split(/\n\s*On .{5,80}wrote:|\n>/)[0].trim();
     const keep = who === 'We sent' && /\n----- (?:Your letter|Letter: )/.test(body) ? 3500 : 600;
-    const letter = who === 'We sent' && threadId && msg.threadId === threadId ? letterHead(body) : undefined;
+    const letter = who === 'We sent' && threadId && msg.threadId === threadId ? letterHeads(body) : [];
     out.push({ at: Number(msg.internalDate || 0), letter, line: `${who} (${headersOf(msg).get('subject') || 'no subject'}):\n${body.slice(0, keep)}` });
   }
   out.sort((a, b) => a.at - b.at);
-  return { history: out.map(x => x.line).join('\n---\n').slice(-6000), prior: out.find(x => x.letter)?.letter };
+  return { history: out.map(x => x.line).join('\n---\n').slice(-6000), prior: out.flatMap(x => x.letter).filter((x, i, all) => all.findIndex(y => y.subject.toLowerCase() === x.subject.toLowerCase()) === i) };
 }
 
 const BY_NAME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', txt: 'text/plain' };
