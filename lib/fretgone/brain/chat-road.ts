@@ -13,6 +13,7 @@ import { ENGINE_MODEL, notAgain, plain } from "./engine";
 import { fit } from "./fit";
 import { gateway } from "./gateway";
 import { LETTER_TOOL } from "./hand-in";
+import { missingLetter } from "./letter-watch";
 import type { SendAsk } from "./hands/connect";
 import { stateCode } from "./law-search";
 import type { Guess } from "./levers/clues";
@@ -123,7 +124,8 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
 
     // 每一轮说的话都边写边给他看，中间空一行；答完页面换成定稿（brain-chat.tsx）。
     let heard = false, fresh = false;
-    const model = chatModel({ call, images, spent: (x) => { usd += x; }, timeout: () => Math.min(90_000, Math.max(15_000, SPOKEN_BY_MS - (now() - began))), again: () => { if (now() - began > RETRY_BY_MS) return false; retried = true; return true; }, onText: a.onText && ((piece) => { if (fresh && heard) a.onText?.("\n\n"); fresh = false; heard = true; a.onText?.(piece); }) });
+    const asking = { call, images, spent: (x: number) => { usd += x; }, timeout: () => Math.min(90_000, Math.max(15_000, SPOKEN_BY_MS - (now() - began))) };
+    const model = chatModel({ ...asking, again: () => { if (now() - began > RETRY_BY_MS) return false; retried = true; return true; }, onText: a.onText && ((piece) => { if (fresh && heard) a.onText?.("\n\n"); fresh = false; heard = true; a.onText?.(piece); }) });
     const finished: StepResult<ToolSet>[] = [];
     await timed(ms, "chat", generateText({
       model, system: GOAL, messages: [...past, say(aside)], tools, maxRetries: 0,
@@ -142,6 +144,18 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const mine = written(back).filter((x) => done.has(x.id)), keep = mine.filter((x, i) => !mine.slice(i + 1).some((y) => y.subject === x.subject && y.to === x.to));
     const dropped = new Set(mine.filter((x) => !keep.includes(x)).map((x) => x.id));
     const kept = back.map((m) => (m.role === "assistant" && typeof m.content !== "string" ? { ...m, content: m.content.filter((p) => p.type !== "tool-call" || !dropped.has(p.toolCallId)) } : m)) as ModelMessage[];
+    // 还在查的时候说的不算回答（“我再查一下”“先把文件发我”）：只要没去查东西的那几轮说的；一轮都没有，就用最后说的那句。换几个词又说一遍的整段只留头一遍。
+    const answers = finished.filter((s) => !s.toolCalls.some((c) => LOOKUPS.test(c.toolName)) && s.text.trim()), heardLast = finished.findLast((s) => s.text.trim());
+    const spoken = (answers.length ? answers : heardLast ? [heardLast] : []).map((s) => plain(s.text).trim()).filter(Boolean).reduce((all, x) => [all, notAgain(x, all)].filter(Boolean).join("\n\n"), "");
+    // 话里叫他去寄一封、信却没交出来：补写一封，往下和别的信一样改定。太晚了就不补。
+    if (!keep.length && !hand.got.ready && !send && now() - began < RETRY_BY_MS) {
+      const earlier = [...past.map((m) => (typeof m.content === "string" ? m.content : m.role === "assistant" ? m.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n") : "")), ...written(past).map((x) => `Letter to ${x.to}\n${whole(x)}`), ...hand.got.papers.values()].filter(Boolean).join("\n\n");
+      const got = await timed(ms, "letter-watch", missingLetter({ reply: spoken, earlier, messages: [...past, say(aside), ...kept], system: GOAL, model: chatModel({ ...asking, again: () => false }), tool: tools.write_letter, ok: shownCall }));
+      usd += got.usd;
+      kept.push(...got.messages);
+      keep.push(...written(got.messages));
+      if (got.messages.length) steps.push("letter-watch");
+    }
     facts = resultsIn(kept).map((x) => x.slice(0, 400));
     a.onText?.("\n\n");
 
@@ -162,9 +176,6 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     if (send && !sealed.length && old) { letters.push(whole(old)); sealed.push(sealLetter(whole(old), old.to)); }
     if (fixed.length && !hand.got.ready) last = { ...fixed.at(-1)!, usd: 0, check: fixed.flatMap((x) => x.check), removed: fixed.flatMap((x) => x.removed), unchecked: fixed.some((x) => x.unchecked), steps: fixed.flatMap((x) => x.steps) };
 
-    // 还在查的时候说的不算回答（“我再查一下”“先把文件发我”）：只要没去查东西的那几轮说的；一轮都没有，就用最后说的那句。换几个词又说一遍的整段只留头一遍。
-    const answers = finished.filter((s) => !s.toolCalls.some((c) => LOOKUPS.test(c.toolName)) && s.text.trim()), heardLast = finished.findLast((s) => s.text.trim());
-    const spoken = (answers.length ? answers : heardLast ? [heardLast] : []).map((s) => plain(s.text).trim()).filter(Boolean).reduce((all, x) => [all, notAgain(x, all)].filter(Boolean).join("\n\n"), "");
     if (!spoken && !sealed.length) throw new Error("the turn ended without a word");
     const [formsSaid, ...lines] = hand.lines({ zh, letter: sealed.length > 0, before, channel: options.channel });
     chat = [...past, say([]), ...kept];

@@ -124,6 +124,62 @@ test("信写好以后那一问才断：信照样交给他", () => judged(async (
   assert.match(got.text, /Subject: Siding/);
 }));
 
+/** 判断模型对“话里叫他寄信、却没写出来”这一问怎么答；null 是没问成。数一数问了几次。 */
+const watched = async (p: number | null, work: (asked: string[]) => Promise<void>) => {
+  const real = globalThis.fetch, asked: string[] = [];
+  globalThis.fetch = (async (_u: unknown, init: { body: string }) => {
+    const q = JSON.parse(init.body) as { input: string; questions: { name: string; instructions: string }[] }, mine = q.questions[0].instructions.startsWith("The reply tells this person to write");
+    if (mine) asked.push(q.input);
+    return mine && p === null ? new Response("no", { status: 402 }) : new Response(JSON.stringify({ answers: q.questions.map((x) => ({ name: x.name, probability: mine ? p : 0.05 })) }));
+  }) as never;
+  try { await work(asked); } finally { globalThis.fetch = real; }
+};
+const TELLS = "Write to the board and ask for the rule they rely on.";
+
+test("话里叫他写信、信没交：补写一封，记进来往；它顺带说的话不给他看", () => watched(0.9, async (asked) => {
+  const m = model([words(TELLS), calls("Sure, here you go.", write())]), heard: string[] = [];
+  const got = await turn(undefined, POST, m, { onText: (p: string) => heard.push(p) });
+  assert.deepEqual([asked.length, m.main.length], [1, 2]);
+  assert.deepEqual(m.main[1].tools.map((t) => t.function.name), ["write_letter"]);
+  assert.ok(m.main[1].messages.some((x) => x.role === "assistant" && x.content === TELLS));
+  assert.match(got.text, /^Write to the board[\s\S]*\u2063{3}\nSubject: Siding/);
+  assert.ok(!got.text.includes("here you go") && !heard.join("").includes("here you go"));
+  assert.ok(got.steps!.includes("letter-watch"));
+  const kept = JSON.stringify(got.state!.chat!.messages);
+  assert.ok(kept.includes("write_letter") && kept.includes("confirm in writing") && !kept.includes("here you go") && !kept.includes("Write that letter for me"));
+  // 下一回合：判断模型看得到这封已经写过。
+  await turn(got.state, "Now what?", model([words("Send the letter above to the board."), null]));
+  assert.ok(asked[1].includes("Letter to Board") && asked[1].includes("confirm in writing"));
+}));
+
+test("不补写：信已经交了、只叫他打 911、判断没问成、太晚了、补写没写成", async () => {
+  await watched(0.9, async (asked) => {
+    const m = model([calls(TELLS, write())]);
+    await turn(undefined, POST, m);
+    assert.deepEqual([asked.length, m.main.length], [0, 1]);
+  });
+  await watched(0.05, async (asked) => {
+    const m = model([words("Call 911 now.")]), got = await turn(undefined, POST, m);
+    assert.deepEqual([asked.length, m.main.length, got.text], [1, 1, "Call 911 now."]);
+  });
+  await watched(null, async () => {
+    const m = model([words(TELLS)]), got = await turn(undefined, POST, m);
+    assert.deepEqual([m.main.length, got.text], [1, TELLS]);
+  });
+  await watched(0.9, async (asked) => {
+    let at = 0;
+    const m = model([words(TELLS)]), slow = (async (a: Asked) => { at += 80_000; return (m.call as (a: Asked) => unknown)(a); }) as never;
+    const t = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, slow, undefined, { now: () => at });
+    assert.deepEqual([asked.length, m.main.length, t.reply?.text], [0, 1, TELLS]);
+  });
+  // 主模型断了、只说话不写、漏填：回话照旧，不再问第三次。
+  for (const bad of [null, words("I would rather not."), calls(null, ["write_letter", { to: "Board", text: LETTER }])]) await watched(0.9, async () => {
+    const m = model([words(TELLS), bad]), got = await turn(undefined, POST, m);
+    assert.deepEqual([m.main.length, got.text], [2, TELLS]);
+    assert.ok(!JSON.stringify(got.state!.chat).includes("write_letter"));
+  });
+});
+
 test("问模型问不成：再问一次，还不成就交回外面直接回答，他的话照样记下", () => judged(async () => {
   const bad = model([null, null]), t = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, bad.call);
   assert.equal(bad.main.length, 2);
