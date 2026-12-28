@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { localTime, ownerVote } from "./owner-vote";
+import { holdOwnerVote, localTime, OWNER_VOTE_TOOL, ownerVote } from "./owner-vote";
 
 (async () => {
   assert.equal(localTime("2027-01-20T19:00", "America/Phoenix"), "2027-01-21T02:00:00.000Z");
@@ -57,5 +57,23 @@ import { localTime, ownerVote } from "./owner-vote";
   await ownerVote({ ...base, for: "election", candidates: ["Ann Poe", "Raj Kim"], seats: "1" }, who, start);
   await ownerVote({ ...base, for: "amendment", condo: true, motion: "No rentals under 30 days." }, who, start);
   assert.deepEqual(got.slice(at).map((b) => (b.motion as { kind: string }).kind), ["removal", "election", "amendment"]);
+  // AI 叫的那一层：只说哪一种，退回这一种要的格子和规矩；事实齐了当场办；不认得的名字什么都不办。
+  const n = got.length;
+  const names = (r: Record<string, unknown>) => (r.fields as { key: string }[]).map((f) => f.key);
+  for (const kind of OWNER_VOTE_TOOL.function.parameters.properties.for.enum) {
+    const asked = await holdOwnerVote({ for: kind }, who, start);
+    for (const k of asked.missing as string[]) assert.ok(names(asked).includes(k), `${kind} ${k}`);
+    assert.match(String(asked.rules), /only from their words or files/);
+    assert.equal(names(asked).includes("monthly"), kind === "dues");
+    assert.equal(names(asked).includes("candidates"), kind === "election");
+  }
+  assert.match(String((await holdOwnerVote({ for: "dues", facts: { ...vote, dues: "350" } }, said, start)).error), /nothing was set up.*dues/);
+  assert.deepEqual(names(await holdOwnerVote({ for: "dues", facts: { ...vote, meeting: "January 20" } }, said, start))[0], "meeting");
+  assert.equal(got.length, n);
+  const { for: _, ...facts } = vote;
+  const set = await holdOwnerVote({ for: "dues", facts }, said, start);
+  assert.match(String(set.waiting_for), /Bo's yes/);
+  assert.match(String(set.now), /what it takes to pass/);
+  assert.equal(got.length, n + 1);
   console.log("ok: owner-vote");
 })();

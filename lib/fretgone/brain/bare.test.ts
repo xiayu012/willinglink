@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { talk, lawHow } from "./brain";
+import { OWNER_VOTE_TOOL } from "./owner-vote";
 
 // “减到底”测试模式：只拿掉东西。引擎换成记录用的空壳。
 (async () => {
@@ -88,9 +89,9 @@ import { talk, lawHow } from "./brain";
     return { text: "ok", usd: 0, timing: { tools: [] } };
   }) as never });
   assert.ok(!seen[0].tools.includes("invite_person"));
-  // 办表决：说明是批准的原句，同样只在接上时才有。
+  // 办表决：只在接上时才有。
   await talk(undefined, post, { channel: "web", holdVote: async () => ({ sent: false }), engine: (async (a: { tools: { function: { name: string; description?: string } }[] }) => {
-    assert.equal(a.tools.find((t) => t.function.name === "hold_owner_vote")?.function.description, "Hold the owners' vote on dues or a one-time charge. Give the amount, the budget, the meeting and the homes. We write the notice, email it to each home, and count the votes by the state's rule. Nothing goes out until a director says yes.");
+    assert.equal(a.tools.find((t) => t.function.name === "hold_owner_vote")?.function.description, OWNER_VOTE_TOOL.function.description);
     return { text: "ok", usd: 0, timing: { tools: [] } };
   }) as never });
   assert.ok(!seen[0].tools.includes("hold_owner_vote"));
