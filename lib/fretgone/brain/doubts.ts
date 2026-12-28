@@ -41,7 +41,8 @@ export async function look({ reply, letters, papers, talk, words, own, law, foun
   const sealed = letters.map((x) => sealLetter(whole(x), x.to)), sheet = papers.length ? [sealLetter(`Subject: form\n\n${papers.join("\n")}`)] : [];
   const body = new Set(letterSentences(sealed.join("\n\n"))), lines = [...new Set([...body, ...letterSentences(sheet.join("\n"))])];
   // 对方机关的地址、电话是查来的，法条里写的数目是读来的，不用他说过。
-  const places = letterDoubts([...sealed, ...sheet], words, "", own, now).filter((d) => !((/address|phone/.test(d.kind) || (/amount|date/.test(d.kind) && citations(d.sentence).length)) && found.includes(d.what)));
+  const inText = (text: string, what: string) => { const at = text.indexOf(what); return at >= 0 && !/^[,.]?\d/.test(text.slice(at + what.length)); };
+  const places = letterDoubts([...sealed, ...sheet], words, "", own, now).filter((d) => !(/address|phone/.test(d.kind) ? found.includes(d.what) : /amount|date/.test(d.kind) && inText(law, d.what) && (citations(d.sentence).length || !/\b(?:I|me|my|we|us|our)\b/i.test(d.sentence))));
   const facts: Doubt[] = [...places, ...lines.filter((s) => unsaidDuesStop(s, words)).map((sentence) => ({ kind: "dues" as const, what: "", sentence }))];
   const blanks = [...new Set(letters.flatMap((x) => blanksToFill(x.subject, x.text.split("\n").filter((l) => !sigLine(l)).join("\n")).map((b) => b.blank)))];
   const spans = new Set(spansIn(`${found}\n${words}`).map((d) => d.key));

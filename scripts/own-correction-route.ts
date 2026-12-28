@@ -64,6 +64,12 @@ test("1：上一回合读过的条文，这一回写进信里照样算读过", a
   assert.ok(!got.done.text.includes("not read") && got.asked.length === 1);
 });
 
+test("法条里写的数目不用他说过；他自己的钱数照旧要核", async () => {
+  const quote = `${LAW} Minimum damages are $50 per day.`, text = FENCE.replace("Please cancel", "The member is entitled to $50 per day. I paid you $50 in May. Please cancel");
+  const got = await say("Yes, write it.", [draft("Here it is.", letter(text)), draft("Here it is.", letter(FENCE))], { state: looked("Want it?", quote), yes: (q) => q.includes('amount "$50"') });
+  assert.ok(handedBack(got.asked).includes("I paid you $50 in May") && !handedBack(got.asked).includes("The member is entitled"));
+});
+
 test("没读过的条文：交回去；它改好了就干净，没改就留着、写明没读到", async () => {
   const bad = FENCE.replace("Please cancel", `${LAW} Please cancel`);
   const fixed = await say(POST_FL, [draft("Here it is.", letter(bad)), draft("Send this today.", letter(FENCE))]);
