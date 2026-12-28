@@ -201,6 +201,12 @@ test("聊得很长：最早的回合先丢，头一句和最近的留着，不�
   assert.equal(cleanBrainState({ messages: [{ role: "user", content: "x".repeat(200_000) }], drafts: [] }), undefined);
 });
 
+test("没走成、直接回答的那句也存进往来：邮件下一封看得到", () => {
+  const reply = { text: "Call 911.", steps: ["case-file:kept"], state: { drafts: [], messages: [{ role: "user", content: POST }, { role: "assistant", content: "Call 911." }], chat: { messages: [{ role: "user", content: POST }], seen: 1 } } };
+  const kept = cleanKept(JSON.parse(JSON.stringify(keptOf(keepFinal(reply as never as { text: string; steps: string[]; state: BrainState }).state))))!;
+  assert.match(JSON.stringify(chatOf({ messages: [], drafts: [], ...kept })), /Call 911/);
+});
+
 test("开关", () => {
   assert.equal(chatRoadOn(), true);
   process.env.FRETGONE_CHAT_ROAD = "0";
