@@ -24,7 +24,7 @@ const ASKS = /^\W*(?:please|dear|to the|thank)\b/i;
 /** “这部法不管您”这种话，提的正是别人那部法。 */
 const DENIES = /(?:\bnot\b|n['’]t\b)[^.]{0,40}\b(?:appl|cover|govern)|不适用|不管|管不/i;
 /** “提前五天”和“5 days”、“two weeks”和“14 天”是同一个长短。 */
-const plainSpans = (t: string) => t.replace(/[一二两三四五六七八九十]{1,3}(?=\s*(?:个?(?:工作日|星期|月)|天|周|小时))/g, (x) => ` ${zhNumber(x)}`).replace(/\ban? (?=(?:day|week|month|year)\b)/gi, "1 ");
+const plainSpans = (t: string) => t.replace(/[一二两三四五六七八九十]{1,3}(?=\s*(?:个?(?:工作日|星期|月)|天|周|小时))/g, (x) => ` ${zhNumber(x)}`).replace(/\ban? (?=(?:day|week|month|year)\b)/gi, "1 ").replace(/\b(\d{1,3})(?:st|nd|rd|th)(?= (?:business |calendar )?(?:day|week|month|year)\b)/gi, "$1");
 const spansIn = (t: string) => durations(plainSpans(t)).map(({ said, key }) => { const [n, unit] = key.split(" "); return { said, key: unit === "week" ? `${Number(n) * 7} day` : unit === "year" ? `${Number(n) * 12} month` : key }; });
 /** 这一句里讲法律、又没读到过的条号和期限。 */
 function unreadIn(s: string, read: string, spans: Set<string>): string[] {
@@ -41,8 +41,8 @@ const NOT_READ = (s: string) => `Sentence in the reply: "${s}"\nThis sentence on
 export async function look({ reply, letters, papers, talk, words, own, law, found, mayMiss, now }: Seen, before?: Look, judge = judgeSentences): Promise<Look> {
   const sealed = letters.map((x) => sealLetter(whole(x), x.to)), sheet = papers.length ? [sealLetter(`Subject: form\n\n${papers.join("\n")}`)] : [];
   const body = new Set(letterSentences(sealed.join("\n\n"))), lines = [...new Set([...body, ...letterSentences(sheet.join("\n"))])];
-  // 对方机关的地址、电话是查来的，不用他说过。
-  const places = letterDoubts([...sealed, ...sheet], words, "", own, now).filter((d) => !(/address|phone/.test(d.kind) && found.includes(d.what)));
+  // 对方机关的地址、电话是查来的，法条里写的数目是读来的，不用他说过。
+  const places = letterDoubts([...sealed, ...sheet], words, "", own, now).filter((d) => !((/address|phone/.test(d.kind) || (/amount|date/.test(d.kind) && citations(d.sentence).length)) && found.includes(d.what)));
   const facts: Doubt[] = [...places, ...lines.filter((s) => unsaidDuesStop(s, words)).map((sentence) => ({ kind: "dues" as const, what: "", sentence }))];
   const blanks = [...new Set(letters.flatMap((x) => blanksToFill(x.subject, x.text.split("\n").filter((l) => !sigLine(l)).join("\n")).map((b) => b.blank)))];
   const spans = new Set(spansIn(`${found}\n${words}`).map((d) => d.key));
@@ -68,18 +68,20 @@ export async function look({ reply, letters, papers, talk, words, own, law, foun
     ...(v.also?.[0] && about[0] === OFFERS ? ["Your reply offers to write a letter that is already written and shown below it."] : []),
     ...(v.also?.[1] && about[1] ? ["Your reply asks them to fill in something that is not blank in the letter."] : []),
     ...(onSheet ? ["The person signs the form as true. To correct it, call fill_form again with that fact whole, as it should read: here it replaces what the fact says now, and an empty one takes it out."] : []),
-    ...(blanks.length ? [`The letter still has these blanks: ${blanks.join(", ")}. What they already told you belongs in the letter; for what only they know, leave the blank and tell them.`] : []),
+    ...(blanks.length ? [`The letter still has these blanks: ${blanks.join(", ")}. What they already told you belongs in the letter; for what only they know, leave the blank. A line under your reply names the blanks that stay.`] : []),
   ];
   const listed = lines.filter((s) => lies.includes(s) || missing.some((d) => d.sentence === s) || inLetter.some((x) => x.s === s) || others.includes(s) || (body.has(s) && unsaidPromise(s, words)));
   return { doubts, check: listed.filter((s) => body.has(s)), onPaper: listed.filter((s) => !body.has(s)), law: [...new Set([...inLetter, ...told].flatMap((x) => x.what))], blanks, unchecked: lines.length > 0 && !v.ok, usd: v.usd, asked: v.ok ? new Set([...asked, ...lines, ...facts.map(doubtKey)]) : asked, verdict };
 }
 
 /** 交回给它的那一条。 */
-export const correction = (doubts: string[], beside: string[] = []) => `${FROM_US} The person has not been shown your last reply or letter yet. Before they see it, check these points against the conversation:\n${[...new Set(doubts)].slice(0, 14).map((x) => `- ${x}`).join("\n")}\nKeep what is right and correct what is not. Then give your whole reply again, and every letter again with write_letter, the way the person should read them. They see only that, so do not mention this check or an earlier version.${beside.length ? ` Next to your reply they already see ${beside.join("; ")}: no need to repeat those.` : ""}`;
+export const correction = (doubts: string[], beside: string[] = []) => `${FROM_US} The person has not been shown your last reply or letter yet. Before they see it, check these doubts against the conversation:\n${[...new Set(doubts)].slice(0, 14).map((x) => `- ${x}`).join("\n")}\nThey are only doubts: keep what the person said in any words and what follows from it, and correct the rest. Do not ask the person to confirm these points. Then give your whole reply again, and every letter again with write_letter, the way the person should read them. They see only that, so do not mention this check or an earlier version.${beside.length ? ` Next to your reply they already see ${beside.join("; ")}: no need to repeat those.` : ""}`;
 
 /** 还没读到原文的、信里还空着的，由代码照实说；它自己已经说了哪几格的不重复。 */
 export function plainly({ law, blanks, onPaper }: Pick<Look, "law" | "blanks" | "onPaper">, reply: string, zh: boolean): string[] {
-  const names = blanks.map((b) => b.slice(1, -1)), left = names.every((b) => reply.toLowerCase().includes(b.toLowerCase())) ? [] : names;
+  // 它自己讲空着什么的那几句里，每一格都点到了，就不再说一遍。
+  const names = blanks.map((b) => b.slice(1, -1)), told = sentences(reply).filter((s) => /\bblanks?\b|\bfill|\bbracket|空|填/i.test(s)).join(" ").toLowerCase();
+  const left = names.every((b) => (b.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).every((w) => w === "your" || told.includes(w))) ? [] : names;
   return [
     ...(onPaper.length ? [`${zh ? "表和材料里这几句您没有跟我们说过，签字前请核对，不对的请改掉：" : "You did not tell us these lines on the form. Check them before you sign, and change any that are not true:"}\n${onPaper.map((s) => `- ${s}`).join("\n")}`] : []),
     ...(law.length ? [zh ? `${law.join("、")}：这里的法条原文我没有读到，用之前请先核对。` : `I have not read the law text behind ${law.join(", ")}. Check it before you rely on it.`] : []),
