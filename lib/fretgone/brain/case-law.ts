@@ -1,3 +1,4 @@
+import { chineseLine } from "@/workers/gmail/talk-language.mjs";
 // 别州的判例不能当本州的依据（2026-12-27 读帖 live-10 第 4 个：密苏里的人问，回话两次把弗吉尼亚最高法院的
 // Foley v. Harris 当密苏里的引）。认出是哪州法院（联邦法院看它按哪州的法判），跟他的州对不上就在案名后注明；认不出也照实说。
 
@@ -91,7 +92,7 @@ export function markCases(text: string, material: () => string, home: string | u
     // 这一行用什么语言就用什么语言注。
     const line = text.slice(text.lastIndexOf("\n", m.index) + 1).split("\n")[0];
     const court = courtOf(m[0], key, text, m.index, read.replace(/ vs?\.? (?=[A-Z])/g, " v. "));
-    const added = note(court, his, /[\u4e00-\u9fff]/.test(line));
+    const added = note(court, his, chineseLine(line));
     if (!added) continue;
     out += text.slice(from, stop) + added;
     from = stop;

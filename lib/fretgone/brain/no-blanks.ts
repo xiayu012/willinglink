@@ -19,7 +19,8 @@ const SIGN = "[Your name and unit]";
 /** 签名那一格：姓名、单元、署名用的身份。 */
 const SIGNING = /^\[(?:(?:your|printed|full) )*(?:name|signature|unit|lot|title|role)(?: (?:number|#))?(?:(?:,| and|, and) (?:your )?(?:unit|title|role|date)(?: number)?)*(?:, e\.g\.[^\]]*)?\]$/i;
 /** 除签名外还要他填几格。 */
-export const toFill = (subject: string, body: string) => blanksIn(subject, body).filter((b) => !SIGNING.test(b.blank)).length;
+export const blanksToFill = (subject: string, body: string) => blanksIn(subject, body).filter((b) => !SIGNING.test(b.blank));
+export const toFill = (subject: string, body: string) => blanksToFill(subject, body).length;
 /** 请对方几天内答复：是我们提的期限，不是编的事实（原信的期限是代码填的日期，它常换成天数）。法定的工作日天数不在内。 */
 const ASKS = /\bwithin (?:7|10|14|15|20|30) days\b/gi;
 const numbers = (t: string) => new Set((t.match(/\d+(?:[.,]\d+)*/g) ?? []).map((n) => n.replace(/,/g, "")));

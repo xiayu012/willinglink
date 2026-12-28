@@ -5,7 +5,7 @@
 import { noted } from "./call-log";
 import postgres from "postgres";
 import { stateCode } from "./law-search";
-import { stateNamed } from "./states";
+import { stateNamed, statesListed } from "./states";
 
 export const MODEL = "openai/text-embedding-3-small";
 export const DIM = 512;
@@ -42,7 +42,7 @@ async function asked(said: string): Promise<{ q: string; sql: ReturnType<typeof 
 }
 
 /** 提醒里写了州名的，只给那个州的人。 */
-export const fitsState = (note: string, state: string) => { const named = stateNamed(note).map(stateCode).filter(Boolean); return !named.length || named.includes(state); };
+export const fitsState = (note: string, state: string) => { const named = statesListed(note).map(stateCode).filter(Boolean); return !named.length || named.includes(state); };
 
 /** 最贴近的几条提醒（遇到什么情况，该问什么、该做什么）。和走法同一张表。
  *  不自动塞进附注：才四百来条，20 句里多数取到的不对题（2026-12-26 试过，没有哪条线分得开）。它自己去翻招数库时才给（moves.ts）。 */

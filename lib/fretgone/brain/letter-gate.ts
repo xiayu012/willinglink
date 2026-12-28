@@ -36,7 +36,7 @@ const EN_MONTHS = "January February March April May June July August September O
 const ZH_DIGIT: Record<string, number> = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
 const ZH_UNIT: Record<string, number> = { 十: 10, 百: 100, 千: 1000 };
 /** “一万二”=12000，“四千五”=4500，“十二”=12，“廿三”不认。末尾单个数字顺着上一个单位往下一位。 */
-function zhNumber(x: string): number {
+export function zhNumber(x: string): number {
   if (/^\d+(?:\.\d+)?$/.test(x)) return Number(x);
   let total = 0, section = 0, digit = 0, last = 1;
   for (const c of x) {
@@ -113,7 +113,7 @@ const longMonths = (s: string) => s.replace(/\b(jan|feb|mar|apr|jun|jul|aug|sept
 const REQUEST = /^\W*(?:if\b|please\b|tell me\b|send\b|provide\b|let me\b|reply\b|i(?:['’]d| would)? (?:appreciate|request|like)\b|i(?: a|['’])m (?:writing to ask|asking)\b|we (?:request|ask)\b|请)/i;
 
 /** 代码在他的话里找不到字的一处：哪一类、哪个字、在哪一句。 */
-export type Doubt = { kind: "evidence" | "date" | "amount" | "email address" | "phone number" | "address" | "unit number" | "case number" | "section number" | "name"; what: string; sentence: string };
+export type Doubt = { kind: "evidence" | "dues" | "date" | "amount" | "email address" | "phone number" | "address" | "unit number" | "case number" | "section number" | "name"; what: string; sentence: string };
 export const doubtKey = (d: Doubt) => `${d.kind}|${d.what}|${d.sentence}`;
 
 /** 一段信：逐行逐句看。判断模型说他没说过的句子记进 check，一个字不动；unsaid 说没说过的证据删句，日期、钱、称呼只换那个词。 */

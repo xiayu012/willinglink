@@ -35,7 +35,9 @@ export function parseAnswer(raw: string): Answer {
   if (own) return own;
   const at = raw.indexOf("{"), end = raw.lastIndexOf("}");
   if (at < 0 || end < at) return { content: raw };
-  try { return JSON.parse(raw.slice(at, end + 1)) as Answer; } catch {}
+  // 只交了一个工具调用、没包在 tool_calls 里的（2026-12-28 外墙板第二回）：照样算它叫了那个工具，不然成了一句空话。
+  const whole = (x: Answer & { name?: string; arguments?: unknown }): Answer => (typeof x.name === "string" && x.arguments && !x.tool_calls ? { content: x.content ?? null, tool_calls: [{ name: x.name, arguments: x.arguments }] } : x);
+  try { return whole(JSON.parse(raw.slice(at, end + 1)) as Answer); } catch {}
   // 写坏了又重写一遍的：取最后一个读得通的。
   for (let from = raw.lastIndexOf("\n{"); from >= 0; from = from ? raw.lastIndexOf("\n{", from - 1) : -1) try { return JSON.parse(raw.slice(from, end + 1)) as Answer; } catch {}
   return { content: raw };

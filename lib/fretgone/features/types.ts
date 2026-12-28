@@ -52,7 +52,7 @@ export type CardGroup = "money" | "repairs" | "board" | "approvals";
 export type Step = { title: string; text: string; /** 这一步要打开的官方页面。 */ href?: string };
 
 /** 一张要替用户填好的法院官方表格：file 在 public/forms 里，values 是“格子名 → 内容”，true 是打勾。 */
-export type CourtForm = { file: string; name: string; title: string; values: Record<string, string | boolean>; todo?: string; attach?: string };
+export type CourtForm = { file: string; name: string; title: string; values: Record<string, string | boolean>; todo?: string; attach?: string; /** 还空着的格子，涂黄（workers/gmail/form-marks.mjs）。 */ open?: string[]; /** 还空着哪几样（brain/hands/fact-names.ts），列在表旁边。 */ left?: string[]; /** 网页上能接着填的那一页，和已经知道的。 */ page?: { id: string; values: Record<string, unknown> } };
 
 export type FeatureManifest = {
   /** 稳定编号：链接、埋点、导购都用它。小写字母和连字符。 */

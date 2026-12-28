@@ -1,9 +1,13 @@
+import { isChinese } from "@/workers/gmail/talk-language.mjs";
 import type { BrainReply, BrainState, talk } from "./brain";
 import type { CourtForm } from "@/lib/fretgone/features/types";
 import { beyondLetter, beyondOn, NEEDS } from "./beyond-letter";
 import { beforeLetter, formsOf, photoLine, type SendAsk } from "./hands/connect";
 import { shownText } from "./hands/court-packet";
 import { courtBook, type Court } from "./hands/photo-record";
+import { bareKey, filledLine, paperLine } from "./hands/fact-names";
+import { type Facts, factsIn, instead, together } from "./hands/fill-form";
+import { outsideKey } from "./hands/form-guide";
 import { meetingLine } from "./hands/call-board-meeting";
 import { phoneLine } from "./hands/phone-call";
 import { claimLine } from "./hands/open-claim";
@@ -23,7 +27,8 @@ import { originalEntries } from "./letter-law";
 import { renumber } from "./letter-gate";
 import { stateCode } from "./law-search";
 import { stateZh } from "./case-law";
-import { stateNamed } from "./states";
+import { toldBefore } from "./same-tongue";
+import { mentions, stateNamed } from "./states";
 import { type Chat, earlierLetters, fileFromChat } from "./chat-state";
 import { saidWhen } from "./web-path";
 import type { Settle, Settled } from "./settle-letter";
@@ -37,7 +42,7 @@ export const FIND_POINT = "What is the turning point of this whole matter: the o
 // 从他现在该做什么讲起，不从内部的关键点讲起，也不叫他自己去查。
 export const SAY_WHY = "In a few sentences, tell them what to do now and, in one sentence, what this letter is for.";
 /** 他用中文写的点明用中文；别的语言跟着点走（点是用他的语言写的）。 */
-export const sayWhy = (post: string) => (/[\u4e00-\u9fff]/.test(post) ? SAY_WHY.replace("In a few sentences,", "In a few sentences, in Chinese,") : SAY_WHY);
+export const sayWhy = (post: string) => (isChinese(post) ? SAY_WHY.replace("In a few sentences,", "In a few sentences, in Chinese,") : SAY_WHY);
 /** 只留信本身：主题行（或称呼）之前的话、分隔线之后的交代、落款之后的交代都不要。
  *  2026-12-26 线上：“Notes before sending:” 前面没有分隔线，跟着信一起交出去了。 */
 export function onlyTheLetter(text: string): string {
@@ -269,10 +274,10 @@ export function corrected(letter: string, changes: unknown, source: string): str
 /** 转过身告诉他。他的原话整段摆着：2026-12-27 之前故意遮住（怕它跟着最吓人的那件事走），结果 12 个帖子有 7 个没答他真正想知道的。 */
 export async function tell(work: Work, letter: string, came: string, first: boolean, earlier: string, lang: string, call: typeof gateway, forms: CourtForm[] = [], onText?: (piece: string) => void, sms = false) {
   const names = filledNames(forms);
-  const done = [...(names ? [`- Court forms ${names} are already filled in and handed to them. Say how to file them first; do not push them to send another demand letter.`] : []), ...work.facts.map((x) => `- ${x}`), ...(letter ? [`\n${letter}`] : [])].join("\n");
+  const done = [...(names ? [`- Court forms ${names} are handed to them with what they told us, blanks marked. Never call them finished. Say how to file them first; do not push them to send another demand letter.`] : []), ...work.facts.map((x) => `- ${x}`), ...(letter ? [`\n${letter}`] : [])].join("\n");
   // 后面几句是 2026-12-27 加的：线上两回，回话把帮忙的业主当成董事、对着本人说“Olivia 和 Ned”；查到的要紧话（通知要提前几天、只有业主能罢免他）留在笔记里没告诉他。
   // 短信：只说得下一两句；整封信另走邮件（sms-case.ts）。
-  const short = `This reaches them as a text message: one or two plain sentences, under 300 characters, ${/[\u4e00-\u9fff]/.test(lang) ? "in Chinese" : "in their language"}, no lists. Say the one thing that matters for them now and what to do next.${letter ? " A letter is written for them: say what it is for, not its words." : ""} Talk to them as "you".`;
+  const short = `This reaches them as a text message: one or two plain sentences, under 300 characters, ${isChinese(lang) ? "in Chinese" : "in their language"}, no lists. Say the one thing that matters for them now and what to do next.${letter ? " A letter is written for them: say what it is for, not its words." : ""} Talk to them as "you".`;
   // 先答他问的，短到手机上一眼看完。
   // 有人身危险的先说一句，只一句：这一步看到的点、事实、信都是要记录的事，斧头被排到了寄信后面（2026-12-27）；说多了又会盖过整件事。
   const why = sms ? short : `If someone is in danger, say what to do about that first, in one sentence. If they asked something, start with the answer itself: yes, no, probably, or what it depends on, in the first sentence. If they did not, start with what matters most for them now. Then: ${letter ? sayWhy(lang) : sayWhy(lang).replace("what this letter is for", "what this work is for")}${first ? "" : " Begin with what the thing that just came in means for them."} Pass on any finding that changes what they should do next. ${letter ? "The letter is proofread separately. " : ""}Short enough to read on a phone in one go. Talk to them as "you".`;
@@ -293,12 +298,11 @@ export function waitingLine(got: Record<string, unknown>[], zh: boolean, letter:
 
 /** 表名只取逗号前那截（“CH-100, your request to the court”→CH-100）；空白的豁免表不算“填好了”。 */
 const filledNames = (forms: CourtForm[]) => [...new Set(forms.filter((f) => Object.keys(f.values).length).map((f) => f.title.split(",")[0]))].join(", ");
-/** 表填好了这句由代码写，放在回话最前：2026-12-27 线上，表框在下面，回话只讲那封信，没提表。 */
-export function formsLine(forms: CourtForm[], zh: boolean, mail: boolean): string {
+/** 表旁边那句由代码写，放在回话最前：2026-12-27 线上，表框在下面，回话只讲那封信，没提表。
+ *  2026-12-28 起表可以有空：空着几处、哪几处在这里说，从来不说“填好了”（hands/fact-names.ts）。 */
+export function formsLine(forms: CourtForm[], zh: boolean, mail: boolean, ticked: string[] = []): string {
   const names = filledNames(forms);
-  if (!names) return "";
-  if (zh) return `法院的表已经替您填好（${names}），${mail ? "在这封邮件的附件里" : "就在下面"}。请逐张核对、签字，自己递交。`;
-  return `We filled in your court forms (${names}); they are ${mail ? "attached to this email" : "right below"}. Check every box, sign, and file them yourself.`;
+  return names ? filledLine(names, [...new Set(forms.flatMap((f) => f.left ?? []))], ticked, zh, mail) : "";
 }
 
 /** 按猜的州查了法：由代码照实说一次。 */
@@ -306,18 +310,19 @@ export function guessLine({ state, by }: Guess, zh: boolean, before?: BrainState
   const from = { connection: ["您上网的位置", "where you are connecting from"], signature: ["您邮件签名里的地址", "the address in your email signature"], "area code": ["您号码的区号", "your phone's area code"] }[by];
   const line = short ? (zh ? `我按${from[0]}照${stateZh(state)}的法律查的，不对请告诉我。` : `I went by ${state} law from ${from[1]}. Tell me if the home is elsewhere.`)
     : zh ? `您没说在哪个州，我是按${from[0]}，照${stateZh(state)}的法律查的。房子要是在别的州，请先告诉我，再寄信或照着做。` : `You did not say which state, so I looked up ${state} law, going by ${from[1]}. If the home is in another state, tell me before you send or act on anything here.`;
-  return before?.messages.some((m) => m.role === "assistant" && String(m.content ?? "").includes(line)) ? "" : line;
+  return toldBefore(before, line) ? "" : line;
 }
 
 type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 /** 几只手交回来的东西：代码要照着说的话、要放进信框和信前面的原文，都从 got 里拿。卷宗和聊天两条路共用。 */
-export function hearHands(court: Court | undefined, guess?: Guess) {
+export function hearHands(court: Court | undefined, guess?: Guess, /** 他自己的话：AI 没说这个州是不是猜的时，看话里有没有。 */ said = "") {
   const none = (): Record<string, unknown>[] => [];
-  const got = { waiting: none(), photos: none(), meetings: none(), calls: none(), claims: none(), court, forms: [] as CourtForm[], /** 照表出的信，原样进信框。 */ ready: "", /** 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。 */ papers: new Map<string, string>(), byGuess: false };
+  const got = { waiting: none(), photos: none(), meetings: none(), calls: none(), claims: none(), court, forms: [] as CourtForm[], /** 照表出的信，原样进信框。 */ ready: "", /** 每张表空着哪几处、替他勾了什么。 */ made: new Map<string, { left: string[]; ticked: string[] }>(), /** 这一回读到的法条，填表时核条号用。 */ read: "", /** 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。 */ papers: new Map<string, string>(), /** 这一回它给每张表的事实。 */ given: new Map<string, Facts>(), byGuess: false };
   const through = (use: Use): Use => async (name, args) => {
-    if (guess && /^(?:read_law|state_office)$/.test(name) && stateCode(String(args.state ?? "")) === stateCode(guess.state)) got.byGuess = true;
+    if (guess && /^(?:read_law|state_office)$/.test(name) && stateCode(String(args.state ?? "")) === stateCode(guess.state) && (typeof args.state_is_a_guess === "boolean" ? args.state_is_a_guess : !mentions(said, guess.state))) got.byGuess = true;
     if (name === "fill_form") got.court = courtBook(args.form, args.facts, got.court);
-    const out = await use(name, args);
+    const out = await use(name, name === "fill_form" ? { ...args, read: got.read } : args);
+    if (name === "read_law") got.read += `\n${JSON.stringify(out) ?? ""}`;
     if (!out || typeof out !== "object") return out;
     const back = out as Record<string, unknown>;
     if (name === "ask_people") got.waiting.push(back);
@@ -325,22 +330,49 @@ export function hearHands(court: Court | undefined, guess?: Guess) {
     if (name === "photo_record") got.photos.push(back);
     if (name === "call_board_meeting") got.meetings.push(back);
     if (name === "open_claim") got.claims.push(back);
+    // 紧急维修给董事会的那封：和拖车那封一样由代码放进信框（2026-12-28：说“信在下面”，下面没有）。
+    if (name === "repair_board_letter" && back.letter) { got.ready = `Subject: ${back.subject}\n\n${back.letter}`; return { ...back, note: `Code puts this in the letter box word for word. ${back.note}` }; }
     if (name === "fill_form") {
-      const f = formsOf(back);
-      if (f.forms.length) got.forms = f.forms;
-      if (typeof back.document !== "string" && !back.court) return f.told;
+      const form = String(args.form), { forms } = formsOf(back), strings = (x: unknown) => (Array.isArray(x) ? x.map(String) : []);
+      if (typeof back.error === "string") return back;
+      if (guess && back.guessed) got.byGuess = true;
+      got.given.set(form, args.instead ? instead(got.given.get(form), args) : together(got.given.get(form), factsIn(args)));
+      const left = strings(back.left);
+      got.made.set(form, { left, ticked: strings(back.ticked) });
+      if (forms.length) got.forms = [...got.forms.filter((x) => !forms.some((y) => y.file === x.file && y.name === x.name)), ...forms];
+      const document = typeof back.document === "string" ? back.document : "";
       // 给董事会和拖车公司的那封是正文信，直接进信那一格。
-      if (args.form === "tow_letter" || args.form === "adr_request") { got.ready = String(back.document); return { ...back, note: "Code puts this in the letter box word for word." }; }
-      got.papers.set(String(args.form), shownText(back));
-      return { ...back, note: "Shown to them word for word below your words. Do not copy it." };
+      const letter = document && (form === "tow_letter" || form === "adr_request");
+      if (letter) got.ready = document;
+      else if (document || back.court) got.papers.set(form, shownText(back));
+      // 给 AI 的结果要短：写了什么、空着什么、他自己看得到。不是叫它去追问。
+      return {
+        written: forms.length ? forms.map((x) => x.title) : form,
+        ...(left.length ? { left_blank: left.map((k) => outsideKey(bareKey(k))) } : {}),
+        ...(strings(back.asks).length ? { court_is_asked_to: back.asks } : {}),
+        ...(back.not_used ? { not_used: back.not_used } : {}),
+        ...(letter ? { letter: document } : {}), ...(form === "court_window" ? { court: back.court } : {}), ...(back.filing ? { filing: back.filing } : {}),
+        ...(back.other_signatures ? { other_signatures: back.other_signatures, about_other_signatures: back.about_other_signatures } : {}),
+        ...(back.also ? { also: back.also } : {}),
+        note: `${letter ? "It is in their letter box word for word." : "They see it with your reply."} The blanks are marked, and listed to them beside it: do not list them, do not ask for them, and do not call it finished. If they already told you one of them, call again with just that: everything you gave before is kept, and a new incident is added to the earlier ones. Now go on with the rest of their matter, including any letter it needs.`,
+      };
     }
     return out;
   };
   /** 回话前后由代码说的几句：第一句（表填好了）放在话前面，其余接在话后面。 */
-  const lines = ({ zh, letter, before, channel }: { zh: boolean; letter: boolean; before?: BrainState; channel?: string }) => [formsLine(got.forms, zh, channel === "email"), waitingLine(got.waiting, zh, letter), photoLine(got.photos, zh), meetingLine(got.meetings, zh), phoneLine(got.calls, zh), claimLine(got.claims, zh), got.byGuess && guess ? guessLine(guess, zh, before, channel === "sms") : ""];
+  const lines = ({ zh, letter, before, channel }: { zh: boolean; letter: boolean; before?: BrainState; channel?: string }) => [[formsLine(got.forms, zh, channel === "email", got.made.get("protection_order")?.ticked), ...[...got.made].filter(([form]) => got.papers.has(form) || (got.ready && (form === "tow_letter" || form === "adr_request"))).map(([form, x]) => paperLine(form, x.left, x.ticked, zh, !got.papers.has(form)))].filter(Boolean).join("\n\n"), waitingLine(got.waiting, zh, letter), photoLine(got.photos, zh), meetingLine(got.meetings, zh), phoneLine(got.calls, zh), claimLine(got.claims, zh), got.byGuess && guess ? guessLine(guess, zh, before, channel === "sms") : ""];
+  /** 写上表、写进材料的那些话里，由它写的那几句（表自己印的字不算）：本人要签字担保的，和信一样要核（doubts.ts）。 */
+  const sworn = (): string[] => {
+    const flat = (t: string) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `, seen = flat([...got.forms.flatMap((f) => Object.values(f.values)), ...got.papers.values()].filter((v) => typeof v === "string").join("\n"));
+    const lines = [...got.given.values()].flatMap((facts) => Object.values(facts).flat()).flatMap((v) => (typeof v === "string" ? v.split("\n") : [])).flatMap((l) => sentences(l)).map((s) => s.trim());
+    // 日子、数字被换成空的也认：连着五个词在表上就算写上了。
+    return [...new Set(lines)].filter((s) => { const w = flat(s).trim().split(" "); return w.length >= 4 && w.some((_, i) => i + Math.min(5, w.length) <= w.length && seen.includes(` ${w.slice(i, i + 5).join(" ")} `)); });
+  };
+  /** 回话旁边他已经看得到的，说给 AI 听，免得它再讲一遍。 */
+  const beside = () => [...(got.forms.length ? [`the court forms ${filledNames(got.forms)} and a list of their blanks`] : []), ...[...got.papers.keys()].map((form) => `the ${form.replace(/_/g, " ")} papers word for word, how to file them, and a list of their blanks`)];
   /** 已经用上、问过的几样，不再递（beyond-letter.ts）。 */
   const had = (before?: BrainState) => {
-    const askedFor = (id: keyof typeof NEEDS) => (before?.messages ?? []).some((m) => m.role === "assistant" && Object.values(NEEDS[id]).some((x) => String(m.content ?? "").includes(x)));
+    const askedFor = (id: keyof typeof NEEDS) => (before?.messages ?? []).some((m) => m.role === "assistant" && Object.values(NEEDS[id]).some((x) => String(m.content ?? "").replace(/您/g, "你").includes(x.replace(/您/g, "你"))));
     const used = (list: Record<string, unknown>[], id: keyof typeof NEEDS) => (list.some((x) => x.sent_to) || askedFor(id) ? [id] : []);
     return [...(before?.cart ?? []), ...used(got.waiting, "ask_people"), ...used(got.photos, "photo_record"), ...used(got.meetings, "call_board_meeting"), ...used(got.claims, "open_claim"), ...(got.forms.length ? ["harassment-order", "court-records"] : []), ...[...got.papers.keys()].map((k) => k.replace("_", "-"))];
   };
@@ -351,7 +383,7 @@ export function hearHands(court: Court | undefined, guess?: Guess) {
     if (last?.role === "assistant") reply.state.messages[reply.state.messages.length - 1] = { ...last, content: beforeLetter(String(last.content ?? ""), add) };
     return beforeLetter(reply.text, add);
   };
-  return { got, through, lines, had, withPapers };
+  return { got, through, lines, had, withPapers, sworn, beside };
 }
 /** 他在哪个州，说给 AI 听的那一句：他说过的，或者猜的和凭什么猜的。 */
 const BY = { connection: "They are connecting from", signature: "Their email signature says", "area code": "Their phone number is from" };
@@ -361,9 +393,18 @@ export function stateLine(said: string, guess?: Guess): { line: string; /** 只�
   return guess ? { line: `They did not say which state. ${BY[guess.by]} ${guess.state}`, guessed: true } : { line: "", guessed: false };
 }
 
+/** 聊天那条路：州由 AI 自己从他话里读，代码只给猜的那个和凭什么猜的。 */
+export const guessedFrom = (guess?: Guess) => (guess ? `${BY[guess.by]} ${guess.state}, which is only a guess at where the home is.` : "");
+/** 有猜的州时，查法条的两样多一格：这个州是他说的还是猜的，只有它读过全部的话才答得准。 */
+export function withGuessBox<T extends { function: { name: string; parameters: unknown } }>(t: T, guess?: Guess): T {
+  if (!guess || !/^(?:read_law|state_office)$/.test(t.function.name)) return t;
+  const p = t.function.parameters as { properties: object };
+  return { ...t, function: { ...t.function, parameters: { ...p, properties: { ...p.properties, state_is_a_guess: { type: "boolean", description: "true if nothing this person wrote says which state the home is in, so this state is a guess" } } } } };
+}
+
 type Options = NonNullable<Parameters<typeof talk>[2]>;
 export type Step = "work" | "tell";
-export type CaseTurn = { reply?: BrainReply; usd: number; /** 失败过、重跑了的步骤。 */ retried?: Step[]; /** 重跑也没成的那一步；这一轮由外面直接回答。 */ failed?: Step; /** 没成时他说的话照样记进卷宗（keepInFile）。 */ kept?: CaseFile; /** 聊天那条路没成时，记进来往的样子。 */ keptChat?: Chat; /** 没成时仍要告诉他的那句（发给大家的那一份正等他点头）。 */ line?: string; /** 开口前核信的结果，出口接着用（settle-letter.ts）。 */ settled?: Settled };
+export type CaseTurn = { reply?: BrainReply; usd: number; /** 失败过、重跑了的步骤。 */ retried?: Step[]; /** 重跑也没成的那一步；这一轮由外面直接回答。 */ failed?: Step; /** 没成时他说的话照样记进卷宗（keepInFile）。 */ kept?: CaseFile; /** 聊天那条路没成时，记进来往的样子。 */ keptChat?: Chat; /** 没成时仍要告诉他的那句（发给大家的那一份正等他点头）。 */ line?: string; /** 开口前核信的结果，出口接着用（settle-letter.ts）。 */ settled?: Settled; /** AI 自己说的话，和原样给他的材料：代码添的话跟着它的语言（same-tongue.ts）。 */ spoken?: string; asIs?: string; /** 聊天那条路：信里请他核对的句子，出口不再另看（doubts.ts）。 */ seen?: { check: string[]; unchecked: boolean } };
 const found = (facts: string[] = []) => (facts.length ? [`Found:\n${facts.map((x) => `- ${x}`).join("\n")}`] : []);
 
 /** 直接回答的那一轮：他的话（和查到的）照样进卷宗，回话里的信也记上，下一轮接得上。 */
@@ -417,7 +458,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       if (letter && !hand.got.ready && options.settle) { const done = await timed(ms, "settle", options.settle(letter, (a as { original?: () => string }).original)); letter = done.letter; cut = done.note; usd += done.usd; if ("removed" in done) settled = done; }
       if (got.work.send && letter) send = ((await a.use("send_letter", got.work.send).catch(() => null)) as { ready?: SendAsk } | null)?.ready;
       const lang = `${before?.messages.find((m) => m.role === "user")?.content ?? ""}\n${came}`;
-      const zh = /[\u4e00-\u9fff]/.test(lang);
+      const zh = isChinese(lang);
       const { forms, papers, ready } = hand.got;
       const parts = (said: string) => { const [first, ...rest] = hand.lines({ zh, letter: Boolean(letter), before, channel: options.channel }); return [first, said, ...rest]; };
       // 说话和挑功能同时做。话边生成边给他看（过同一道条号核对），信、挑功能、把关在后面接着做。

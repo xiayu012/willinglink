@@ -6,6 +6,7 @@
 // "made available to a parcel owner for inspection or photocopying ... within 10 business days after receipt by
 // the board or its designee of a written request from the parcel owner"；合同在同条记录清单里
 // （"any management agreement, lease, or other contract"）。公寓归 §718.111(12)，这里不写天数。
+import { isChinese } from "@/workers/gmail/talk-language.mjs";
 import { isRenter, homeKind } from "@/lib/fretgone/features/home-kind";
 import { sitsOnBoard } from "@/workers/gmail/resident-notice.mjs";
 import { stateNamed } from "./states";
@@ -41,7 +42,7 @@ export function recordsHandoff(reply: string, o: { theirs: string; earlier: stri
   const contract = about.some((s) => CONTRACT.test(s) || (managed && /\bthe contract\b/i.test(s))) && !HAVE_CONTRACT.test(said);
   const governing = about.some((s) => GOVERNING.test(s)) && !HAVE_GOVERNING.test(said) && !/nuisance|annoy|滋扰|妨害/i.test(about.join(" "));
   if (!contract && !governing) return null;
-  const zh = /[\u4e00-\u9fff]/.test(said);
+  const zh = isChinese(said);
   const states = stateNamed(said).map((s) => s.toLowerCase());
   const florida = states.length === 1 && states[0] === "florida" && homeKind(said) !== "condo";
   const what = contract ? (zh ? "物业合同" : "the management contract") : zh ? "章程和细则" : "the declaration and rules";
@@ -68,7 +69,7 @@ export function roadHandoff(reply: string, o: { theirs: string; earlier: string[
   if (!ROAD.test(said) || KNOWN.test(said) || [reply, ...o.earlier].some((t) => ROAD_MARK.test(t))) return null;
   const open = sentences(reply).some((s) => WHOSE.test(s) && OPEN.test(s)) || sentences(said).some((s) => WHOSE.test(s) && (UNSURE.test(s) || /[?？]/.test(s)));
   if (!open) return null;
-  const zh = /[\u4e00-\u9fff]/.test(said);
+  const zh = isChinese(said);
   const line = zh
     ? "这条路是公家的还是小区的，可以自己查实：在县的房产估价或登记网站看登记的地块图（公共道路一般画成公共路权用地，私有的画成协会名下的地块），或者打给市、县的公共工程部门，报路名问是不是他们养护。"
     : "You can settle whether the street is public: look up the recorded plat or parcel map on your county's property appraiser, assessor or recorder site (a public street is usually shown as dedicated right-of-way, a private one as a tract the association owns), or ask the city or county public works department whether it maintains that street by name.";

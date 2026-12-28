@@ -7,7 +7,7 @@ export const HOTLINE = '(650) 686-2424';
 
 const DANGER = /\b(fire|flames?|smoke|on fire|smell(s|ing)? (of |like )?gas|gas (smell|leak)|hurt|injur\w*|bleeding|unconscious)\b/i;
 /** 正在发生的故障（不含 "emergency" 这个词本身：问"紧急维修怎么用"不算报修）。 */
-const HAPPENING = /\b(leak(s|ing|ed)?|flood(s|ing|ed)?|burst|(water|sewage) (is )?(coming|dripping|pouring|backing)|sewage|backed up|no (heat|power|water|hot water|electricity)|power (is )?out|outage|broken (entry |front |garage )?(door|lock|window|pipe|gate)|locked out|stuck in the elevator|elevator (is )?(stuck|broken))\b/i;
+const HAPPENING = /\b(leak(s|ing|ed)?|flood(s|ing|ed)?|burst|(water|sewage) (is )?(coming|dripping|pouring|backing)|sewage|backed up|no (heat|power(?! over (?:the |our |my |this |that )?(?:board|hoa|association|president|directors?|manage\w*|them|it|him|her)\b)|water|hot water|electricity)|power (is )?out|outage|broken (entry |front |garage )?(door|lock|window|pipe|gate)|locked out|stuck in the elevator|elevator (is )?(stuck|broken))\b/i;
 
 export const isDanger = (t) => DANGER.test(String(t || ''));
 export const isHappening = (t) => HAPPENING.test(String(t || '')) || isDanger(t);

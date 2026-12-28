@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import type { BrainState, Draft } from "@/lib/fretgone/brain/brain";
 import type { BuildRef } from "@/lib/fretgone/brain/builds";
 import { GuideLetters, OwnLetter } from "./guide-letters";
+import { addBoxes, type Box, boxesOf, boxKey, type Edit, withBoxEdits } from "@/lib/fretgone/brain/letter-boxes";
 import { MANIFESTS } from "@/lib/fretgone/features/defs";
 import styles from "./home.module.css";
 import { withLang } from "./owner-survey/zh";
@@ -19,7 +20,7 @@ import { readAloud, useMic } from "./use-mic";
 
 // 唯一的 AI 在网页上的样子：一段看得见来回的对话，它推荐时亮出按钮，写好的信出现在对话下面。
 // 页面只管显示，说什么、推荐什么、问什么全由 AI 定（lib/fretgone/brain）。
-type Line = { who: "you" | "ai"; text: string; /** 这段话里信的起止位置：下面有信框，气泡里不再整封重复。 */ fold?: [number, number] };
+type Line = { who: "you" | "ai"; text: string; /** 这段话里信的起止位置：下面有信框，气泡里不再整封重复。 */ fold?: [number, number]; /** 一条里有几封信的。 */ folds?: [number, number][] };
 // 团队自己抽查用：?bare=1 带上测试标记。服务器只认团队 cookie，普通访客带了也无效。
 const trial = () => {
   if (typeof window === "undefined") return {};
@@ -27,7 +28,7 @@ const trial = () => {
   return q.get("bare") === "1" ? { test: true, bare: true } : {};
 };
 
-type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; href?: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写在回话里的信。 */ own?: { subject: string; body: string; blanks?: number; check?: string[]; unchecked?: boolean; watch?: true | "remind" }; hotline?: string; /** 替他填好的法院表格。 */ forms?: CourtForm[]; /** 这一轮给了信或递了功能、他话里又认不出州：回话下面摆选州框。 */ askState?: boolean };
+type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; href?: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写的信，每封一个框，从旧到新；edits 是他在框里改的（letter-boxes.ts）。own 是以前存下的样子，只有一封。 */ owns?: Box[]; own?: Box; edits?: Record<string, Edit>; hotline?: string; /** 替他填好的法院表格。 */ forms?: CourtForm[]; /** 这一轮给了信或递了功能、他话里又认不出州：回话下面摆选州框。 */ askState?: boolean };
 const KEY = "fg-brain";
 // 等的时候告诉人它在干什么（2026-12-21 实测：难题要查二三十秒，屏幕上只有三个点）。只写它真的正在做的事。
 const DOING: Record<string, [string, string]> = {
@@ -122,6 +123,16 @@ function openHere(hash: string, from: HTMLElement) {
   window.location.hash = hash;
 }
 
+/** 气泡里的信折起来，换成一句“在下面的框里”；有几封的说是哪一封。 */
+function folded(l: Line, zh: boolean): string {
+  const all = l.folds ?? (l.fold ? [l.fold] : []);
+  return [...all].sort((a, b) => b[0] - a[0]).reduce((text, [from, to]) => {
+    const name = all.length > 1 ? /Subject:[ \t]*([^\n]+)/i.exec(l.text.slice(from, to))?.[1].trim() : "";
+    const note = zh ? `（信${name ? `“${name}”` : ""}在下面的框里。）` : `(The letter ${name ? `“${name}” ` : ""}is in the box below.)`;
+    return `${text.slice(0, from).replace(/(?:\s*^[ \t>]*-{3,}[ \t]*$)+\s*(?![\s\S])/m, "").trimEnd()}\n\n${note}\n\n${text.slice(to).replace(/^\s*(?:[ \t>]*-{3,}[ \t]*(?:\n|$)\s*)+/, "").trimStart()}`;
+  }, l.text).trim();
+}
+
 const beacon = (step: string, detail?: string) => {
   const data = JSON.stringify({ flow: "ask_search", step, ref: "home", detail });
   if (!navigator.sendBeacon?.("/api/fretgone/event", new Blob([data], { type: "application/json" }))) {
@@ -181,6 +192,8 @@ export function BrainChat() {
     setReady(true);
   }, []);
   const turns = useRef(0);
+  /** 最新的框里改动：等回话的时候他也可能在改。 */
+  const late = useRef<Saved["edits"]>(undefined);
   const store = (next: Saved) => {
     try {
       sessionStorage.setItem(KEY, JSON.stringify(next));
@@ -214,7 +227,7 @@ export function BrainChat() {
     setDoing("");
     setChat({ ...before, lines, offer: undefined });
     try {
-      const res = await fetch("/api/open/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: before.state, files: sending, ready, more: true, ...trial() }) });
+      const res = await fetch("/api/open/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: withBoxEdits(before.state, before.edits), files: sending, ready, more: true, ...trial() }) });
       if (!res.ok || !res.body) throw new Error(String(res.status));
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -238,8 +251,9 @@ export function BrainChat() {
           } else if (d.t === "done") {
             finished = true;
             if (spokenAloud) readAloud(d.text || spoken);
-            const gave = Boolean(d.own || d.offers?.length || JSON.stringify(d.drafts ?? []) !== JSON.stringify(before.drafts));
-            shown = { askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(d.own?.at ? { fold: d.own.at } : {}) }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, own: d.own ?? before.own, hotline: d.hotline ?? before.hotline, forms: d.forms ?? before.forms };
+            const now: Box[] = d.owns ?? (d.own ? [d.own] : []), folds = now.flatMap((x) => (x.at ? [x.at] : []));
+            const gave = Boolean(now.length || d.offers?.length || JSON.stringify(d.drafts ?? []) !== JSON.stringify(before.drafts));
+            shown = { askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(folds.length ? { folds } : {}) }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, owns: addBoxes(boxesOf(before), now, late.current), edits: late.current, hotline: d.hotline ?? before.hotline, forms: d.forms ?? before.forms };
             keep(shown);
             setLive("");
             setBusy(false);
@@ -257,7 +271,7 @@ export function BrainChat() {
       if (finished) return;
       // 没答成：原来的对话不动，他的话放回输入框，再按一次就行。
       follow.current = false;
-      setChat(before);
+      setChat({ ...before, edits: late.current });
       if (!ready) {
         setText(q);
         setFiles(sending);
@@ -311,6 +325,16 @@ export function BrainChat() {
   const talked = chat.lines.length > 0;
   const now = useRef(chat);
   now.current = chat;
+  late.current = chat.edits;
+  // 他在信框里改了字：记在这段对话里，下一句话带上去。写进浏览器的那一份歇一会儿再存，不必每打一个字存一次。
+  const working = useRef(busy);
+  working.current = busy;
+  const saving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const edited = (box: Box, edit: Edit) => {
+    setChat((c) => ({ ...c, edits: { ...c.edits, [boxKey(box)]: edit } }));
+    clearTimeout(saving.current);
+    saving.current = setTimeout(() => { if (!working.current) store(now.current); }, 400);
+  };
   useEffect(() => {
     if (!talked || busy) return;
     let stop = false;
@@ -380,7 +404,8 @@ export function BrainChat() {
     return !(gate && !answers[gate.key]) && Boolean(m.letter(answers) || d.lawNote);
   });
   const others = letters.filter((d) => !MANIFESTS.some((x) => x.id === d.id));
-  const letterKey = JSON.stringify([written, chat.own?.body ?? ""]);
+  const owns = boxesOf(chat);
+  const letterKey = JSON.stringify([written, owns.map((x) => [boxKey(x), x.body])]);
   const [opened, setOpened] = useState("");
   const last = useRef({ key: lettersKey, lines: chat.lines.length });
   useEffect(() => {
@@ -395,7 +420,7 @@ export function BrainChat() {
           l.who === "ai" ? (
             <div key={i} ref={i === chat.lines.length - 1 ? answer : undefined} className={styles.askGuide} style={{ scrollMarginTop: 12 }}>
               <span className={styles.askGuideMark} aria-hidden="true">AI</span>
-              <p style={{ whiteSpace: "pre-line" }}>{rich(l.fold ? `${l.text.slice(0, l.fold[0]).replace(/(?:\s*^[ \t>]*-{3,}[ \t]*$)+\s*(?![\s\S])/m, "").trimEnd()}\n\n${zh ? "（信在下面的框里。）" : "(The letter is in the box below.)"}\n\n${l.text.slice(l.fold[1]).replace(/^\s*(?:[ \t>]*-{3,}[ \t]*(?:\n|$)\s*)+/, "").trimStart()}`.trim() : l.text)}</p>
+              <p style={{ whiteSpace: "pre-line", minWidth: 0, overflowWrap: "anywhere" }}>{rich(folded(l, zh))}</p>
             </div>
           ) : (
             <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#445f50", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>
@@ -422,18 +447,28 @@ export function BrainChat() {
         </label>
       )}
       {/* 信紧跟在回话下面，购物车排在信后面（2026-12-26 手机挑刺：说“信在下面的框里”，中间却隔着购物车）。 */}
-      <div style={letters.length || chat.own ? { marginBottom: 20 } : undefined}>
-        {Boolean(written.length || chat.own) && (
+      <div style={letters.length || owns.length ? { marginBottom: 20 } : undefined}>
+        {Boolean(written.length || owns.length) && (
           <details className={`${styles.idrDraftWrap} ${styles.letterCard}`} open={opened === letterKey} onToggle={(e) => { if (e.target === e.currentTarget) setOpened(e.currentTarget.open ? letterKey : ""); }}>
-            <summary style={{ minHeight: 48, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 700, fontSize: 16 }}>{zh ? "信写好了，点开看。" : "The letter is written. Open it."}</summary>
+            <summary style={{ minHeight: 48, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 700, fontSize: 16 }}>{zh ? "信写好了，点开看。" : written.length + owns.length > 1 ? "The letters are written. Open them." : "The letter is written. Open it."}</summary>
             <GuideLetters home={home} zh={zh} items={written} onOpen={(id) => beacon("chat_letter", id)} />
-            {chat.own && <OwnLetter key={chat.own.body} zh={zh} {...chat.own} onOpen={() => beacon("chat_letter", "own")} />}
+            {owns.map((x, i) => <OwnLetter key={`${boxKey(x)} ${x.body}`} zh={zh} {...x} edit={chat.edits?.[boxKey(x)]} onEdit={(e) => edited(x, e)} many={owns.length > 1} fresh={i === owns.length - 1} onOpen={() => beacon("chat_letter", "own")} />)}
           </details>
         )}
         <GuideLetters home={home} zh={zh} fresh={fresh && !written.length} items={others} onOpen={(id) => beacon("chat_letter", id)} />
       </div>
       {/* AI 自己填好的法院表格：在他浏览器里生成，不经过我们。 */}
-      {Boolean(chat.forms?.length) && !busy && <div style={{ marginBottom: 20 }}><CourtForms forms={chat.forms ?? []} blanks={[]} zh={zh} /></div>}
+      {Boolean(chat.forms?.length) && !busy && <div style={{ marginBottom: 20 }}><CourtForms forms={chat.forms ?? []} blanks={[]} zh={zh} onRest={(page, from) => {
+        // 功能页认的就是这几格（use-prefill.ts）：带着已经知道的打开，补齐了在那一页重新生成。
+        const href = featureById(page.id)?.href;
+        if (!href) return;
+        try {
+          sessionStorage.setItem(`fg-prefill:${page.id}`, JSON.stringify(page.values));
+          window.dispatchEvent(new CustomEvent("fg-prefill", { detail: { feature: page.id, values: page.values } }));
+        } catch {}
+        if (href.startsWith("/#") && window.location.pathname === "/") openHere(href.slice(2), from);
+        else window.location.href = withLang(href, zh);
+      }} /></div>}
       {/* 购物车（2026-12-21 jimmy：“我没有看到购物车呀”）：要一眼认得出是购物车——有名字、有件数，一样一行。 */}
       {(() => {
         const items = busy ? [] : (chat.cart ?? []).filter((x) => !chat.drafts?.some((d) => d.id === x.id));

@@ -5,15 +5,15 @@
 // 只给本人自己发一封带拍照链接的信，不联系别人，所以不用等他点头。链接只进他的邮箱：聊天里填了别人地址的人拿不到。
 // 网页对话开的记录记下浏览器号：添了照片由现成的 photo-step.ts 接回这段对话（写过信没写过都接）。
 // 邮件渠道开的走 photo-mail.ts：接着那条往来的卷宗做，回话寄到他邮箱。
-import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
+import { stateName } from "../state-name";
 
 export const name = "photo_record";
 /** 前三句是 jimmy 2026-12-27 看过的原句；后两句是接上法院证据册时加的。 */
 export const description = "Keep a dated photo record for this matter. Say what to photograph and how often. This person adds photos from their phone, each saved with its time, and the record comes back to this matter. After you filled a protection order or urgent stop form, this opens the evidence book for the court instead: neighbors may read the about line, so leave the other person's name out of it, and those photos stay private, not sent back here.";
 export const parameters = {
   type: "object",
-  properties: { about: { type: "string" }, rule: { type: "string", description: "The rule they were told, in its own words, if they gave it." }, state: { type: "string" }, association: { type: "string" }, home: { type: "string" }, their_name: { type: "string" }, their_email: { type: "string" } },
-  required: ["about"],
+  properties: { about: { type: "string" }, rule: { type: "string", description: "The rule they were told, in its own words, if they gave it." }, state: { type: "string", description: "US state the home is in." }, association: { type: "string" }, home: { type: "string" }, their_name: { type: "string" }, their_email: { type: "string" } },
+  required: ["about", "state", "their_name", "their_email"],
 } as const;
 
 /** 这件事走的是哪种法院证据册；other 是表上对方的名字，不许进邻居看得到的那一行。 */
@@ -47,8 +47,8 @@ const MAIL = /[\w.+%-]+@[\w-]+(?:\.[\w-]+)+/g;
 export async function photoRecord(args: Args, ctx: Ctx, deps: Deps): Promise<Record<string, unknown>> {
   const harass = ctx.court?.book === "harassment";
   const kind = ctx.court?.book ?? "record";
-  const about = line(args.about, harass ? 200 : 600), said = line(args.state, 40), person = line(args.their_name, 100), email = line(args.their_email, 254).toLowerCase();
-  const state = (MEETING_STATES as readonly string[]).find((s) => s.toLowerCase() === said.toLowerCase());
+  const about = line(args.about, harass ? 200 : 600), person = line(args.their_name, 100), email = line(args.their_email, 254).toLowerCase();
+  const state = stateName(args.state);
   const missing = [!about && "about", !state && "state", !person && "their_name", !email && "their_email"].filter(Boolean);
   if (missing.length) return { sent: false, missing };
   // 这一行会印在记录上、给别人看。

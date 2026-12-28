@@ -6,15 +6,17 @@ import type { ModelMessage } from "ai";
 import type { BrainState } from "./brain";
 import { type CaseFile, cleanCaseFile, fileOf, LETTER, quoted, trimmed } from "./case-file";
 import type { Court } from "./hands/photo-record";
+import { letterInput, lettersWritten, sameLetter, typedInBoxes, withEdits } from "./letter-boxes";
 import { unsealed } from "./own-letter";
-import { ANSWERED, CAME, isNotice } from "./own-words";
+import { cleanTold } from "./same-tongue";
+import { ANSWERED, CAME, eventFacts, isNotice, ownCameIn } from "./own-words";
 import { wroteThemselves } from "./web-path";
 import { LOOK } from "@/lib/fretgone/violation/photo-look";
 
 /** seen：state.messages 里前多少条已经在来往里。后来补的话、固定回话、邮件里的回合，下一轮按它补进来。court：这件事走哪种法院证据册（hands/photo-record.ts）。 */
 export type Chat = { messages: ModelMessage[]; seen: number; court?: Court };
 /** 存一段往来要存的那几样。没有来往的（老路走出来的）存卷宗。 */
-export type Kept = Partial<Pick<BrainState, "chat" | "matter" | "point" | "cid" | "turns" | "cost">>;
+export type Kept = Partial<Pick<BrainState, "chat" | "matter" | "point" | "cid" | "turns" | "cost" | "told">>;
 type Call = { type: "tool-call"; toolCallId: string; toolName: string; input: Record<string, unknown> };
 type Result = { type: "tool-result"; toolCallId: string; toolName: string; output: { type: "text"; value: string } };
 type Text = { type: "text"; text: string };
@@ -24,6 +26,9 @@ const MOST_SAID = 24_000, MOST_FOUND = 12_000, MOST_ARGS = 12_000, MOST_ALL = 90
 const SEAL = /\u2063{3}\n([\s\S]*?)\n\u2063{2}(?!\u2063)/g;
 /** 写信那次调用的结果：这封给他看了。 */
 export const shownCall = '{"shown_to_them":true}';
+/** 信旁边请他核对的那几句跟着这封信记：他下一句说“是真的”，才知道说的是哪句。 */
+export const shownWith = (listed: string[]) => (listed.length ? JSON.stringify({ shown_to_them: true, listed_for_them_to_check: listed }) : shownCall);
+export const isShown = (value: string) => value.startsWith(shownCall.slice(0, -1));
 const record = (x: unknown): x is Record<string, unknown> => Boolean(x) && typeof x === "object" && !Array.isArray(x);
 const size = (list: ModelMessage[]) => list.reduce((n, m) => n + JSON.stringify(m.content).length, 0);
 const parts = (content: unknown): Record<string, unknown>[] => (typeof content === "string" ? [{ type: "text", text: content }] : Array.isArray(content) ? content.filter(record) : []);
@@ -49,9 +54,9 @@ function tidy(raw: unknown[]): ModelMessage[] {
     const calls: Call[] = [];
     for (const p of parts(m.content)) {
       if (p.type !== "tool-call" || !isId(p.toolCallId) || used.has(p.toolCallId) || !results.has(p.toolCallId)) continue;
-      if (typeof p.toolName !== "string" || !/^[a-z_]{2,40}$/.test(p.toolName) || !record(p.input) || JSON.stringify(p.input).length > MOST_ARGS) continue;
+      if (typeof p.toolName !== "string" || !/^[a-z_]{2,40}$/.test(p.toolName) || !record(p.input) || (p.toolName !== "write_letter" && JSON.stringify(p.input).length > MOST_ARGS)) continue;
       used.add(p.toolCallId);
-      calls.push({ type: "tool-call", toolCallId: p.toolCallId, toolName: p.toolName, input: p.input });
+      calls.push({ type: "tool-call", toolCallId: p.toolCallId, toolName: p.toolName, input: p.toolName === "write_letter" ? letterInput(p.input) : p.input });
     }
     const text = words(m.content);
     if (text || calls.length) out.push({ role: "assistant", content: [...(text ? [{ type: "text", text } satisfies Text] : []), ...calls] });
@@ -60,21 +65,29 @@ function tidy(raw: unknown[]): ModelMessage[] {
   return out;
 }
 
-/** 太长：头一句永远留着，从最早的回合起整回合地丢。只剩最近这一回合还太长，就只留他的话和最后的回话。 */
+/** 最近写的几封信永远留着：页面上框还在，他说“寄出去”就得找得到（2026-12-28：聊了十四回，信丢了，说寄没寄）。 */
+const LETTERS_KEPT = 4;
+/** 太长：头一句和最近几封信永远留着，从最早的回合起整回合地丢。只剩最近这一回合还太长，就只留他的话、信和最后的回话。 */
 function shorter(list: ModelMessage[]): ModelMessage[] {
   const long = (x: ModelMessage[]) => x.length > MOST_COUNT || size(x) > MOST_ALL;
   if (!long(list)) return list;
   const [first, ...rest] = list, turns: ModelMessage[][] = [[]];
   for (const m of rest) { if (m.role === "user") turns.push([]); turns.at(-1)!.push(m); }
-  while (turns.length > 1 && long([first, ...turns.flat()])) turns.shift();
-  if (!long([first, ...turns.flat()])) return [first, ...turns.flat()];
+  const all = lettersWritten(list), ids = new Set(all.filter((x, i) => !all.slice(i + 1).some((y) => sameLetter(x, y))).slice(-LETTERS_KEPT).map((x) => x.id)), gone: ModelMessage[] = [];
+  const letters = (from: ModelMessage[]) => from.flatMap((m): ModelMessage[] => {
+    if ((m.role !== "assistant" && m.role !== "tool") || typeof m.content === "string") return [];
+    const content = m.content.filter((p) => (p.type === "tool-call" || p.type === "tool-result") && ids.has(p.toolCallId));
+    return content.length ? [{ ...m, content } as ModelMessage] : [];
+  });
+  while (turns.length > 1 && long([first, ...gone, ...turns.flat()])) gone.push(...letters(turns.shift()!));
+  if (!long([first, ...gone, ...turns.flat()])) return [first, ...gone, ...turns.flat()];
   const last = turns[0], said = last.findLast((m) => m.role === "assistant" && words(m.content));
-  return [first, ...last.filter((m) => m.role === "user"), ...(said ? [{ role: "assistant" as const, content: [{ type: "text" as const, text: words(said.content) }] }] : [])];
+  return [first, ...gone, ...last.filter((m) => m.role === "user"), ...letters(last), ...(said ? [{ role: "assistant" as const, content: [{ type: "text" as const, text: words(said.content) }] }] : [])];
 }
 
 export function cleanChat(raw: unknown): Chat | undefined {
   if (!record(raw) || !Array.isArray(raw.messages)) return undefined;
-  const all = tidy(raw.messages.slice(0, 1000)), from = all.findIndex((m) => m.role === "user");
+  const all = withEdits(tidy(raw.messages.slice(0, 1000)), raw.edits), from = all.findIndex((m) => m.role === "user");
   if (from < 0) return undefined;
   const court = cleanCaseFile({ point: "x", entries: [], court: raw.court })?.court;
   return { ...(court ? { court } : {}), messages: shorter(all.slice(from)), seen: Number.isInteger(raw.seen) && Number(raw.seen) > 0 ? Number(raw.seen) : 0 };
@@ -82,6 +95,7 @@ export function cleanChat(raw: unknown): Chat | undefined {
 
 /** 信照着它写信时的样子放：以后“把那封寄出去”、核信、算卷宗都从 write_letter 里找信，只认这一种样子。 */
 const asLetter = (letter: string): Call => ({ type: "tool-call", toolCallId: `said_${randomUUID()}`, toolName: "write_letter", input: { to: "", subject: /^Subject:[ \t]*([^\n]*)/.exec(letter)?.[1] ?? "", text: letter.replace(/^Subject:[^\n]*\n+/, "") } });
+const lettered = (calls: Call[]): ModelMessage[] => (calls.length ? [{ role: "assistant", content: calls }, { role: "tool", content: calls.map((c): Result => ({ type: "tool-result", toolCallId: c.toolCallId, toolName: c.toolName, output: { type: "text", value: shownCall } })) }] : []);
 /** 屏幕上说过的话，变成来往里的一条条。 */
 const spoken = (messages: BrainState["messages"]): ModelMessage[] => messages.flatMap((m): ModelMessage[] => {
   const shown = String(m.content ?? "");
@@ -89,7 +103,7 @@ const spoken = (messages: BrainState["messages"]): ModelMessage[] => messages.fl
   if (m.role !== "assistant") return [];
   const calls = [...shown.matchAll(SEAL)].map((x) => asLetter(x[1].trim())), text = unsealed(shown.replace(SEAL, "")).replace(/\n{3,}/g, "\n\n").trim();
   return [
-    ...(calls.length ? [{ role: "assistant" as const, content: calls }, { role: "tool" as const, content: calls.map((c): Result => ({ type: "tool-result", toolCallId: c.toolCallId, toolName: c.toolName, output: { type: "text", value: shownCall } })) }] : []),
+    ...lettered(calls),
     ...(text ? [{ role: "assistant" as const, content: [{ type: "text" as const, text }] }] : []),
   ];
 });
@@ -110,11 +124,15 @@ function opening(before: BrainState, file: CaseFile | undefined): ModelMessage[]
   return [{ role: "user", content: [FILE_HEAD, ...(file.point ? [`${POINT_HEAD}${file.point}`] : []), ...extra].join("\n\n") }, ...talk];
 }
 
+/** 从旧卷宗接上的那一段，拆回一条条。 */
+const inFileHead = (text: string) => text.slice(FILE_HEAD.length).trim().split(/\n\n(?=(?:Came in:|Found:|Letter written for them[^\n]*|Added after your reply:)\n)/);
 /** 来往里他那一条，去掉代码垫在前后的日期、州、照片那句和关键点，只剩他的话。 */
 const asSaid = (text: string) => (/^Today: [\d-]+\./.test(text) ? text.replace(/^Today: [\d-]+\.(?:\n[^\n]+)?\n\n/, "").replace(/\n\nWhat it turns on: [\s\S]*$/, "").replace(`\n\n${LOOK}`, "") : text);
 const dayOf = (text: string) => /^Today: ([\d-]+)\./.exec(text)?.[1];
 /** 来往里他每次说的话，和说的那天。对方的回信、系统通知、旧卷宗那一段（没记日子）不在内。 */
 export const saidByDay = (state: BrainState): { day?: string; text: string }[] => (state.chat?.messages ?? []).flatMap((m) => {
+  // 他在信框里改的字也是他自己写的。
+  if (m.role === "assistant") return typedInBoxes([m]).map((text) => ({ text }));
   if (m.role !== "user") return [];
   const whole = words(m.content), text = asSaid(whole);
   return whole.startsWith(FILE_HEAD) || text.startsWith(ANSWERED) || isNotice(text) ? [] : [{ day: dayOf(whole), text }];
@@ -135,6 +153,18 @@ export function earlierLetters(state: BrainState | undefined): string {
   const lines = all.filter((x) => x.text).map((x) => `- ${[x.day, `to ${flat(x.to || /^[ \t]*(?:to|dear|attn|attention)\b[ \t:.]*([^\n]*?)[ \t:,]*$/im.exec(x.text!)?.[1] || "someone").trim().slice(0, 200)}`, `subject "${flat(x.subject ?? "").trim().slice(0, 200)}"`].filter(Boolean).join(", ")}`);
   return lines.length ? `Letters written for them earlier in this conversation. Whether one was sent is only what they say:\n${[...new Set(lines)].slice(-20).join("\n")}` : "";
 }
+/** 整段来往，两边说的都在，给判断模型看。查到的不放；信只说给谁、什么主题、请他核对了哪几句，正文不给，不然信里编的事会拿自己当证据。 */
+export const exchange = (list: ModelMessage[]): string => list.flatMap((m): string[] => {
+  if (m.role === "tool") return m.content.flatMap((p) => { const v = p.type === "tool-result" && p.output.type === "text" ? p.output.value : ""; return isShown(v) && v !== shownCall ? [`Listed beside that letter for them to check: ${v.slice(shownCall.length)}`] : []; });
+  const whole = words(m.content), text = asSaid(whole), day = dayOf(whole);
+  if (m.role === "user") {
+    if (whole.startsWith(FILE_HEAD)) return ownCameIn({ entries: inFileHead(whole) }).map((x) => `They said, the day is not recorded:\n${x}`);
+    if (isNotice(text)) return eventFacts([{ role: "user", content: text }]);
+    return text.startsWith(ANSWERED) ? [text] : [`They said${day ? ` on ${day}` : ""}:\n${text}`];
+  }
+  const letters = parts(m.content).flatMap((p) => (p.type === "tool-call" && p.toolName === "write_letter" && record(p.input) ? [`Our AI wrote a letter to ${flat(String(p.input.to ?? ""))}, subject "${flat(String(p.input.subject ?? ""))}".`] : []));
+  return [...(text ? [`Our AI said:\n${text}`] : []), ...letters, ...typedInBoxes([m]).map((x) => `They wrote in that letter themselves:\n${x}`)];
+}).join("\n\n");
 /** 卷宗不另存，要看时从来往里算：他的话、查到的、写的信，一段不差地排成老样子。老路、把关和“再想一下”看的是它。 */
 export function fileFromChat(state: BrainState): CaseFile | undefined {
   const entries: string[] = [];
@@ -145,11 +175,11 @@ export function fileFromChat(state: BrainState): CaseFile | undefined {
       put();
       const text = words(m.content);
       if (!text.startsWith(FILE_HEAD)) { entries.push(`${CAME}${quoted(asSaid(text).slice(0, 8000))}`); continue; }
-      const old = text.slice(FILE_HEAD.length).trim().split(/\n\n(?=(?:Came in:|Found:|Letter written for them[^\n]*|Added after your reply:)\n)/);
+      const old = inFileHead(text);
       if (old[0].startsWith(POINT_HEAD)) { const was = old.shift()!.slice(POINT_HEAD.length); point ||= was; }
       entries.push(...old.filter(Boolean));
     } else if (m.role === "tool") for (const p of m.content) {
-      if (p.type === "tool-result" && p.output.type === "text" && p.output.value !== shownCall && !p.output.value.startsWith('{"error"')) found.push(`- ${p.output.value.slice(0, 400)}`);
+      if (p.type === "tool-result" && p.output.type === "text" && !isShown(p.output.value) && !p.output.value.startsWith('{"error"')) found.push(`- ${p.output.value.slice(0, 400)}`);
     } else if (m.role === "assistant" && typeof m.content !== "string") for (const p of m.content) {
       if (p.type !== "tool-call" || p.toolName !== "write_letter") continue;
       put();
@@ -162,11 +192,11 @@ export function fileFromChat(state: BrainState): CaseFile | undefined {
 }
 
 /** 存邮件往来：有来往存来往，没有的存卷宗。cid 一起存：以后才认得出“以前聊过的”里哪几条就是这一件；第几回合也存，每步的记录（call-log.ts）才不会封封都是第 1 回合。 */
-export const keptOf = ({ chat, matter, point, cid, turns, cost }: BrainState): Kept => (chat ? { chat, point, cid, turns, cost } : { matter, cid, turns, cost });
+export const keptOf = ({ chat, matter, point, cid, turns, cost, told }: BrainState): Kept => ({ ...(chat ? { chat, point, cid, turns, cost } : { matter, cid, turns, cost }), ...(told ? { told } : {}) });
 /** 读回来。以前存的是一份光卷宗，照样认。来往里的都算看过了，这一轮的会话从空的开始。 */
 export function cleanKept(raw: unknown): Kept | undefined {
   if (!record(raw)) return undefined;
-  const count = { ...(typeof raw.cid === "string" && /^[a-f0-9]{12}$/.test(raw.cid) ? { cid: raw.cid } : {}), ...(Number(raw.turns) ? { turns: Number(raw.turns) } : {}), ...(Number(raw.cost) ? { cost: Number(raw.cost) } : {}) }, chat = cleanChat(raw.chat);
+  const count = { ...(typeof raw.cid === "string" && /^[a-f0-9]{12}$/.test(raw.cid) ? { cid: raw.cid } : {}), ...(Number(raw.turns) ? { turns: Number(raw.turns) } : {}), ...(Number(raw.cost) ? { cost: Number(raw.cost) } : {}), ...((told) => (told ? { told } : {}))(cleanTold(raw.told)) }, chat = cleanChat(raw.chat);
   if (chat) return { ...count, chat: { ...chat, seen: 0 }, ...(typeof raw.point === "string" && raw.point ? { point: raw.point.slice(0, 1500) } : {}) };
   const matter = cleanCaseFile(raw.matter ?? raw);
   return matter && { ...count, matter };
@@ -179,7 +209,7 @@ export function chatOf(before: BrainState | undefined): ModelMessage[] {
   return cleanChat({ messages: list })?.messages ?? [];
 }
 
-type Reply = { text: string; state: BrainState; steps: string[] };
+type Reply = { text: string; state: BrainState; steps: string[]; send?: { letter?: string; also?: { letter?: string }[] } };
 /** 这一回的回话和信全部改定以后才记：信照他看到的那封记回 write_letter，话也只记他看到的那些。
  *  不然下一回它看到的还是改之前的信，会把删掉的那句又当真（2026-12-28 外墙板那封）。 */
 export function keepFinal<R extends Reply>(reply: R): R {
@@ -187,24 +217,27 @@ export function keepFinal<R extends Reply>(reply: R): R {
   if (!chat) return reply;
   // 这一回不是聊天那条路答的（没走成、开发好了的通知）：屏幕上说的照样接进来。邮件的会话不另存，不接就没了。
   if (!reply.steps.includes("chat-road")) return { ...reply, state: { ...reply.state, chat: cleanChat({ ...chat, messages: chatOf(reply.state), seen: reply.state.messages.length }) } };
-  const letters = [...reply.text.matchAll(SEAL)].map((m) => m[1].trim());
+  const letters = [...reply.text.matchAll(SEAL)].map((m) => m[1].trim()), parted = (final: string) => { const subject = /^Subject:[ \t]*([^\n]*)/.exec(final)?.[1]; return { ...(subject === undefined ? {} : { subject }), text: final.replace(/^Subject:[^\n]*\n+/, "") }; };
   const at = chat.messages.findLastIndex((m) => m.role === "user"), old = chat.messages.slice(0, at + 1);
   const before = flat(JSON.stringify(old));
   // 没写成的那次（漏填了格子）没有信，不占位子。
-  const shown = new Set(chat.messages.slice(at + 1).flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.output.type === "text" && p.output.value.includes('"shown_to_them":true') ? [p.toolCallId] : [])));
+  const shown = new Set(chat.messages.slice(at + 1).flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.output.type === "text" && isShown(p.output.value) ? [p.toolCallId] : [])));
   const turn = chat.messages.slice(at + 1).flatMap((m): ModelMessage[] => {
     if (m.role !== "assistant" || typeof m.content === "string") return m.role === "assistant" ? [] : [m];
     const calls = m.content.filter((p): p is Call => p.type === "tool-call").map((p) => {
       const final = p.toolName === "write_letter" && shown.has(p.toolCallId) ? letters.shift() : undefined;
       if (final === undefined) return p;
-      const subject = /^Subject:[ \t]*([^\n]*)/.exec(final)?.[1];
-      return { ...p, input: { ...p.input, ...(subject === undefined ? {} : { subject }), text: final.replace(/^Subject:[^\n]*\n+/, "") } };
+      return { ...p, input: { ...p.input, ...parted(final) } };
     });
     return calls.length ? [{ role: "assistant", content: calls }] : [];
   });
-  // 不是它这一回写的信（代码照表出的、上一回那封又摆出来寄的）：来往里没有的才补上。
-  const more = letters.filter((x) => !before.includes(flat(JSON.stringify(x).slice(1, -1))));
-  const said = [reply.text.replace(SEAL, "").replace(/\n{3,}/g, "\n\n").trim(), ...more].filter(Boolean).join("\n\n");
-  const messages = [...old, ...turn, ...(said ? [{ role: "assistant" as const, content: [{ type: "text" as const, text: said }] }] : [])];
+  // 上一回那封又摆出来寄的：还是那一封，把关改了字就写回去；他自己改过的一个字不动。
+  const back = [reply.send, ...(reply.send?.also ?? [])].flatMap((x) => (x?.letter ? [x.letter] : []));
+  const again = lettersWritten(old).filter((x) => back.includes(x.id)), finals = new Map(letters.splice(Math.max(0, letters.length - again.length), again.length).map((x, i) => [again[i].id, x]));
+  const past = old.map((m) => (m.role !== "assistant" || typeof m.content === "string" ? m : { ...m, content: m.content.map((p) => { const final = p.type === "tool-call" ? finals.get(p.toolCallId) : undefined; return p.type === "tool-call" && final !== undefined && !(p.input as { edited_by_them?: string }).edited_by_them ? { ...p, input: { ...(p.input as object), ...parted(final) } } : p; }) }));
+  // 代码照表出的信：照它写信时的样子补进来往，下一回才找得到、寄得出。
+  const more = letters.filter((x) => !before.includes(flat(JSON.stringify(x.replace(/^Subject:[^\n]*\n+/, "")).slice(1, -1)))).map(asLetter);
+  const said = reply.text.replace(SEAL, "").replace(/\n{3,}/g, "\n\n").trim();
+  const messages: ModelMessage[] = [...past, ...turn, ...lettered(more), ...(said ? [{ role: "assistant" as const, content: [{ type: "text" as const, text: said }] }] : [])];
   return { ...reply, state: { ...reply.state, chat: cleanChat({ ...chat, messages, seen: reply.state.messages.length }) } };
 }

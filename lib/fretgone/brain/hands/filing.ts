@@ -11,16 +11,13 @@ import { californiaToday } from "@/workers/gmail/court-records.mjs";
 import { usDate } from "@/workers/gmail/court-form-values.mjs";
 import { courtPetition, courtPetitionProblem, specialCourtNot, specialCourtRule } from "@/workers/gmail/meeting-court.mjs";
 import { selfCallRule, selfCallText } from "@/workers/gmail/self-call.mjs";
-import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
-import { stateNamed } from "../states";
-import { type Lookup, type Wrong, windowOf, live, NOT_LOOKED } from "./court-packet";
+import { type Lookup, windowOf, live, NOT_LOOKED } from "./court-packet";
+import { token } from "./fact-names";
+import type { WithOpen } from "./fill-form";
 
 export const FILING_FORMS = ["small_claims", "court_claim", "adr_request", "meeting_order"] as const;
 export type FilingForm = (typeof FILING_FORMS)[number];
 export const isFiling = (form: unknown): form is FilingForm => (FILING_FORMS as readonly unknown[]).includes(form);
-
-/** 拼在 fill_form 的 facts 说明后面（给模型读的）。 */
-export const FILING_FACTS = "When the other side ignores them, against anyone: small_claims (money owed): state, county, name, home, other, otherAddress, amount, why (under 450 characters), when, asked (how and when they asked to be paid), events (list), proof (list). court_claim (they want a court order): state, county, name, home, other, events (list), orders (list, what the court should order), amount, basis, asked, proof (list). adr_request (mediation or arbitration letter): state, name, home, other, dispute, want, basis (the law or document clause that provides it, in their words; not needed for a California association). meeting_order (owners asked in writing for a special meeting and it was not called): state, county, name, home, other (association), delivered (day the request reached the board), signed (homes that signed), homes (total), items (list, what the meeting is for), events (list, what the board did since). Never for answering a lawsuit against them.";
 
 export const CA_SMALL_CLAIMS_MAX = 12_500;
 const SUED = /\b(i (was|got|have been|am being) (served|sued)|(hoa|association|they|company) (is |are |has |have )?(suing|sued) (me|us)|served (me |us )?with (a )?(summons|lawsuit|complaint)|got (a )?(summons|served))\b/i;
@@ -32,7 +29,7 @@ const bullets = (xs: string[]) => xs.map((x, i) => `${i + 1}. ${x}`).join("\n");
 const block = (title: string, body: string) => (body ? `${title}\n${body}` : "");
 
 type Result = Record<string, unknown>;
-type Opts = { now?: Date; lookup?: Lookup; ip?: string; iso: (raw: string, today: string) => string };
+type Opts = { now?: Date; lookup?: Lookup; ip?: string; iso: (raw: string, today: string) => string; withOpen: WithOpen };
 
 const STEPS = [
   "Read every line. Fix anything that is wrong and fill the blanks.",
@@ -42,50 +39,26 @@ const STEPS = [
   "Bring your proof and two copies to the hearing.",
 ];
 
-export async function run(form: FilingForm, facts: Record<string, unknown>, said: string, wrong: Wrong, opts: Opts): Promise<Result> {
+/** 事实已经在 fill-form.ts 里核过；want 里缺的写成占位记号。 */
+export async function run(form: FilingForm, facts: Record<string, unknown>, said: string, want: string[], opts: Opts): Promise<Result> {
   if (SUED.test(said)) return { sent: false, error: "they are being sued: we do not write an answer to a lawsuit; say so and point them to a lawyer or the court's self-help center" };
-  const named = stateNamed(said);
-  const asked = text(facts.state).toLowerCase();
-  const state = (MEETING_STATES as readonly string[]).find((s) => s.toLowerCase() === asked);
-  if (state && named.length && !named.includes(state.toLowerCase())) return { sent: false, error: `they named ${named.join(" and ")}, not ${state}` };
-
-  const lists = ["events", "orders", "proof", "items"];
-  const flat = lists.find((k) => facts[k] && !Array.isArray(facts[k]));
-  if (flat) return { sent: false, error: `${flat} has to be a list, one item each` };
+  const state = text(facts.state), lists = ["events", "orders", "proof", "items"];
   const list = (k: string) => (Array.isArray(facts[k]) ? (facts[k] as unknown[]) : []).map((x) => text(x)).filter(Boolean).slice(0, 15);
+  const caHoa = state === "California" && /association|\bhoa\b/i.test(text(facts.other));
+  // 加州协会的调解请求照法条写，不用他给依据。
+  const left = want.filter((k) => !(k === "basis" && caHoa) && !(Array.isArray(facts[k]) ? facts[k].length : text(facts[k])));
+  const one = (k: string, most = 600) => text(facts[k], most) || (left.includes(k) ? token(k) : "");
   const f = {
-    name: text(facts.name, 100), home: text(facts.home, 150), other: text(facts.other, 200), otherAddress: text(facts.otherAddress, 200),
-    county: text(facts.county, 60), amount: text(facts.amount, 20).replace(/^\$/, ""), why: text(facts.why, 2000), when: text(facts.when, 60),
-    asked: text(facts.asked), basis: text(facts.basis), dispute: text(facts.dispute, 1500), want: text(facts.want),
+    name: one("name", 100), home: one("home", 150), other: one("other", 200), otherAddress: one("otherAddress", 200),
+    county: one("county", 60), amount: text(facts.amount, 20).replace(/^\$/, ""), why: one("why", 2000), when: one("when", 60),
+    asked: one("asked"), basis: one("basis"), dispute: one("dispute", 1500), want: one("want"),
   };
-  const [events, orders, proof, items] = lists.map(list);
-  const delivered = text(facts.delivered, 40);
-  const caHoa = state === "California" && /association|\bhoa\b/i.test(f.other);
-
-  const need: Record<string, unknown> = { state: state && named.length, name: f.name, other: f.other };
-  if (form === "small_claims") Object.assign(need, { amount: f.amount, why: f.why, asked: f.asked });
-  if (form === "court_claim") Object.assign(need, { events: events.length, orders: orders.length, asked: f.asked });
-  if (form === "meeting_order") {
-    Object.assign(need, { delivered, signed: text(facts.signed), items: items.length, events: events.length });
-  }
-  if (form === "adr_request") Object.assign(need, { dispute: f.dispute, want: f.want, ...(caHoa ? {} : { basis: f.basis }) });
-  const missing = Object.entries(need).filter(([, v]) => !v).map(([k]) => k);
-  if (missing.length) return { sent: false, missing };
-
-  const exact = (["name", "home", "other", "otherAddress", "county"] as const).map((k) => f[k] && wrong(said, k, f[k], true));
-  const loose = (["why", "when", "asked", "basis", "dispute", "want"] as const).map((k) => f[k] && wrong(said, k, f[k], false));
-  const lines = lists.flatMap((k, i) => [events, orders, proof, items][i].map((x) => wrong(said, k, x, false)));
-  const heard = new Set(digits(said));
-  const money = f.amount ? Number(f.amount.replace(/,/g, "")) : 0;
-  const amountWrong = f.amount && (!(money > 0) || !heard.has(digits(f.amount)[0] ?? "")) ? `they never gave this amount: ${f.amount}` : undefined;
-  const counts = (["signed", "homes"] as const).map((k) => text(facts[k]) && !heard.has(digits(text(facts[k]))[0] ?? "") ? `they never gave this number: ${k}` : undefined);
-  const dated = delivered ? wrong(said, "delivered", delivered, false) : undefined;
-  const problems = [...exact, ...loose, ...lines, ...(form === "meeting_order" ? [...counts, dated] : []), amountWrong].filter(Boolean);
-  if (problems.length) return { sent: false, error: [...new Set(problems)].join("; ") };
+  const [events, orders, proof, items] = lists.map((k) => (left.includes(k) ? [token(k)] : list(k)));
+  const delivered = one("delivered", 40), money = f.amount ? Number(f.amount.replace(/,/g, "")) : 0;
 
   const me = [f.name, f.home].filter(Boolean).join(", ");
   const them = [f.other, f.otherAddress].filter(Boolean).join(", ");
-  const usd = money ? `$${money.toLocaleString("en-US", { minimumFractionDigits: money % 1 ? 2 : 0 })}` : "";
+  const usd = money ? `$${money.toLocaleString("en-US", { minimumFractionDigits: money % 1 ? 2 : 0 })}` : left.includes("amount") ? token("amount") : "";
 
   if (form === "adr_request") {
     const document = [
@@ -103,7 +76,7 @@ export async function run(form: FilingForm, facts: Record<string, unknown>, said
       "",
       me,
     ].join("\n");
-    return { document, filed_by_us: false, sent: false };
+    return { document, left };
   }
 
   if (form === "meeting_order") {
@@ -115,41 +88,46 @@ export async function run(form: FilingForm, facts: Record<string, unknown>, said
     const signed = Number(digits(text(facts.signed))[0] ?? 0), homes = Number(digits(text(facts.homes))[0] ?? 0);
     const early = courtPetitionProblem(rule, { delivered: on, signed, homes }, californiaToday(opts.now));
     if (early) return { sent: false, error: early };
-    const document = courtPetition(rule, state!, { community: f.other, county: f.county, name: f.name, home: f.home, delivered: usDate(on) || delivered, signed, homes, items, events });
+    const document = courtPetition(rule, state!, { community: f.other, county: f.county, name: f.name, home: f.home, delivered: usDate(on) || delivered, signed, homes, items, events }).replace("signed by owners of [number]", `signed by owners of ${token("signed")}`);
     const steps = ["Check on the Secretary of State's site that the association is incorporated as a nonprofit, and copy its exact legal name.", ...STEPS];
-    return { document, steps, court: f.county ? await windowOf(state!, f.county, "civil-claim", opts.ip ?? "brain", opts.lookup ?? live) : { not_looked_up: NOT_LOOKED }, filed_by_us: false, sent: false };
+    return { document, steps, left, court: f.county ? await windowOf(state!, f.county, "civil-claim", opts.ip ?? "brain", opts.lookup ?? live) : { not_looked_up: NOT_LOOKED } };
   }
 
   const court = async () => (f.county ? await windowOf(state!, f.county, form === "small_claims" ? "small-claims" : "civil-claim", opts.ip ?? "brain", opts.lookup ?? live) : { not_looked_up: NOT_LOOKED });
 
   if (form === "small_claims" && state === "California" && !PUBLIC.test(f.other)) {
     if (money > CA_SMALL_CLAIMS_MAX) return { sent: false, error: `California small claims takes at most $${CA_SMALL_CLAIMS_MAX.toLocaleString("en-US")} from a person (Code Civ. Proc. §116.221); they can ask for that much and give up the rest, or ask for a court order with court_claim` };
-    if (f.why.length > 450) return { sent: false, error: "why has to be under 450 characters; shorten it" };
-    const when = f.when ? usDate(opts.iso(f.when, californiaToday(opts.now))) : "";
+    if (f.why.length > 450) return { sent: false, error: "why has to be under 450 characters; shorten it and call again" };
     const P = "SC-100[0]";
-    const values: Record<string, string | boolean> = {
-      [`${P}.Page2[0].List1[0].Item1[0].PlaintiffName1[0]`]: f.name,
-      [`${P}.Page2[0].PxCaption[0].Plaintiff[0]`]: f.name,
-      [`${P}.Page3[0].PxCaption[0].Plaintiff[0]`]: f.name,
-      [`${P}.Page4[0].PxCaption[0].Plaintiff[0]`]: f.name,
-      [`${P}.Page4[0].Sign[0].PlaintiffName1[0]`]: f.name,
-      [`${P}.Page2[0].List2[0].item2[0].DefendantName1[0]`]: f.other,
-      [`${P}.Page2[0].List3[0].PlaintiffClaimAmount1[0]`]: money.toLocaleString("en-US", { minimumFractionDigits: 2 }),
-      [`${P}.Page2[0].List3[0].Lia[0].FillField2[0]`]: f.why,
-      ...(when ? { [`${P}.Page3[0].List3[0].Lib[0].Date2[0]`]: when } : {}),
-      [`${P}.Page3[0].List3[0].Lic[0].FillField1[0]`]: `The amount I am owed: ${usd}. I asked to be paid: ${f.asked}`.slice(0, 450),
-      [`${P}.Page3[0].List4[0].Item4[0].Checkbox50[0]`]: true,
-      [`${P}.Page3[0].List7[0].item7[0].Checkbox60[1]`]: true,
-      [`${P}.Page3[0].List8[0].item8[0].Checkbox61[1]`]: true,
-      [`${P}.Page4[0].List10[0].li10[0].Checkbox63[${money > 2500 ? 0 : 1}]`]: true,
+    const made = (a: Record<string, unknown>): CourtForm[] => {
+      const g = (k: string) => text(a[k], 2000), when = g("when") && usDate(opts.iso(g("when"), californiaToday(opts.now)));
+      const values: Record<string, string | boolean> = {
+        [`${P}.Page2[0].List1[0].Item1[0].PlaintiffName1[0]`]: g("name"),
+        [`${P}.Page2[0].PxCaption[0].Plaintiff[0]`]: g("name"),
+        [`${P}.Page3[0].PxCaption[0].Plaintiff[0]`]: g("name"),
+        [`${P}.Page4[0].PxCaption[0].Plaintiff[0]`]: g("name"),
+        [`${P}.Page4[0].Sign[0].PlaintiffName1[0]`]: g("name"),
+        [`${P}.Page2[0].List2[0].item2[0].DefendantName1[0]`]: g("other"),
+        [`${P}.Page2[0].List3[0].PlaintiffClaimAmount1[0]`]: money ? money.toLocaleString("en-US", { minimumFractionDigits: 2 }) : g("amount"),
+        [`${P}.Page2[0].List3[0].Lia[0].FillField2[0]`]: g("why"),
+        [`${P}.Page3[0].List3[0].Lib[0].Date2[0]`]: when,
+        [`${P}.Page3[0].List3[0].Lic[0].FillField1[0]`]: `The amount I am owed: ${money ? usd : g("amount")}. I asked to be paid: ${g("asked")}`.slice(0, 450),
+        // 4. 先要过钱没有：说了怎么要的才替他勾“是”。
+        [`${P}.Page3[0].List4[0].Item4[0].Checkbox50[0]`]: Boolean(facts.asked),
+        [`${P}.Page3[0].List7[0].item7[0].Checkbox60[1]`]: true,
+        [`${P}.Page3[0].List8[0].item8[0].Checkbox61[1]`]: true,
+        [`${P}.Page4[0].List10[0].li10[0].Checkbox63[${money > 2500 ? 0 : 1}]`]: money > 0,
+      };
+      return [
+        { file: "sc100.pdf", name: "SC-100.pdf", title: "SC-100", values: Object.fromEntries(Object.entries(values).filter(([, v]) => v)), todo: "Your claim. Add your address and phone, the other side's street address, the court and why that court (item 5), then check every line and sign page 4." },
+        { file: "sc104.pdf", name: "SC-104.pdf", title: "SC-104", values: { ...(g("other") ? { "SC-104[0].Page1[0].List1[0].Lib[0].FullName1[0]": g("other") } : {}), "SC-104[0].Page1[0].List3[0].Lia[0].Filed_cb[0]": true }, todo: "For whoever delivers your claim to the other side (not you). They fill in page 2 and sign it, then you file it." },
+        { file: "fw001.pdf", name: "FW-001.pdf", title: "FW-001", values: {}, todo: "Blank. Only if you want the court to waive the filing fee." },
+      ];
     };
-    const forms: CourtForm[] = [
-      { file: "sc100.pdf", name: "SC-100.pdf", title: "SC-100", values, todo: "Your claim. Add your address and phone, the other side's street address, the court and why that court (item 5), then check every line and sign page 4." },
-      { file: "sc104.pdf", name: "SC-104.pdf", title: "SC-104", values: { "SC-104[0].Page1[0].List1[0].Lib[0].FullName1[0]": f.other, "SC-104[0].Page1[0].List3[0].Lia[0].Filed_cb[0]": true }, todo: "For whoever delivers your claim to the other side (not you). They fill in page 2 and sign it, then you file it." },
-      { file: "fw001.pdf", name: "FW-001.pdf", title: "FW-001", values: {}, todo: "Blank. Only if you want the court to waive the filing fee." },
-    ];
+    // 地址那几格 todo 里请他自己写，不算在“还空着”里。
+    const got = opts.withOpen(made, facts, [...left.filter((k) => k !== "home"), ...(f.when ? [] : ["when"])]);
     // 有县名才查窗口：查一次要花钱。
-    return { filled: true, forms, ...(f.county ? { court: await court() } : {}), filed_by_us: false, sent: false };
+    return { filled: true, ...got, ...(f.county ? { court: await court() } : {}) };
   }
 
   const small = form === "small_claims";
@@ -167,5 +145,5 @@ export async function run(form: FilingForm, facts: Record<string, unknown>, said
     block("What I will bring:", bullets(proof)),
     "The facts above are true as far as I know.\n\nSignature: ______________   Date: ______________",
   ].filter(Boolean).join("\n\n");
-  return { document, steps: STEPS, court: await court(), not_the_court_form: "This is not the court's own form. If the clerk has one, copy these lines into it.", filed_by_us: false, sent: false };
+  return { document, steps: STEPS, left, court: await court(), not_the_court_form: "This is not the court's own form. If the clerk has one, copy these lines into it." };
 }

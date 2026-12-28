@@ -1,6 +1,7 @@
 // “已经放了一封信”必须真有那封信（2026-12-24 二十帖第 57 条：997zis、1j4a6df、1nhrp7g、1n5voi1
 // 回话说“I've put a letter in your cart / put in a request”，车里只有功能卡，信一个字没写）。
 // 用代码认这种句子：没有对应草稿就换成实话，不靠提示词劝。
+import { isChinese } from "@/workers/gmail/talk-language.mjs";
 import { letterOrHead } from "./letter-gate";
 import { ownLetter } from "./own-letter";
 
@@ -74,7 +75,7 @@ export function honest(reply: string, cards: Card[], drafts: Written[], passedOn
   // own：这一轮回话里就写着一封信，说“信写好了”是真的（2026-12-24 德州帖开头一句被删，剩下没头的半截话）。
   const bad = new Map(unbacked(reply, cards, drafts, passedOn, own, carted).map((x) => [x.sentence, x]));
   if (!bad.size) return reply;
-  const zh = /[\u4e00-\u9fff]/.test(reply);
+  const zh = isChinese(reply);
   const used = new Set<string>();
   // 整句删掉、没有换上别的话时，后面接着讲它的“It asks …”也一起删，不然没头没尾（2026-12-26 线上：开头第一句就是“It sends a second written demand”）。
   let gone = false;
