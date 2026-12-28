@@ -1,7 +1,7 @@
 import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
 import { doWork, FIND_POINT, proofread, SAY_WHY, sayWhy, tell } from "./case-file";
-import { WHOLE_MATTER, workSystem } from "./own-words";
+import { CORE, workSystem } from "./own-words";
 
 type Asked = { system: string; messages: { role: string; content: string }[]; tools: { function: { name: string; parameters: { properties: { facts: { maxItems: number; items: { maxLength: number }; description: string } } } } }[] };
 const file = (facts: string[]) => ({ message: { role: "assistant", content: null, tool_calls: [{ id: Math.random().toString(36).slice(2), type: "function", function: { name: "put_in_file", arguments: JSON.stringify({ who: "an owner", point: "p", facts, letter: "NONE: not yet" }) } }] }, usd: 0 });
@@ -13,8 +13,8 @@ const named = (...n: string[]) => n.map((name) => ({ function: { name } }));
 
 (async () => {
   // 开头那一句只列工具单里真有的；一样都没有就只有第一句。
-  assert.equal(workSystem(["read_law", "read_sample_documents", "state_office", "search_web", "open_page"]), `You are rigorous and take the initiative. You can look through state laws, other communities' governing documents, the state offices that take complaints and the web.\n\n${WHOLE_MATTER}`);
-  assert.equal(workSystem(["write_letter"]), `You are rigorous and take the initiative.\n\n${WHOLE_MATTER}`);
+  assert.equal(workSystem(["read_law", "read_sample_documents", "state_office", "search_web", "open_page"]), CORE.replace("Good work", "You are rigorous and take the initiative. You can look through state laws, other communities' governing documents, the state offices that take complaints and the web. Good work"));
+  assert.equal(workSystem(["write_letter"]), CORE.replace("Good work", "You are rigorous and take the initiative. Good work"));
 
   const one = model([file(["x".repeat(401)]), file(Array.from({ length: 10 }, (_, i) => `${i} ${"y".repeat(500)}`))]);
   const got = await doWork(undefined, "The gate is broken.", { tools: named("read_law"), use: async () => ({}), known: [], call: one.call, now: () => Date.parse("2026-12-28T03:00:00Z") });
@@ -30,7 +30,7 @@ const named = (...n: string[]) => n.map((name) => ({ function: { name } }));
   const two = model([{ message: { role: "assistant", content: "ok" }, usd: 0 }]);
   await tell(got.work!, "", "The gate is broken.", true, "", "en", two.call);
   assert.match(two.asked[0].messages[0].content, DAY);
-  assert.equal(two.asked[0].system, WHOLE_MATTER);
+  assert.equal(two.asked[0].system, CORE);
   assert.ok(two.asked[0].messages[0].content.includes("If someone is in danger, say what to do about that first, in one sentence."));
   assert.ok(two.asked[0].messages[0].content.includes(SAY_WHY.replace("what this letter is for", "what this work is for")));
   assert.equal(SAY_WHY, "In a few sentences, tell them what to do now and, in one sentence, what this letter is for.");
