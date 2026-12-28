@@ -5,7 +5,7 @@
 import { generateText, jsonSchema, type ModelMessage, stepCountIs, type StepResult, tool, type ToolSet } from "ai";
 import type { BrainReply, BrainState, talk } from "./brain";
 import { beyondLetter, beyondOn, HANDS } from "./beyond-letter";
-import { asOf, type CaseTurn, corrected, fileOf, hearHands, LOOKUPS, type Ms, proofread, quoted, stateLine, timed, today, unheard } from "./case-file";
+import { asOf, type CaseTurn, corrected, fileOf, hearHands, LOOKUPS, type Ms, guessedFrom, proofread, quoted, timed, today, unheard, withGuessBox } from "./case-file";
 import { noteTool } from "./call-log";
 import { chatModel } from "./chat-model";
 import { chatOf, cleanChat, earlierLetters, shownCall } from "./chat-state";
@@ -22,16 +22,17 @@ import { ownLetter, sealLetter } from "./own-letter";
 import { ANSWERED, GOAL, ONE_POINT, ownCameIn } from "./own-words";
 import { pageParts } from "./page-parts";
 import type { Settle, Settled } from "./settle-letter";
-import { removedNote, saidWhen } from "./web-path";
+import { heardFrom, removedNote, saidWhen } from "./web-path";
 import { LOOK, photosFor } from "@/lib/fretgone/violation/photo-look";
 import { scrub } from "@/workers/gmail/brain.mjs";
+import { talkIn } from "@/workers/gmail/talk-language.mjs";
 
 export const chatRoadOn = () => process.env.FRETGONE_CHAT_ROAD !== "0";
 const STEPS = 10;
 /** 查到这么久就只许写信和说话；过了这么久没答上就不再问第二次。整个请求只有 300 秒。 */
 const STOP_LOOKING_MS = 110_000, RETRY_BY_MS = 150_000, SPOKEN_BY_MS = 200_000;
 
-type Options = NonNullable<Parameters<typeof talk>[2]> & { settle?: Settle; guess?: Guess };
+type Options = NonNullable<Parameters<typeof talk>[2]> & { settle?: Settle; guess?: Guess; /** 此刻是不是在出事（urgent.ts）：是，就不等关键点那一问，马上开口。 */ urgent?: unknown; happening?: Promise<boolean> };
 type Spec = { type: "function"; function: { name: string; description: string; parameters: unknown } };
 type Engine = { tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void; original?: () => string };
 /** 换得掉的几处，考试时用。 */
@@ -76,29 +77,31 @@ async function settled(letter: string, { facts, own, earlier, call, settle, orig
 export async function chatTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options, call: typeof gateway = gateway, about = options.background, { pages = pageParts, look = photosFor, now = Date.now }: Deps = {}): Promise<CaseTurn> {
   const began = now(), ms: Ms = {}, steps: string[] = [];
   const file = fileOf(before), past = chatOf(before), first = !past.length, own = [...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came])].join("\n\n");
-  const hand = hearHands(file?.court, options.guess), zh = /[\u4e00-\u9fff]/.test(`${ownCameIn(file)[0] ?? ""}\n${came}`);
+  const hand = hearHands(file?.court, options.guess, own), zh = talkIn([...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came])]) === "zh";
   // 以前跟他说过什么从来往里看：邮件每封单独来，会话是空的，只看会话会把问过的又问一遍。
   const shown: BrainState = { ...(before ?? { drafts: [] }), messages: past.flatMap((m) => (m.role === "tool" || m.role === "system" ? [] : [{ role: m.role, content: typeof m.content === "string" ? m.content : m.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n") }])) };
   // 核条号、核信时算读过的：以前查到的、写过的信、卷宗。
   const known = [...(file ? [file.point, ...file.entries] : []), ...resultsIn(past), ...written(past).map((x) => `Letter written for them\n${whole(x)}`)];
   let usd = 0, asks: string[] = [], send: SendAsk | undefined, last: Settled | undefined, chat = past, facts: string[] = [], letters: string[] = [], retried = false, answered = false;
-  let point = before?.point ?? file?.point ?? "";
+  let point = before?.point ?? file?.point ?? "", spokenNow = "";
   const engine = async (a: Engine) => {
     const use = hand.through(a.use);
     const images = await look(came).catch((): string[] => []);
     // 头一句先让一个一次性的小 AI 看关键点，只有用户原话和一句问话。往后都在来往里，不再问。没看成就不带那一行。
     if (first) {
-      const seen = await timed(ms, "point", call({ why: "point", system: "", note: "", messages: [{ role: "user", content: `${quoted(came)}\n\n${ONE_POINT}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 4000 }).catch(() => null));
-      usd += seen?.usd ?? 0;
-      point = String(seen?.message.content ?? "").trim().slice(0, 1500);
+      const ask = timed(ms, "point", call({ why: "point", system: "", note: "", messages: [{ role: "user", content: `${quoted(came)}\n\n${ONE_POINT}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 4000 }).catch(() => null)).then((seen) => {
+        usd += seen?.usd ?? 0;
+        point = String(seen?.message.content ?? "").trim().slice(0, 1500);
+      });
+      await (options.happening ? Promise.race([ask, options.happening.then((now) => (now ? undefined : ask))]) : ask);
     }
     // 这件事以外我们手里已有的（他在别处说过的、在办的事、邮件往来）：每回现给，只给这一回看，不记进来往，免得越滚越长。
     const aside = ([["From before, not part of this matter:", options.status], ["What we already had about them:", about]] as const).flatMap(([label, text]) => (text ? [`${label}\n${quoted(text)}`] : []));
-    const where = stateLine(own, options.guess).line;
-    const facts0 = [today(began).trim(), ...(first && where ? [/\.$/.test(where) ? where : `${where}.`] : [])].join("\n");
+    const where = guessedFrom(options.guess);
+    const facts0 = [today(began).trim(), ...(first && where ? [where] : [])].join("\n");
     const say = (extra: string[]): ModelMessage => ({ role: "user", content: [facts0, ...extra, came, ...(images.length ? [LOOK] : []), ...(first && point ? [`What it turns on: ${point}`] : [])].join("\n\n") });
 
-    const list = [...a.tools.filter((t) => t.function.name !== "write_letter"), deskTool(LETTER_TOOL)];
+    const list = [...a.tools.filter((t) => t.function.name !== "write_letter"), deskTool(LETTER_TOOL)].map((t) => withGuessBox(t, options.guess));
     const tools: ToolSet = Object.fromEntries(list.map(({ function: f }) => [f.name, tool({
       description: f.description, inputSchema: jsonSchema<Record<string, unknown>>(f.parameters as object),
       execute: (args) => noteTool(f.name, args, async () => {
@@ -149,6 +152,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     // 还在查的时候说的不算回答（“我再查一下”“先把文件发我”）：只要没去查东西的那几轮说的；一轮都没有，就用最后说的那句。换几个词又说一遍的整段只留头一遍。
     const answers = finished.filter((s) => !s.toolCalls.some((c) => LOOKUPS.test(c.toolName)) && s.text.trim()), heardLast = finished.findLast((s) => s.text.trim());
     const spoken = (answers.length ? answers : heardLast ? [heardLast] : []).map((s) => plain(s.text).trim()).filter(Boolean).reduce((all, x) => [all, notAgain(x, all)].filter(Boolean).join("\n\n"), "");
+    spokenNow = spoken;
     // 话里叫他去寄一封、信却没交出来：补写一封，往下和别的信一样改定。太晚了就不补。
     if (!keep.length && !hand.got.ready && !send && now() - began < RETRY_BY_MS) {
       const earlier = [about, ...shown.messages.map((m) => m.content), ...written(past).map((x) => `Letter to ${x.to}\n${whole(x)}`), ...hand.got.papers.values(), came.slice(0, 6000)].filter(Boolean).join("\n\n");
@@ -189,7 +193,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
   };
   // 没答成也交一个字，免得 talk 再走一遍它的老循环。
   const safe = (a: Engine) => engine(a).catch((e) => { console.warn("chat road failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return { text: "-", usd: 0, timing: { tools: [] } }; });
-  const reply: BrainReply | null = await run(before, said, { ...options, attached: "", natural: true, desk: true, known, engine: safe as never }).catch(() => null);
+  const reply: BrainReply | null = await run(before, said, { ...options, attached: "", natural: true, desk: true, known, heard: heardFrom(before, came, options.channel === "email"), engine: safe as never }).catch(() => null);
   const again = retried ? { retried: ["work" as const] } : {};
   if (!reply || !answered) {
     const waited = hand.lines({ zh, letter: false }).at(1);
@@ -197,5 +201,5 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
   }
   const text = hand.withPapers(reply), { forms, papers } = hand.got;
   const court = hand.got.court;
-  return { usd, ...again, ...(last ? { settled: last } : {}), reply: { ...reply, text, ...(send && letters.length ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", "chat-road", ...steps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...reply.state, point, matter: undefined, chat: cleanChat({ ...(court ? { court } : {}), messages: chat, seen: reply.state.messages.length }) } } };
+  return { usd, ...again, spoken: spokenNow, asIs: [...papers.values(), ...letters].join("\n\n"), ...(last ? { settled: last } : {}), reply: { ...reply, text, ...(send && letters.length ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", "chat-road", ...steps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...reply.state, point, matter: undefined, chat: cleanChat({ ...(court ? { court } : {}), messages: chat, seen: reply.state.messages.length }) } } };
 }

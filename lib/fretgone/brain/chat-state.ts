@@ -7,6 +7,7 @@ import type { BrainState } from "./brain";
 import { type CaseFile, cleanCaseFile, fileOf, LETTER, quoted, trimmed } from "./case-file";
 import type { Court } from "./hands/photo-record";
 import { unsealed } from "./own-letter";
+import { cleanTold } from "./same-tongue";
 import { ANSWERED, CAME, isNotice } from "./own-words";
 import { wroteThemselves } from "./web-path";
 import { LOOK } from "@/lib/fretgone/violation/photo-look";
@@ -14,7 +15,7 @@ import { LOOK } from "@/lib/fretgone/violation/photo-look";
 /** seen：state.messages 里前多少条已经在来往里。后来补的话、固定回话、邮件里的回合，下一轮按它补进来。court：这件事走哪种法院证据册（hands/photo-record.ts）。 */
 export type Chat = { messages: ModelMessage[]; seen: number; court?: Court };
 /** 存一段往来要存的那几样。没有来往的（老路走出来的）存卷宗。 */
-export type Kept = Partial<Pick<BrainState, "chat" | "matter" | "point" | "cid" | "turns" | "cost">>;
+export type Kept = Partial<Pick<BrainState, "chat" | "matter" | "point" | "cid" | "turns" | "cost" | "told">>;
 type Call = { type: "tool-call"; toolCallId: string; toolName: string; input: Record<string, unknown> };
 type Result = { type: "tool-result"; toolCallId: string; toolName: string; output: { type: "text"; value: string } };
 type Text = { type: "text"; text: string };
@@ -162,11 +163,11 @@ export function fileFromChat(state: BrainState): CaseFile | undefined {
 }
 
 /** 存邮件往来：有来往存来往，没有的存卷宗。cid 一起存：以后才认得出“以前聊过的”里哪几条就是这一件；第几回合也存，每步的记录（call-log.ts）才不会封封都是第 1 回合。 */
-export const keptOf = ({ chat, matter, point, cid, turns, cost }: BrainState): Kept => (chat ? { chat, point, cid, turns, cost } : { matter, cid, turns, cost });
+export const keptOf = ({ chat, matter, point, cid, turns, cost, told }: BrainState): Kept => ({ ...(chat ? { chat, point, cid, turns, cost } : { matter, cid, turns, cost }), ...(told ? { told } : {}) });
 /** 读回来。以前存的是一份光卷宗，照样认。来往里的都算看过了，这一轮的会话从空的开始。 */
 export function cleanKept(raw: unknown): Kept | undefined {
   if (!record(raw)) return undefined;
-  const count = { ...(typeof raw.cid === "string" && /^[a-f0-9]{12}$/.test(raw.cid) ? { cid: raw.cid } : {}), ...(Number(raw.turns) ? { turns: Number(raw.turns) } : {}), ...(Number(raw.cost) ? { cost: Number(raw.cost) } : {}) }, chat = cleanChat(raw.chat);
+  const count = { ...(typeof raw.cid === "string" && /^[a-f0-9]{12}$/.test(raw.cid) ? { cid: raw.cid } : {}), ...(Number(raw.turns) ? { turns: Number(raw.turns) } : {}), ...(Number(raw.cost) ? { cost: Number(raw.cost) } : {}), ...((told) => (told ? { told } : {}))(cleanTold(raw.told)) }, chat = cleanChat(raw.chat);
   if (chat) return { ...count, chat: { ...chat, seen: 0 }, ...(typeof raw.point === "string" && raw.point ? { point: raw.point.slice(0, 1500) } : {}) };
   const matter = cleanCaseFile(raw.matter ?? raw);
   return matter && { ...count, matter };
