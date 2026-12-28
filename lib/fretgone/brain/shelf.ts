@@ -1,4 +1,6 @@
 // 切段和嵌入：page-parts.ts 用它在长网页里挑最接近问题的几段。
+import { noted } from "./call-log";
+
 const MODEL = "alibaba/qwen3-embedding-8b";
 const DIM = 512;
 const GATEWAY = "https://ai-gateway.vercel.sh/v1";
@@ -27,7 +29,7 @@ export async function embed(inputs: string[]): Promise<number[][]> {
   if (!key) throw new Error("no key");
   const out: number[][] = [];
   for (let i = 0; i < inputs.length; i += 32) {
-    const res = await fetch(`${GATEWAY}/embeddings`, { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: inputs.slice(i, i + 32) }), signal: AbortSignal.timeout(30_000) });
+    const res = await noted(fetch)(`${GATEWAY}/embeddings`, { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: inputs.slice(i, i + 32) }), signal: AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`shelf embed ${res.status}`);
     const { data } = (await res.json()) as { data: { embedding: number[] }[] };
     for (const d of data) { const v = d.embedding.slice(0, DIM), n = Math.hypot(...v) || 1; out.push(v.map((x) => x / n)); }

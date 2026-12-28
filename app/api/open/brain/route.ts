@@ -39,6 +39,7 @@ import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { scrub } from "@/workers/gmail/brain.mjs";
 import { logIntake } from "@/lib/fretgone/intake";
 import { recordPaid } from "@/lib/fretgone/brain/spend";
+import { callLog, noted } from "@/lib/fretgone/brain/call-log";
 import { readTeam, readVid } from "@/lib/fretgone/visit";
 import { HOTLINE, isHappening } from "@/workers/gmail/emergency-intake.mjs";
 import { MAX_FILES, readFiles } from "@/workers/gmail/read-files.mjs";
@@ -153,8 +154,11 @@ export async function POST(request: Request) {
     await note?.();
     for (const [step, detail] of marks) await recordStep("brain", step, null, `${detail}${team ? "|team" : ""}`, vid);
   });
+  // 这一回合每次叫模型、叫工具都记一笔，回话发完再存（call-log.ts）。
+  const calls = callLog({ test: team });
+  after(() => calls.save());
   const stream = new ReadableStream({
-    async start(controller) {
+    start: (controller) => calls.run(async () => {
       const send = (x: unknown) => {
         try {
           controller.enqueue(encoder.encode(`${JSON.stringify(x)}\n`));
@@ -193,13 +197,14 @@ export async function POST(request: Request) {
       // 他不在的时候对方回过信、信到过期：AI 已经在服务器那份里接着走了，用那一份（due-step.ts ahead）。
       const later = !letter && !resumed && given?.cid && vid && channel === "web" ? cleanBrainState(await newerState(`web:${vid}`, given)) : undefined;
       const before = later ?? given;
+      calls.mark(before?.cid, (before?.turns ?? 0) + 1);
       if (due && !(letter && before)) {
         if (letter) await finishDue(dueKey, due, "");
         send({ t: "failed" });
         controller.close();
         return;
       }
-      const read = channel === "web" && files.length ? await readFiles(files).catch(() => null) : null;
+      const read = channel === "web" && files.length ? await readFiles(files, { request: noted(fetch) }).catch(() => null) : null;
       const attached = read?.attached || (channel === "email" && typeof body.attached === "string" ? body.attached : "");
       const statuses = before?.builds?.length ? await buildStatuses(before.builds) : [];
       const done = ready ? statuses.find((x) => x.id === ready && x.status !== "writing") : undefined;
@@ -368,6 +373,7 @@ export async function POST(request: Request) {
         s.turns = (s.turns ?? 0) + 1;
         s.cost = Math.round(((s.cost ?? 0) + usd) * 1e6) / 1e6;
         const cid = s.cid!;
+        calls.mark(cid, s.turns);
         note = async () => {
           const { turns, cost = 0 } = s;
           await recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`);
@@ -416,7 +422,7 @@ export async function POST(request: Request) {
       try {
         controller.close();
       } catch {}
-    },
+    }),
   });
   return new Response(stream, { headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" } });
 }

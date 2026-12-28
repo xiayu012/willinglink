@@ -34,7 +34,7 @@ export async function secondThought(reply: { text: string; state: BrainState }, 
   const file = reply.state.matter;
   if (!file) return { more: "", raw: "", usd: 0 };
   const known = `The turning point: ${file.point}\n\n${file.entries.join("\n\n")}`, shown = talkOf(reply.text), can = ["Send the letter in the file for them once they say yes, and watch for the answer.", ...hands].map((x) => `- ${x}`).join("\n");
-  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `The file on this matter.\n\n${known}\n\nWhat we can do for them:\n${can}\n\nYour reply to them just now:\n"""\n${shown}\n"""\n\n${LOOK_AGAIN}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000 }).catch(() => null);
+  const r = await call({ why: "second thought", system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `The file on this matter.\n\n${known}\n\nWhat we can do for them:\n${can}\n\nYour reply to them just now:\n"""\n${shown}\n"""\n\n${LOOK_AGAIN}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000 }).catch(() => null);
   const raw = plain(String(r?.message.content ?? "")).trim();
   return { more: worthAdding(raw, reply.text, `${known}\n${shown}`), raw, usd: r?.usd ?? 0 };
 }

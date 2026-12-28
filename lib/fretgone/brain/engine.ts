@@ -1,3 +1,4 @@
+import { noteModel } from "./call-log";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod/v4";
@@ -153,6 +154,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
   const timer = setTimeout(() => stop.abort(), 240_000);
   const past = record(history);
   let usd = 0;
+  const answered = noteModel({ name: model || ENGINE_MODEL, why: "engine", system, note, messages: [{ role: "user", content: message }], tools });
   const live = streamer(() => text, (piece) => {
     timing.firstTextMs ??= Date.now() - began;
     onText?.(piece.replace(/\*/g, ""));
@@ -203,6 +205,7 @@ export async function runEngine({ system, note, history, message, tools, use, on
     }
   } finally {
     clearTimeout(timer);
+    answered({ content: text, usd, ...(usd ? {} : { error: "cut short" }) });
   }
   timing.totalMs = Date.now() - began;
   // 叫它重写却什么也没写：用原来那版，不让人看到空白。

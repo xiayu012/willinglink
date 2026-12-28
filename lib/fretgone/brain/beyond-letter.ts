@@ -100,7 +100,7 @@ export async function beyondLetter({ point, facts, letter, zh, had, canRemind, t
   const list = [...free.map((h) => `- ${h.id}: ${h.what}`), ...left.map((f) => `- ${f.id}: ${f.title}. ${f.what}`), ...(canRemind ? [`- reminder: On that day we write to them here or by email. Today is ${today}.`] : [])].join("\n");
   const done = [...facts.map((x) => `- ${x}`), ...(letter ? [`\n${letter}`] : [])].join("\n");
   const theirs = wrote.trim().slice(0, 8000);
-  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${theirs ? `"""\n${theirs}\n"""\n\n` : ""}Someone's matter turns on this:\n\n${point}\n\nThis was done for them:\n\n"""\n${done}\n"""\n\nAlso at hand:\n${list}\n\n${BEYOND}` }], tools: [tool] as never, model: ENGINE_MODEL, effort: "high", timeout: 50_000, maxTokens: 5000 }).catch(() => null);
+  const r = await call({ why: "beyond", system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${theirs ? `"""\n${theirs}\n"""\n\n` : ""}Someone's matter turns on this:\n\n${point}\n\nThis was done for them:\n\n"""\n${done}\n"""\n\nAlso at hand:\n${list}\n\n${BEYOND}` }], tools: [tool] as never, model: ENGINE_MODEL, effort: "high", timeout: 50_000, maxTokens: 5000 }).catch(() => null);
   const usd = r?.usd ?? 0, asked = r?.message.tool_calls?.find((c) => c.function.name === "answer");
   if (!asked) return { lines: [], usd };
   let got: { features?: Record<string, unknown>[]; reminder?: Record<string, unknown> } = {};

@@ -14,7 +14,7 @@ type Handed = { to?: unknown; text?: unknown };
 type Ask = (text: string) => Promise<{ args: Handed; usd: number } | null>;
 
 const ask: Ask = async (text) => {
-  const got = await gateway({ system: "", note: "", messages: [{ role: "user", content: `${text}\n\n${SELF_LINE}` }], tools: [LETTER_TOOL], toolChoice: "write_letter", model: HELPER_MODEL, timeout: 25_000, maxTokens: 4000 }).catch(() => null);
+  const got = await gateway({ why: "hand in", system: "", note: "", messages: [{ role: "user", content: `${text}\n\n${SELF_LINE}` }], tools: [LETTER_TOOL], toolChoice: "write_letter", model: HELPER_MODEL, timeout: 25_000, maxTokens: 4000 }).catch(() => null);
   const call = got?.message.tool_calls?.[0];
   if (!got || !call) return null;
   try { return { args: JSON.parse(call.function.arguments || "{}") as Handed, usd: got.usd }; } catch { return { args: {}, usd: got.usd }; }

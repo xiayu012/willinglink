@@ -6,6 +6,7 @@ import { generateText, jsonSchema, type ModelMessage, stepCountIs, type StepResu
 import type { BrainReply, BrainState, talk } from "./brain";
 import { beyondLetter, beyondOn } from "./beyond-letter";
 import { type CaseTurn, corrected, fileOf, fileTurn, hearHands, LOOKUPS, type Ms, proofread, quoted, stateLine, timed, today, unheard } from "./case-file";
+import { noteTool } from "./call-log";
 import { chatModel } from "./chat-model";
 import { chatOf, cleanChat } from "./chat-state";
 import { deskTool, pageDesk } from "./desk";
@@ -85,7 +86,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const images = await look(came).catch((): string[] => []);
     // 头一句先让一个一次性的小 AI 看关键点，只有用户原话和一句问话。往后都在来往里，不再问。没看成就不带那一行。
     if (first) {
-      const seen = await timed(ms, "point", call({ system: "", note: "", messages: [{ role: "user", content: `${quoted(came)}\n\n${ONE_POINT}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 4000 }).catch(() => null));
+      const seen = await timed(ms, "point", call({ why: "point", system: "", note: "", messages: [{ role: "user", content: `${quoted(came)}\n\n${ONE_POINT}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 4000 }).catch(() => null));
       usd += seen?.usd ?? 0;
       point = String(seen?.message.content ?? "").trim().slice(0, 1500);
     }
@@ -98,7 +99,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const list = [...a.tools.filter((t) => t.function.name !== "write_letter"), deskTool(LETTER_TOOL)];
     const tools: ToolSet = Object.fromEntries(list.map(({ function: f }) => [f.name, tool({
       description: f.description, inputSchema: jsonSchema<Record<string, unknown>>(f.parameters as object),
-      execute: async (args) => {
+      execute: (args) => noteTool(f.name, args, async () => {
         // 漏填了必填的格子：照实告诉它，让它自己补上再叫。
         const empty = ((f.parameters as { required?: string[] }).required ?? []).filter((k) => args[k] === undefined || args[k] === null || !String(args[k]).trim());
         if (empty.length) return JSON.stringify({ error: `not run: ${empty.join(", ")} was empty` });
@@ -106,7 +107,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
         const out = await timed(ms, `tool:${f.name}`, f.name === "open_page" ? openPage(args) : use(f.name, args)).catch(() => ({ error: "that did not work" }));
         if (f.name === "send_letter") send = (out as { ready?: SendAsk } | undefined)?.ready ?? send;
         return fit(out, stateCode(String(args.state ?? "")));
-      },
+      }),
     })]));
     const openPage = async (args: Record<string, unknown>) => {
       options.onStep?.("open_page");

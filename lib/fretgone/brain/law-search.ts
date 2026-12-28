@@ -1,5 +1,6 @@
 // 问到时现查本州法条（2026-12-21 jimmy 同意）：全部州的法条段落建一次语义索引放在 fretgone.law_passage，
 // 用问的话和“法条腔”两种问法各找几段。考题（含例外推翻一般规定的刁钻题）见本地工具目录 lawindex.mjs 那一套。
+import { noted } from "./call-log";
 import postgres from "postgres";
 import { lawFits } from "@/lib/fretgone/features/home-kind";
 
@@ -172,7 +173,7 @@ export async function searchLaw(state: string, questions: string[], { sql, reque
   const failed: string[] = [];
   const miss = (part: string) => (e: unknown): never[] => { failed.push(part); console.warn("law search part failed", part, e instanceof Error ? e.message.slice(0, 200) : "unknown"); return []; };
   // 网关的向量接口时常超过 8 秒没回（2026-12-24 线上日志半天里十几次）。再试一次，等久一点；还不成就只用不要向量的两路。
-  const embed = (ms: number) => request("https://ai-gateway.vercel.sh/v1/embeddings", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: asked }), signal: AbortSignal.timeout(ms) });
+  const embed = (ms: number) => noted(request)("https://ai-gateway.vercel.sh/v1/embeddings", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: asked }), signal: AbortSignal.timeout(ms) });
   let data: { embedding: number[] }[] = [];
   try {
     if (!key) throw new Error("no gateway key");
@@ -250,7 +251,7 @@ export async function searchSamples(state: string, questions: string[], { sql, r
   let data: { embedding: number[] }[] = [];
   try {
     if (!key) throw new Error("no gateway key");
-    const res = await request("https://ai-gateway.vercel.sh/v1/embeddings", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: asked }), signal: AbortSignal.timeout(8000) });
+    const res = await noted(request)("https://ai-gateway.vercel.sh/v1/embeddings", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, input: asked }), signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`sample embed ${res.status}`);
     data = ((await res.json()) as { data: typeof data }).data;
   } catch (e) {
