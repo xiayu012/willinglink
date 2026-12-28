@@ -5,7 +5,7 @@ import { unread } from "./cited";
 import { ENGINE_MODEL, plain } from "./engine";
 import { gateway } from "./gateway";
 import { letterAt } from "./own-letter";
-import { WHOLE_MATTER } from "./own-words";
+import { CORE } from "./own-words";
 import type { BrainState } from "./brain";
 
 export const secondOn = () => process.env.FRETGONE_SECOND_THOUGHT !== "0";
@@ -33,8 +33,8 @@ export function worthAdding(more: string, shown: string, sources: string): strin
 export async function secondThought(reply: { text: string; state: BrainState }, hands: string[] = [], call: typeof gateway = gateway): Promise<{ more: string; raw: string; usd: number }> {
   const file = reply.state.matter;
   if (!file) return { more: "", raw: "", usd: 0 };
-  const known = `The turning point: ${file.point}\n\n${file.entries.join("\n\n")}`, shown = talkOf(reply.text), can = ["Send the letter in the file for them once they say yes, and watch for the answer.", ...hands].map((x) => `- ${x}`).join("\n");
-  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `The file on this matter.\n\n${known}\n\nWhat we can do for them:\n${can}\n\nYour reply to them just now:\n"""\n${shown}\n"""\n\n${LOOK_AGAIN}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000 }).catch(() => null);
+  const known = `${file.point ? `The turning point: ${file.point}\n\n` : ""}${file.entries.join("\n\n")}`, shown = talkOf(reply.text), can = ["Send the letter in the file for them once they say yes, and watch for the answer.", ...hands].map((x) => `- ${x}`).join("\n");
+  const r = await call({ system: CORE, note: "", messages: [{ role: "user", content: `The file on this matter.\n\n${known}\n\nWhat we can do for them:\n${can}\n\nYour reply to them just now:\n"""\n${shown}\n"""\n\n${file.point ? LOOK_AGAIN : LOOK_AGAIN.replace("the turning point, ", "")}` }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 8000 }).catch(() => null);
   const raw = plain(String(r?.message.content ?? "")).trim();
   return { more: worthAdding(raw, reply.text, `${known}\n${shown}`), raw, usd: r?.usd ?? 0 };
 }

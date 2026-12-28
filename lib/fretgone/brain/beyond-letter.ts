@@ -4,7 +4,7 @@ import { stateCode } from "./law-search";
 import { gateway } from "./gateway";
 import { NEED as MEETING_NEED, OFFER as MEETING } from "./hands/call-board-meeting";
 import { NEED as CLAIM_NEED, OFFER as CLAIM } from "./hands/open-claim";
-import { WHOLE_MATTER } from "./own-words";
+import { CORE } from "./own-words";
 
 // 想完、写完信以后，再看有没有哪样功能能做到信做不到的（jimmy 2026-12-27 同意接上网站）。
 // 功能不能一开始就摆出来：斧头案那样试过，它递上同样两个就开口，不再想凭什么不让孩子玩。
@@ -100,7 +100,7 @@ export async function beyondLetter({ point, facts, letter, zh, had, canRemind, t
   const list = [...free.map((h) => `- ${h.id}: ${h.what}`), ...left.map((f) => `- ${f.id}: ${f.title}. ${f.what}`), ...(canRemind ? [`- reminder: On that day we write to them here or by email. Today is ${today}.`] : [])].join("\n");
   const done = [...facts.map((x) => `- ${x}`), ...(letter ? [`\n${letter}`] : [])].join("\n");
   const theirs = wrote.trim().slice(0, 8000);
-  const r = await call({ system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${theirs ? `"""\n${theirs}\n"""\n\n` : ""}Someone's matter turns on this:\n\n${point}\n\nThis was done for them:\n\n"""\n${done}\n"""\n\nAlso at hand:\n${list}\n\n${BEYOND}` }], tools: [tool] as never, model: ENGINE_MODEL, effort: "high", timeout: 50_000, maxTokens: 5000 }).catch(() => null);
+  const r = await call({ system: CORE, note: "", messages: [{ role: "user", content: `${theirs ? `"""\n${theirs}\n"""\n\n` : ""}${point ? `Someone's matter turns on this:\n\n${point}\n\n` : ""}This was done for them:\n\n"""\n${done}\n"""\n\nAlso at hand:\n${list}\n\n${BEYOND}` }], tools: [tool] as never, model: ENGINE_MODEL, effort: "high", timeout: 50_000, maxTokens: 5000 }).catch(() => null);
   const usd = r?.usd ?? 0, asked = r?.message.tool_calls?.find((c) => c.function.name === "answer");
   if (!asked) return { lines: [], usd };
   let got: { features?: Record<string, unknown>[]; reminder?: Record<string, unknown> } = {};

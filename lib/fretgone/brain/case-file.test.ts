@@ -4,7 +4,8 @@ import { hands as liveHands } from "./hands/connect";
 import { shownText } from "./hands/court-packet";
 import { run } from "./hands/fill-form";
 import { cleanBrainState, talk } from "./brain";
-import { waitingLine, caseTurn, cleanCaseFile, doWork, fileFinalLetter, fileOf, FIND_POINT, keepInFile, NEXT_WORK, onlyTheLetter, saidBefore, SAY_WHY } from "./case-file";
+import { waitingLine, caseTurn, cleanCaseFile, doWork, fileFinalLetter, fileOf, FIND_POINT, keepInFile, NEXT_WORK, onlyTheLetter, saidBefore, SAY_WHY, tell } from "./case-file";
+import { HELPER_MODEL } from "./engine";
 import { ownLetter } from "./own-letter";
 import { pageParts } from "./page-parts";
 
@@ -23,7 +24,7 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
   const one = model([slots({ point: "Has he any authority?", facts: ["No rule was cited."], letter }), words("It turns on his authority.")]);
   const first = (await caseTurn(talk, undefined, post, post, quiet, one.call)).reply!;
   assert.ok(first, "第一次说一件事就立卷宗");
-  assert.ok(one.asked[0].messages[0].content!.includes(post) && one.asked[0].messages[0].content!.endsWith(`${FIND_POINT}\n\n${NEXT_WORK}`));
+  assert.ok(one.asked[0].messages[0].content!.includes(post) && one.asked[0].messages[0].content!.endsWith(NEXT_WORK) && !one.asked[0].messages[0].content!.includes(FIND_POINT));
   // 转过身说话那一步，他的原话整段摆着。
   assert.ok(one.asked[1].messages[0].content!.includes(post) && one.asked[1].messages[0].content!.includes(SAY_WHY) && !one.asked[1].messages[0].content!.includes("Begin with") && one.asked[1].tools.length === 0);
   assert.match(first.text, /^It turns on his authority\.\n{2,}\u2063{3}\nSubject: Authority/);
@@ -161,11 +162,27 @@ const quiet = { channel: "web", pick: async () => [], fill: async () => ({}) } a
     assert.ok(got.work && seen.length === 3);
     // 交卷那一格从头就摆着（收起来那次，它一句话没查就被催着交了）。
     assert.deepEqual([seen[1].names, seen[2].names], [["read_law", "put_in_file"], ["read_law", "put_in_file"]]);
-    assert.ok(seen[0].tools === 0 && seen[0].last.endsWith(FIND_POINT) && !seen[0].system.includes("You can look through"));
+    assert.ok(seen[0].tools === 0 && seen[0].last.endsWith(FIND_POINT) && seen[0].system === "");
     // 想定的点写在同一段话里，不当成它答过的一句。
     assert.deepEqual(seen[1].roles, ["user"]);
-    assert.ok(seen[1].last.startsWith("Today: ") && seen[1].last.includes("He came out with an axe.") && seen[1].last.endsWith(`"""\nHas he any authority over the children?\n"""\n\n${NEXT_WORK}`), seen[1].last);
+    assert.ok(seen[1].last.startsWith("Today: ") && seen[1].last.includes("He came out with an axe.") && seen[1].last.endsWith(`What it turns on: Has he any authority over the children?\n\n${NEXT_WORK}`) && !seen[1].last.includes(FIND_POINT), seen[1].last);
     assert.ok(Math.abs(got.usd - 0.03) < 1e-9);
+  }
+  // 只是随口一问：小工具答 NONE 或没叫通，就不写点；交卷那格空着也照收。
+  for (const answer of [words("NONE."), null]) {
+    const sent: string[] = [], models: unknown[] = [];
+    const got = await doWork(undefined, "hi", { tools: [], use: async () => ({}), known: [], call: (async (a: Asked & { model: string }) => {
+      sent.push(String(a.messages.at(-1)!.content)); models.push(a.model);
+      return sent.length === 1 ? answer : slots({ point: "", facts: [], letter: "NONE: just a chat" });
+    }) as never });
+    assert.ok(got.work && got.work.point === "" && sent.length === 2 && !sent[1].includes("What it turns on") && sent[1].endsWith(NEXT_WORK));
+    assert.equal(models[0], HELPER_MODEL);
+  }
+  // 没有点：说话那一步不留那两行。
+  {
+    let said = "";
+    await tell({ point: "", facts: [], letter: "NONE" }, "", "hi", true, "", "en", (async (a: Asked) => { said = String(a.messages[0].content); return words("Hello."); }) as never);
+    assert.ok(said.includes("hi") && !said.includes("turns on this"));
   }
   // 没交成：退回，不留半截。
   assert.equal((await caseTurn(talk, kept, "x y z", "x y z", quiet, model([]).call)).reply, undefined);
