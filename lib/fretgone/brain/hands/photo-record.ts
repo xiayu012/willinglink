@@ -22,6 +22,8 @@ export type Court = { book: "harassment" | "urgent-stop"; other?: string };
 /** 按这一次用的表定证据册：拖车那几张换回普通记录，别的表不改变原来的。 */
 export function courtBook(form: unknown, facts: unknown, before?: Court): Court | undefined {
   const f = (facts && typeof facts === "object" ? facts : {}) as Record<string, unknown>;
+  // 只点了表名、还没给事实：是在问这张表要什么，不算定下了（fill-form.ts）。
+  if (!Object.keys(f).length) return before;
   if (form === "protection_order") {
     // 只要名字里大写开头的那几个词："my neighbor Dan" 只挡 Dan，不挡 the、neighbor。
     const other = String(f.other ?? "").split(/[^\p{L}\p{N}]+/u).filter((w) => /^\p{Lu}/u.test(w) && !/^(The|My|Our|His|Her|Their|HOA|Mrs?|Ms|Dr)$/.test(w)).join(" ").slice(0, 100);

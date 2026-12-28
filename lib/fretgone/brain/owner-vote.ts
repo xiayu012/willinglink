@@ -46,6 +46,32 @@ export function localTime(at: string, zone: string): string {
   }
 }
 
+const DUES = ["dues"], CHARGE = ["charge"], MONEY = ["dues", "charge"], OTHER = ["amendment", "removal", "election", "other"];
+/** 每一格：说明，和只有哪几种表决才用（不写就是都用）。不放进工具说明里：每次请求都带着三十一格，多数对话从不办表决。 */
+const FACTS: Record<string, [about: string, only?: string[]]> = {
+  association: ["its name"], state: [""], condo: ["true if it is a condominium"], their_name: [""], their_email: [""], other_directors: ["list: name, email"], homes: ["list, one item per home: unit, name, email, and ownership percentage only if they gave it"],
+  meeting: ["YYYY-MM-DDTHH:MM, local time"], time_zone: ["like America/Phoenix"], why: ["the reason for it"],
+  they_are_a_director: ["true or false; ask if you do not know", OTHER], motion: ["exact wording of the change or proposal, from their words", ["amendment", "other"]], person: ["director to remove", ["removal"]], candidates: ["list of names", ["election"]], seats: ["how many are open", ["election"]],
+  monthly: ["the new dues", DUES], monthly_now: ["the dues now", DUES], budget: ["the budget lines behind the new dues", DUES], total: ["the whole charge", CHARGE], reserves: ["what reserves pay toward it", CHARGE], what_it_pays: ["what the money pays for", MONEY], starts_on: ["YYYY-MM-DD, when it is first due", MONEY],
+  documents_percent: ["the percentage their documents require"], documents_quorum_percent: ["the quorum their documents require"], documents_notice_days: ["the days of notice their documents require"], documents_count: ["all = percentage of all homes, voting = percentage of votes cast"],
+  threshold_unknown: ["true if they cannot find the documents’ percentage", OTHER], online_voting: ["true only if their documents or law allow it"],
+};
+const RULES = "Fill documents_*, online_voting and ownership percentages only from their words or files; ask when you do not have them.";
+
+export const OWNER_VOTE_TOOL = { type: "function" as const, function: { name: "hold_owner_vote", description: "Hold an owners' vote with its meeting: dues, a one-time charge, amending the documents, removing a director, a board election, or any other proposal. The board's side starts it; owners who want one first collect signatures with ask_people. We write the notice, email it to each home, and count the votes. Nothing goes out until a director says yes.", parameters: { type: "object", properties: { for: { type: "string", enum: ["dues", "charge", "amendment", "removal", "election", "other"] }, facts: { type: "object", description: "The association, the meeting, the homes and the matter, only from their words or files. Call with only for to get the fact names it takes; nothing is set up until they are there." } }, required: ["for"] } } };
+
+/** AI 叫的那一层：事实装在 facts 里；缺了什么、写了不认得的名字，连同这一种表决要的格子一起退回去。 */
+export async function holdOwnerVote(args: Record<string, unknown>, said: string, start: Start): Promise<Record<string, unknown>> {
+  const { facts, ...flat } = args, kind = String(args.for ?? "");
+  const given: Record<string, unknown> = Object.fromEntries(Object.entries({ ...flat, ...(facts && typeof facts === "object" ? facts : {}), for: args.for }).filter(([, v]) => v !== undefined && v !== null && v !== ""));
+  const fields = () => Object.entries(FACTS).filter(([k, [, only]]) => !(k in given) && (!only || only.includes(kind))).map(([key, [about]]) => ({ key, ...(about ? { about } : {}) }));
+  const strange = Object.keys(given).filter((k) => k !== "for" && !(k in FACTS));
+  if (strange.length) return { sent: false, error: `nothing was set up: there is no fact named ${strange.join(", ")}. Call again with the names below`, fields: fields(), rules: RULES };
+  const out = await ownerVote(given as Vote, said, start);
+  if (Array.isArray(out.missing)) return { ...out, fields: (out.missing as string[]).filter((k) => k in given && k in FACTS).map((key) => ({ key, about: FACTS[key][0] })).concat(fields() as { key: string; about: string }[]), rules: RULES };
+  return out.waiting_for ? { ...out, now: "Tell them what it takes to pass, whether web clicks count and why, and what is not settled." } : out;
+}
+
 /** said：他自己说过的全部话（含邮件渠道已核验的寄件地址）。start：建草稿、给他自己发信那一步；填得不对时抛出说得明白的话。 */
 export async function ownerVote(ask: Vote, said: string, start: Start): Promise<Record<string, unknown>> {
   const dues = ask.for === "dues", charge = ask.for === "charge", kind = MOTION_KINDS.find((k) => k === ask.for) ?? "";

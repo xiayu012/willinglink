@@ -10,12 +10,13 @@ import { formFor } from "@/workers/gmail/harassment-forms.mjs";
 import { PARTNER_NOTE, partnerCase } from "@/workers/gmail/harassment-order.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { stateNamed } from "../states";
-import { AGENCY_FACTS, AGENCY_FORM, agencyComplaint } from "./agency-complaint";
-import { isPacket, PACKET_FACTS, PACKET_FORMS, run as packet } from "./court-packet";
-import { FILING_FACTS, FILING_FORMS, isFiling, run as filing } from "./filing";
+import { AGENCY_FORM, agencyComplaint } from "./agency-complaint";
+import { isPacket, run as packet } from "./court-packet";
+import { isFiling, run as filing } from "./filing";
+import { type Fact, factOf, factsOf, FORM_NAMES, guideOf, insideKey, isForm, namesOf, outsideKey } from "./form-guide";
 
-/** 前两句是 jimmy 2026-12-27 批准的原句；最后一句是接上材料包时加的。 */
-export const DESCRIPTION = "Fill in an official court or government form for this person from the facts they gave. Say which form. They check it, sign it and file it themselves. Where no official form fits, it writes the papers.";
+/** 这几句还会单独给别的步骤看（route.ts 的 can），所以怎么填写在 facts 那一格里。 */
+export const DESCRIPTION = "Fill in an official court or government form from what this person told you, or write the papers where no official form fits. Use it when their next step is one of the forms listed here. Not for an ordinary letter, and never for answering a lawsuit against them. They check it, sign it and file it themselves.";
 
 export const fillFormTool = {
   type: "function" as const,
@@ -24,8 +25,12 @@ export const fillFormTool = {
     description: DESCRIPTION,
     parameters: {
       type: "object",
-      properties: { form: { type: "string", enum: ["protection_order", "records_small_claims", ...PACKET_FORMS, AGENCY_FORM, ...FILING_FORMS] }, facts: { type: "object", description: "Only what they said. protection_order: state, name, other, relation, incidents (as I, English), asks (contact, away, family, property). records_small_claims: name, hoaName, records (list), first_request_on and, if sent, final_request_on and final_due (YYYY-MM-DD). " + PACKET_FACTS + " " + AGENCY_FACTS + " " + FILING_FACTS } },
-      required: ["form", "facts"],
+      properties: {
+        form: { type: "string", enum: FORM_NAMES, description: FORM_NAMES.map((f) => `${f}: ${guideOf(f).pick}.`).join("\n") },
+        facts: { type: "object", description: "Only what they said, in English, under that form's own fact names. Never guess: leave it out or ask them. Call with the form alone to get the names and the rules for that form; nothing is filled until the facts it needs are there." },
+      },
+      // facts 不必填：只点一张表就是问它要什么。
+      required: ["form"],
     },
   },
 };
@@ -101,7 +106,7 @@ function protectionOrder(facts: Record<string, unknown>, said: string, now: Date
   if (problems.length) return { sent: false, error: problems.join("; ") };
 
   if (partnerCase(String(answers.relation ?? ""), String(answers.incidents ?? ""))) return { sent: false, error: PARTNER_NOTE };
-  const open = m.fields.filter((f) => answers[f.key] === undefined && (!f.when || f.when(answers))).map((f) => ({ key: f.key, about: f.about, ...(f.kind === "choice" || f.kind === "choices" ? { options: f.options.map((o) => o.id) } : {}) }));
+  const open = m.fields.filter((f) => answers[f.key] === undefined && (!f.when || f.when(answers))).map(factOf);
   const missing = PROTECTION_REQUIRED.filter((k) => answers[k] === undefined);
   if (missing.length) return { sent: false, missing, fields: open };
 
@@ -202,19 +207,36 @@ export function madeUpDate(said: string, key: string, value: string, today: stri
   }
 }
 
-/** 只返回事实：缺什么、为什么不能填，或者填好的表。 */
+const blank = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
+
+/** 只返回事实：缺什么（连同这张表要的事实和规矩）、为什么不能填，或者填好的表。 */
 export async function run(args: FillArgs, ctx: HandContext, now = new Date()): Promise<Result> {
-  const facts = (args.facts && typeof args.facts === "object" ? args.facts : {}) as Record<string, unknown>;
-  if (args.form === "protection_order") return protectionOrder(facts, ctx.said, now);
-  if (args.form === "records_small_claims") return recordsClaim(facts, ctx.said, now);
-  if (isFiling(args.form)) {
+  const form = args.form;
+  if (!isForm(form)) return { sent: false, missing: ["form"] };
+  const raw = args.facts && typeof args.facts === "object" ? (args.facts as Record<string, unknown>) : {};
+  const facts = Object.fromEntries(Object.entries(raw).filter(([, v]) => !blank(v)));
+  const { needs, rules } = guideOf(form), names = namesOf(form);
+  const lacking = needs.filter((k) => !(k in facts));
+  // 不认得的名字多半是没看说明就猜的：一格都不填，先把这张表要什么给它。
+  const strange = Object.keys(facts).filter((k) => !names.includes(k));
+  if (strange.length) return { sent: false, error: `nothing was filled: ${form} has no fact named ${strange.join(", ")}. Call again with the names below`, ...(lacking.length ? { missing: lacking } : {}), fields: factsOf(form, facts), ...(rules ? { rules } : {}) };
+  const out = await fill(form, Object.fromEntries(Object.entries(facts).map(([k, v]) => [insideKey(k), v])), ctx, now);
+  if (!Array.isArray(out.missing)) return typeof out.error === "string" ? { ...out, error: out.error.replace(/\breasons (?=has |still )/g, `${outsideKey("reasons")} `) } : out;
+  const fields = (out.fields as Fact[] | undefined) ?? factsOf(form, facts).filter((f) => !(f.key in facts) || (out.missing as string[]).includes(f.key));
+  return { ...out, missing: [...new Set([...(out.missing as string[]), ...lacking])], fields, ...(rules ? { rules } : {}) };
+}
+
+async function fill(form: string, facts: Record<string, unknown>, ctx: HandContext, now: Date): Promise<Result> {
+  if (form === "protection_order") return protectionOrder(facts, ctx.said, now);
+  if (form === "records_small_claims") return recordsClaim(facts, ctx.said, now);
+  if (isFiling(form)) {
     const check: typeof wrong = (said, key, value, exact) => wrong(said, key, value, exact) ?? madeUpDate(said, key, value, californiaToday(now));
-    return filing(args.form, facts, ctx.said, check, { now, iso: isoDate, ip: ctx.ip });
+    return filing(form, facts, ctx.said, check, { now, iso: isoDate, ip: ctx.ip });
   }
-  if (args.form === AGENCY_FORM) return agencyComplaint(facts, ctx.said, (said, key, value, exact) => wrong(said, key, value, exact) ?? madeUpDate(said, key, value, californiaToday(now)));
-  if (isPacket(args.form)) {
+  if (form === AGENCY_FORM) return agencyComplaint(facts, ctx.said, (said, key, value, exact) => wrong(said, key, value, exact) ?? madeUpDate(said, key, value, californiaToday(now)));
+  if (isPacket(form)) {
     const check: typeof wrong = (said, key, value, exact) => wrong(said, key, value, exact) ?? madeUpDate(said, key, value, californiaToday(now));
-    return packet(args.form, facts, ctx, check, { now });
+    return packet(form, facts, ctx, check, { now });
   }
   return { sent: false, missing: ["form"] };
 }
