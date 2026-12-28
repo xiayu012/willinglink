@@ -48,7 +48,7 @@ const LAW = "Fla. Stat. § 720.3099 requires a written notice before a fine.";
 /** 上一回合查到过这一条的来往。 */
 const looked = (reply: string, quote = LAW, said = POST_FL) => ({ drafts: [], messages: [{ role: "user", content: said }, { role: "assistant", content: reply }], chat: { seen: 2, messages: [{ role: "user", content: `Today: 2026-12-20.\n\n${said}` }, { role: "assistant", content: [{ type: "tool-call", toolCallId: "l1", toolName: "read_law", input: { state: "Florida", question: "q" } }] }, { role: "tool", content: [{ type: "tool-result", toolCallId: "l1", toolName: "read_law", output: { type: "text", value: JSON.stringify({ findings: [{ answer: "yes", section: "§ 720.3099", quote }] }) } }] }, { role: "assistant", content: [{ type: "text", text: reply }] }] } });
 
-test("没有可疑的：一个字不改，不多问主模型，判断模型只问一次（11、21、27、36 的老改法都不在了）", async () => {
+test("没有可疑的：一个字不改，不多问主模型，判断模型只问一次（11、27 的老改法都不在了）", async () => {
   const text = "To the Florida Commission on Human Relations:\n\nYou fined me $100. Please inspect my unit.\n\nFlorida law requires the association to respond within a set time.\n\nI will be holding my dues in escrow until the pool is repaired.\n\nSincerely,\n[Your name and unit]";
   const got = await say(`${POST_FL} I am putting my dues in escrow until they fix the pool.`, [draft("Send it today. It gives them until January 11, 2027 to answer, and you can go to small claims after 30 days.", letter(text))]);
   assert.equal(got.done.own!.body, text);
@@ -139,8 +139,8 @@ test("10、23、26、25：讲信的话、“我没读过”的话都留着", asy
   assert.equal(got.done.own!.body, text);
 });
 
-test("12、5：名字不由代码猜，“请在 [date] 前答复”不改成别的", async () => {
-  const text = "Dear Board,\n\nPlease answer in writing by [date].\n\nSincerely,\n[Your name]";
+test("12、5、21、36：名字不由代码猜；“by [date]”“at my home at [property address]”“within [number] days”都不改成别的", async () => {
+  const text = "Dear Board,\n\nI am writing about planned siding repair at my home at [property address]. Florida law requires the association to respond within [number] days.\n\nPlease answer in writing by [date].\n\nSincerely,\n[Your name]";
   const got = await say("邻居在佛州骂我孩子，我叫他停下来，他不听。", [draft("寄这封。", letter(text)), draft("寄这封，日期您定。", letter(text))]);
   assert.equal(got.done.own!.body, text);
 });
