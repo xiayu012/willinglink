@@ -19,7 +19,7 @@ export type Verdict = { flagged: Set<string>; unsaid?: Set<string>; usd: number;
 type Extra = { doubts?: Doubt[]; /** 以前写过的信（chat-state.ts earlierLetters）。 */ earlier?: string; now?: Date; /** said 是两边的整段来往（chat-state.ts exchange）。 */ both?: boolean; /** 同一次里顺便问的别的是非题。 */ also?: string[] };
 
 export async function judgeSentences(said: string, list: string[], { doubts = [], earlier = "", now = new Date(), both = false, also = [], ...opts }: Extra & Parameters<typeof judge>[2] = {}): Promise<Verdict> {
-  const asked = (s: string, q: string) => `Sentence in a letter written for them: "${s}"\n${q}`;
+  const asked = (s: string, q: string) => `Sentence in a letter ${both ? "or court paper " : ""}written for them: "${s}"\n${q}`;
   const { p, usd } = await judge(`${today(now.getTime())}${both ? BOTH : "What the person said:"}\n${said}${earlier && `\n\n${earlier}`}`, [...list.map((s) => asked(s, Q)), ...doubts.map((d) => asked(d.sentence, doubtQ(d))), ...also], opts);
   const yes = (i: number) => p !== null && p[i] >= 0.5;
   return { flagged: new Set(list.filter((_, i) => yes(i))), unsaid: new Set(doubts.filter((_, i) => yes(list.length + i)).map(doubtKey)), usd, ok: p !== null, also: p === null ? [] : also.map((_, i) => yes(list.length + doubts.length + i)) };

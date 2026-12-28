@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import type { CourtForm } from "@/lib/fretgone/features/types";
 import styles from "./home.module.css";
 import { DraftLinks, noteFiling } from "./webmail-links";
+import { blankName } from "@/lib/fretgone/brain/hands/fact-names";
+import { markOpen } from "@/workers/gmail/form-marks.mjs";
 
 // 法院官方表格：在用户自己的浏览器里填好（2026-12-22 jimmy：“尽量包办一切”，不只教他）。
 // 用 pdf.js 往原件里写，不改版面；填的内容（住址、受害经过）不上传。pdf.js 放在 public/vendor，点了才下载。
-type Annotation = { subtype?: string; fieldName?: string; id: string };
+type Annotation = { subtype?: string; fieldName?: string; id: string; rect: number[] };
 type PdfDoc = { numPages: number; getPage: (n: number) => Promise<{ getAnnotations: () => Promise<Annotation[]> }>; annotationStorage: { setValue: (id: string, v: { value: string | boolean }) => void }; saveDocument: () => Promise<Uint8Array<ArrayBuffer>> };
 type PdfJs = { GlobalWorkerOptions: { workerSrc: string }; getDocument: (o: object) => { promise: Promise<PdfDoc>; destroy: () => Promise<void> } };
 
@@ -34,13 +36,19 @@ async function fill(lib: PdfJs, f: CourtForm) {
   try {
     const doc = await task.promise;
     // 有的表同一格出现好几次（每页页头的名字），每一处都要写，不然只有最后一处有字。
-    const ids = new Map<string, string[]>();
-    for (let i = 1; i <= doc.numPages; i++) for (const a of await (await doc.getPage(i)).getAnnotations()) if (a.subtype === "Widget" && a.fieldName) ids.set(a.fieldName, [...(ids.get(a.fieldName) ?? []), a.id]);
+    const ids = new Map<string, string[]>(), open = new Set(f.open), spots: { page: number; rect: number[] }[] = [];
+    for (let i = 1; i <= doc.numPages; i++) for (const a of await (await doc.getPage(i)).getAnnotations()) {
+      if (a.subtype !== "Widget" || !a.fieldName) continue;
+      ids.set(a.fieldName, [...(ids.get(a.fieldName) ?? []), a.id]);
+      if (open.has(a.fieldName)) spots.push({ page: i - 1, rect: a.rect });
+    }
     for (const [name, value] of Object.entries(f.values)) {
       const all = ids.get(name);
       if (!all) throw new Error(`Form field not found: ${name}`);
       for (const id of all) doc.annotationStorage.setValue(id, { value });
     }
+    // 还空着的格子涂黄；补上再生成就没有了。
+    markOpen(doc, spots);
     return URL.createObjectURL(new Blob([await doc.saveDocument()], { type: "application/pdf" }));
   } finally {
     await task.destroy();
@@ -73,8 +81,8 @@ export function CourtDateFollow({ zh = false, urgent = false }: { zh?: boolean; 
   );
 }
 
-export function CourtForms({ forms, blanks, filing, zh = false, onFill }: { forms: CourtForm[]; blanks: string[]; filing?: { href: string; title: string; text: string } | null; zh?: boolean; onFill?: () => void }) {
-  const key = JSON.stringify(forms);
+export function CourtForms({ forms, blanks: given, filing, zh = false, onFill, onRest }: { forms: CourtForm[]; blanks: string[]; /** 打开能接着填的那一页。 */ onRest?: (page: NonNullable<CourtForm["page"]>, from: HTMLElement) => void; filing?: { href: string; title: string; text: string } | null; zh?: boolean; onFill?: () => void }) {
+  const key = JSON.stringify(forms), blanks = [...given, ...forms.flatMap((f) => f.left ?? []).map((k) => blankName(k, zh))], page = forms.find((f) => f.page)?.page;
   const [made, setMade] = useState<{ key: string; urls: string[] } | null>(null);
   const [state, setState] = useState<"" | "busy" | "failed">("");
   useEffect(() => () => made?.urls.forEach((u) => URL.revokeObjectURL(u)), [made]);
@@ -99,14 +107,15 @@ export function CourtForms({ forms, blanks, filing, zh = false, onFill }: { form
     <div className={styles.recordsNote}>
       <p>
         {zh
-          ? "法院的正式表格我们替你填好。你看一遍，改掉不对的地方，签名，交给法院。填写只在你这台设备上进行，内容不会传给我们。"
-          : "We fill in the court's own forms for you. Read them, correct anything that is not exactly right, sign, and file. This happens on your device; the forms are not sent to us."}
+          ? "您说过的内容，我们写进法院的正式表格。没说过的先空着；签名、日期和宣誓的地方我们不填。看一遍，改掉不对的，补齐，再签名、交给法院。填写只在您这台设备上进行，表格不会传给我们。"
+          : "We write what you told us into the court's own forms. What you have not said stays blank, and we never sign, date or swear for you. Read them, correct anything that is not exactly right, fill the blanks, then sign and file. This happens on your device; the forms are not sent to us."}
       </p>
       {blanks.length > 0 && (
-        <details>
-          <summary style={{ minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer" }}>{zh ? `还有 ${blanks.length} 项你没说过，表上先空着` : `${blanks.length} answers you have not given yet stay blank`}</summary>
-          <ul style={{ paddingLeft: 20 }}>{blanks.map((b) => <li key={b}>{b}</li>)}</ul>
-        </details>
+        <div style={{ borderLeft: "4px solid #e0b400", paddingLeft: 12, margin: "0 0 12px" }}>
+          <strong>{zh ? `还没填完：空着 ${blanks.length} 处${forms.some((f) => f.open?.length) ? "，表上涂黄" : ""}` : `Not finished: ${blanks.length} ${blanks.length === 1 ? "blank" : "blanks"} left${forms.some((f) => f.open?.length) ? ", marked yellow on the forms" : ""}`}</strong>
+          <ul style={{ paddingLeft: 20, margin: "4px 0" }}>{blanks.map((b) => <li key={b}>{b}</li>)}</ul>
+          {page && onRest && <button type="button" className={styles.idrOpenMail} style={INFLOW} onClick={(e) => onRest(page, e.currentTarget)}>{zh ? "在这里补上" : "Fill in the blanks here"}</button>}
+        </div>
       )}
       {ready ? (
         <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
@@ -120,7 +129,7 @@ export function CourtForms({ forms, blanks, filing, zh = false, onFill }: { form
         </ul>
       ) : (
         <button type="button" className={styles.idrOpenMail} style={INFLOW} disabled={state === "busy"} onClick={run}>
-          {state === "busy" ? (zh ? "正在填表" : "Filling in the forms") : zh ? "替我填好法院表格" : "Fill in the court forms"}
+          {state === "busy" ? (zh ? "正在填表" : "Filling in the forms") : zh ? "把我说过的写进法院表格" : "Put what I said into the court forms"}
         </button>
       )}
       {ready && filing && (

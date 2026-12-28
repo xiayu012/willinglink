@@ -11,7 +11,7 @@ import { noteTool } from "./call-log";
 import { chatModel } from "./chat-model";
 import { chatOf, cleanChat, exchange, isShown, shownCall, shownWith } from "./chat-state";
 import { deskTool, pageDesk } from "./desk";
-import { correction, inWords, type Letter, look as lookOver, type Look, plainly, together, whole } from "./doubts";
+import { correction, inWords, type Letter, look as lookOver, type Look, plainly, swapIn, whole } from "./doubts";
 import { ENGINE_MODEL, notAgain, plain } from "./engine";
 import { fit } from "./fit";
 import { gateway } from "./gateway";
@@ -92,7 +92,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
         if (f.name === "write_letter") { options.onStep?.("writing"); return shownCall; }
         // 填表不是办事，改了可以重填。
         if (again && did.has(f.name) && f.name !== "fill_form") return did.get(f.name);
-        const out = await timed(ms, `tool:${f.name}`, f.name === "open_page" ? openPage(args) : use(f.name, args)).catch(() => ({ error: "that did not work" }));
+        const out = await timed(ms, `tool:${f.name}`, f.name === "open_page" ? openPage(args) : use(f.name, again ? { ...args, instead: true } : args)).catch(() => ({ error: "that did not work" }));
         if (f.name === "send_letter") send = (out as { ready?: SendAsk } | undefined)?.ready ?? send;
         return tell(out, fit(out, stateCode(String(args.state ?? ""))));
       }),
@@ -144,7 +144,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const bothSides = [mail && `They wrote before, by email:\n${mail}`, exchange([...past, say([])])].filter(Boolean).join("\n\n");
     const over = (messages: ModelMessage[], was?: Look) => {
       const got = [...looked, ...resultsIn(messages)], law = [a.original?.() ?? "", own, ...got.filter((x) => READ.test(x.name)).map((x) => x.value)].join("\n");
-      return timed(ms, "look", lookOver({ reply: spoken, letters: mine, papers: hand.sworn(), talk: bothSides, words: hisWords(so, his), own: ownFacts(so, his), law, found: [law, ...known, ...got.map((x) => x.value), about ?? ""].join("\n"), mayMiss: !hand.got.ready && !send && !hand.got.papers.size, now: new Date(began) }, was));
+      return timed(ms, "look", lookOver({ reply: spoken, letters: mine, papers: hand.sworn(), talk: bothSides, words: hisWords(so, his), own: ownFacts(so, his), law, found: [law, ...known, ...got.map((x) => x.value), about ?? ""].join("\n"), mayMiss: !hand.got.ready && !send, now: new Date(began) }, was));
     };
     const old = written(past).at(-1), sending = () => mine.at(-1) ?? old;
     facts = resultsIn(draft.back).map((x) => x.value.slice(0, 400));
@@ -171,11 +171,11 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       by = CORRECT_BY_MS;
       options.onStep?.("check_letter");
       const redone: StepResult<ToolSet>[] = [];
-      const ok = await timed(ms, "correct", loop([...past, say(aside), ...draft.back, { role: "user", content: correction(doubts, hand.shown()) }], CORRECT_STEPS, CORRECT_LOOK_MS, (s) => { redone.push(s); })).then(() => true, () => false);
+      const ok = await timed(ms, "correct", loop([...past, say(aside), ...draft.back, { role: "user", content: correction(doubts, [...hand.beside(), ...(mine.length ? ["each letter in its own box, with a field for every blank"] : [])]) }], CORRECT_STEPS, CORRECT_LOOK_MS, (s) => { redone.push(s); })).then(() => true, () => false);
       const next = redone.length ? read(redone) : undefined, final = next?.said.filter((x) => !x.looking) ?? [], words = (final.length ? final : next?.said.slice(-1) ?? []).map((x) => x.text).join("\n\n");
       if (ok && next && words) {
         spoken = words;
-        mine = together(mine, next.letters);
+        mine = swapIn(mine, next.letters);
         kept = [...kept, ...next.back];
         steps.push(`corrected:${doubts.length}`);
       } else steps.push("correct:failed");
@@ -187,10 +187,15 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     if (seen.unchecked) steps.push("letter-unchecked");
     // 草稿里说的话、换掉的信都不进来往：下一回它看到的就是他看到的。请他核对的那几句跟着那封信记。
     const ids = new Set(mine.map((x) => x.id)), listed = new Map(mine.map((x) => [x.id, seen!.check.filter((l) => x.text.includes(l))]));
+    // 重填过的表只记最后那一次、带着改定的事实：下一回照来往接着填，改掉的那句不会又回来。
+    const lastForm = new Map(kept.flatMap((m) => (m.role === "assistant" && typeof m.content !== "string" ? m.content : [])).flatMap((p) => (p.type === "tool-call" && p.toolName === "fill_form" ? [[String((p.input as { form?: unknown }).form), p.toolCallId] as const] : [])));
     kept = kept.flatMap((m): ModelMessage[] => {
-      if (m.role === "tool") return [{ ...m, content: m.content.map((p) => (p.type === "tool-result" && listed.has(p.toolCallId) ? { ...p, output: { type: "text", value: shownWith(listed.get(p.toolCallId)!) } } : p)) }];
+      if (m.role === "tool") return [{ ...m, content: m.content.map((p) => (p.type === "tool-result" && listed.has(p.toolCallId) ? { ...p, output: { type: "text" as const, value: shownWith(listed.get(p.toolCallId)!) } } : p)) }];
       if (m.role !== "assistant" || typeof m.content === "string") return [];
-      const calls = m.content.filter((p) => p.type === "tool-call" && (p.toolName !== "write_letter" || ids.has(p.toolCallId)));
+      const calls = m.content.filter((p) => p.type === "tool-call" && (p.toolName !== "write_letter" || ids.has(p.toolCallId))).flatMap((p) => {
+        const form = p.type === "tool-call" && p.toolName === "fill_form" ? String((p.input as { form?: unknown }).form) : "", facts = hand.got.given.get(form);
+        return !again || !facts ? [p] : lastForm.get(form) === (p as { toolCallId: string }).toolCallId ? [{ ...p, input: { form, facts } }] : [];
+      });
       return calls.length ? [{ ...m, content: calls }] : [];
     });
 

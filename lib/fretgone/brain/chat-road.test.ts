@@ -40,9 +40,9 @@ const judged = async <T>(work: () => Promise<T>): Promise<T> => {
 };
 /** 跟接口一样的一回合：想、把关、记进来往、下一回从浏览器带上来。 */
 const turn = async (before: BrainState | undefined, said: string, m: ReturnType<typeof model>, more: object = {}) => {
-  const t = await chatTurn(talk, before, said, said, { channel: "web", settle: settler(before, said), ...more }, m.call);
+  const t = await chatTurn(talk, before, said, said, { channel: "web", ...more }, m.call);
   if (!t.reply) return { t, text: "", state: before };
-  const reply = keepFinal((await exitCheck(t.reply, before?.messages.length ?? 0, t.settled)).reply);
+  const reply = keepFinal(t.reply);
   return { t, text: reply.text, state: cleanBrainState(JSON.parse(JSON.stringify(reply.state))), steps: reply.steps };
 };
 

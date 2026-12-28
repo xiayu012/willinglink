@@ -4,6 +4,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { markOpen } from './form-marks.mjs';
 
 const SITE = 'https://fretgone.com';
 const FONTS_DIR = fileURLToPath(new URL('./node_modules/pdfjs-dist/standard_fonts/', import.meta.url)).replace(/\\/g, '/');
@@ -26,19 +27,24 @@ export async function loadForm(file, request = fetch) {
 }
 
 /** 往官方原件里写。有的表同一格出现好几次（每页页头的名字），每一处都要写（和 app/court-forms.tsx 一样）。 */
-export async function fill(bytes, values) {
+export async function fill(bytes, values, open = []) {
   const task = getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: FONTS_DIR, isEvalSupported: false, verbosity: 0 });
   try {
     const doc = await task.promise;
-    const ids = new Map();
+    const ids = new Map(), spots = [], blank = new Set(open);
     for (let i = 1; i <= doc.numPages; i++) {
-      for (const a of await (await doc.getPage(i)).getAnnotations()) if (a.subtype === 'Widget' && a.fieldName) ids.set(a.fieldName, [...(ids.get(a.fieldName) ?? []), a.id]);
+      for (const a of await (await doc.getPage(i)).getAnnotations()) {
+        if (a.subtype !== 'Widget' || !a.fieldName) continue;
+        ids.set(a.fieldName, [...(ids.get(a.fieldName) ?? []), a.id]);
+        if (blank.has(a.fieldName)) spots.push({ page: i - 1, rect: a.rect });
+      }
     }
     for (const [name, value] of Object.entries(values)) {
       const all = ids.get(name);
       if (!all) throw new Error(`Form field not found: ${name}`);
       for (const id of all) doc.annotationStorage.setValue(id, { value });
     }
+    markOpen(doc, spots);
     return Buffer.from(await doc.saveDocument());
   } finally {
     await task.destroy();
@@ -68,7 +74,7 @@ export async function formAttachments(forms, { load = loadForm } = {}) {
     const extra = f.attach ? 2 : 1;
     if (attachments.length + extra > MOST) { missed.push(link); continue; }
     try {
-      const bytes = await fill(await load(f.file), f.values ?? {});
+      const bytes = await fill(await load(f.file), f.values ?? {}, f.open);
       const stem = safe(f.name || f.file, used);
       attachments.push({ filename: `${stem}.pdf`, contentType: 'application/pdf', bytes });
       if (f.attach) attachments.push({ filename: `${stem}-statement.txt`, contentType: 'text/plain', bytes: Buffer.from(f.attach, 'utf8') });
@@ -79,7 +85,7 @@ export async function formAttachments(forms, { load = loadForm } = {}) {
     }
   }
   const note = [
-    ...(lines.length ? ['Attached are the official forms, filled in on our server with what you told us, so we could email them to you. Read every box, correct anything that is not exactly right, sign, and file them yourself. We do not file anything for you.', '', ...lines] : []),
+    ...(lines.length ? ['Attached are the official forms with what you told us written in, done on our server so we could email them to you. Read every box and correct anything that is not exactly right. We do not sign, date, swear or file anything for you.', ...(forms.some((f) => f.open?.length) ? ['The boxes still empty are marked yellow. Fill them in before you sign, or reply with what goes there and we send the forms again.'] : []), '', ...lines] : []),
     ...(missed.length ? [...(lines.length ? [''] : []), 'We could not fill these in for this email. The blank official forms are here:', ...missed] : []),
   ].join('\n');
   return { attachments, note };

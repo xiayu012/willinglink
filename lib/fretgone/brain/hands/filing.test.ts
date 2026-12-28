@@ -3,22 +3,24 @@ import { readFile } from "node:fs/promises";
 import type { CourtForm } from "@/lib/fretgone/features/types";
 import { fillForm } from "@/workers/gmail/court-forms.mjs";
 import { onTopic, tripSheet } from "@/workers/gmail/court-trip.mjs";
-import { fillFormTool, run } from "./fill-form";
-import { FILING_FACTS, FILING_FORMS } from "./filing";
+import { run } from "./fill-form";
+import { FILING_FORMS } from "./filing";
+import { isForm } from "./form-guide";
 
 const now = new Date("2026-12-27T18:00:00Z");
 
 (async () => {
-  for (const f of FILING_FORMS) assert.ok(FILING_FACTS.includes(f) && fillFormTool.function.parameters.properties.form.enum.includes(f), f);
+  for (const f of FILING_FORMS) assert.ok(isForm(f), f);
 
   const said = "I am Dana Whitfield at 12 Elm Way in Fresno, California. The Elm Way HOA owes me $11,000 for the roof repair they approved on May 2. I asked in writing on June 9 to be paid and got nothing. I have the invoice and the meeting minutes.";
   const facts = { state: "California", name: "Dana Whitfield", home: "12 Elm Way", other: "Elm Way HOA", amount: "11000", why: "They approved paying me back for the roof repair and have not paid.", when: "May 2", asked: "in writing on June 9", proof: ["the invoice", "the meeting minutes"] };
   const call = (form: string, f: Record<string, unknown>, s = said) => run({ form, facts: f }, { key: "web:v1", said: s }, now);
 
-  assert.deepEqual((await call("small_claims", {})).missing, ["state", "name", "other", "amount", "why", "asked"]);
-  assert.match(String((await call("small_claims", { ...facts, amount: "12000" })).error), /never gave this amount/);
-  assert.match(String((await call("small_claims", { ...facts, asked: "on July 4" })).error), /never gave/);
-  assert.match(String((await call("small_claims", { ...facts, proof: "the invoice" })).error), /list/);
+  const less = async (form: string, f: Record<string, unknown>, s = said) => { const { left, not_used } = await call(form, f, s); return `${left} | ${not_used}`; };
+  assert.match(String((await call("small_claims", {})).error), /nothing they said/);
+  // 编的金额、日子不上表，那一处空着；整张照出。
+  assert.match(await less("small_claims", { ...facts, amount: "12000" }), /^amount \| amount: they never gave this amount: 12000/);
+  assert.match(await less("small_claims", { ...facts, asked: "in writing on July 4" }), /asked\* \| asked: a date they never gave: July 4/);
   assert.match(String((await call("small_claims", { ...facts, amount: "13000" }, said.replace("11,000", "13,000"))).error), /12,500/);
   assert.match(String((await call("small_claims", facts, `${said} Then they sued me.`)).error), /being sued/);
 
@@ -37,11 +39,11 @@ const now = new Date("2026-12-27T18:00:00Z");
 
   const claim = await call("court_claim", { ...facts, state: "Texas", events: ["The HOA approved the repair on May 2."], orders: ["Pay what it approved."] }, tx);
   assert.match(String(claim.document), /I ask the court to order:\n1\. Pay what it approved\.\n2\. Pay me \$11,000\./);
-  assert.deepEqual((await call("court_claim", { ...facts, state: "Texas" }, tx)).missing, ["events", "orders"]);
+  assert.deepEqual((await call("court_claim", { ...facts, state: "Texas" }, tx)).left, ["events", "orders"]);
 
   const adr = { state: "California", name: "Dana Whitfield", other: "Elm Way HOA", dispute: "They have not paid for the roof repair.", want: "Payment in full." };
   assert.match(String((await call("adr_request", adr)).document), /§5935[\s\S]*deemed rejected/);
-  assert.deepEqual((await call("adr_request", { ...adr, state: "Texas" }, tx)).missing, ["basis"]);
+  assert.deepEqual((await call("adr_request", { ...adr, state: "Texas" }, tx)).left, ["basis"]);
   assert.doesNotMatch(String((await call("adr_request", { ...adr, state: "Texas", basis: "our rules" }, `${tx} Our rules give mediation.`)).document), /§/);
 
   assert.ok(onTopic("How to file a small claim at the clerk's window", "small-claims"));
@@ -53,7 +55,9 @@ const now = new Date("2026-12-27T18:00:00Z");
   const order = await call("meeting_order", meet, nc);
   assert.match(String(order.document), /55A-7-03[\s\S]*September 1, 2026|55A-7-03[\s\S]*09\/01\/2026/);
   assert.match(String(order.document), /signed by owners of 8 of 40 homes/);
-  assert.match(String((await call("meeting_order", { ...meet, delivered: "August 3" }, nc)).error), /never gave/);
+  const undated = await call("meeting_order", { ...meet, delivered: "August 3" }, nc);
+  assert.deepEqual(undated.left, ["delivered"]);
+  assert.match(String(undated.document), /On \[the day the request reached the board\]/);
   assert.match(String((await call("meeting_order", { ...meet, state: "Colorado" }, nc.replace("North Carolina", "Colorado"))).error), /do not need a court/);
   assert.match(String((await call("meeting_order", { ...meet, state: "Oklahoma" }, nc.replace("North Carolina", "Oklahoma"))).error), /1062/);
   assert.match(String((await call("meeting_order", { ...meet, state: "Maryland" }, nc.replace("North Carolina", "Maryland"))).error), /have read no Maryland law/);

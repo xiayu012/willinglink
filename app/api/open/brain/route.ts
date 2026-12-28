@@ -2,7 +2,7 @@ import { after } from "next/server";
 import postgres from "postgres";
 import { cleanCaseFile, caseTurn, fileFinalLetter, fileOf, keepInFile, timed, type CaseTurn } from "@/lib/fretgone/brain/case-file";
 import { chatRoadOn, chatTurn } from "@/lib/fretgone/brain/chat-road";
-import { cleanChat, keepFinal, keptOf } from "@/lib/fretgone/brain/chat-state";
+import { chatOf, cleanChat, keepFinal, keptOf } from "@/lib/fretgone/brain/chat-state";
 import { ANSWERED } from "@/lib/fretgone/brain/own-words";
 import { keepAdded, secondOn, secondThought } from "@/lib/fretgone/brain/second-thought";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
@@ -15,6 +15,7 @@ import { noteSurveyTap, startSurvey } from "@/lib/fretgone/owner-survey/actions"
 import { askHomes } from "@/lib/fretgone/brain/ask-homes";
 import { HANDS, REPLACED } from "@/lib/fretgone/brain/beyond-letter";
 import { hands, sendFinal } from "@/lib/fretgone/brain/hands/connect";
+import { earlierFacts, lawRead } from "@/lib/fretgone/brain/hands/fill-form";
 import { sendNext } from "@/lib/fretgone/brain/hands/send-next";
 import { startAssessment } from "@/lib/fretgone/assessment/actions";
 import { inviteOn, sendInvited, withoutYesLine } from "@/lib/fretgone/brain/invite";
@@ -241,7 +242,8 @@ export async function POST(request: Request) {
       const known = notice || resumed ? "" : await recall(key, where, channel, !start?.cid && !before, on, start?.cid);
       const bare = channel === "web";
       const inviting: string[] = [];
-      const options: Parameters<typeof talk>[2] = { ...(asking && !notice && body.outsider !== true ? { invite: inviteOn(asking, inviting) } : {}), ...(team && body.test === true && (body.effort === "medium" || body.effort === "high") ? { effort: body.effort } : {}), status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs && !mailDue ? startBuild : undefined, channel: mailDue ? "email" : channel, background: resumed ? "" : background, attached, notice: Boolean(letter), /* 带着别人写的话进来的（对方回信、大家写的回答）：这一轮只给查资料的工具。 */ inbound: Boolean(theirs) || claimed.words, testModel: stronger(body.model), outsider: channel === "email" && body.outsider === true, mayBuild: !theirs && !mailDue && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: holdLetter((piece) => send({ t: "text", piece })), onStep: (tool) => send({ t: "doing", tool }), ...(key && !notice && body.outsider !== true ? { remind: remindOn(key), hands: hands({ key, ip, team, court: fileOf(start)?.court }), holdVote: (ask: Record<string, unknown>, said: string) => holdOwnerVote(ask, key.startsWith("email:") ? `${said}\n${who}` : said, (b) => startAssessment(b, ip, team)), askEvery: (ask: Record<string, unknown>, said: string) => askHomes(ask, key.startsWith("email:") ? `${said}\n${who}` : said, async (b) => { const ref = await startSurvey(b, ip, team); if (vid) await noteSurveyTap(ref, vid); return ref; }) } : {}), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
+      let guessed: Guess | undefined;
+      const options: Parameters<typeof talk>[2] = { ...(asking && !notice && body.outsider !== true ? { invite: inviteOn(asking, inviting) } : {}), ...(team && body.test === true && (body.effort === "medium" || body.effort === "high") ? { effort: body.effort } : {}), status: notice ? "" : [buildNote(before?.builds ?? [], statuses), known].filter(Boolean).join("\n\n"), startBuild: channel === "web" && !theirs && !mailDue ? startBuild : undefined, channel: mailDue ? "email" : channel, background: resumed ? "" : background, attached, notice: Boolean(letter), /* 带着别人写的话进来的（对方回信、大家写的回答）：这一轮只给查资料的工具。 */ inbound: Boolean(theirs) || claimed.words, testModel: stronger(body.model), outsider: channel === "email" && body.outsider === true, mayBuild: !theirs && !mailDue && !(team && body.test === true) && (channel === "web" || body.mayBuild === true), onText: holdLetter((piece) => send({ t: "text", piece })), onStep: (tool) => send({ t: "doing", tool }), ...(key && !notice && body.outsider !== true ? { remind: remindOn(key), hands: hands({ key, ip, team, court: fileOf(start)?.court, facts: earlierFacts(chatOf(start)), read: lawRead(chatOf(start)), guess: () => guessed?.state }), holdVote: (ask: Record<string, unknown>, said: string) => holdOwnerVote(ask, key.startsWith("email:") ? `${said}\n${who}` : said, (b) => startAssessment(b, ip, team)), askEvery: (ask: Record<string, unknown>, said: string) => askHomes(ask, key.startsWith("email:") ? `${said}\n${who}` : said, async (b) => { const ref = await startSurvey(b, ip, team); if (vid) await noteSurveyTap(ref, vid); return ref; }) } : {}), saveFeedback: theirs ? undefined : async (f) => { if (!team) await saveFeedback(f); } };
       const began = Date.now();
       const mail = channel === "email" && body.outsider !== true;
       // 邮件只看这次新写的话。
@@ -280,6 +282,7 @@ export async function POST(request: Request) {
       const told = [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, came].join("\n"), mayGuess = road && !levers && !notice && !theirs;
       const seenAt = mayGuess && channel === "web" ? stateGuess(request.headers, told) : "";
       const guess: Guess | undefined = seenAt ? { state: seenAt, by: "connection" } : mayGuess && mail ? mailGuess(fresh, told) : undefined;
+      guessed = guess;
       const turned: CaseTurn = road ? await timed(ms, "case", (chatting ? chatTurn : caseTurn)(talk, start, said, came, { ...options, ...(chatting ? {} : { settle: settler(start, said, undefined, undefined, evidence[1] ?? "") }), onText: hear, ...(levers ? { levers } : {}), ...(guess ? { guess } : {}) }, undefined, about)) : { usd: 0 };
       for (const step of turned.retried ?? []) marks.push(["case_retry", step]);
       if (turned.failed) marks.push(["case_fallback", turned.failed]);

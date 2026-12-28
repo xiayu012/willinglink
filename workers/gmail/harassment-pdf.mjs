@@ -11,6 +11,8 @@ const para = (x) => { const s = t(x); return !s || /[.!?]["'”]?$/.test(s) ? s 
 
 /** 名、中间名、姓。只有一个词就只填名；Jr.、III 跟着姓走。 */
 export function nameParts(x) {
+  // 还不知道的名字占位的记号（brain/hands/fact-names.ts）：名和姓两格都算空着。
+  if (/^\[~\w+~\]$/.test(name(x))) return { first: name(x), middle: '', last: name(x) };
   const w = name(x).split(/\s+/).filter(Boolean);
   const suffix = w.length > 2 && /^(jr|sr|ii|iii|iv)\.?$/i.test(w[w.length - 1]) ? ` ${w.pop()}` : '';
   if (w.length < 2) return { first: w[0] || '', middle: '', last: '' };

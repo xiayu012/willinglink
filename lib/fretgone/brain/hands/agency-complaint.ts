@@ -7,10 +7,9 @@
 //   CFPB：consumerfinance.gov/complaint：网上或 (855) 411-2372，受理讨债投诉，多数公司 15 天内回，有的到 60 天。
 // 盖不住的：办许可、查登记这类要对方自己表格逐格填的申请；我们没读过原文的州部门的受理范围。
 import { stateOffice } from "@/workers/gmail/state-office.mjs";
-import type { Wrong } from "./court-packet";
+import { token } from "./fact-names";
 
 export const AGENCY_FORM = "agency_complaint";
-export const AGENCY_FACTS = "agency_complaint (they want a government office to act): level (state = the state office that takes owners' complaints, see state_office; local = city or county, such as code enforcement, building, animal control, fire prevention or public works; hud = housing discrimination; cfpb = a debt collector or lender; other = e.g. the attorney general), office (name, for local or other), website (only a government address you read on a page), state, happened (as I, with dates, English), asked (what the office should do), tried (list), evidence (list), place (the address the problem is at), against (who it is about), hoaName, name, home, email, phone.";
 
 const text = (v: unknown, most = 3000) => (typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, most) : "");
 const list = (v: unknown) => (Array.isArray(v) ? v : text(v).split(/\n|;\s+/)).map((x) => text(x, 400)).filter(Boolean).slice(0, 10);
@@ -23,25 +22,19 @@ const FEDERAL = {
   cfpb: { office: "Consumer Financial Protection Bureau", how: ["Submit it at consumerfinance.gov/complaint, or call (855) 411-2372.", "They send it to the company. Most companies answer within 15 days, some take up to 60."] },
 };
 
-export function agencyComplaint(facts: Record<string, unknown>, said: string, wrong: Wrong): Record<string, unknown> {
-  const level = text(facts.level, 10).toLowerCase() as "state" | "local" | "hud" | "cfpb" | "other";
-  if (!["state", "local", "hud", "cfpb", "other"].includes(level)) return { sent: false, missing: ["level"] };
-  const state = text(facts.state, 40), one = (k: string, most = 200) => text(facts[k], most);
+/** 事实已经在 fill-form.ts 里核过；缺的写成占位记号。 */
+export function agencyComplaint(facts: Record<string, unknown>, want: string[]): Record<string, unknown> {
+  const asks = text(facts.level, 10).toLowerCase(), level = (["state", "local", "hud", "cfpb"] as const).find((x) => x === asks) ?? "other";
+  const state = text(facts.state, 40);
   const found = level === "state" && state ? (stateOffice(state) as Office) : undefined;
   if (found?.none || found?.error) return { sent: false, error: found.none ?? found.error };
-  const office = level === "hud" || level === "cfpb" ? FEDERAL[level].office : found?.office ?? one("office");
-  const p = { happened: one("happened", 3000), asked: one("asked", 1000), name: one("name", 100), home: one("home", 150), place: one("place"), against: one("against"), hoaName: one("hoaName"), email: one("email"), phone: one("phone", 30) };
-  const missing = Object.entries({ office, happened: p.happened, asked: p.asked, name: p.name }).filter(([, v]) => !v).map(([k]) => k);
-  if (missing.length) return { sent: false, missing };
+  const have: Record<string, unknown> = { ...facts, office: level === "hud" || level === "cfpb" ? FEDERAL[level].office : found?.office ?? text(facts.office, 200) }, left = want.filter((k) => !text(have[k]));
+  const one = (k: string, most = 200) => text(have[k], most) || (left.includes(k) ? token(k) : "");
+  const p = { office: one("office"), happened: one("happened", 3000), asked: one("asked", 1000), name: one("name", 100), home: one("home", 150), place: one("place"), against: one("against"), hoaName: one("hoaName"), email: one("email"), phone: one("phone", 30) };
   const tried = list(facts.tried), evidence = list(facts.evidence);
-  const problems = [
-    ...(["name", "home", "place", "against", "hoaName", "email", "phone"] as const).map((k) => p[k] && wrong(said, k, p[k], true)),
-    ...[["happened", p.happened], ["asked", p.asked], ...tried.map((x) => ["tried", x]), ...evidence.map((x) => ["evidence", x])].map(([k, v]) => wrong(said, k, v, false)),
-  ].filter(Boolean);
-  if (problems.length) return { sent: false, error: [...new Set(problems)].join("; ") };
 
   const document = [
-    `To: ${office}${found?.office ? "" : state && level === "local" ? ` (${state})` : ""}`,
+    `To: ${p.office}${found?.office ? "" : state && level === "local" ? ` (${state})` : ""}`,
     "",
     `Complaint from ${p.name}${p.home ? `, ${p.home}` : ""}`,
     ...(p.email || p.phone ? [`Contact: ${[p.email, p.phone].filter(Boolean).join(", ")}`] : []),
@@ -71,5 +64,5 @@ export function agencyComplaint(facts: Record<string, unknown>, said: string, wr
     "Check every line, attach your photos and letters, and send it yourself. We never file for you.",
     "Keep the copy and the reference number. Then tell us you filed, with the date and the number: we ask you later what they answered and help with the next step.",
   ];
-  return { document, steps, office, ...(found?.unsure || (level === "state" && !found) ? { unconfirmed: "We have not read this state office's rules. Say it needs confirming." } : {}), filed_by_us: false, sent: false };
+  return { document, steps, left, ...(found?.unsure || (level === "state" && !found) ? { unconfirmed: "We have not read this state office's rules. Say it needs confirming." } : {}), };
 }
