@@ -278,7 +278,7 @@ test("一个大循环：回头看时工具都在手上，改了信再看一遍�
   const got = await turn(undefined, POST, m);
   assert.equal(m.main.length, 5);
   const look = m.main[2].messages.at(-1)!.content!;
-  assert.ok(look.includes("Send this letter.") && look.includes("has told me") && m.main[2].tools.some((t) => t.function.name === "read_law"), "他会收到的整份摆给它看");
+  assert.ok(look.includes(POST) && look.includes("Whether siding needs approval at all.") && !look.includes("Send this letter.") && m.main[2].tools.some((t) => t.function.name === "read_law"), "只摆他的原话和关键点");
   assert.match(m.main[3].messages.at(-2)!.content!, /Still your draft, not shown to them/);
   assert.ok(got.text.startsWith("Send this letter by mail.") && got.text.includes(CLEAN) && !got.text.includes("has told me"));
   const chat = JSON.stringify(got.state!.chat);
