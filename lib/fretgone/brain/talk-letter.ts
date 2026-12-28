@@ -138,7 +138,7 @@ export function noFillAsk(text: string): string {
   if (spans.some((at) => { const own = ownLetter(text.slice(at.start, at.end)); return !own || toFill(own.subject, own.body) > 0; })) return text;
   const cut = (s: string) => s
     .replace(new RegExp(`[，,] ?(?:你|您)?(?:需要|请|还要|要)?(?:${ZH_BLANK})(?=[）)])`), "")
-    .replace(new RegExp(`(?:先|把)?(?:${ZH_BLANK})(?:以后|之后|后|，再|，然后|再)`), "")
+    .replace(new RegExp(`(?:先|把)?(?:${ZH_BLANK})(?:(?:以后|之后|后)，?|，再|，然后|再|，(?=用|寄|发))`), "")
     .replace(new RegExp(`,? (?:after|once|when) you(?:['’]ve| have)? ${EN_BLANK}`, "i"), "")
     .replace(new RegExp(`^(\\W*(?:\\d+[.)] )?)(?:please )?${EN_BLANK}(?:,? (?:and|then)(?: then)?) (\\w)`, "i"), (_, head: string, c: string) => head + c.toUpperCase());
   const fix = (part: string) => part.split("\n").flatMap((line) => {
