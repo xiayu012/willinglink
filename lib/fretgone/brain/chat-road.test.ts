@@ -95,7 +95,7 @@ test("边查边说的话也算回答，和他看着写出来的一样；说了�
   assert.ok(got.text.startsWith("They have no say over siding.\n\nSend this."));
   const same = "First back up the video in two places and then ask the clerk of the court for the order that keeps him away from your children.";
   const m = model([calls(same, look), words(same.replace("First", "Now")), words("Back up the video, then see the clerk.")]), once = await turn(undefined, POST, m);
-  assert.match(m.main[2].messages.at(-1)!.content!, /says the same thing twice/);
+  assert.match(m.main[2].messages.at(-1)!.content!, /in separate rounds, before and after using tools/);
   assert.equal(once.text, "Back up the video, then see the clerk.");
 }));
 

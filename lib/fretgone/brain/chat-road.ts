@@ -12,7 +12,7 @@ import { chatModel } from "./chat-model";
 import { chatOf, cleanChat, exchange, isShown, shownCall, shownWith } from "./chat-state";
 import { deskTool, pageDesk } from "./desk";
 import { correction, inWords, look as lookOver, type Look, plainly, swapIn, whole } from "./doubts";
-import { ENGINE_MODEL, notAgain, plain } from "./engine";
+import { ENGINE_MODEL, plain } from "./engine";
 import { fit } from "./fit";
 import { gateway } from "./gateway";
 import { LETTER_TOOL } from "./hand-in";
@@ -47,6 +47,8 @@ type Deps = { pages?: typeof pageParts; look?: typeof photosFor; now?: () => num
 const resultsIn = (list: ModelMessage[]) => list.flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.output.type === "text" && !isShown(p.output.value) ? [{ name: p.toolName, value: p.output.value }] : []));
 /** 以前读过原文的：查法条、查样本、打开过的网页。 */
 const READ = /^(?:read_law|read_sample_documents|open_page)$/;
+/** 够长、算得上一篇回话的（中文一个字顶三个字母）。两篇接在一起，同一件事多半说了两遍。 */
+const long = (t: string) => t.length + 2 * (t.match(/[\u3040-\u9fff]/g) ?? []).length >= 120;
 /** 真去办事的那几样（open_claim 名字像查东西，也是办事）。 */
 const acts = (name: string) => name !== "write_letter" && (!LOOKUPS.test(name) || name === "open_claim");
 /** 没办成：报了错、缺了东西，或者只说没寄出、又没说在等什么。 */
@@ -162,7 +164,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const doubts = [
       ...[...failed].map(([name, words]) => `${name} did not go through. It answered: ${words.slice(0, 400)}`),
       ...(inWords(spoken) ? ["A letter is written inside your reply. Hand it in with write_letter and leave it out of the reply."] : []),
-      ...(parts.some((x, i) => i && notAgain(x, parts.slice(0, i).join("\n\n")) !== x) ? ["Your reply says the same thing twice."] : []),
+      ...(parts.filter(long).length > 1 ? ["You wrote this reply in separate rounds, before and after using tools. Make it one reply that says each thing once."] : []),
       ...seen.doubts,
     ];
     // 有可疑的：同样的说明、同一段来往，它自己改一次，只这一次。没改成、来不及，就用草稿，可疑的列给他看。
