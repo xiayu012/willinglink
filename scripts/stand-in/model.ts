@@ -24,7 +24,15 @@ export function requestPage(q: Asked, kind: "chat" | "decide"): string {
   return `${head}${web}${forced}${q.response_format ? "\nThe content must be a single JSON object." : ""}\nAnswer as {"content": "..." or null, "tool_calls": [{"name": "...", "arguments": {...}}]}. Omit tool_calls when you call no tool. You may only call tools listed below.\n\n## TOOLS\n${q.tools?.length ? JSON.stringify(q.tools, null, 1) : "(none)"}\n\n## CONVERSATION\n${q.messages.map(show).join("\n\n")}\n`;
 }
 
+/** 答题的 Claude 有时不按要求写 JSON，照自己的习惯写成 <invoke name="…"><parameter name="…">：认成叫工具，前面的话是它说的（2026-12-28 斧头案）。 */
+function invoked(raw: string): Answer | undefined {
+  const calls = [...raw.matchAll(/<(?:\w+:)?invoke name="([\w-]+)">([\s\S]*?)<\/(?:\w+:)?invoke>/g)].map((m) => ({ name: m[1], arguments: Object.fromEntries([...m[2].matchAll(/<(?:\w+:)?parameter name="([\w-]+)">([\s\S]*?)<\/(?:\w+:)?parameter>/g)].map((p) => [p[1], p[2].trim()])) }));
+  return calls.length ? { content: raw.slice(0, raw.search(/<(?:\w+:)?(?:function_calls|invoke)\b/)).trim() || null, tool_calls: calls } : undefined;
+}
+
 export function parseAnswer(raw: string): Answer {
+  const own = /^\s*(?:```\w*\s*)?\{/.test(raw) ? undefined : invoked(raw);
+  if (own) return own;
   const at = raw.indexOf("{"), end = raw.lastIndexOf("}");
   if (at < 0 || end < at) return { content: raw };
   try { return JSON.parse(raw.slice(at, end + 1)) as Answer; } catch {}
