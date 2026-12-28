@@ -1,7 +1,7 @@
 // 用真的网站代码跑一回合，问模型那一下不花网关的钱。用法见 README.md。
 //   npx tsx scripts/stand-in/run.ts --text-file case.txt --out /tmp/run1 [--answer mail|cli] [--state prev/state.json] [--region IA] [--levers true] [--law law.json]
 import { createRequire } from "node:module";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { byCli, byMail, requestPage, searchCli, standIn, type Answer, type Asked } from "./model";
 
@@ -21,6 +21,8 @@ export function fakeFetch({ real, answer, key, log }: { real: typeof fetch; answ
     if (url.startsWith("https://ai-gateway.vercel.sh/")) {
       const body = JSON.parse(String(init?.body ?? "{}")) as Asked & { stream?: boolean; input?: unknown };
       if (url.endsWith("/embeddings")) {
+        // 本机那份库没有向量：查法条、查样本的向量当场失败，网站自己改按词查（law-search.ts wordsOnly）。别处的向量照旧按词面算。
+        if (!key && process.env.STAND_IN_PG && /law-search/.test(new Error().stack ?? "")) return json({ error: "no embeddings in the stand-in" }, 503);
         const texts = ([] as string[]).concat(body.input as never);
         if (key) log(`gateway embeddings ${texts.length}`);
         if (key) return real(url, { ...init, headers: { ...(init?.headers as Record<string, string>), authorization: `Bearer ${key}` } });
@@ -48,6 +50,9 @@ export function fakeFetch({ real, answer, key, log }: { real: typeof fetch; answ
     return real(input, init);
   }) as typeof fetch;
 }
+
+/** 谁来答。STAND_IN_HAIKU=1：本该 Sonnet 答的也换 Haiku。 */
+export const answeredBy = (model: string, env: NodeJS.ProcessEnv = process.env) => { const as = standIn(model); return as === "sonnet" && env.STAND_IN_HAIKU === "1" ? "haiku" : as; };
 
 /** 这几类错再跑下去也一样：停，别把排着的活一条条烧掉。 */
 export const fatal = (message: string) => /authenticat|not logged in|\/login|api key|oauth|usage limit|rate limit|limit reached|credit balance|余额/i.test(message);
@@ -78,10 +83,12 @@ async function main() {
   process.env.AI_GATEWAY_API_KEY = "stand-in";
   if (!process.env.POSTGRES_URL) process.env.POSTGRES_URL = "stand-in:";
   if (arg("law")) process.env.STAND_IN_LAW = resolve(arg("law") as string);
+  // 装过本机法条库（law-db.mjs）的就用它。
+  if (process.env.POSTGRES_URL === "stand-in:" && !process.env.STAND_IN_PG && existsSync("/tmp/stand-in-pg.url")) process.env.STAND_IN_PG = readFileSync("/tmp/stand-in-pg.url", "utf8").trim();
   require_("./hooks.cjs");
   const paused = stoppedClock();
   globalThis.fetch = fakeFetch({ real: globalThis.fetch, key, log: (x) => notes.push(x), answer: (q, kind) => {
-    const model = standIn(q.model), page = requestPage(q, kind);
+    const model = answeredBy(q.model), page = requestPage(q, kind);
     asked.push({ model: q.model, as: model });
     return paused(how === "cli" ? (model === "websearch" ? searchCli(q) : byCli(page, model)) : byMail(out, page, model)).then((got) => { calls.push(...(got.tool_calls ?? [])); return got; }, (e: Error) => { errors.push(e.message); throw e; });
   } });
