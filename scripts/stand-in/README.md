@@ -1,6 +1,6 @@
 # 替身：测试和开发用自己的 Claude 用量顶替网站 AI
 
-跑的是网站自己的代码（`app/api/open/brain` 的 POST），只有“问模型”那一下不走网关。
+跑的是网站自己的代码（`app/api/open/brain` 的 POST），只有“问模型”那一下不走网关，往外写、往外寄的都被闸拦下（`gate.cjs`）。
 线上真访客仍走网关；`app/**`、`lib/**`、`workers/**` 不许引这个目录（`scripts/stand-in.test.mjs` 守着）。
 
 ## 跑一回合
@@ -12,8 +12,9 @@ NODE_USE_ENV_PROXY=1 npx tsx scripts/stand-in/run.ts --text-file case.txt --out 
 - `--region IA`：手工喂一条“网络看着像爱荷华”的线索（线上由 Vercel 的请求头给）。
 - `--state`：接着上一回合存下的对话往下说。
 - 网页默认走聊天那条路（`lib/fretgone/brain/chat-road.ts`），`--levers` 对它不起作用；要考卷宗那条老路，环境里加 `FRETGONE_CHAT_ROAD=0`。
-- 请求固定带测试 cookie、`channel: web`、`test`、`more`（再想一下），`levers` 默认开。
-- 结果：`reply.txt`、`state.json`、`result.json`（步骤、给了什么、问了几次模型、拦下了什么）。
+- 请求跟线上访客一样：带一个随机的访客号（一段对话一个，存在 `visitor.txt`，跟着 `--state` 走）、`channel: web`、`more`（再想一下）。AI 手里的工具和线上一样多。加 `--team` 才带自己人的标记：看得到步骤、`levers` 才有用，但少一样 `hand_to_dev`。
+- `--answer tools`：不问模型，只打印它手里有哪些工具。
+- 结果：`reply.txt`、`more.txt`（回话之后补的那一句，访客也看得到；没补就是空的）、`state.json`、`result.json`（步骤、给了什么、问了几次模型、拦下了什么）。
 
 ## 云端从头到尾跑一帖（没有库连接串、没有网关钥匙）
 
@@ -80,4 +81,13 @@ git worktree add /tmp/old c9f2e532 && cp -r scripts/stand-in /tmp/old/scripts/ &
 - 思考强度、思考过程：子代理调不了 effort，请求里只写着线上要的强度。
 - 模型版本是子代理当时的 Sonnet/Haiku。
 - 没有库连接的机器：法条和章程样本读 `law-db.mjs` 装的本机库（只按词查）；给了 `--law` 就只用它给的那些（`{"law_passage":[{state,title,url,read,body}],"sample_passage":[…]}`），按词面挑；招的向量按词面算。有 `POSTGRES_URL` 时读照常、写全部吞掉；有网关钥匙时向量照线上算（余额低于 0.20 美元不跑）。
-- 发信、短信、电话的钥匙从环境里拿掉，非 GET 的外部请求一律拦下。
+
+## 闸（gate.cjs）
+
+带着访客号，网站代码会真的写库、寄信，所以先装闸再跑，默认全拒：
+
+- 库：只有法条、章程样本两张表的纯查询放行，而且在服务器的只读事务里跑。别的读当作空表；写不出去，回一个“办成了”的假回执。
+- 网：只连库、网关和 AI 打开网页的那个网址；拦在套接字上，换哪个包都绕不开。给人发信的那一下回一个“收下了”。
+- 拦下的都记在 `result.json` 的 `notes`（`refused …`），只记表名、主机名。
+- 和线上不一样的：假回执不留记录，下一回合再查就是空的。所以回 YES 让它把邀请发出去、同一天的提醒改内容、`invite_person`（要先有寄出去的信）这几样走不到底；`after()` 里的记账不跑。
+- 改了闸或网站的查法条 SQL，跑 `node scripts/stand-in-gate.test.mjs`；环境里给 `STAND_IN_GATE_URL`（线上库连接串）会再验一遍服务器真的拒写。

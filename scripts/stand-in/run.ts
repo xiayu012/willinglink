@@ -1,16 +1,27 @@
 // 用真的网站代码跑一回合，问模型那一下不花网关的钱。用法见 README.md。
 //   npx tsx scripts/stand-in/run.ts --text-file case.txt --out /tmp/run1 [--answer mail|cli] [--state prev/state.json] [--region IA] [--levers true] [--law law.json]
+import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { byCli, byMail, requestPage, searchCli, standIn, type Answer, type Asked } from "./model";
 
 const require_ = createRequire(__filename);
+const gate = require_("./gate.cjs") as { refuse: (what: string) => void; refused: string[]; allow: (host: string) => void; gateSockets: () => void; pageUrl: (url: string) => URL | undefined; carriesKey: (h?: HeadersInit) => boolean; onRefuse: (f: (x: string) => void) => void };
 const arg = (name: string) => { const at = process.argv.indexOf(`--${name}`); return at >= 0 ? process.argv[at + 1] : undefined; };
 
-/** 发信、短信、付款这些一律不许出去：相关钥匙从环境里拿掉。 */
+/** 发信、短信、付款、连库这些一律不许出去：相关钥匙从环境里拿掉（真拦的是 gate.cjs，这是第二道）。 */
 export function disarm(env: NodeJS.ProcessEnv) {
-  for (const k of Object.keys(env)) if (/GOOGLE|GMAIL|TWILIO|TELNYX|LOB_|STRIPE|BLOB|RESEND|FRETGONE_(?:ENGINE|BRAIN|CHAT)_MODEL/.test(k)) delete env[k];
+  for (const k of Object.keys(env)) if (/GOOGLE|GMAIL|TWILIO|TELNYX|LOB_|STRIPE|BLOB|RESEND|AGENTMAIL|TELEGRAM|POSTGRES|DATABASE|POSTS_DB|^PG|NEON|VERCEL|CRON_SECRET|AUTH_SECRET|FEATURE_PIPELINE|GITHUB|FRETGONE_(?:ENGINE|BRAIN|CHAT)_MODEL/.test(k)) delete env[k];
+}
+
+/** 没钥匙这几只手会当场说“发不出去”，跟线上不一样。给假的：走到闸前拦下，回它一个“办成了”。 */
+export const PRETEND = { GOOGLE_GMAIL_CLIENT_ID: "stand-in", GOOGLE_GMAIL_CLIENT_SECRET: "stand-in", GOOGLE_GMAIL_REFRESH_TOKEN: "stand-in", FRETGONE_MATTER_SECRET: "stand-in", FEATURE_PIPELINE_SECRET: "stand-in" };
+
+/** 访客号跟真的一样：一段对话一个，跟着 state.json 走（旁边的 visitor.txt）。 */
+export function visitorFor(state?: string): string {
+  const kept = state && join(dirname(resolve(state)), "visitor.txt");
+  return kept && existsSync(kept) ? readFileSync(kept, "utf8").trim() : randomUUID();
 }
 
 export function fakeFetch({ real, answer, key, log }: { real: typeof fetch; answer: (q: Asked, kind: "chat" | "decide") => Promise<Answer>; key?: string; log: (x: string) => void }): typeof fetch {
@@ -42,12 +53,17 @@ export function fakeFetch({ real, answer, key, log }: { real: typeof fetch; answ
         const chunk = (x: unknown) => `data: ${JSON.stringify(x)}\n\n`;
         return new Response(chunk({ choices: [{ delta: { content: got.content ?? "", ...(calls.length ? { tool_calls: calls } : {}) }, finish_reason: finish }] }) + chunk({ choices: [], usage }) + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
       }
-      log(`blocked gateway ${url}`);
+      gate.refuse(`${method} ai-gateway.vercel.sh`);
       return json({ error: "not in the stand-in" }, 503);
     }
-    // 读网页照常；往外写的一律拦。
-    if (method !== "GET" && method !== "HEAD") { log(`blocked ${method} ${url}`); return json({ error: "blocked by the stand-in" }, 503); }
-    return real(input, init);
+    const host = URL.canParse(url) ? new URL(url).hostname : "bad address";
+    // 给人发信：不发，回一个跟 Gmail 一样的“收下了”，AI 看到的就和线上一样。
+    if (method === "POST" && url === "https://gmail.googleapis.com/gmail/v1/users/me/messages/send") { gate.refuse(`send ${host}`); return json({ id: `standin${randomUUID()}`, threadId: `standin${randomUUID()}` }); }
+    // 读网页（open_page，lib/fretgone/brain/pages.ts）是唯一放行的，只许 GET、不带钥匙、不是我们自己的或别家办事的主机。
+    const page = method === "GET" && !gate.carriesKey(init?.headers) && /brain[\\/]pages\.ts/.test(new Error().stack ?? "") ? gate.pageUrl(url) : undefined;
+    if (!page) { gate.refuse(`${method} ${host}`); return json({ error: "blocked by the stand-in" }, 503); }
+    gate.allow(page.hostname);
+    return real(input, { ...init, redirect: "manual" });
   }) as typeof fetch;
 }
 
@@ -73,36 +89,57 @@ async function main() {
   const text = arg("text") ?? (arg("text-file") ? readFileSync(arg("text-file") as string, "utf8") : "");
   if (!text.trim()) throw new Error("need --text or --text-file");
   mkdirSync(out, { recursive: true });
-  const how = arg("answer") ?? "mail", began = performance.now(), asked: { model: string; as: string }[] = [], notes: string[] = [], errors: string[] = [], calls: { name: string; arguments: unknown }[] = [];
-  disarm(process.env);
+  const how = arg("answer") ?? "mail", began = performance.now(), asked: { model: string; as: string; tools?: string[] }[] = [], notes: string[] = [], errors: string[] = [], calls: { name: string; arguments: unknown }[] = [];
+  // 再想一下那一问它原话说了什么（没给访客看的也留着）。
+  let second = "";
   const key = process.env.AI_GATEWAY_API_KEY?.trim();
+  // 装过本机法条库（law-db.mjs）的就用它。
+  const local = process.env.STAND_IN_PG || (existsSync("/tmp/stand-in-pg.url") ? readFileSync("/tmp/stand-in-pg.url", "utf8").trim() : "");
+  const given = process.env.POSTGRES_URL?.trim() ?? "", library = given && !given.startsWith("stand-in:") ? given : local;
+  if (library === local && local) process.env.STAND_IN_PG = local;
+  disarm(process.env);
+  // 先装闸，后面什么都在闸里跑：真连接串只交给闸，环境里换成假的。
+  gate.onRefuse((x) => notes.push(x));
+  gate.gateSockets();
+  gate.allow("ai-gateway.vercel.sh");
+  if (process.env.NODE_USE_ENV_PROXY === "1" && process.env.HTTPS_PROXY) gate.allow(new URL(process.env.HTTPS_PROXY).hostname);
+  if (library) (require_("./db.cjs") as { connect: (url: string) => void }).connect(library);
+  Object.assign(process.env, PRETEND, { POSTGRES_URL: "stand-in:" });
   if (key) {
     const left = await fetch("https://ai-gateway.vercel.sh/v1/credits", { headers: { authorization: `Bearer ${key}` } }).then((r) => r.json() as Promise<{ balance?: string }>);
     if (Number(left.balance ?? 0) < 0.2) throw new Error(`网关余额 ${left.balance}，低于 0.20，不跑`);
   }
   process.env.AI_GATEWAY_API_KEY = "stand-in";
-  if (!process.env.POSTGRES_URL) process.env.POSTGRES_URL = "stand-in:";
   if (arg("law")) process.env.STAND_IN_LAW = resolve(arg("law") as string);
-  // 装过本机法条库（law-db.mjs）的就用它。
-  if (process.env.POSTGRES_URL === "stand-in:" && !process.env.STAND_IN_PG && existsSync("/tmp/stand-in-pg.url")) process.env.STAND_IN_PG = readFileSync("/tmp/stand-in-pg.url", "utf8").trim();
   require_("./hooks.cjs");
   const paused = stoppedClock();
   globalThis.fetch = fakeFetch({ real: globalThis.fetch, key, log: (x) => notes.push(x), answer: (q, kind) => {
     const model = answeredBy(q.model, process.env, q.messages), page = requestPage(q, kind);
-    asked.push({ model: q.model, as: model });
-    return paused(how === "cli" ? (model === "websearch" ? searchCli(q) : byCli(page, model)) : byMail(out, page, model)).then((got) => { calls.push(...(got.tool_calls ?? [])); return got; }, (e: Error) => { errors.push(e.message); throw e; });
+    const tools = ((q.tools ?? []) as { function?: { name?: string } }[]).map((t) => String(t.function?.name));
+    asked.push({ model: q.model, as: model, ...(tools.length ? { tools } : {}) });
+    // --answer tools：不问任何模型，只看它手里有哪些工具。
+    if (how === "tools") return Promise.resolve<Answer>(kind === "decide" ? { decisions: (q.questions ?? []).map(() => 0) } : { content: tools.length ? "Noted." : "NOTHING" });
+    return paused(how === "cli" ? (model === "websearch" ? searchCli(q) : byCli(page, model)) : byMail(out, page, model)).then((got) => { calls.push(...(got.tool_calls ?? [])); if (page.includes("You have just sent the reply above.")) second = String(got.content ?? ""); return got; }, (e: Error) => { errors.push(e.message); throw e; });
   } });
   const { POST } = require_("../../app/api/open/brain/route") as { POST: (r: Request) => Promise<Response> };
   const state = arg("state") ? JSON.parse(readFileSync(arg("state") as string, "utf8")) : undefined;
   const levers = arg("levers") ?? "true";
-  const headers: Record<string, string> = { "content-type": "application/json", cookie: "fg_team=1", "x-forwarded-for": "203.0.113.7", "user-agent": "Mozilla/5.0 (Macintosh) stand-in" };
+  const visitor = visitorFor(arg("state"));
+  writeFileSync(`${out}/visitor.txt`, visitor);
+  // 默认跟线上访客一模一样。--team 带上自己人的标记：看得到步骤和花费、开得了 levers，但 AI 手里少一样 hand_to_dev。
+  const headers: Record<string, string> = { "content-type": "application/json", cookie: `${process.argv.includes("--team") ? "fg_team=1; " : ""}fg_vid=${visitor}`, "x-forwarded-for": "203.0.113.7", "user-agent": "Mozilla/5.0 (Macintosh) stand-in" };
   if (arg("region")) Object.assign(headers, { "x-vercel-ip-country": "US", "x-vercel-ip-country-region": arg("region") });
   const response = await POST(new Request("https://fretgone.com/api/open/brain", { method: "POST", headers, body: JSON.stringify({ text, channel: "web", test: true, more: true, ...(levers === "none" ? { levers: false } : levers === "false" ? {} : { levers: levers === "true" ? true : levers }), ...(state ? { state } : {}) }) }));
   const lines = (await response.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l));
   const done = [...lines].reverse().find((x) => x.t === "done");
-  writeFileSync(`${out}/result.json`, JSON.stringify({ status: response.status, seconds: Math.round((performance.now() - began) / 1000), asked, notes, errors, calls, lines: lines.filter((x) => x.t !== "text") }, null, 1));
-  if (done?.state) writeFileSync(`${out}/state.json`, JSON.stringify(done.state));
+  writeFileSync(`${out}/result.json`, JSON.stringify({ status: response.status, seconds: Math.round((performance.now() - began) / 1000), asked, notes, errors, calls, second, lines: lines.filter((x) => x.t !== "text") }, null, 1));
+  const state1 = lines.findLast((x) => x.state)?.state;
+  if (state1) writeFileSync(`${out}/state.json`, JSON.stringify(state1));
   writeFileSync(`${out}/reply.txt`, done?.text ?? "");
+  // 回话之后补的那一句（second-thought.ts），访客看得到。它之后的 state 才是最新的。
+  const more = lines.findLast((x) => x.t === "more");
+  writeFileSync(`${out}/more.txt`, more?.text ?? "");
+  if (how === "tools") console.log(JSON.stringify(asked.filter((x) => x.tools).map((x) => x.tools), null, 1));
   // 有一次没答上，这回合就不算数（网站代码会自己吞掉错误、照样给出一个回复）。
   const ok = !!done && !errors.length;
   writeFileSync(`${out}/finished`, ok ? "ok" : `failed ${errors[0] ?? ""}`);

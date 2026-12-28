@@ -85,7 +85,7 @@ async function main() {
         const out = join(home, `job-${job.id}-${i}-${Date.now()}`);
         mkdirSync(out, { recursive: true });
         writeFileSync(join(out, "said.txt"), said);
-        const code = await turn(["--text-file", join(out, "said.txt"), "--out", out, "--answer", "cli", ...(state && existsSync(state) ? ["--state", state] : []), ...(job.region ? ["--region", job.region] : [])], env);
+        const code = await turn(["--text-file", join(out, "said.txt"), "--out", out, "--answer", "cli", "--team", ...(state && existsSync(state) ? ["--state", state] : []), ...(job.region ? ["--region", job.region] : [])], env);
         if (code === 3) {
           await sql`update standin_job set status = 'queued', started_at = null where id = ${job.id}`;
           throw Object.assign(new Error("登录失效、用量到顶或余额不够，停"), { stop: true });

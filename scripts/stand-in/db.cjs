@@ -1,7 +1,7 @@
-// 库的替身。有 POSTGRES_URL（jimmy 的电脑）：读照常，任何写语句当场吞掉。
-// 没有（云端）：法条和章程样本读本机装好的库（law-db.mjs，STAND_IN_PG），或从 --law 给的本地 JSON 里按词面挑；其余一律空。
+// 库的替身：每条语句都过 gate.cjs 那道闸，只有查法条、章程样本的放行，别的一律不出这台电脑。
+// 放行的去哪儿查：--law 给的本地 JSON（按词面挑）；没给就是真库或本机装好的库（run.ts 交给闸的那个连接，只读事务）。
 const fs = require("node:fs");
-const WRITES = /\b(insert|update|delete|alter|create|drop|truncate|grant)\b/i;
+const gate = require("./gate.cjs");
 const words = require("./words.cjs");
 const local = () => {
   const file = process.env.STAND_IN_LAW;
@@ -21,21 +21,7 @@ function pick(sql, values) {
     .sort((a, b) => b.n - a.n || a.body.length - b.body.length)
     .slice(0, 20);
 }
-module.exports = function standInPostgres(url, options) {
-  const real = url && !url.startsWith("stand-in:") ? require("postgres")(url, options) : undefined;
-  // 本机那份库只读这两张表。
-  const local = !real && !process.env.STAND_IN_LAW && process.env.STAND_IN_PG ? require("postgres")(process.env.STAND_IN_PG, { max: 2, idle_timeout: 5, prepare: false }) : undefined;
-  const sql = (strings, ...values) => {
-    if (!Array.isArray(strings) || !strings.raw) return real ? real(strings, ...values) : strings;
-    const text = strings.join("?");
-    if (WRITES.test(text)) return Promise.resolve([]);
-    if (real) return real(strings, ...values);
-    return local && /fretgone\.(law_passage|sample_passage)/.test(text) ? local(strings, ...values) : Promise.resolve(pick(text, values));
-  };
-  sql.end = async () => (real ?? local)?.end();
-  sql.json = (x) => (real ? real.json(x) : x);
-  sql.begin = async () => [];
-  sql.unsafe = async () => [];
-  sql.array = (x) => (real ? real.array(x) : x);
-  return sql;
-};
+let library;
+/** run.ts 把连接串交到这里，环境里就不留了。 */
+exports = module.exports = () => gate.gatedSql((strings, values, text) => (library && !process.env.STAND_IN_LAW ? library(strings, values) : pick(text, values)));
+exports.connect = (url) => { library = gate.readOnlyLibrary(url); };
