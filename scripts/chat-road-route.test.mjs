@@ -36,13 +36,15 @@ globalThis.fetch = fakeFetch({ real: (async () => new Response("", { status: 503
   if (broken) throw new Error("down");
   asked.push(q);
   const tools = (q.tools ?? []).map((t) => t.function.name), has = (n) => tools.includes(n);
-  if (/^You have just sent the reply above/.test(q.messages.at(-1).content)) return { content: "Keep a copy of what you send." };
+  const last = q.messages.at(-1);
+  if (String(last.content ?? "").endsWith("answer NOTHING.")) return { content: "NOTHING" };
   if (has("put_in_file")) return { tool_calls: [{ name: "put_in_file", arguments: { who: "owner", point: "P", facts: [], letter: "Subject: Siding\\n\\n" + LETTER } }] };
   if (has("correct_letter")) return { content: "NOTHING" };
-  if (tells) return { content: "Send this to the board.", tool_calls: [{ name: "write_letter", arguments: { to: "Board", asks_for: "x", subject: "Parking rule", text: LETTER } }] };
+  if (tells) return last.role === "tool" ? { content: "Send this to the board." } : { content: "Send this to the board.", tool_calls: [{ name: "write_letter", arguments: { to: "Board", asks_for: "x", subject: "Parking rule", text: LETTER } }] };
   if (hand && has("write_letter") && q.messages.at(-1).role === "user") return { tool_calls: [hand] };
   if (hand && has("write_letter")) return { content: "Done." };
   if (has("write_letter") && !q.messages.some((m) => m.role === "assistant")) return { content: "They have no say over siding.", tool_calls: [{ name: "write_letter", arguments: { to: "Board", asks_for: "x", subject: "Siding", text: LETTER } }] };
+  if (last.role === "tool" && has("write_letter") && !q.messages.some((m) => m.content === "Told.") && q.messages.filter((m) => m.role === "user").length === 1) return { content: "They have no say over siding." };
   return { content: "Told." };
 } });
 const { POST } = need("../app/api/open/brain/route");
@@ -55,7 +57,7 @@ void (async () => {
   const one = await say("Do we need HOA approval to repair our siding?");
   assert.ok(one.done.steps.includes("chat-road"), JSON.stringify(one.done).slice(0, 500));
   assert.match(one.done.own.body, /no approval is required/);
-  assert.ok(Array.isArray(one.done.own.at) && one.lines.some((l) => l.t === "text" && /no say over siding/.test(l.piece)));
+  assert.ok(Array.isArray(one.done.own.at) && /no say over siding/.test(one.done.text) && !one.lines.some((l) => l.t === "text") && one.lines.some((l) => l.tool === "look_again"));
   const first = asked.find((q) => (q.tools ?? []).some((t) => t.function.name === "write_letter"));
   assert.match(first.messages.at(-1).content, /connecting from Texas/);
   asked = [];
@@ -63,18 +65,11 @@ void (async () => {
   const seen = JSON.stringify(asked[0].messages);
   assert.ok(seen.includes("no say over siding") && seen.includes("no approval is required") && seen.includes("no such rule"));
   assert.match(two.done.text, /Told\\./);
-  // 回话发完再看一眼：同一个 AI、整段来往，补的那句下一回也看得到。
+  // 回头看在循环里，另外那条“补一句”这条路上没有了。
   process.env.FRETGONE_SECOND_THOUGHT = "1";
-  asked = [];
   const more = await say("Do we need HOA approval to repair our siding?", undefined, { more: true });
-  assert.deepEqual([more.done.t, more.done.text], ["more", "Keep a copy of what you send."]);
-  const look = asked.at(-1), looked = JSON.stringify(look.messages), main0 = asked.find((q) => (q.tools ?? []).length > 1);
-  assert.equal(look.messages.filter((m) => m.role === "system").map((m) => m.content).join(), main0.messages.filter((m) => m.role === "system").map((m) => m.content).join());
-  assert.ok(looked.includes("repair our siding") && looked.includes("no say over siding") && looked.includes("no approval is required"));
+  assert.ok(more.done.t === "done" && !more.lines.some((l) => l.t === "more"));
   process.env.FRETGONE_SECOND_THOUGHT = "0";
-  asked = [];
-  await say("And now?", more.done.state);
-  assert.ok(JSON.stringify(asked[0].messages).includes("Keep a copy of what you send."));
   // 邮件走同一条路。
   const mail = await say("Siding\\n\\nDo we need HOA approval to repair our siding?", undefined, { channel: "email" });
   assert.ok(mail.done.steps.includes("chat-road") && mail.done.own.body.includes("no approval is required") && !mail.done.text.includes("\\u2063"));
@@ -110,7 +105,7 @@ void (async () => {
   const again = asked.find((q) => (q.tools ?? []).some((t) => t.function.name === "write_letter"));
   assert.ok(again.messages.some((m) => (m.tool_calls ?? []).some((c) => c.function.name === "write_letter" && c.function.arguments.includes("Parking rule"))));
   assert.deepEqual(logged.map((x) => [x.cid, x.turn]), [[told.done.state.cid, 1], [told.done.state.cid, 2]]);
-  assert.equal(logged[0].steps.filter((x) => x.kind === "model" && x.why === "chat").length, 1);
+  assert.equal(logged[0].steps.filter((x) => x.kind === "model" && x.why === "chat").length, 3);
   // 退回卷宗：上一回合的事还在。
   process.env.FRETGONE_CHAT_ROAD = "0";
   asked = [];

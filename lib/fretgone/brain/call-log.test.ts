@@ -123,7 +123,7 @@ test("聊天那条路走一回合：每步都在，工具只记一次，后一�
   let asked = 0;
   const answers = [{ content: "Whether they may fine." }, calls("state_office", { state: "Texas", about: "fines" }), { content: "Write to the state office." }];
   const said = "My Texas HOA fined me without a hearing.";
-  const turned = await withFetch(() => stream(answers[asked++] ?? { content: "Done." }), () => log.run(() => chatTurn(talk, undefined, said, said, {}, undefined, undefined, { look: async () => [] })));
+  const turned = await withFetch(() => stream(answers[asked++] ?? { content: "NOTHING" }), () => log.run(() => chatTurn(talk, undefined, said, said, {}, undefined, undefined, { look: async () => [] })));
   assert.match(turned.reply?.text ?? "", /Write to the state office/);
   await log.save();
   const rows = db.rows(), main = rows.filter((r) => r.why === "chat");
