@@ -11,6 +11,7 @@ NODE_USE_ENV_PROXY=1 npx tsx scripts/stand-in/run.ts --text-file case.txt --out 
 
 - `--region IA`：手工喂一条“网络看着像爱荷华”的线索（线上由 Vercel 的请求头给）。
 - `--state`：接着上一回合存下的对话往下说。
+- 网页默认走聊天那条路（`lib/fretgone/brain/chat-road.ts`），`--levers` 对它不起作用；要考卷宗那条老路，环境里加 `FRETGONE_CHAT_ROAD=0`。
 - 请求固定带测试 cookie、`channel: web`、`test`、`more`（再想一下），`levers` 默认开。
 - 结果：`reply.txt`、`state.json`、`result.json`（步骤、给了什么、问了几次模型、拦下了什么）。
 
@@ -30,7 +31,7 @@ cat /tmp/run1/reply.txt
 - 资料在 `/mnt/project-files`（`law-am.jsonl.gz`、`law-nz.jsonl.gz`、`samples.jsonl.gz`；换目录设 `STAND_IN_FILES`）。仓库是公开的，这些文件和里面的行都不许提交。
 - 装过之后 `run.ts` 自动读本机这份（`/tmp/stand-in-pg.url`），查法条用的就是网站自己的 SQL。容器重启过就再跑一次 `law-db.mjs`。
 - **云端只按词查，不按意思查**（没有向量），找到的可能比线上少，看步骤里的 `words-only`。
-- `STAND_IN_HAIKU=1`：本该 Sonnet 答的请求也交给 Haiku（省，和线上差得更远）。
+- `STAND_IN_HAIKU=1`：本该 Sonnet 答的请求也交给 Haiku（省，和线上差得更远）；只有看关键点那一问仍用 Sonnet。
 
 ## 谁来回答
 

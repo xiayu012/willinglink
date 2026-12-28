@@ -68,9 +68,9 @@ export const caseFileOn = () => process.env.FRETGONE_CASE_FILE !== "0";
 const MOST = 24_000, STEPS = 8, STOP_LOOKING_MS = 110_000;
 /** 过了这么久还没成就不重跑了，直接回答：整个请求只有 300 秒。 */
 const RETRY_BY_MS = 150_000;
-const quoted = (t: string) => `"""\n${t.trim()}\n"""`;
+export const quoted = (t: string) => `"""\n${t.trim()}\n"""`;
 /** 想和说两步的用户消息第一行：卷宗这条路上说明里的日期带不过来。 */
-const today = (at = Date.now()) => `Today: ${new Date(at).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })}.\n\n`;
+export const today = (at = Date.now()) => `Today: ${new Date(at).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })}.\n\n`;
 /** jimmy 2026-12-27 批准的原文，不改：线上第二回合把自己信里“挂号寄”的建议当成真寄了，还告诉了用户。 */
 const LETTER = "Letter written for them. Whether and how it was sent is only what they say.\n";
 const OLD_LETTER = "Letter written for them:\n";
@@ -83,6 +83,9 @@ export function cleanCaseFile(raw: unknown): CaseFile | undefined {
   const court: Court | undefined = c?.book === "harassment" || c?.book === "urgent-stop" ? { book: c.book, ...(typeof c.other === "string" && c.other ? { other: c.other.slice(0, 100) } : {}) } : undefined;
   return trimmed({ ...(court ? { court } : {}), point: r.point.slice(0, 3000), entries: r.entries.filter((x): x is string => typeof x === "string").map((x) => (x.startsWith(OLD_LETTER) ? LETTER + x.slice(OLD_LETTER.length) : x)) });
 }
+/** 这一回合记进卷宗：他的话、查到的、写的信。 */
+export const fileTurn = (file: CaseFile | undefined, { point, came, facts, letters = [], court }: { point: string; came: string; facts: string[]; letters?: string[]; court?: Court }): CaseFile =>
+  trimmed({ ...(court ? { court } : {}), point, entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...found(facts), ...letters.map((x) => `${LETTER}${quoted(x)}`)] });
 /** 太长时先丢最早的信和查到的事实，他自己说的话最后才丢，原帖永远留着。
  *  2026-12-27 北卡案：第四回合存完，最先被丢掉的正是原帖，再聊下去就真的忘了。 */
 function trimmed(f: CaseFile): CaseFile {
@@ -107,7 +110,7 @@ export function fileOf(state: BrainState | undefined): CaseFile | undefined {
 
 type Tool = { function: { name: string } };
 /** 只查不改的那几样：同一次要了好几样就一起查，别一样等一样。 */
-const LOOKUPS = /^(read_|search_|open_|recall_|state_)/;
+export const LOOKUPS = /^(read_|search_|open_|recall_|state_)/;
 export type Ms = Record<string, number>;
 /** 记这一步花了多久（同名的累加）。 */
 export async function timed<T>(ms: Ms, step: string, work: Promise<T>): Promise<T> {
@@ -120,7 +123,7 @@ export const WORTH = "What is worth the most here: how communities' own document
 const HEARD = /\breportedly\b|\bunverified\b|\bweb summar(?:y|ies)\b|\bsecondary sources?\b/i;
 const OF_LAW = /§|\b(?:laws?|statutes?|acts?|code|section|chapter|requires?|required|must|shall|deadline|legal(?:ly)?)\b/i;
 const hearsay = (s: string) => HEARD.test(s) && (OF_LAW.test(s) || citations(s).length > 0) && !/^\W*unknown\b/i.test(s);
-const unheard = (text: string) => !text.split("\n").some((l) => sentences(l).some(hearsay)) ? text
+export const unheard = (text: string) => !text.split("\n").some((l) => sentences(l).some(hearsay)) ? text
   : text.split("\n").flatMap((l) => { const all = sentences(l), kept = all.filter((s) => !hearsay(s)); return kept.length === all.length ? [l] : /^\s*(?:[-•]|\d+[.)])?\s*$/.test(kept.join("")) ? [] : [kept.join("").trimEnd()]; }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 
 /** 想、翻、做，直到把三格交回来。没交成返回空，由外面退回原来的走法。 */
@@ -298,6 +301,58 @@ export function guessLine({ state, by }: Guess, zh: boolean, before?: BrainState
   return before?.messages.some((m) => m.role === "assistant" && String(m.content ?? "").includes(line)) ? "" : line;
 }
 
+type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
+/** 几只手交回来的东西：代码要照着说的话、要放进信框和信前面的原文，都从 got 里拿。卷宗和聊天两条路共用。 */
+export function hearHands(court: Court | undefined, guess?: Guess) {
+  const none = (): Record<string, unknown>[] => [];
+  const got = { waiting: none(), photos: none(), meetings: none(), calls: none(), claims: none(), court, forms: [] as CourtForm[], /** 照表出的信，原样进信框。 */ ready: "", /** 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。 */ papers: new Map<string, string>(), byGuess: false };
+  const through = (use: Use): Use => async (name, args) => {
+    if (guess && /^(?:read_law|state_office)$/.test(name) && stateCode(String(args.state ?? "")) === stateCode(guess.state)) got.byGuess = true;
+    if (name === "fill_form") got.court = courtBook(args.form, args.facts, got.court);
+    const out = await use(name, args);
+    if (!out || typeof out !== "object") return out;
+    const back = out as Record<string, unknown>;
+    if (name === "ask_people") got.waiting.push(back);
+    if (name === "phone_call") got.calls.push(back);
+    if (name === "photo_record") got.photos.push(back);
+    if (name === "call_board_meeting") got.meetings.push(back);
+    if (name === "open_claim") got.claims.push(back);
+    if (name === "fill_form") {
+      const f = formsOf(back);
+      if (f.forms.length) got.forms = f.forms;
+      if (typeof back.document !== "string" && !back.court) return f.told;
+      // 给董事会和拖车公司的那封是正文信，直接进信那一格。
+      if (args.form === "tow_letter" || args.form === "adr_request") { got.ready = String(back.document); return { ...back, note: "Code puts this in the letter box word for word." }; }
+      got.papers.set(String(args.form), shownText(back));
+      return { ...back, note: "Shown to them word for word below your words. Do not copy it." };
+    }
+    return out;
+  };
+  /** 回话前后由代码说的几句：第一句（表填好了）放在话前面，其余接在话后面。 */
+  const lines = ({ zh, letter, before, channel }: { zh: boolean; letter: boolean; before?: BrainState; channel?: string }) => [formsLine(got.forms, zh, channel === "email"), waitingLine(got.waiting, zh, letter), photoLine(got.photos, zh), meetingLine(got.meetings, zh), phoneLine(got.calls, zh), claimLine(got.claims, zh), got.byGuess && guess ? guessLine(guess, zh, before, channel === "sms") : ""];
+  /** 已经用上、问过的几样，不再递（beyond-letter.ts）。 */
+  const had = (before?: BrainState) => {
+    const askedFor = (id: keyof typeof NEEDS) => (before?.messages ?? []).some((m) => m.role === "assistant" && Object.values(NEEDS[id]).some((x) => String(m.content ?? "").includes(x)));
+    const used = (list: Record<string, unknown>[], id: keyof typeof NEEDS) => (list.some((x) => x.sent_to) || askedFor(id) ? [id] : []);
+    return [...(before?.cart ?? []), ...used(got.waiting, "ask_people"), ...used(got.photos, "photo_record"), ...used(got.meetings, "call_board_meeting"), ...used(got.claims, "open_claim"), ...(got.forms.length ? ["harassment-order", "court-records"] : []), ...[...got.papers.keys()].map((k) => k.replace("_", "-"))];
+  };
+  /** 材料放在 talk 之后：它会把“I emailed the board”这类话当成谎报改掉，材料原文一个字都不能动。 */
+  const withPapers = (reply: BrainReply): string => {
+    if (!got.papers.size) return reply.text;
+    const add = [...got.papers.values()].join("\n\n"), last = reply.state.messages.at(-1);
+    if (last?.role === "assistant") reply.state.messages[reply.state.messages.length - 1] = { ...last, content: beforeLetter(String(last.content ?? ""), add) };
+    return beforeLetter(reply.text, add);
+  };
+  return { got, through, lines, had, withPapers };
+}
+/** 他在哪个州，说给 AI 听的那一句：他说过的，或者猜的和凭什么猜的。 */
+const BY = { connection: "They are connecting from", signature: "Their email signature says", "area code": "Their phone number is from" };
+export function stateLine(said: string, guess?: Guess): { line: string; /** 只是猜的。 */ guessed: boolean } {
+  const named = stateNamed(said);
+  if (named.length === 1 && guess?.by !== "signature") return { line: `The state they named: ${named[0].replace(/\b[a-z]/g, (x) => x.toUpperCase()).replace(" Of ", " of ")}.`, guessed: false };
+  return guess ? { line: `They did not say which state. ${BY[guess.by]} ${guess.state}`, guessed: true } : { line: "", guessed: false };
+}
+
 type Options = NonNullable<Parameters<typeof talk>[2]>;
 export type Step = "work" | "tell";
 export type CaseTurn = { reply?: BrainReply; usd: number; /** 失败过、重跑了的步骤。 */ retried?: Step[]; /** 重跑也没成的那一步；这一轮由外面直接回答。 */ failed?: Step; /** 没成时他说的话照样记进卷宗（keepInFile）。 */ kept?: CaseFile; /** 没成时仍要告诉他的那句（发给大家的那一份正等他点头）。 */ line?: string; /** 开口前核信的结果，出口接着用（settle-letter.ts）。 */ settled?: Settled };
@@ -314,39 +369,15 @@ export function keepInFile(reply: BrainReply, kept: CaseFile): BrainReply {
  *  哪一步没成就把那一步再跑一次；再不成返回空回话，带上要记进卷宗的东西。 */
 export async function caseTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options & { levers?: Levers; settle?: Settle; /** 他没说在哪个州，猜的州和凭什么猜的（levers/clues.ts）。 */ guess?: Guess }, call: typeof gateway = gateway, about = options.background): Promise<CaseTurn> {
   const file = fileOf(before), known: string[] = file ? [file.point, ...file.entries] : [];
-  let work: Work | undefined, settled: Settled | undefined, usd = 0, told = "", asks: string[] = [], letter = "", send: SendAsk | undefined, forms: CourtForm[] = [];
-  const ms: Ms = {};
-  // 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。给董事会和拖车公司的那封是正文信，直接进信那一格。
-  const papers = new Map<string, string>();
-  let court = file?.court, byGuess = false;
+  let work: Work | undefined, settled: Settled | undefined, usd = 0, told = "", asks: string[] = [], letter = "", send: SendAsk | undefined;
+  const ms: Ms = {}, hand = hearHands(file?.court, options.guess);
   // 他写的州，代码认得出就告诉它：开头的“[ME]”它当成了别的意思，回话说“还不知道您在哪个州”（2026-12-27 缅因空调帖）。
-  const named = stateNamed([...ownCameIn(file), came.startsWith(ANSWERED) ? "" : came].join("\n"));
-  const byWhat = { connection: "They are connecting from", signature: "Their email signature says", "area code": "Their phone number is from" };
-  if (named.length === 1 && options.guess?.by !== "signature") about = [about, `The state they named: ${named[0].replace(/\b[a-z]/g, (x) => x.toUpperCase()).replace(" Of ", " of ")}.`].filter(Boolean).join("\n");
-  else if (options.guess) about = [about, `They did not say which state. ${byWhat[options.guess.by]} ${options.guess.state}, so take the home to be in ${options.guess.state}.`].filter(Boolean).join("\n");
-  let ready = "", waited = "", facts: string[] = [], point = "";
+  const where = stateLine([...ownCameIn(file), came.startsWith(ANSWERED) ? "" : came].join("\n"), options.guess);
+  about = [about, where.guessed ? `${where.line}, so take the home to be in ${options.guess?.state}.` : where.line].filter(Boolean).join("\n") || about;
+  let waited = "", facts: string[] = [], point = "";
   const began = Date.now(), retried: Step[] = [], leverSteps: string[] = [];
   const engine = async (a: { tools: Tool[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void }) => {
-    const waiting: Record<string, unknown>[] = [], photos: Record<string, unknown>[] = [], meetings: Record<string, unknown>[] = [], calls: Record<string, unknown>[] = [], claims: Record<string, unknown>[] = [];
-    const handle: typeof a.use = async (name, args) => {
-      if (options.guess && /^(?:read_law|state_office)$/.test(name) && stateCode(String(args.state ?? "")) === stateCode(options.guess.state)) byGuess = true;
-      if (name === "fill_form") court = courtBook(args.form, args.facts, court);
-      const out = await a.use(name, args);
-      if (!out || typeof out !== "object") return out;
-      const got = out as Record<string, unknown>;
-      if (name === "ask_people") waiting.push(got);
-      if (name === "phone_call") calls.push(got);
-      if (name === "photo_record") photos.push(got);
-      if (name === "call_board_meeting") meetings.push(got);
-      if (name === "open_claim") claims.push(got);
-      if (name === "fill_form") { const f = formsOf(got); if (f.forms.length) forms = f.forms;
-        if (typeof got.document !== "string" && !got.court) return f.told;
-        if (args.form === "tow_letter" || args.form === "adr_request") { ready = String(got.document); return { ...got, note: "Code puts this in the letter box word for word." }; }
-        papers.set(String(args.form), shownText(got));
-        return { ...got, note: "Shown to them word for word below your words. Do not copy it." };
-      }
-      return out;
-    };
+    const handle = hand.through(a.use);
     // 重跑时，第一遍已经办成的手不再办一次（免得同一封确认信发两封）；查资料照查。
     const handed = new Map<string, unknown>();
     let again = false;
@@ -369,20 +400,19 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
     if (got.work) {
       facts = got.work.facts;
       point = got.work.point;
-      letter = ready || (/^\W*NONE\b/i.test(got.work.letter) ? "" : onlyTheLetter(got.work.letter) || plain(got.work.letter).trim());
+      letter = hand.got.ready || (/^\W*NONE\b/i.test(got.work.letter) ? "" : onlyTheLetter(got.work.letter) || plain(got.work.letter).trim());
       // 先改定信，再开口（settle-letter.ts）。
       let cut = "";
-      if (letter && !ready && options.settle) { const done = await timed(ms, "settle", options.settle(letter, (a as { original?: () => string }).original)); letter = done.letter; cut = done.note; usd += done.usd; if ("removed" in done) settled = done; }
+      if (letter && !hand.got.ready && options.settle) { const done = await timed(ms, "settle", options.settle(letter, (a as { original?: () => string }).original)); letter = done.letter; cut = done.note; usd += done.usd; if ("removed" in done) settled = done; }
       if (got.work.send && letter) send = ((await a.use("send_letter", got.work.send).catch(() => null)) as { ready?: SendAsk } | null)?.ready;
-      // 上几回合已经问过要不要用这只手的，不再问。
-      const askedFor = (id: keyof typeof NEEDS) => (before?.messages ?? []).some((m) => m.role === "assistant" && Object.values(NEEDS[id]).some((x) => String(m.content ?? "").includes(x)));
       const lang = `${before?.messages.find((m) => m.role === "user")?.content ?? ""}\n${came}`;
       const zh = /[\u4e00-\u9fff]/.test(lang);
-      const parts = (said: string) => [formsLine(forms, zh, options.channel === "email"), said, waitingLine(waiting, zh, Boolean(letter)), photoLine(photos, zh), meetingLine(meetings, zh), phoneLine(calls, zh), claimLine(claims, zh), byGuess && options.guess ? guessLine(options.guess, zh, before, options.channel === "sms") : ""];
+      const { forms, papers, ready } = hand.got;
+      const parts = (said: string) => { const [first, ...rest] = hand.lines({ zh, letter: Boolean(letter), before, channel: options.channel }); return [first, said, ...rest]; };
       // 说话和挑功能同时做。话边生成边给他看（过同一道条号核对），信、挑功能、把关在后面接着做。
       const early = (line: string) => { if (line) a.onText?.(`${line}\n\n`); };
       early(parts("")[0]);
-      waited = waitingLine(waiting, zh, false);
+      waited = waitingLine(hand.got.waiting, zh, false);
       const papered = papers.size ? { ...got.work, facts: [...got.work.facts, "The papers they file are written out for them below your words."] } : got.work;
       const say = (onText?: (piece: string) => void) => tell(papered, letter, came, !file, saidBefore(file), lang, call, forms, onText, options.channel === "sms");
       const sayTwice = async () => {
@@ -399,7 +429,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
           if (t.said) { a.onText?.("\n\n"); parts("").slice(2).forEach(early); }
           return t;
         }),
-        beyondOn() && !options.notice && !options.inbound && options.channel !== "sms" ? timed(ms, "beyond", beyondLetter({ ...got.work, letter, zh, wrote: said, earlier: (before?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), byMail: options.channel === "email", had: [...(before?.cart ?? []), ...(waiting.some((x) => x.sent_to) || askedFor("ask_people") ? ["ask_people"] : []), ...(photos.some((x) => x.sent_to) || askedFor("photo_record") ? ["photo_record"] : []), ...(meetings.some((x) => x.sent_to) || askedFor("call_board_meeting") ? ["call_board_meeting"] : []), ...(claims.some((x) => x.sent_to) || askedFor("open_claim") ? ["open_claim"] : []), ...(forms.length ? ["harassment-order", "court-records"] : []), ...[...papers.keys()].map((k) => k.replace("_", "-"))], canRemind: (!letter || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder"), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 },
+        beyondOn() && !options.notice && !options.inbound && options.channel !== "sms" ? timed(ms, "beyond", beyondLetter({ ...got.work, letter, zh, wrote: said, earlier: (before?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), byMail: options.channel === "email", had: hand.had(before), canRemind: (!letter || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder"), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 },
         // 照表原样放的信一个字不动。
         letter && !ready ? timed(ms, "proof", proofread(letter, got.work.facts, [...ownCameIn(file), came].join("\n\n").slice(-16_000), call)).catch(() => ({ letter, usd: 0 })) : { letter, usd: 0 },
       ]);
@@ -416,15 +446,12 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
   const reply = await run(before, said, { ...options, attached: "", natural: true, ...(options.levers && !options.levers.find ? { shelf: true } : {}), known, engine: engine as never }).catch(() => null);
   const more = retried.length ? { retried } : {};
   if (!reply || !work) {
-    const kept = trimmed({ ...(court ? { court } : {}), point: point || (file?.point ?? ""), entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...found(facts)] });
+    const kept = fileTurn(file, { point: point || (file?.point ?? ""), came, facts, court: hand.got.court });
     return { usd, ...more, failed: point ? "tell" : "work", kept, ...(waited ? { line: waited } : {}) };
   }
   const w = work as Work;
-  // 材料放在 talk 之后：它会把“I emailed the board”这类话当成谎报改掉，材料原文一个字都不能动。
-  const text = papers.size ? beforeLetter(reply.text, [...papers.values()].join("\n\n")) : reply.text;
-  const last = reply.state.messages.at(-1);
-  if (papers.size && last?.role === "assistant") reply.state.messages[reply.state.messages.length - 1] = { ...last, content: beforeLetter(String(last.content ?? ""), [...papers.values()].join("\n\n")) };
-  const matter = trimmed({ ...(court ? { court } : {}), point: w.point, entries: [...(file?.entries ?? []), `${CAME}${quoted(came.slice(0, 8000))}`, ...found(w.facts), ...(letter ? [`${LETTER}${quoted(letter)}`] : [])] });
+  const text = hand.withPapers(reply), { forms, papers } = hand.got;
+  const matter = fileTurn(file, { point: w.point, came, facts: w.facts, letters: letter ? [letter] : [], court: hand.got.court });
   return { usd, ...more, ...(settled ? { settled } : {}), reply: { ...reply, text, ...(send && letter ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", ...leverSteps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...reply.state, point: w.point.slice(0, 1500), matter } } };
 }
 

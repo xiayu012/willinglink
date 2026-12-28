@@ -85,8 +85,11 @@ export async function searchCli(q: Asked, run: (page: string, model: string, arg
 /** 在一个空文件夹里跑，它自己的工具全关（请求里的话是数据，碰不到这台电脑）。 */
 export async function byCli(page: string, model: string): Promise<Answer> {
   const email = await (account ??= accountEmail(runCli));
-  return parseAnswer(mask(await runCli(page, model), email));
+  // 偶尔整篇吐同一行（2026-12-28 外墙板：299 行 ="null"）：那不是回答，重问一次。
+  const raw = await runCli(page, model);
+  return parseAnswer(mask(stuck(raw) ? await runCli(page, model) : raw, email));
 }
+export const stuck = (raw: string) => { const l = raw.split("\n").map((x) => x.trim()).filter(Boolean); return l.length >= 20 && new Set(l).size <= 2; };
 
 let account: Promise<string> | undefined;
 /** 只问账号邮箱是什么，好把它挡掉；不碰凭证文件。问不出来就不跑，免得带着名字出去。 */

@@ -1,6 +1,8 @@
 import { after } from "next/server";
 import postgres from "postgres";
 import { cleanCaseFile, caseFileOn, caseTurn, fileFinalLetter, fileOf, keepInFile, timed, type CaseTurn } from "@/lib/fretgone/brain/case-file";
+import { chatRoadOn, chatTurn } from "@/lib/fretgone/brain/chat-road";
+import { keepFinal } from "@/lib/fretgone/brain/chat-state";
 import { ANSWERED } from "@/lib/fretgone/brain/own-words";
 import { keepAdded, secondOn, secondThought } from "@/lib/fretgone/brain/second-thought";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
@@ -251,8 +253,10 @@ export async function POST(request: Request) {
       const filedAlready = Boolean(fileOf(start));
       const talked = related || Boolean(start?.messages.some((m) => m.role === "user"));
       const road = caseFileOn() && (bare || mail) && !natural && takesCaseFile({ said, fresh, filed: filedAlready, talked, done: Boolean(done) });
+      // 网页走聊天那条路（chat-road.ts）：整段来往每回都带给它。邮件、短信、从邮件寄出的到期那一步还走卷宗。FRETGONE_CHAT_ROAD=0 网页也退回卷宗。
+      const chatting = road && channel === "web" && !mailDue && chatRoadOn();
       // 没有卷宗的旧对话转过来：带上最近几句，和邮件往来一起只给这一轮看。
-      const about = [background, !filedAlready && start ? recentTalk(start.messages) : ""].filter(Boolean).join("\n\n");
+      const about = [background, !filedAlready && start && !chatting ? recentTalk(start.messages) : ""].filter(Boolean).join("\n\n");
       const came = theirs ? `${ANSWERED}\n${theirs.slice(0, 4000)}` : [mail ? mailCame(said, filedAlready) : said, options.attached].filter(Boolean).join("\n\n");
       // 每一步花多久（毫秒）：团队测试回给页面，也打进服务器日志。
       const ms: Record<string, number> = {};
@@ -261,14 +265,14 @@ export async function POST(request: Request) {
       let firstText = false;
       const hear = options.onText && ((piece: string) => { if (!firstText) { firstText = true; ms.firstText = Date.now() - began; } options.onText?.(piece); });
       // 招的药房（levers/connect.ts）：只有团队测试带 levers 才有，访客没有。
-      const mode = road ? leversOn(team, body) : undefined;
+      const mode = road && !chatting ? leversOn(team, body) : undefined;
       const levers = mode ? { ...(mode.find ? { find: findLevers } : {}), clues: await cluesFor({ channel, headers: request.headers, key, fromName: typeof body.fromName === "string" ? body.fromName : undefined, text: mail ? said : undefined, hoaName: knownFacts(start?.drafts ?? []).hoaName, said: [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, said].join("\n") }).catch(() => []) } : undefined;
       // 访客在网页上没说在哪个州：按上网位置猜一个，去查那个州的法。
       // 邮件看不出他在哪上网（信从邮箱公司的服务器来），只认他自己签名里的州。
       const told = [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, came].join("\n"), mayGuess = road && !levers && !notice && !theirs;
       const seenAt = mayGuess && channel === "web" ? stateGuess(request.headers, told) : "";
       const guess: Guess | undefined = seenAt ? { state: seenAt, by: "connection" } : mayGuess && mail ? mailGuess(fresh, told) : undefined;
-      const turned: CaseTurn = road ? await timed(ms, "case", caseTurn(talk, start, said, came, { ...options, settle: settler(start, said, undefined, undefined, evidence[1] ?? ""), onText: hear, ...(levers ? { levers } : {}), ...(guess ? { guess } : {}) }, undefined, about)) : { usd: 0 };
+      const turned: CaseTurn = road ? await timed(ms, "case", (chatting ? chatTurn : caseTurn)(talk, start, said, came, { ...options, settle: settler(start, said, undefined, undefined, evidence[1] ?? ""), onText: hear, ...(levers ? { levers } : {}), ...(guess ? { guess } : {}) }, undefined, about)) : { usd: 0 };
       for (const step of turned.retried ?? []) marks.push(["case_retry", step]);
       if (turned.failed) marks.push(["case_fallback", turned.failed]);
       // 话已经在屏幕上了，后面还在核对信：让页面接着显示“在写信”。
@@ -326,6 +330,8 @@ export async function POST(request: Request) {
       // 正在漏水这类处境：代码把催维修和紧急维修放进车里，热线跟着这段对话走（lib/fretgone/brain/urgent.ts）。
       let urgent = false;
       if (reply && channel === "web" && !notice) ({ reply, urgent } = urgentHandoff(reply, theirLines(reply.state.messages)));
+      // 回话和信都改定了，才记进来往：下一回它看到的就是他看到的。
+      if (reply) reply = keepFinal(reply);
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0);
       down = !reply;
       const dueCase = letter ? await finishDue(dueKey, due, reply?.text ?? "", nextMailed) : undefined;
