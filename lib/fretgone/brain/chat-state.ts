@@ -161,7 +161,9 @@ type Reply = { text: string; state: BrainState; steps: string[] };
  *  不然下一回它看到的还是改之前的信，会把删掉的那句又当真（2026-12-28 外墙板那封）。 */
 export function keepFinal<R extends Reply>(reply: R): R {
   const chat = reply.state.chat;
-  if (!chat || !reply.steps.includes("chat-road")) return reply;
+  if (!chat) return reply;
+  // 这一回不是聊天那条路答的（没走成、开发好了的通知）：屏幕上说的照样接进来。邮件的会话不另存，不接就没了。
+  if (!reply.steps.includes("chat-road")) return { ...reply, state: { ...reply.state, chat: cleanChat({ ...chat, messages: chatOf(reply.state), seen: reply.state.messages.length }) } };
   const letters = [...reply.text.matchAll(SEAL)].map((m) => m[1].trim());
   const at = chat.messages.findLastIndex((m) => m.role === "user"), old = chat.messages.slice(0, at + 1);
   const before = flat(JSON.stringify(old));
