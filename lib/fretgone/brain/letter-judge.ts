@@ -22,5 +22,5 @@ export async function judgeSentences(said: string, list: string[], { doubts = []
   const asked = (s: string, q: string) => `Sentence in a letter ${both ? "or court paper " : ""}written for them: "${s}"\n${q}`;
   const { p, usd } = await judge(`${today(now.getTime())}${both ? BOTH : "What the person said:"}\n${said}${earlier && `\n\n${earlier}`}`, [...list.map((s) => asked(s, Q)), ...doubts.map((d) => asked(d.sentence, doubtQ(d))), ...also], opts);
   const yes = (i: number) => p !== null && p[i] >= 0.5;
-  return { flagged: new Set(list.filter((_, i) => yes(i))), unsaid: new Set(doubts.filter((_, i) => yes(list.length + i)).map(doubtKey)), usd, ok: p !== null, also: p === null ? [] : also.map((_, i) => yes(list.length + doubts.length + i)) };
+  return { flagged: new Set(list.filter((_, i) => yes(i))), unsaid: new Set(doubts.filter((_, i) => yes(list.length + i)).map(doubtKey)), usd, ok: p !== null, ...(also.length && p ? { also: also.map((_, i) => yes(list.length + doubts.length + i)) } : {}) };
 }
