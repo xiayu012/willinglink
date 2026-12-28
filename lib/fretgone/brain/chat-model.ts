@@ -4,11 +4,11 @@ import type { LanguageModelV3, LanguageModelV3Prompt } from "@ai-sdk/provider";
 import { ENGINE_MODEL } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";
 
-type Ask = { call: typeof gateway; /** 这一回带的照片，跟着最后一条他的话。 */ images?: string[]; onText?: (piece: string) => void; spent: (usd: number) => void; /** 问不成时，还来不来得及再问一次。 */ again: () => boolean; /** 这一问最多等多久。 */ timeout: () => number };
+type Ask = { call: typeof gateway; /** 为了什么叫的，只写进记录。 */ why?: string; /** 这一回带的照片，跟着最后一条他的话。 */ images?: string[]; onText?: (piece: string) => void; spent: (usd: number) => void; /** 问不成时，还来不来得及再问一次。 */ again: () => boolean; /** 这一问最多等多久。 */ timeout: () => number };
 
 const textOf = (content: readonly { type: string }[]) => content.flatMap((p) => (p.type === "text" ? [(p as { type: "text"; text: string }).text] : [])).join("\n\n");
 
-export function chatModel({ call, images = [], onText, spent, again, timeout }: Ask): LanguageModelV3 {
+export function chatModel({ call, why = "chat", images = [], onText, spent, again, timeout }: Ask): LanguageModelV3 {
   // 带工具的下一步要把思考记录原样交回。只在这一回里用，不进来往。
   const thought = new Map<string, unknown[]>();
   const messagesOf = (prompt: LanguageModelV3Prompt): GatewayMessage[] => {
@@ -26,7 +26,7 @@ export function chatModel({ call, images = [], onText, spent, again, timeout }: 
     specificationVersion: "v3", provider: "fretgone-gateway", modelId: ENGINE_MODEL, supportedUrls: {},
     async doGenerate({ prompt, tools = [] }) {
       const system = prompt.flatMap((m) => (m.role === "system" ? [m.content] : [])).join("\n\n");
-      const ask = () => call({ why: "chat", system, note: "", messages: messagesOf(prompt), tools: tools.flatMap((t) => (t.type === "function" ? [{ type: "function", function: { name: t.name, description: t.description, parameters: t.inputSchema } }] : [])), model: ENGINE_MODEL, effort: "high", timeout: timeout(), maxTokens: 20_000, onText }).catch(() => null);
+      const ask = () => call({ why, system, note: "", messages: messagesOf(prompt), tools: tools.flatMap((t) => (t.type === "function" ? [{ type: "function", function: { name: t.name, description: t.description, parameters: t.inputSchema } }] : [])), model: ENGINE_MODEL, effort: "high", timeout: timeout(), maxTokens: 20_000, onText }).catch(() => null);
       const r = (await ask()) ?? (again() ? await ask() : null);
       if (!r) throw new Error("no answer from the model");
       spent(r.usd);

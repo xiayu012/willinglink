@@ -236,6 +236,7 @@ export async function POST(request: Request) {
       const ownMail = channel === "email" && body.outsider !== true;
       const earlier = before ?? (ownMail && related ? stateFromLetters(await lettersBefore(key)) : undefined);
       const start = filed ? { ...(earlier ?? { messages: [], drafts: [] }), ...filed } : earlier;
+      if (filed) calls.mark(filed.cid, (filed.turns ?? 0) + 1);
       // 邮件往来也带着对话编号：这一件自己的那几轮不再当成“以前聊过的”又递一遍。
       const known = notice || resumed ? "" : await recall(key, where, channel, !start?.cid && !before, on, start?.cid);
       const bare = channel === "web";
@@ -343,6 +344,11 @@ export async function POST(request: Request) {
       if (reply) reply = keepFinal(reply);
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0);
       down = !reply;
+      // 第几回合、累计花多少，存记录之前就加上：邮件下一封、到期那一步接着数。
+      if (reply) {
+        reply.state.turns = (reply.state.turns ?? 0) + 1;
+        reply.state.cost = Math.round(((reply.state.cost ?? 0) + usd) * 1e6) / 1e6;
+      }
       const dueCase = letter ? await finishDue(dueKey, due, reply?.text ?? "", nextMailed) : undefined;
       // 团队测试的网页对话在服务器上留一份底稿，到期那一步要用。
       if (reply && vid && channel === "web" && team && body.test === true && body.bare === true) await saveTrialState(`web:${vid}`, reply.state);
@@ -374,10 +380,8 @@ export async function POST(request: Request) {
       if (reply) {
         // 一段对话累计花多少、推荐了什么（和旧导购记在同一处，前后能比）。
         const s = reply.state;
-        s.turns = (s.turns ?? 0) + 1;
-        s.cost = Math.round(((s.cost ?? 0) + usd) * 1e6) / 1e6;
         const cid = s.cid!;
-        calls.mark(cid, s.turns);
+        calls.mark(cid, s.turns ?? 1);
         note = async () => {
           const { turns, cost = 0 } = s;
           await recordStep("ask_search", "cost", cid, `${cost.toFixed(5)}|${turns}`);

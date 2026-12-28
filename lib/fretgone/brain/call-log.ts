@@ -13,7 +13,7 @@ const MOST = 20_000, MOST_ROWS = 300;
 
 type Message = { role: string; content: unknown; images?: string[]; tool_calls?: { function: { name: string; arguments: string } }[] };
 type Asked = { messages: Message[]; system?: string; note?: string; tools?: unknown[] };
-type Got = { content?: string | null; tool_calls?: Message["tool_calls"]; thought?: string; usd?: number; error?: string };
+type Got = { content?: string | null; tool_calls?: Message["tool_calls"]; usd?: number; error?: string };
 type Row = { at: number; kind: "model" | "tool"; name: string; why?: string; asked?: Asked; body?: string; args?: unknown; out?: unknown; got?: Got; reply?: string; ms?: number; usd?: number; error?: string };
 type Turn = { rows: Row[]; late: Promise<unknown>[]; /** 正在哪个工具里。 */ tool?: string };
 type Sql = ReturnType<typeof postgres>;
@@ -125,7 +125,7 @@ function rowsOf(rows: Row[]) {
     } else if (r.asked) {
       fixed = [...fix(r.asked.system ?? ""), ...fix(r.asked.tools ?? [])];
       input = inputOf(r.asked);
-      output = [r.got?.content, ...callsOf(r.got?.tool_calls), r.got?.thought && `[thinking]\n${r.got.thought}`].filter(Boolean).join("\n");
+      output = [r.got?.content, ...callsOf(r.got?.tool_calls)].filter(Boolean).join("\n");
     } else {
       const b = JSON.parse(r.body || "{}") as { model?: string; input?: unknown; messages?: Message[]; questions?: { instructions?: string }[] };
       name = b.model ?? "";
