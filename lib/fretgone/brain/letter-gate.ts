@@ -1,11 +1,10 @@
 // AI 自己写的信出口把关（2026-12-24 电脑串派活，f20 读帖）：信会以他的名义寄出去，
 // 信里的具体事实只认他自己在对话里说过的话，AI 的话不算证据。
-// 说他手里有某样证据而他没提过的句子由代码整句删掉，删了什么告诉他（2026-12-27：只列清单，线上照样寄得出去）。
+// 他手里的证据、日期、钱数、门牌这类：代码在他的话里找得到字的直接算数，找不到的只是疑点（Doubt），由判断模型看意思定
+// （2026-12-28：他用中文说“我妻子录了下来”“昨天”“四百五十块”，词表不认，真事被删、被挖空）。它说没说过，证据那句整句删、别的换那个词；它没答上就都不动。
 // 判断模型说他没说过的句子只提醒他核对（check），不删：2026-12-27 删过半天，把“我没收到涨价通知”这种他明明说过、整封信就靠它的话也删了。
-// 代码认得准的才删：他没提过的照片、收据这类证据（unsaidEvidence）。
 // 别的判断模型认为他没说过的句子不删、不改，列出来请他自己核对（2026-12-24 同 10 帖：判中 11 句，真编的 3 句，
 // 其余是“附上通知”“已抄送房东”这类；删成空反倒要他重写。jimmy 12-18：拿不准就向本人确认）。
-// 日期、钱数、门牌这类核不上的仍只换那个词。
 // 法条条号和期限不归这里（法条闸管）。
 import { LEANS, POINTS_BACK } from "./applies";
 import { sentences } from "./cited";
@@ -78,9 +77,8 @@ const DAY_FORMS: [RegExp, (m: RegExpMatchArray) => Day][] = [
   [new RegExp(`\\b(${MONTH})\\.?,? (\\d{4})\\b`, "gi"), (m) => ({ m: monthOf(m[1]), y: year(m[2]) })],
 ];
 const daysIn = (s: string): Day[] => DAY_FORMS.flatMap(([re, read]) => [...s.matchAll(re)].map(read));
-/** 他说过的日子；他说了 today / 今天，当天也算。 */
+/** 他说过的日子，加上今天（写信的日子），今天的不用问。 */
 function saidDays(said: string, now: Date): Day[] {
-  if (!/\btoday\b|今天/i.test(said)) return daysIn(said);
   const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(now).split("-").map(Number);
   return [...daysIn(said), { y, m, d }];
 }
@@ -114,8 +112,12 @@ const longMonths = (s: string) => s.replace(/\b(jan|feb|mar|apr|jun|jul|aug|sept
 /** 带空、又只是请对方办事或讲打算的句子：他填空时自然会看到，不用列。说事实的带空也列。 */
 const REQUEST = /^\W*(?:if\b|please\b|tell me\b|send\b|provide\b|let me\b|reply\b|i(?:['’]d| would)? (?:appreciate|request|like)\b|i(?: a|['’])m (?:writing to ask|asking)\b|we (?:request|ask)\b|请)/i;
 
-/** 一段信：逐行逐句看。judge 说他没说过的句子记进 check，一个字不动；代码核不上的日期、钱、称呼只换那个词。 */
-function gateText(text: string, said: string, law: string, flagged: Set<string>, own = said, now = new Date()): { text: string; blanks: number; check: string[]; removed: string[] } {
+/** 代码在他的话里找不到字的一处：哪一类、哪个字、在哪一句。 */
+export type Doubt = { kind: "evidence" | "date" | "amount" | "email address" | "phone number" | "address" | "unit number" | "case number" | "section number" | "name"; what: string; sentence: string };
+export const doubtKey = (d: Doubt) => `${d.kind}|${d.what}|${d.sentence}`;
+
+/** 一段信：逐行逐句看。判断模型说他没说过的句子记进 check，一个字不动；unsaid 说没说过的证据删句，日期、钱、称呼只换那个词。 */
+function gateText(text: string, said: string, law: string, flagged: Set<string>, own: string, now: Date, unsaid: (d: Doubt) => boolean): { text: string; blanks: number; check: string[]; removed: string[] } {
   const low = longMonths(said.toLowerCase());
   const days = saidDays(said, now);
   const theyWrote = (x: string) => low.includes(longMonths(x.toLowerCase()));
@@ -132,18 +134,18 @@ function gateText(text: string, said: string, law: string, flagged: Set<string>,
   let blanks = 0;
   const blank = (mark: string) => { blanks++; return mark; };
   // 方括号里是留给他填的空（“[14/30] days”），不当日期和钱数核。
-  const facts = (s: string) => s.split(/(\[[^\]\n]*\])/).map((part, i) => (i % 2 ? part : outside(part, s))).join("");
-  const outside = (part: string, s: string) => part
-    .replace(DATE, (m) => (theyWrote(m) || saidThat(m, days) ? m : blank("[date]")))
-    .replace(MONEY, (m) => (amounts.has(value(m)) || fromLaw(s, m) || shared(m) ? m : blank("[amount]")))
-    .replace(EMAIL, (m) => (theyWrote(m) ? m : blank("[email]")))
-    .replace(PHONE, (m) => (digits(said).includes(digits(m)) ? m : blank("[phone]")))
-    .replace(STREET, (m) => (theyWrote(m.replace(/\.$/, "")) ? m : blank("[address]")))
-    .replace(UNIT, (m, a, b, n) => (numbers.has(digits(n)) ? m : `${a}${b}${blank("[number]")}`))
-    .replace(CASE_NO, (m, a, n) => (theyWrote(n) ? m : `${a}${blank("[number]")}`))
-    .replace(CLAUSE, (m, a, n) => (!OWN_PAPERS.test(s) || theyWrote(n) ? m : `${a}${blank("[number]")}`))
+  const facts = (s: string, sentence = s.trim()) => s.split(/(\[[^\]\n]*\])/).map((part, i) => (i % 2 ? part : outside(part, s, (kind, what) => !unsaid({ kind, what, sentence })))).join("");
+  const outside = (part: string, s: string, stands: (kind: Doubt["kind"], what: string) => boolean) => part
+    .replace(DATE, (m) => (theyWrote(m) || saidThat(m, days) || stands("date", m) ? m : blank("[date]")))
+    .replace(MONEY, (m) => (amounts.has(value(m)) || fromLaw(s, m) || shared(m) || stands("amount", m) ? m : blank("[amount]")))
+    .replace(EMAIL, (m) => (theyWrote(m) || stands("email address", m) ? m : blank("[email]")))
+    .replace(PHONE, (m) => (digits(said).includes(digits(m)) || stands("phone number", m) ? m : blank("[phone]")))
+    .replace(STREET, (m) => (theyWrote(m.replace(/\.$/, "")) || stands("address", m) ? m : blank("[address]")))
+    .replace(UNIT, (m, a, b, n) => (numbers.has(digits(n)) || stands("unit number", m) ? m : `${a}${b}${blank("[number]")}`))
+    .replace(CASE_NO, (m, a, n) => (theyWrote(n) || stands("case number", m) ? m : `${a}${blank("[number]")}`))
+    .replace(CLAUSE, (m, a, n) => (!OWN_PAPERS.test(s) || theyWrote(n) || stands("section number", m) ? m : `${a}${blank("[number]")}`))
     // 单独一个 president、treasurer 不再换成 [title]：称呼和抄送行里的“Board President”被挖掉（2026-12-24 手机走查）。
-    .replace(TITLED, (m, title, name) => (!name.startsWith("[") && theyWrote(name) ? m : name.startsWith("[") && title && theyWrote(title) ? m : NOT_A_NAME.has(name.split(" ")[0]) ? m : blank("[name]")));
+    .replace(TITLED, (m, title, name) => (!name.startsWith("[") && theyWrote(name) ? m : name.startsWith("[") && title && theyWrote(title) ? m : NOT_A_NAME.has(name.split(" ")[0]) || (!name.startsWith("[") && stands("name", m)) ? m : blank("[name]")));
   const check: string[] = [], removed: string[] = [];
   const lines = text.split("\n").flatMap((line) => {
     const { lead, rest, judged } = lineParts(line);
@@ -151,19 +153,20 @@ function gateText(text: string, said: string, law: string, flagged: Set<string>,
     // 带方括号的句子本来就要他填，不再列出来请他核对（手机走查：列出来的几乎全是待填的空）。
     // 停付会费他没说过就不要；没说过的打算和威胁列进清单，原句留着（letter-promises.ts）。带空的也列：里面的打算照样是替他说的。
     let gone = false;
-    const kept = judged.map((x) => {
-      const tail = PROOF_TAIL.exec(x)?.[0];
-      if (!tail || !unsaidEvidence(`I attached ${tail.replace(/^.*?(?:enclosed|attached) /i, "")}`, own)) return x;
+    const noProof = (claim: string, x: string) => unsaidEvidence(claim, own).filter((what) => unsaid({ kind: "evidence", what, sentence: x.trim() })).length > 0;
+    const kept = judged.map((whole) => {
+      const tail = PROOF_TAIL.exec(whole)?.[0];
+      if (!tail || !noProof(`I attached ${tail.replace(/^.*?(?:enclosed|attached) /i, "")}`, whole)) return { x: whole, whole };
       removed.push(tail.replace(/^,? /, ""));
-      return x.replace(tail, "");
-    }).filter((x) => {
-      gone = unsaidEvidence(x, own) || (gone && (pointsBack(x) || LEANS.test(x))) || (removed.length > 0 && POINTS_BACK.test(x));
+      return { x: whole.replace(tail, ""), whole };
+    }).filter(({ x, whole }) => {
+      gone = noProof(x, whole) || (gone && (pointsBack(x) || LEANS.test(x))) || (removed.length > 0 && POINTS_BACK.test(x));
       if (gone) removed.push(x.trim());
       return !gone && !unsaidDuesStop(x, said);
     });
     // 清单里放挖过空之后的那句，和信里对得上。
-    const made = kept.map((x) => {
-      const out = facts(x), line = out.trim();
+    const made = kept.map(({ x, whole }) => {
+      const out = facts(x, whole.trim()), line = out.trim();
       if ((unsaidPromise(x, said) || (flagged.has(x.trim()) && !(/\[[^\]\n]*\]/.test(x) && REQUEST.test(x)))) && !check.includes(line)) check.push(line);
       return out;
     });
@@ -204,18 +207,25 @@ export const letterSentences = (reply: string): string[] =>
   letters(reply).flatMap((at) => reply.slice(at.start, at.end).split("\n").flatMap((line) => (lineParts(line).judged ?? []).map((s) => s.trim()).filter((s) => asked(s) && longEnough(s))));
 
 /** 把关。words 只放他自己说过的话；flagged 是判断模型认定他没说过的句子（letter-judge.ts），没核对成就传空的。check 是请他核对的句子、removed 是删掉的句子，按信里的先后。 */
-export function gateLetters(reply: string, words: string, law = "", flagged: Set<string> = new Set(), /** 只有他本人说的话（不含对方的回信）：手里有什么证据只认这个。 */ own = words, now = new Date()): { text: string; blanks: number; check: string[]; removed: string[] } {
+export function gateLetters(reply: string, words: string, law = "", flagged: Set<string> = new Set(), /** 只有他本人说的话（不含对方的回信）：手里有什么证据只认这个。 */ own = words, now = new Date(), /** 判断模型认定他没说过的疑点；没核对成就什么都不删、不挖。 */ unsaid: (d: Doubt) => boolean = () => false): { text: string; blanks: number; check: string[]; removed: string[] } {
   const said = fromChinese(words);
   let text = reply, blanks = 0;
   const check: string[] = [], removed: string[] = [];
   for (const at of letters(reply).reverse()) {
-    const got = gateText(reply.slice(at.start, at.end), said, law, flagged, own, now);
+    const got = gateText(reply.slice(at.start, at.end), said, law, flagged, own, now, unsaid);
     text = text.slice(0, at.start) + got.text + text.slice(at.end);
     blanks += got.blanks;
     check.unshift(...got.check.filter((x) => !check.includes(x)));
     removed.unshift(...got.removed);
   }
   return { text, blanks, check, removed };
+}
+
+/** 信里要拿去问判断模型的疑点：照把关的同一遍走，只记不改。 */
+export function letterDoubts(replies: string[], words: string, law = "", own = words, now = new Date()): Doubt[] {
+  const found = new Map<string, Doubt>();
+  for (const x of replies) gateLetters(x, words, law, new Set(), own, now, (d) => { found.set(doubtKey(d), d); return false; });
+  return [...found.values()];
 }
 
 /** 信从哪儿到哪儿；没落款的信认信头，到末尾为止。给别的出口代码用，别改到信里去。 */

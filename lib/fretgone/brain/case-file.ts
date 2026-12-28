@@ -10,7 +10,6 @@ import { claimLine } from "./hands/open-claim";
 import { sentences } from "./cited";
 import { lastLetter } from "./due-step";
 import { ANSWERED, CAME, ownCameIn, WHOLE_MATTER, workSystem } from "./own-words";
-import { unsaidEvidence } from "./letter-promises";
 import type { Guess } from "./levers/clues";
 import { FIND_LEVER, leverHand, type Levers } from "./levers/connect";
 import { LOOK, photosFor } from "@/lib/fretgone/violation/photo-look";
@@ -25,7 +24,8 @@ import { renumber } from "./letter-gate";
 import { stateCode } from "./law-search";
 import { stateZh } from "./case-law";
 import { stateNamed } from "./states";
-import { type Chat, fileFromChat } from "./chat-state";
+import { type Chat, earlierLetters, fileFromChat } from "./chat-state";
+import { saidWhen } from "./web-path";
 import type { Settle, Settled } from "./settle-letter";
 import { scrub } from "@/workers/gmail/brain.mjs";
 
@@ -200,10 +200,8 @@ export async function doWork(file: CaseFile | undefined, came: string, { tools, 
         const facts = (Array.isArray(args.facts) ? args.facts : []).map((x) => String(x).trim()).filter(Boolean), letter = String(args.letter ?? "").trim(), point = String(args.point ?? "").trim();
         // 格子没填好就退回去，只退一次；第二次多的条不要，太长的截短。
         const choice = /\[(?=[^\[\]\n]*(?:\s\/\s|\bconfirm before\b))[^\[\]\n]{8,}\]/i.exec(letter)?.[0];
-        // 说他手里有某样证据、他没提过的，退回去改一次；改过还在的，出口把关整句删掉（letter-gate.ts）。
         const badLaw = lever?.wrong(letter);
-        const proof = letter.split("\n").flatMap((l) => sentences(l)).find((x) => unsaidEvidence(x, own));
-        const faults = [!point ? "point is empty" : "", !letter ? "letter is empty: put the letter in, or NONE: and the reason" : "", choice ? `letter: it leaves a choice in brackets: ${choice.slice(0, 160)}. Settle it from what they said, or leave that sentence out` : "", facts.some((x) => x.length > 400) ? "facts: at most 8, each under 400 characters" : "", proof ? `letter: it says they have something they never said they have: ${proof.trim().slice(0, 160)}. Say they will gather it, or leave that out` : "", badLaw ? `letter: it relies on ${badLaw}, which we have not read for their state. Read it with read_law, or leave that sentence out` : ""].filter(Boolean);
+        const faults = [!point ? "point is empty" : "", !letter ? "letter is empty: put the letter in, or NONE: and the reason" : "", choice ? `letter: it leaves a choice in brackets: ${choice.slice(0, 160)}. Settle it from what they said, or leave that sentence out` : "", facts.some((x) => x.length > 400) ? "facts: at most 8, each under 400 characters" : "", badLaw ? `letter: it relies on ${badLaw}, which we have not read for their state. Read it with read_law, or leave that sentence out` : ""].filter(Boolean);
         // 引了条号、这一步手里没有它原文的，也退回去叫它读（还能查的时候；总共仍只退一次）。
         const canRead = !sentBack && i + 1 < STEPS - 2 && now() - began <= patience && hands.some((t) => t.function.name === "read_law");
         // 手里的原文只认打开过的网页、写过的信、别人发来的话，AI 自己记的“Found:”不算。
@@ -238,9 +236,10 @@ export function saidBefore(file: CaseFile | undefined): string {
  *  回话叫他签字前自己改）。这支笔不给说话那一步：给过一次，它开口就成了校对员，“信可以直接寄，我没有改动”。 */
 const FIX = { type: "function" as const, function: { name: "correct_letter", description: "Give each sentence to correct exactly as written and what it should say instead, or an empty string to take it out.", parameters: { type: "object", properties: { changes: { type: "array", maxItems: 6, items: { type: "object", properties: { sentence: { type: "string" }, instead: { type: "string" } }, required: ["sentence", "instead"] } } }, required: ["changes"] } } };
 export const PROOF = "Does this letter say anything that they did not say and that was not found? Correct only that. If there is nothing, answer NOTHING.";
-export async function proofread(letter: string, facts: string[], words: string, call: typeof gateway): Promise<{ letter: string; usd: number }> {
+/** words：他说的话，标着哪天说的（web-path.ts saidWhen）；earlier：以前写过的信（chat-state.ts earlierLetters）。 */
+export async function proofread(letter: string, facts: string[], words: string, call: typeof gateway, earlier = ""): Promise<{ letter: string; usd: number }> {
   const found = facts.map((x) => `- ${x}`).join("\n");
-  const r = await call({ why: "proofread", system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${today()}What they wrote:\n\n${quoted(words)}\n\nWhat was found:\n\n${found}\n\nThe letter written for them:\n\n${quoted(letter)}\n\n${PROOF}` }], tools: [FIX] as never, model: ENGINE_MODEL, effort: "medium", timeout: 60_000, maxTokens: 5000 }).catch(() => null);
+  const r = await call({ why: "proofread", system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: `${today()}What they wrote:\n\n${quoted(words)}\n\n${found ? `What was found:\n\n${found}\n\n` : ""}${earlier && `${earlier}\n\n`}The letter written for them:\n\n${quoted(letter)}\n\n${PROOF}` }], tools: [FIX] as never, model: ENGINE_MODEL, effort: "medium", timeout: 60_000, maxTokens: 5000 }).catch(() => null);
   let out = letter;
   for (const f of r?.message.tool_calls ?? []) { try { out = corrected(out, JSON.parse(f.function.arguments || "{}").changes, `${words}\n${facts.join("\n")}`); } catch {} }
   return { letter: out, usd: r?.usd ?? 0 };
@@ -374,6 +373,9 @@ export function keepInFile(reply: BrainReply, kept: CaseFile): BrainReply {
   return { ...reply, steps: [...reply.steps, "case-file:kept"], state: { ...reply.state, matter: trimmed({ ...kept, entries }) } };
 }
 
+/** 这一回合开始时的对话，加上他刚说的这一句。 */
+export const asOf = (before: BrainState | undefined, said: string): BrainState => ({ ...(before ?? { drafts: [] }), messages: [...(before?.messages ?? []), { role: "user", content: said }] });
+
 /** 一个回合。工具、改信、核条号都借 talk 的，不重写；说明书和聊天记录不带。
  *  哪一步没成就把那一步再跑一次；再不成返回空回话，带上要记进卷宗的东西。 */
 export async function caseTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options & { levers?: Levers; settle?: Settle; /** 他没说在哪个州，猜的州和凭什么猜的（levers/clues.ts）。 */ guess?: Guess }, call: typeof gateway = gateway, about = options.background): Promise<CaseTurn> {
@@ -440,7 +442,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
         }),
         beyondOn() && !options.notice && !options.inbound && options.channel !== "sms" ? timed(ms, "beyond", beyondLetter({ ...got.work, letter, zh, wrote: said, earlier: (before?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), byMail: options.channel === "email", had: hand.had(before), canRemind: (!letter || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder"), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 },
         // 照表原样放的信一个字不动。
-        letter && !ready ? timed(ms, "proof", proofread(letter, got.work.facts, [...ownCameIn(file), came].join("\n\n").slice(-16_000), call)).catch(() => ({ letter, usd: 0 })) : { letter, usd: 0 },
+        letter && !ready ? timed(ms, "proof", proofread(letter, got.work.facts, saidWhen(asOf(before, said), [came]).slice(-16_000), call, earlierLetters(asOf(before, said)))).catch(() => ({ letter, usd: 0 })) : { letter, usd: 0 },
       ]);
       usd += t.usd + more.usd + proof.usd;
       // 校过、改了：用改过的那封，出口照常再核一遍（exitCheck 认得出信变了）。

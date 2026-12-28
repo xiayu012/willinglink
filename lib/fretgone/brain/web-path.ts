@@ -3,9 +3,10 @@ import { activeNow } from "./urgent";
 import type { BrainState } from "./brain";
 import { fileOf } from "./case-file";
 import { besideLetter, dropUnreadLaw, leftOutNote } from "./letter-law";
-import { gateLetters, letterSentences } from "./letter-gate";
+import { earlierLetters, saidByDay } from "./chat-state";
+import { doubtKey, gateLetters, letterDoubts, letterSentences } from "./letter-gate";
 import { judgeSentences } from "./letter-judge";
-import { eventFacts, ownCameIn, personTurns, PHOTO_LABEL } from "./own-words";
+import { ANSWERED, eventFacts, isNotice, isSelfLine, ownCameIn, personTurns, PHOTO_LABEL } from "./own-words";
 import { isPleading, letterSpan, letterWatch, ownLetter, unsealed } from "./own-letter";
 
 /** 给用户看的：这封没核对过。 */
@@ -25,14 +26,42 @@ const unquoted = (t: string) => t.split("\n").filter((l) => !/^[ \t]*>|^[ \t]*On
 
 /** 邮件那一条“用户消息”前面垫着我们发过的信和我们查到的情况（email-ai.mjs），那些不是他说的：
  *  只认往来里他写的几封和这次新写的。网页的话没有这个记号，原样。 */
-export function wroteThemselves(content: string): string {
+export const wroteThemselves = (content: string): string => { const { earlier, fresh } = mailParts(content); return [...earlier, fresh].join("\n"); };
+/** 他以前写的几封（没记日子），和这次新写的。 */
+function mailParts(content: string): { earlier: string[]; fresh: string } {
   const at = content.lastIndexOf(MARK);
-  if (at < 0) return content;
+  if (at < 0) return { earlier: [], fresh: content };
   const earlier = content.slice(0, at).split("\n---\n").flatMap((part) => {
     const m = /(?:^|\n)They wrote \([^\n]*\):\n([\s\S]*)$/.exec(part);
     return m ? [m[1]] : [];
   });
-  return [...earlier, unquoted(content.slice(at + MARK.length))].join("\n");
+  return { earlier, fresh: unquoted(content.slice(at + MARK.length)) };
+}
+
+/** 给判断模型和校信的看：和 hisWords 同样的话，知道是哪天说的写上哪天（以前说的“昨天”不是今天的昨天），重复的只留一份。
+ *  state 的最后一句和 more 是这一回合说的。全是今天说的就不标。 */
+export function saidWhen(state: BrainState, more: string[] = [], now = new Date()): string {
+  const today = now.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), flat = (t: string) => t.replace(/\s+/g, " ").trim();
+  let list: { day?: string; text: string }[] = saidByDay(state);
+  const put = (day: string | undefined, text: string) => {
+    const x = flat(text), near = (y: { day?: string }) => !day || !y.day || y.day === day;
+    if (!x || list.some((y) => near(y) && flat(y.text).includes(x))) return;
+    list = [...list.filter((y) => !(y.day === day && x.includes(flat(y.text)))), { day, text: text.trim() }];
+  };
+  const last = state.messages.findLast((m) => m.role === "user" && !isSelfLine(m.content));
+  let mail = "";
+  for (const m of state.messages) for (const own of personTurns([m])) {
+    const { earlier, fresh } = mailParts(String(own.content ?? ""));
+    for (const x of earlier) put(undefined, x);
+    put(m === last ? today : undefined, fresh);
+    if (m === last) mail = flat(wroteThemselves(String(own.content ?? "")));
+  }
+  for (const x of ownCameIn(fileOf(state))) put(undefined, x);
+  // 邮件的 more 里前几封和新写的连在一起，上面已经分开放过。对方的回信、系统通知（里面有 AI 以前写的信）不是他说的。
+  for (const x of more) if (flat(x) !== mail && !x.startsWith(ANSWERED) && !isNotice(x)) put(today, x);
+  const label = (day?: string) => (day === today ? `Said today, ${day}:` : day ? `Said on ${day}:` : "Said earlier, the day is not recorded:");
+  const said = list.every((x) => x.day === today) ? list.map((x) => x.text) : [...list.filter((x) => !x.day), ...list.filter((x) => x.day)].map((x) => `${label(x.day)}\n${x.text}`);
+  return [...said, ...eventFacts(state.messages)].join("\n\n");
 }
 
 /** 来信里这次新写的部分：第一段是标题（email-ai.mjs 拼的），引用的旧信和签名不算。 */
@@ -93,16 +122,16 @@ export const removedNote = (removed: string[], zh: boolean) => {
 
 /** 回话和会话里这一轮的回话一起过信出口把关：下一轮和记录里不带着编出来的事走。from 是这一轮开始前会话里的条数。
  *  “他说过没有”一次问判断模型（letter-judge.ts）；问不成信照出，前面加一句没核对过（unchecked）。
+ *  代码核不上的证据、日期、钱数这类疑点也在这一次里问，它说没说过才删、才挖空。
  *  判断模型认为他没说过的句子留在信里，放进 check 交给页面请他核对。 */
-export async function gateReply<R extends { text: string; state: BrainState; steps: string[]; usd?: number; law?: string; lawOriginal?: string }>(reply: R, from: number, judge = judgeSentences, more: string[] = []): Promise<{ reply: R; blanks: number; unchecked: boolean; check: string[]; removed: string[] }> {
-  const said = hisWords(reply.state, more);
+export async function gateReply<R extends { text: string; state: BrainState; steps: string[]; usd?: number; law?: string; lawOriginal?: string }>(reply: R, from: number, judge = judgeSentences, more: string[] = [], now = new Date()): Promise<{ reply: R; blanks: number; unchecked: boolean; check: string[]; removed: string[] }> {
+  const said = hisWords(reply.state, more), own = ownFacts(reply.state, more);
   const mine = reply.state.messages.filter((m, i) => i >= from && m.role === "assistant" && m.content);
-  const list = [...new Set([reply.text, ...mine.map((m) => String(m.content))].flatMap(letterSentences))];
-  const verdict = await judge(said, list);
-  const own = ownFacts(reply.state, more);
+  const texts = [reply.text, ...mine.map((m) => String(m.content))], list = [...new Set(texts.flatMap(letterSentences))];
+  const verdict = await judge(saidWhen(reply.state, more, now), list, { doubts: letterDoubts(texts, said, reply.law, own, now), earlier: earlierLetters(reply.state), now });
   // 信里引了没读到原文的条文（回话自己说没核实的也算），整句拿掉（letter-law.ts）。
   const gate = (t: string) => {
-    const got = gateLetters(t, said, reply.law, verdict.flagged, own);
+    const got = gateLetters(t, said, reply.law, verdict.flagged, own, now, (d) => Boolean(verdict.ok && verdict.unsaid?.has(doubtKey(d))));
     const sourced = reply.lawOriginal === undefined ? { text: got.text, dropped: [] as string[] } : dropUnreadLaw(got.text, () => reply.lawOriginal!);
     return { ...got, ...sourced };
   };

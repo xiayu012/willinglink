@@ -10,7 +10,7 @@ const fill = () => "January 10, 2027";
 // 1. 日期按日子比。
 for (const [said, written] of [["they raised it on 1/1/22", "January 1, 2022"], ["on Jan 1st 2022", "1/1/2022"], ["on 2022-01-01", "1 January 2022"], ["I sent it today", "December 27, 2026"]])
   assert.match(gateLetters(letter(`The fee started on ${written}.`), said, "", new Set(), said, now).text, new RegExp(written), said);
-assert.match(gateLetters(letter("It started on January 2, 2022."), "on 1/1/22").text, /\[date\]/);
+assert.match(gateLetters(letter("It started on January 2, 2022."), "on 1/1/22", "", new Set(), "on 1/1/22", now, () => true).text, /\[date\]/);
 
 // 2. [address] 不一律写成 my home。
 const short = (s: string) => shorten(`Dear Board,\n\n${s}\n\nSincerely,\nJane Doe`, fill, now);

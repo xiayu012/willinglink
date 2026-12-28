@@ -4,11 +4,11 @@
 // 网页和邮件都走这里，记录是同一种（chat-state.ts）。短信不走。FRETGONE_CHAT_ROAD=0：两样都退回卷宗那条老路，只留这一条退路；退回去、再回来都接得上。
 import { generateText, jsonSchema, type ModelMessage, stepCountIs, type StepResult, tool, type ToolSet } from "ai";
 import type { BrainReply, BrainState, talk } from "./brain";
-import { beyondLetter, beyondOn } from "./beyond-letter";
-import { type CaseTurn, corrected, fileOf, hearHands, LOOKUPS, type Ms, proofread, quoted, stateLine, timed, today, unheard } from "./case-file";
+import { beyondLetter, beyondOn, HANDS } from "./beyond-letter";
+import { asOf, type CaseTurn, corrected, fileOf, hearHands, LOOKUPS, type Ms, proofread, quoted, stateLine, timed, today, unheard } from "./case-file";
 import { noteTool } from "./call-log";
 import { chatModel } from "./chat-model";
-import { chatOf, cleanChat, shownCall } from "./chat-state";
+import { chatOf, cleanChat, earlierLetters, shownCall } from "./chat-state";
 import { deskTool, pageDesk } from "./desk";
 import { ENGINE_MODEL, notAgain, plain } from "./engine";
 import { fit } from "./fit";
@@ -22,7 +22,7 @@ import { ownLetter, sealLetter } from "./own-letter";
 import { ANSWERED, GOAL, ONE_POINT, ownCameIn } from "./own-words";
 import { pageParts } from "./page-parts";
 import type { Settle, Settled } from "./settle-letter";
-import { removedNote } from "./web-path";
+import { removedNote, saidWhen } from "./web-path";
 import { LOOK, photosFor } from "@/lib/fretgone/violation/photo-look";
 import { scrub } from "@/workers/gmail/brain.mjs";
 
@@ -55,8 +55,8 @@ function noBareLead(before: string, after: string): string {
 }
 
 /** 一封信改定：校一遍，过把关、填空，他没说过的句子拿掉（拿掉了什么告诉他）。开口之前就做完，来往里存的也是这一封。 */
-async function settled(letter: string, { facts, own, call, settle, original, zh }: { facts: string[]; own: string; call: typeof gateway; settle?: Settle; original?: () => string; zh: boolean }): Promise<Settled> {
-  const p = await proofread(letter, facts, own, call), clean = unheard(p.letter) || p.letter;
+async function settled(letter: string, { facts, own, earlier, call, settle, original, zh }: { facts: string[]; own: string; /** 以前写过的信。 */ earlier: string; call: typeof gateway; settle?: Settle; original?: () => string; zh: boolean }): Promise<Settled> {
+  const p = await proofread(letter, facts, own, call, earlier), clean = unheard(p.letter) || p.letter;
   const s = settle ? await settle(clean, original) : { letter: clean, note: "", usd: 0 };
   // 把关拿掉的（没读过的条文、他没有的证据）不放回去；底下全拿光了的那句领头也跟着去掉。
   const got: Settled = { check: [], removed: [], unchecked: false, steps: [], ...s, letter: noBareLead(clean, s.letter), usd: p.usd + s.usd };
@@ -161,11 +161,14 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     facts = resultsIn(kept).map((x) => x.slice(0, 400));
     a.onText?.("\n\n");
 
-    // 信先改定，回话才算数。几封同时改；挑功能也同时做，不多等。
+    // 信先改定，回话才算数。几封同时改；手不在时挑功能也同时做，不多等。
     const evidence = [...resultsIn(past), ...resultsIn(kept)].slice(-20).map((x) => x.slice(0, 2000));
+    const so = asOf(before, said), words = saidWhen(so, [came], new Date(began)).slice(-16_000), earlier = earlierLetters(so);
+    // 这几只手它自己都有：要不要用由它定，不再另找一个知道得更少的来推（2026-12-28：只说几位证人，却问每一户的门牌）。
+    const holds = HANDS.every((h) => a.tools.some((t) => t.function.name === h.id));
     const [fixed, more] = await Promise.all([
-      timed(ms, "settle", Promise.all(keep.map((x) => settled(whole(x), { facts: evidence, own: own.slice(-16_000), call, settle: options.settle, original: a.original, zh })))),
-      beyondOn() && !options.notice && !options.inbound ? timed(ms, "beyond", beyondLetter({ point, facts, letter: keep.map(whole).join("\n\n"), zh, wrote: said, earlier: ownCameIn(file), byMail: options.channel === "email", had: hand.had(shown), canRemind: (!keep.length || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder") && !finished.some((s) => s.toolCalls.some((c) => c.toolName === "set_reminder")), today: new Date(began).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 },
+      timed(ms, "settle", Promise.all(keep.map((x) => settled(whole(x), { facts: evidence, own: words, earlier, call, settle: options.settle, original: a.original, zh })))),
+      beyondOn() && !holds && !options.notice && !options.inbound ? timed(ms, "beyond", beyondLetter({ point, facts, letter: keep.map(whole).join("\n\n"), zh, wrote: said, earlier: ownCameIn(file), byMail: options.channel === "email", had: hand.had(shown), canRemind: (!keep.length || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder") && !finished.some((s) => s.toolCalls.some((c) => c.toolName === "set_reminder")), today: new Date(began).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 },
     ]);
     usd += more.usd + fixed.reduce((n, x) => n + x.usd, 0);
     asks = more.asks ?? [];

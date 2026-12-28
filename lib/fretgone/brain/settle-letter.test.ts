@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { doubtKey } from "./letter-gate";
 import { judgeSentences } from "./letter-judge";
 import { sealLetter } from "./own-letter";
 import { exitCheck, settler, type Settled } from "./settle-letter";
@@ -19,7 +20,7 @@ const fill = (async (r: Reply) => ({ ...r, text: r.text.replace(" by [date]", " 
 
   // 一封信一共只问一次判断模型；开口前删掉的句子带到出口（代寄确认信拿得到）。
   let calls = 0, ok = true;
-  const counted: typeof gateReply = (r, from, judge) => gateReply(r, from, judge ?? (async (_said, list) => { calls++; return { flagged: new Set(list.filter((x) => x.startsWith("I have filed"))), usd: 0.001, ok }; }) as typeof judgeSentences);
+  const counted: typeof gateReply = (r, from, judge) => gateReply(r, from, judge ?? (async (_said, list, more) => { calls++; return { flagged: new Set(list.filter((x) => x.startsWith("I have filed"))), unsaid: new Set((more?.doubts ?? []).map(doubtKey)), usd: 0.001, ok }; }) as typeof judgeSentences);
   const long = "Subject: Noise\n\nDear Board,\n\nThe noise next door continues every night. I have filed a complaint with the county. I have photos of it.\n\nSincerely,\n[Your name]";
   const noFill = (async (r: Reply) => r) as never;
   const turn = async (change = "") => {
