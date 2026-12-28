@@ -136,12 +136,13 @@ export async function runRows(rows: Row[]) {
     );
     await dispatch().catch((error) => console.error("[stream/batch]", error));
   }
-  const at = (verdict: string) =>
-    checked.flatMap((c, i) => (c.verdict === verdict ? [i] : []));
+  const at = (hit: (verdict: unknown) => boolean) =>
+    checked.flatMap((c, i) => (hit(c.verdict) ? [i] : []));
   return {
     queued: passed.length,
-    skipped: at("skip"),
-    errored: at("error"),
+    skipped: at((v) => v === "skip"),
+    // 认不得的回话也算出错，页面看得见（12-28 检查文件被换成旧写法，一张没画也没报错）
+    errored: at((v) => v !== "draw" && v !== "skip"),
   };
 }
 
