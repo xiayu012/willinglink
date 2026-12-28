@@ -1,12 +1,14 @@
 // 替他寄的是哪一封（2026-12-28）：一段对话里有几封信时，说“寄出去”要说得清是哪封；一封都没有时当场退回，不许答应了没下文。
 import type { ModelMessage } from "ai";
-import { latest, type Letter, lettersWritten, sameLetter } from "../letter-boxes";
+import { latest, type Letter, lettersWritten, sameLetter, whole } from "../letter-boxes";
 import { MOST_LETTER } from "../own-letter";
 import type { SendAsk } from "./connect";
 
 const flat = (x: unknown) => String(x ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 const named = (x: Letter) => (x.to ? `${x.subject} (to ${x.to})` : x.subject);
 
+/** 起草、改过以后都把整封给它看：还是草稿，他没看到（jimmy 2026-12-28：能在各样工具和思考之间来回走，别一次写死）。 */
+const onDesk = (x: Letter) => `Still your draft, not shown to them:\n\n${whole(x)}`;
 /** 一回合用一个。past 是这一回以前的来往。 */
 export function sending(past: ModelMessage[]) {
   const old = lettersWritten(past), now: Letter[] = [], asked = new Map<string, SendAsk>();
@@ -14,12 +16,27 @@ export function sending(past: ModelMessage[]) {
   const final = (id: string) => { const x = now.find((y) => y.id === id); return x ? now.findLast((y) => sameLetter(x, y))!.id : id; };
   return {
     /** 收下一封信；太长的退回去让它改短，不悄悄截掉落款。 */
-    wrote(id: string, args: Record<string, unknown>, ok: string): string {
+    wrote(id: string, args: Record<string, unknown>): string {
       const long = String(args.text ?? "").length;
-      if (long > MOST_LETTER) return JSON.stringify({ error: `not shown: the letter is ${long} characters, the most is ${MOST_LETTER}` });
+      if (long > MOST_LETTER) return JSON.stringify({ error: `not kept: the letter is ${long} characters, the most is ${MOST_LETTER}` });
       now.push({ id, to: String(args.to ?? ""), subject: String(args.subject ?? ""), text: String(args.text ?? "") });
-      return ok;
+      return onDesk(now.at(-1)!);
     },
+    /** 改草稿里的一处。改的是以前回合写的那封：抄一份到桌上再改，原来那封被新的顶掉。 */
+    changed(id: string, args: Record<string, unknown>): string {
+      const want = flat(args.letter), all = latest([...old, ...now]), hit = all.filter((x) => flat(x.subject) === want), one = hit.length === 1 ? hit[0] : all.length === 1 ? all[0] : undefined;
+      if (!one) return JSON.stringify({ error: all.length ? "give the subject of the letter to change" : "there is no letter yet: start it with write_letter", ...(all.length ? { letters: all.map(named) } : {}) });
+      const was = String(args.old_words ?? ""), at = was ? one.text.indexOf(was) : -1;
+      if (at < 0 || one.text.indexOf(was, at + 1) >= 0) return JSON.stringify({ error: at < 0 ? "those words are not in the letter" : "those words are in the letter more than once: copy more around them", letter: whole(one) });
+      const text = one.text.slice(0, at) + String(args.new_words ?? "") + one.text.slice(at + was.length);
+      if (text.length > MOST_LETTER) return JSON.stringify({ error: `not changed: the letter would be ${text.length} characters, the most is ${MOST_LETTER}` });
+      const mine = now.includes(one) ? one : { id, to: one.to, subject: one.subject, text };
+      mine.text = text;
+      if (!now.includes(mine)) now.push(mine);
+      return onDesk(mine);
+    },
+    /** 这一回桌上的信，照现在的样子；重写过的只留后写的。 */
+    drafts: (): Letter[] => latest(now),
     /** out 是核对过地址的结果；ready 是这一回照表出的那封。 */
     async send(args: Record<string, unknown>, out: unknown, ready = ""): Promise<unknown> {
       const ask = (out as { ready?: SendAsk } | undefined)?.ready;

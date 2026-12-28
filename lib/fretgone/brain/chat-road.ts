@@ -19,10 +19,10 @@ import { dated } from "./letter-blanks";
 import type { SendAsk } from "./hands/connect";
 import { sending } from "./hands/which-letter";
 import { stateCode } from "./law-search";
-import { latest, lettersWritten, whole } from "./letter-boxes";
+import { whole } from "./letter-boxes";
 import type { Guess } from "./levers/clues";
 import { sealLetter } from "./own-letter";
-import { ANSWERED, GOAL, ONE_POINT, ownCameIn } from "./own-words";
+import { ANSWERED, GOAL, ONCE_MORE, ONE_POINT, ownCameIn } from "./own-words";
 import { pageParts } from "./page-parts";
 import { heardFrom } from "./web-path";
 import { LOOK, photosFor } from "@/lib/fretgone/violation/photo-look";
@@ -30,9 +30,10 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 import { talkIn } from "@/workers/gmail/talk-language.mjs";
 
 export const chatRoadOn = () => process.env.FRETGONE_CHAT_ROAD !== "0";
-const STEPS = 10;
-/** 查到这么久就只许写信和说话；过了这么久没答上就不再问第二次。整个请求只有 300 秒。 */
-const STOP_LOOKING_MS = 110_000, RETRY_BY_MS = 150_000, SPOKEN_BY_MS = 200_000;
+/** 不催它（jimmy 2026-12-28：放宽到五十轮，可以很慢）：只在请求本身快到头时收手，桌上的信照当时的样子给他。
+ *  网页一次最多三十分钟（route.ts maxDuration）；邮件那头的收信程序只等五分钟。 */
+const STEPS = 50;
+const WEB_END_MS = 28 * 60_000, MAIL_END_MS = 270_000, ONE_ASK_MS = 240_000;
 /** 查一样东西最多等这么久：数据库或网页卡住时照实说没查到，不让整个回合陪着等（2026-12-28 查法条卡过五分钟）。办事的不掐，免得办成了却以为没办。 */
 const LOOK_MOST_MS = 75_000;
 
@@ -80,15 +81,16 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const facts0 = [today(began).trim(), ...(first && where ? [where] : [])].join("\n");
     const say = (extra: string[]): ModelMessage => ({ role: "user", content: [facts0, ...extra, came, ...(images.length ? [LOOK] : []), ...(first && point ? [`What it turns on: ${point}`] : [])].join("\n\n") });
 
-    const list = [...a.tools.filter((t) => t.function.name !== "write_letter"), deskTool(LETTER_TOOL)].map((t) => withGuessBox(t, options.guess));
+    const list = [...a.tools.filter((t) => t.function.name !== "write_letter"), deskTool(LETTER_TOOL), ...["change_letter", ...(a.tools.some((t) => t.function.name === "fill_form") ? ["change_form"] : [])].map((name) => deskTool({ type: "function", function: { name, description: "", parameters: {} } }))].map((t) => withGuessBox(t, options.guess));
     const tools: ToolSet = Object.fromEntries(list.map(({ function: f }) => [f.name, tool({
       description: f.description, inputSchema: jsonSchema<Record<string, unknown>>(f.parameters as object),
       execute: (args, { toolCallId }) => noteTool(f.name, args, async () => {
         // 漏填了必填的格子：照实告诉它，让它自己补上再叫。
         const empty = ((f.parameters as { required?: string[] }).required ?? []).filter((k) => args[k] === undefined || args[k] === null || !String(args[k]).trim());
         if (empty.length) return JSON.stringify({ error: `not run: ${empty.join(", ")} was empty` });
-        if (f.name === "write_letter") { options.onStep?.("writing"); return mail.wrote(toolCallId, args, shownCall); }
-        const out = await timed(ms, `tool:${f.name}`, inTime(f.name, f.name === "open_page" ? openPage(args) : use(f.name, args))).catch(() => ({ error: "that did not work" }));
+        if (f.name === "write_letter") { options.onStep?.("writing"); return mail.wrote(toolCallId, args); }
+        if (f.name === "change_letter") { options.onStep?.("writing"); return mail.changed(toolCallId, args); }
+        const out = await timed(ms, `tool:${f.name}`, inTime(f.name, f.name === "open_page" ? openPage(args) : f.name === "change_form" ? use("fill_form", { form: args.form, change: { was: String(args.old_words), now: String(args.new_words ?? "") } }) : use(f.name, args))).catch(() => ({ error: "that did not work" }));
         const got = f.name === "send_letter" ? await mail.send(args, out, hand.got.ready) : out;
         return fit(got, stateCode(String(args.state ?? "")));
       }),
@@ -106,30 +108,45 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       return got.out;
     };
 
-    // 每一轮说的话都边写边给他看，中间空一行；答完页面换成定稿（brain-chat.tsx）。
-    let heard = false, fresh = false;
-    const since = () => now() - began;
-    const model = chatModel({ call, images, spent: (x) => { usd += x; }, timeout: () => Math.min(90_000, Math.max(15_000, SPOKEN_BY_MS - since())), again: () => { if (since() > RETRY_BY_MS) return false; retried = true; return true; }, onText: a.onText && ((piece) => { if (fresh && heard) a.onText?.("\n\n"); fresh = false; heard = true; a.onText?.(piece); }) });
-    const finished: StepResult<ToolSet>[] = [];
-    await timed(ms, "chat", generateText({
-      model, system: GOAL, messages: [...past, say(aside)], tools, maxRetries: 0,
-      // 话说了、信也写好了就停：再叫它开一次口，它会把说过的又说一遍（2026-12-28 斧头案）。
-      stopWhen: [stepCountIs(STEPS), ({ steps: all }) => { const s = all.at(-1); return Boolean(s?.text.trim() && s.toolCalls.length && s.toolCalls.every((c) => c.toolName === "write_letter") && s.toolResults.every((x) => x.output === shownCall)); }],
-      // 时间或次数快到头：只留写信这一样。工具单不能空着，来往里有工具记录时接口会拒收。
-      prepareStep: ({ stepNumber }) => { fresh = true; return stepNumber >= STEPS - 2 || since() > STOP_LOOKING_MS ? { activeTools: ["write_letter"] } : {}; },
-      onStepFinish: (s) => { finished.push(s); if (s.toolCalls.some((c) => LOOKUPS.test(c.toolName))) options.onStep?.("writing"); },
-    })).catch((e) => {
-      // 信已经写好、后面那一问才断的：用已经有的，不整回合重来。
-      if (!finished.some((s) => s.toolResults.some((x) => x.output === shownCall))) throw e;
-      console.warn("chat road cut short", e instanceof Error ? e.message.slice(0, 200) : "unknown");
-    });
+    // 一个大循环：查、写、改、说、回头看，每一步工具都在手上。说完了把他会收到的整份摆给它看，它觉得没有要改的才算完。
+    // 还可能改，所以字不边想边往屏幕上写，只说在做什么。
+    const since = () => now() - began, end = options.channel === "email" ? MAIL_END_MS : WEB_END_MS;
+    const model = chatModel({ call, images, spent: (x) => { usd += x; }, timeout: () => Math.min(ONE_ASK_MS, Math.max(15_000, end - since())), again: () => { if (since() > end - 60_000) return false; retried = true; return true; } });
+    const finished: StepResult<ToolSet>[] = [], talkNow = [...past, say(aside)], day = new Date(began);
+    const letterNow = () => mail.drafts().map((x) => ({ ...x, text: dated(x.text, day), subject: dated(x.subject, day) }));
+    let spoken = "";
+    /** 走一趟：查、写、改随便几轮，直到它不再动工具。broke：半路断了，已经做好的照样算数。 */
+    const go = async () => {
+      const mineNow: StepResult<ToolSet>[] = [];
+      let broke = false;
+      await generateText({
+        model, system: GOAL, messages: [...talkNow], tools, maxRetries: 0,
+        stopWhen: [stepCountIs(Math.max(1, STEPS - finished.length)), () => since() > end - 30_000],
+        onStepFinish: (s) => { finished.push(s); mineNow.push(s); if (s.toolCalls.some((c) => LOOKUPS.test(c.toolName))) options.onStep?.("writing"); },
+      }).catch((e) => { broke = true; console.warn("chat road cut short", e instanceof Error ? e.message.slice(0, 200) : "unknown"); });
+      if (mineNow.length) talkNow.push(...(mineNow.at(-1)!.response.messages as ModelMessage[]));
+      // 停下来说的那段就是回话；最后没开口的，前面边做边说的也算。
+      const said = plain(mineNow.at(-1)?.text ?? "").trim() || mineNow.map((s) => plain(s.text).trim()).filter(Boolean).join("\n\n");
+      return { said, used: mineNow.some((s) => s.toolCalls.length > 0), broke };
+    };
+    const wholeNow = () => { const [head, ...tail] = hand.lines({ zh, letter: mail.drafts().length > 0, before: shown, channel: options.channel }); return [head, spoken, ...tail, ...hand.got.papers.values(), ...letterNow().map((x) => `Letter to ${x.to}:\n${whole(x)}`), ...(hand.got.ready ? [hand.got.ready] : [])].filter(Boolean).join("\n\n"); };
+    const NOTHING = /^\W*NOTHING\b/;
+    await timed(ms, "chat", (async () => {
+      let last = await go();
+      spoken = last.said;
+      while (!last.broke && finished.length < STEPS && since() < end - 90_000) {
+        options.onStep?.("look_again");
+        talkNow.push({ role: "user", content: ONCE_MORE(wholeNow()) });
+        last = await go();
+        const none = !last.said || NOTHING.test(last.said);
+        if (!none) spoken = last.said;
+        steps.push(`look:${last.used ? "changed" : none ? "nothing" : "said"}`);
+        if (none && !last.used) break;
+      }
+    })());
     // 收下的信：同一封写了两遍的只留后写的，写信的日子填上，别的一个字不动。
-    const back = finished.at(-1)!.response.messages as ModelMessage[], results = finished.flatMap((s) => s.toolResults), done = new Set(results.filter((x) => x.toolName === "write_letter" && x.output === shownCall).map((x) => x.toolCallId)), day = new Date(began);
-    const mine = latest(lettersWritten(back).filter((x) => done.has(x.id))).map((x) => ({ ...x, text: dated(x.text, day), subject: dated(x.subject, day) }));
-    // 每一轮说的都算：边查边说的那句常常就是回答，丢了他就看着字没了。
-    const spoken = finished.map((s) => plain(s.text).trim()).filter(Boolean).join("\n\n");
+    const back = talkNow.slice(past.length + 1), results = finished.flatMap((s) => s.toolResults), mine = letterNow();
     send = mail.asks();
-    a.onText?.("\n\n");
 
     if (!spoken && !mine.length && !hand.got.ready && !send) throw new Error("the turn ended without a word");
 
@@ -140,11 +157,18 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     usd += more.usd;
     asks = more.asks ?? [];
     // 每轮说的话合在最后那一条里；被后写的顶掉的信不留：下一回它看到的就是他看到的。
-    const ids = new Set(mine.map((x) => x.id)), kept = back.flatMap((m): ModelMessage[] => {
-      if (m.role === "tool") return [m];
-      const calls = m.role !== "assistant" || typeof m.content === "string" ? [] : m.content.filter((p) => p.type === "tool-call" && (p.toolName !== "write_letter" || ids.has(p.toolCallId)));
+    const kept = back.flatMap((m): ModelMessage[] => {
+      const inPlay = (x: { toolName: string }) => /^(?:write_letter|change_letter|change_form)$/.test(x.toolName);
+      if (m.role === "tool") { const content = m.content.filter((p) => p.type !== "tool-result" || !inPlay(p)); return content.length ? [{ ...m, content }] : []; }
+      const calls = m.role !== "assistant" || typeof m.content === "string" ? [] : m.content.filter((p) => p.type === "tool-call" && !inPlay(p));
       return calls.length ? [{ role: "assistant", content: calls }] : [];
     });
+    // 填过的表：这一回最后那份整个记下，改掉的那句下一回不会又回来。
+    for (const [form, facts] of hand.got.given) { const id = `form_${form}_${began.toString(36)}`; kept.push({ role: "assistant", content: [{ type: "tool-call", toolCallId: id, toolName: "fill_form", input: { form, facts, whole: true } }] }, { role: "tool", content: [{ type: "tool-result", toolCallId: id, toolName: "fill_form", output: { type: "text", value: "{\"filled\":true}" } }] }); }
+    if (mine.length) kept.push(
+      { role: "assistant", content: mine.map((x) => ({ type: "tool-call" as const, toolCallId: x.id, toolName: "write_letter", input: { to: x.to, subject: x.subject, text: x.text } })) },
+      { role: "tool", content: mine.map((x) => ({ type: "tool-result" as const, toolCallId: x.id, toolName: "write_letter", output: { type: "text" as const, value: shownCall } })) },
+    );
 
     letters = mine.map(whole);
     const sealed = letters.map((x) => sealLetter(x));

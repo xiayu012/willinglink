@@ -1,4 +1,4 @@
-// 真接口走一遍：主 AI 说的话、写的信原样到他手里。没有别的模型来挑，主 AI 也不被叫第二次。
+// 真接口走一遍：主 AI 说的话、写的信原样到他手里。没有别的模型来挑，主 AI 自己回头看，看不看得出要改由它（循环在 chat-road.ts）。
 // 编号照 2026-12-28 那次通读找出的毛病。模型、判断、库、网都是替身。
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -16,10 +16,14 @@ type Ask = { messages: Msg[]; tools?: { function: { name: string } }[]; question
 type Say = { content?: string | null; tool_calls?: { name: string; arguments: unknown }[] };
 const { fakeFetch } = need("./stand-in/run.ts") as { fakeFetch: (x: object) => typeof fetch };
 let script: (Say | Error)[] = [], asked: Ask[] = [], judged: Ask[] = [];
+const looks: string[] = [];
 globalThis.fetch = fakeFetch({ real: (async () => new Response("", { status: 503 })) as never, log: () => {}, answer: async (q: Ask, kind: string) => {
   if (kind === "decide") { judged.push(q); return { decisions: q.questions!.map(() => 0.9) }; }
   if (/the one point it all turns on/.test(JSON.stringify(q.messages))&& !(q.tools ?? []).length) return { content: "The rule." };
   if ((q.tools ?? []).some((t) => t.function.name === "hand_back")) return { tool_calls: [{ name: "hand_back", arguments: { findings: [], missing: "none", not_covered: "" } }] };
+  // 循环里回头看那一问：没有要改的；交完信、办完事没有别的剧本，就是不再开口。
+  if (/answer NOTHING\.$/.test(q.messages.at(-1)?.content ?? "")) { looks.push(String(q.messages.at(-1)!.content)); return { content: "NOTHING" }; }
+  if (!script.length && q.messages.at(-1)?.role === "tool") return { content: "" };
   asked.push(structuredClone(q));
   const got = script.shift();
   if (!got || got instanceof Error) throw got ?? new Error("nothing scripted");
@@ -96,10 +100,11 @@ test("6、18：信在、邮件发了，它说“写好了”“发到您邮箱�
   }
 });
 
-test("8：边查边说的回答不丢", async () => {
+test("8：边查边说、没说进最后那段的，回头看时它看得出少了", async () => {
   const got = await say(POST_FL, [draft("Do not pay the $100 yet. Take a photo tonight.", { name: "state_office", arguments: { state: "Florida", about: "fines" } }), { content: "The office confirms it." }]);
-  assert.ok(got.done.text.startsWith("Do not pay the $100 yet. Take a photo tonight.\n\nThe office confirms it."));
-  assert.ok(got.chat.includes("Do not pay the $100 yet"));
+  const now = looks.at(-1)!;
+  assert.ok(now.includes("The office confirms it.") && !now.includes("Take a photo tonight"), "摆给它看的就是他会收到的");
+  assert.ok(got.done.text.startsWith("The office confirms it."));
 });
 
 test("9：办事的手没办成，结果当场交给它，话由它自己说", async () => {

@@ -20,7 +20,7 @@ const now = new Date("2026-12-27T18:00:00Z");
   assert.match(String((await call("small_claims", {})).error), /nothing they said/);
   // 编的金额、日子不上表，那一处空着；整张照出。
   assert.match(await less("small_claims", { ...facts, amount: "12000" }), /^amount \| amount: they never gave this amount: 12000/);
-  assert.match(await less("small_claims", { ...facts, asked: "in writing on July 4" }), /asked\* \| asked: a date they never gave: July 4/);
+  assert.match(await less("small_claims", { ...facts, asked: "in writing on July 4" }), /asked: they never wrote the date July 4/);
   assert.match(String((await call("small_claims", { ...facts, amount: "13000" }, said.replace("11,000", "13,000"))).error), /12,500/);
   assert.match(String((await call("small_claims", facts, `${said} Then they sued me.`)).error), /being sued/);
 

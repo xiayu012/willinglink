@@ -51,8 +51,10 @@ import { MAX_FILES, readFiles } from "@/workers/gmail/read-files.mjs";
 // 唯一的 AI（lib/fretgone/brain）在网页上的入口。逐行 JSON 流回：{t:"text"} 一小段话，最后 {t:"done"} 带按钮、信和会话。
 // 会话还在浏览器里。防滥用：同一 IP 每小时 80 轮；每日花费上限和其它付费调用共用。
 export const dynamic = "force-dynamic";
-export const maxDuration = 300;
+/** 三十分钟：主 AI 想多久就多久（jimmy 2026-12-28）。 */
+export const maxDuration = 1800;
 
+const SLOW = { en: "One moment. I am still working on this, and it will appear here when it is ready.", zh: "稍等，正在生成，写好了就发给您。" };
 const hits = new Map<string, number[]>();
 const HOUR = 3_600_000;
 function allowed(ip: string): boolean {
@@ -166,7 +168,9 @@ export async function POST(request: Request) {
   after(() => calls.save());
   const stream = new ReadableStream({
     start: (controller) => calls.run(async () => {
-      const send = (x: unknown) => {
+      let quiet = () => {};
+      const send = (x: { t: string; [k: string]: unknown }) => {
+        if (x.t === "done" || x.t === "failed") quiet();
         try {
           controller.enqueue(encoder.encode(`${JSON.stringify(x)}\n`));
         } catch {}
@@ -284,6 +288,11 @@ export async function POST(request: Request) {
       // 他家此刻是不是在出事：和回答同时问，不挡回答。刚出事的，这一句问清了代码马上说头一句，不等 AI。
       const wasUrgent = Boolean(start?.urgent), speaks = channel === "web" && !notice && !theirs;
       const now = speaks ? happeningNow(fresh, wasUrgent) : Promise.resolve({ on: wasUrgent, hotline: wasUrgent, usd: 0 });
+      // 两分钟还没好就先说一声；每十五秒送一行空的，免得手机把一直没动静的线掐了。
+      if (channel === "web" && !notice) {
+        const slow = setTimeout(() => send({ t: "wait", text: SLOW[tongue === "zh" ? "zh" : "en"] }), 120_000), beat = setInterval(() => send({ t: "beat" }), 15_000);
+        quiet = () => { clearTimeout(slow); clearInterval(beat); };
+      }
       const firstWords = FIRST_WORDS[tongue === "zh" ? "zh" : "en"];
       const hear = options.onText && ((piece: string) => { if (!firstText) { firstText = true; ms.firstText = Date.now() - began; } options.onText?.(piece); });
       if (speaks && !wasUrgent) void now.then((x) => { if (x.on && !firstText) hear?.(`${firstWords}\n\n`); });
@@ -430,7 +439,7 @@ export async function POST(request: Request) {
       }
       send(reply ? { t: "done", text: owns.length && mailTalk !== undefined ? mailTalk : reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, ...(reply.forms?.length ? { forms: reply.forms } : {}), build: channel === "email" ? reply.build : undefined, hotline: channel !== "web" ? undefined : happening.hotline ? HOTLINE : "", timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd } : {}), /* own 是最后一封：还开着旧页面的、还没重启的收信程序只认它。 */ ...(owns.length ? { own: owns.at(-1), owns } : {}) } : { t: "failed" });
       // 回话已经在他眼前了，再看一眼，有要紧的才补一句。只跟着他自己开口的轮次，别人来信引起的不走。
-      if (reply && body.more === true && secondOn() && channel === "web" && !theirs && !letter && !claimed.words && !resumed && reply.steps.includes("case-file")) {
+      if (reply && body.more === true && secondOn() && channel === "web" && !theirs && !letter && !claimed.words && !resumed && !turned.final && reply.steps.includes("case-file")) {
         const can = Object.values(options.hands ?? {}).map((h) => h.tool.function.description);
         if (options.askEvery) can.push(HANDS[0].what);
         if (options.remind) can.push("Set a reminder and write to them on that day.");
