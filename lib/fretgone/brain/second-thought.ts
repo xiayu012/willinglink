@@ -17,8 +17,8 @@ import type { BrainState } from "./brain";
 export const secondOn = () => process.env.FRETGONE_SECOND_THOUGHT !== "0";
 const LOOK = "You have just sent the reply above. Look once more at the turning point, what was found, the letter and your reply. Most of the time nothing needs adding: then answer NOTHING. Only if something that changes what this person should do was missed or is wrong, say it to them in one or two sentences, in their language.";
 export const LOOK_AGAIN = `${LOOK} Everything listed under what we can do for them is real, and your reply may already offer or have done it: do not speak of what we can or cannot do, and do not take anything back about it.`;
-/** 聊天那条路没有“我们能办什么”那张单子，不提它；信旁边已经请他核对的几句也不用再说一遍。 */
-export const LOOK_AGAIN_CHAT = `${LOOK} What is already listed beside the letter for them to check needs no second mention.`;
+/** 聊天那条路没有“我们能办什么”那张单子，不提它。 */
+export const LOOK_AGAIN_CHAT = LOOK;
 
 /** 说“没有了”也算不出声：只认整条就是这么一句的。 */
 const NOTHING = /^[\s"'“”*().（）\[\]]*(?:nothing(?: (?:else|more|further|important))?(?: (?:to add|needs adding))?|none|no|n\/a|没有(?:了|别的了?|其他的?了?|要补充的了?)?|无)[\s"'“”*().。!！（）\[\]]*$/i;
