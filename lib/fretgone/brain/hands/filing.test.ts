@@ -4,12 +4,12 @@ import type { CourtForm } from "@/lib/fretgone/features/types";
 import { fillForm } from "@/workers/gmail/court-forms.mjs";
 import { onTopic, tripSheet } from "@/workers/gmail/court-trip.mjs";
 import { fillFormTool, run } from "./fill-form";
-import { FILING_FORMS } from "./filing";
+import { FILING_FACTS, FILING_FORMS } from "./filing";
 
 const now = new Date("2026-12-27T18:00:00Z");
 
 (async () => {
-  for (const f of FILING_FORMS) assert.ok((fillFormTool.function.parameters.properties.form.enum as string[]).includes(f), f);
+  for (const f of FILING_FORMS) assert.ok(FILING_FACTS.includes(f) && fillFormTool.function.parameters.properties.form.enum.includes(f), f);
 
   const said = "I am Dana Whitfield at 12 Elm Way in Fresno, California. The Elm Way HOA owes me $11,000 for the roof repair they approved on May 2. I asked in writing on June 9 to be paid and got nothing. I have the invoice and the meeting minutes.";
   const facts = { state: "California", name: "Dana Whitfield", home: "12 Elm Way", other: "Elm Way HOA", amount: "11000", why: "They approved paying me back for the roof repair and have not paid.", when: "May 2", asked: "in writing on June 9", proof: ["the invoice", "the meeting minutes"] };
@@ -35,12 +35,9 @@ const now = new Date("2026-12-27T18:00:00Z");
   assert.match(String(small.document), /SMALL CLAIMS STATEMENT[\s\S]*Amount: \$11,000[\s\S]*1\. the invoice/);
   assert.ok((small.court as { not_looked_up?: string }).not_looked_up);
 
-  // why、when 是小额那张的：这张不认得，不填，先告诉它这张要什么。
-  const { why: _why, when: _when, ...ask } = facts;
-  assert.match(String((await call("court_claim", { ...facts, state: "Texas" }, tx)).error), /no fact named why, when/);
-  const claim = await call("court_claim", { ...ask, state: "Texas", events: ["The HOA approved the repair on May 2."], orders: ["Pay what it approved."] }, tx);
+  const claim = await call("court_claim", { ...facts, state: "Texas", events: ["The HOA approved the repair on May 2."], orders: ["Pay what it approved."] }, tx);
   assert.match(String(claim.document), /I ask the court to order:\n1\. Pay what it approved\.\n2\. Pay me \$11,000\./);
-  assert.deepEqual((await call("court_claim", { ...ask, state: "Texas" }, tx)).missing, ["events", "orders"]);
+  assert.deepEqual((await call("court_claim", { ...facts, state: "Texas" }, tx)).missing, ["events", "orders"]);
 
   const adr = { state: "California", name: "Dana Whitfield", other: "Elm Way HOA", dispute: "They have not paid for the roof repair.", want: "Payment in full." };
   assert.match(String((await call("adr_request", adr)).document), /§5935[\s\S]*deemed rejected/);

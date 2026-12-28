@@ -10,6 +10,7 @@ import { stateOffice } from "@/workers/gmail/state-office.mjs";
 import type { Wrong } from "./court-packet";
 
 export const AGENCY_FORM = "agency_complaint";
+export const AGENCY_FACTS = "agency_complaint (they want a government office to act): level (state = the state office that takes owners' complaints, see state_office; local = city or county, such as code enforcement, building, animal control, fire prevention or public works; hud = housing discrimination; cfpb = a debt collector or lender; other = e.g. the attorney general), office (name, for local or other), website (only a government address you read on a page), state, happened (as I, with dates, English), asked (what the office should do), tried (list), evidence (list), place (the address the problem is at), against (who it is about), hoaName, name, home, email, phone.";
 
 const text = (v: unknown, most = 3000) => (typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, most) : "");
 const list = (v: unknown) => (Array.isArray(v) ? v : text(v).split(/\n|;\s+/)).map((x) => text(x, 400)).filter(Boolean).slice(0, 10);
@@ -30,7 +31,7 @@ export function agencyComplaint(facts: Record<string, unknown>, said: string, wr
   if (found?.none || found?.error) return { sent: false, error: found.none ?? found.error };
   const office = level === "hud" || level === "cfpb" ? FEDERAL[level].office : found?.office ?? one("office");
   const p = { happened: one("happened", 3000), asked: one("asked", 1000), name: one("name", 100), home: one("home", 150), place: one("place"), against: one("against"), hoaName: one("hoaName"), email: one("email"), phone: one("phone", 30) };
-  const missing = Object.entries({ [level === "state" && !state ? "state" : "office"]: office, happened: p.happened, asked: p.asked, name: p.name }).filter(([, v]) => !v).map(([k]) => k);
+  const missing = Object.entries({ office, happened: p.happened, asked: p.asked, name: p.name }).filter(([, v]) => !v).map(([k]) => k);
   if (missing.length) return { sent: false, missing };
   const tried = list(facts.tried), evidence = list(facts.evidence);
   const problems = [

@@ -19,6 +19,9 @@ export const FILING_FORMS = ["small_claims", "court_claim", "adr_request", "meet
 export type FilingForm = (typeof FILING_FORMS)[number];
 export const isFiling = (form: unknown): form is FilingForm => (FILING_FORMS as readonly unknown[]).includes(form);
 
+/** 拼在 fill_form 的 facts 说明后面（给模型读的）。 */
+export const FILING_FACTS = "When the other side ignores them, against anyone: small_claims (money owed): state, county, name, home, other, otherAddress, amount, why (under 450 characters), when, asked (how and when they asked to be paid), events (list), proof (list). court_claim (they want a court order): state, county, name, home, other, events (list), orders (list, what the court should order), amount, basis, asked, proof (list). adr_request (mediation or arbitration letter): state, name, home, other, dispute, want, basis (the law or document clause that provides it, in their words; not needed for a California association). meeting_order (owners asked in writing for a special meeting and it was not called): state, county, name, home, other (association), delivered (day the request reached the board), signed (homes that signed), homes (total), items (list, what the meeting is for), events (list, what the board did since). Never for answering a lawsuit against them.";
+
 export const CA_SMALL_CLAIMS_MAX = 12_500;
 const SUED = /\b(i (was|got|have been|am being) (served|sued)|(hoa|association|they|company) (is |are |has |have )?(suing|sued) (me|us)|served (me |us )?with (a )?(summons|lawsuit|complaint)|got (a )?(summons|served))\b/i;
 const PUBLIC = /\b(city|county|state) of\b|\b(department|district) of\b/i;
