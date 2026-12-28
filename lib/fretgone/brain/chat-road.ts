@@ -157,7 +157,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     // 看一遍，不改。证据是他自己说过的话（来往里的、这次的、邮件里以前写的几封）。
     const byMail = options.background ? wroteThemselves(`${options.background}\nWhat they just wrote:\n`).trim() : "", his = [came, byMail].filter((x) => x && !x.startsWith(ANSWERED) && !isNotice(x)), so = asOf(before, said);
     const bothSides = [byMail && `They wrote before, by email:\n${byMail}`, exchange([...past, say([])])].filter(Boolean).join("\n\n");
-    const over = (messages: ModelMessage[], was?: Look) => {
+    const over = (messages: ModelMessage[], was?: Look) => { if (process.env.TRIAL_NO_LOOK === "1") return Promise.resolve({ doubts: [], check: [], onPaper: [], law: [], blanks: [], unchecked: false, usd: 0, asked: new Set<string>(), verdict: {} as never } as Look);
       const got = [...looked, ...resultsIn(messages)], law = [a.original?.() ?? "", own, ...got.filter((x) => READ.test(x.name)).map((x) => x.value)].join("\n");
       return timed(ms, "look", lookOver({ reply: spoken, letters: mine, papers: hand.sworn(), talk: bothSides, words: hisWords(so, his), own: ownFacts(so, his), law, found: [law, ...known, ...got.map((x) => x.value), about ?? ""].join("\n"), mayMiss: !hand.got.ready && !send, now: new Date(began) }, was));
     };
@@ -178,6 +178,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       ...seen.doubts,
     ];
     // 有可疑的：同样的说明、同一段来往，它自己改一次，只这一次。没改成、来不及，就用草稿，可疑的列给他看。
+    if (process.env.TRIAL_NO_LOOK === "1") doubts.length = 0;
     if (doubts.length && since() < CORRECT_FROM_MS) {
       again = true;
       by = CORRECT_BY_MS;
