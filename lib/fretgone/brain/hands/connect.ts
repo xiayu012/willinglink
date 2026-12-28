@@ -10,7 +10,7 @@ import { toldBefore } from "../same-tongue";
 import { TOOL as boardTool, run as boardLetter } from "./board-letter";
 import { stateName } from "../state-name";
 import { mentions, stateNamed } from "../states";
-import { type FillArgs, type Facts, factsIn, fillFormTool, instead, run as fillForm, together } from "./fill-form";
+import { type FillArgs, type Facts, factsIn, fillFormTool, run as fillForm, together } from "./fill-form";
 import { openClaim, tool as claimTool } from "./open-claim";
 import { description as photoWords, name as photoName, parameters as photoArgs, run as photoRecord, courtBook, type Court } from "./photo-record";
 import { name as phoneName, phoneHandOn, run as phoneCall, tool as phoneTool } from "./phone-call";
@@ -43,8 +43,6 @@ export function sendAsk(args: Record<string, unknown>, said: string, key: string
 /** 这一轮能用的几只手。填好的表：网页在他浏览器里画，邮件渠道由收信程序填成附件（workers/gmail/hand-forms.mjs）。 */
 export function hands({ key, ip, team, court, facts = {}, read = "", guess, typed = "" }: Who): Record<string, Hand> {
   const ctx = (said: string) => ({ key, said, ip, team });
-  // 这一回合开始前给过的，和这一回合给的分开记：自己改正时只换这一回合的。
-  const start = { ...facts }, turn: Record<string, Facts> = {};
   return {
     send_letter: { tool: SEND_TOOL, use: async (args, said) => sendAsk(args, `${said}\n${typed}`, key) },
     [boardTool.name]: { tool: { type: "function", function: boardTool }, use: async (args, said) => boardLetter(args, said) },
@@ -53,9 +51,7 @@ export function hands({ key, ip, team, court, facts = {}, read = "", guess, type
     ...(phoneHandOn() ? { [phoneName]: { tool: phoneTool, use: (args: Record<string, unknown>, said: string) => phoneCall(args, ctx(said)) } } : {}),
     fill_form: { tool: fillFormTool, use: async (args, said) => {
       court = courtBook(args.form, args.facts, court);
-      const form = String(args.form), maybe = guess?.(), fix = args.instead === true;
-      turn[form] = fix ? instead(turn[form], args as FillArgs) : together(turn[form], factsIn(args as FillArgs));
-      const given = fix ? turn[form] : factsIn(args as FillArgs), earlier = fix ? start[form] : facts[form];
+      const form = String(args.form), maybe = guess?.(), given = factsIn(args as FillArgs), earlier = facts[form];
       // 代码认不准他说的州：先听 AI 从他话里读出来的，它没填才用猜的。是猜的，回话里由代码说明，和查法条一样。
       const state = stateNamed(said).length ? undefined : stateName(given.state) || maybe;
       const out = await fillForm({ form, facts: state ? { ...given, state } : given }, { ...ctx(state ? `${said}\nIn the state of ${state}.` : said), earlier, read: `${read}\n${args.read ?? ""}` });

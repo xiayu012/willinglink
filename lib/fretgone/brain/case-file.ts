@@ -6,7 +6,6 @@ import { beforeLetter, formsOf, photoLine, type SendAsk } from "./hands/connect"
 import { shownText } from "./hands/court-packet";
 import { courtBook, type Court } from "./hands/photo-record";
 import { bareKey, filledLine, paperLine } from "./hands/fact-names";
-import { type Facts, factsIn, instead, together } from "./hands/fill-form";
 import { outsideKey } from "./hands/form-guide";
 import { meetingLine } from "./hands/call-board-meeting";
 import { phoneLine } from "./hands/phone-call";
@@ -317,7 +316,7 @@ type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 /** 几只手交回来的东西：代码要照着说的话、要放进信框和信前面的原文，都从 got 里拿。卷宗和聊天两条路共用。 */
 export function hearHands(court: Court | undefined, guess?: Guess, /** 他自己的话：AI 没说这个州是不是猜的时，看话里有没有。 */ said = "") {
   const none = (): Record<string, unknown>[] => [];
-  const got = { waiting: none(), photos: none(), meetings: none(), calls: none(), claims: none(), court, forms: [] as CourtForm[], /** 照表出的信，原样进信框。 */ ready: "", /** 每张表空着哪几处、替他勾了什么。 */ made: new Map<string, { left: string[]; ticked: string[] }>(), /** 这一回读到的法条，填表时核条号用。 */ read: "", /** 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。 */ papers: new Map<string, string>(), /** 这一回它给每张表的事实。 */ given: new Map<string, Facts>(), byGuess: false };
+  const got = { waiting: none(), photos: none(), meetings: none(), calls: none(), claims: none(), court, forms: [] as CourtForm[], /** 照表出的信，原样进信框。 */ ready: "", /** 每张表空着哪几处、替他勾了什么。 */ made: new Map<string, { left: string[]; ticked: string[] }>(), /** 这一回读到的法条，填表时核条号用。 */ read: "", /** 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。 */ papers: new Map<string, string>(), byGuess: false };
   const through = (use: Use): Use => async (name, args) => {
     if (guess && /^(?:read_law|state_office)$/.test(name) && stateCode(String(args.state ?? "")) === stateCode(guess.state) && (typeof args.state_is_a_guess === "boolean" ? args.state_is_a_guess : !mentions(said, guess.state))) got.byGuess = true;
     if (name === "fill_form") got.court = courtBook(args.form, args.facts, got.court);
@@ -336,7 +335,6 @@ export function hearHands(court: Court | undefined, guess?: Guess, /** 他自己
       const form = String(args.form), { forms } = formsOf(back), strings = (x: unknown) => (Array.isArray(x) ? x.map(String) : []);
       if (typeof back.error === "string") return back;
       if (guess && back.guessed) got.byGuess = true;
-      got.given.set(form, args.instead ? instead(got.given.get(form), args) : together(got.given.get(form), factsIn(args)));
       const left = strings(back.left);
       got.made.set(form, { left, ticked: strings(back.ticked) });
       if (forms.length) got.forms = [...got.forms.filter((x) => !forms.some((y) => y.file === x.file && y.name === x.name)), ...forms];
@@ -361,15 +359,6 @@ export function hearHands(court: Court | undefined, guess?: Guess, /** 他自己
   };
   /** 回话前后由代码说的几句：第一句（表填好了）放在话前面，其余接在话后面。 */
   const lines = ({ zh, letter, before, channel }: { zh: boolean; letter: boolean; before?: BrainState; channel?: string }) => [[formsLine(got.forms, zh, channel === "email", got.made.get("protection_order")?.ticked), ...[...got.made].filter(([form]) => got.papers.has(form) || (got.ready && (form === "tow_letter" || form === "adr_request"))).map(([form, x]) => paperLine(form, x.left, x.ticked, zh, !got.papers.has(form)))].filter(Boolean).join("\n\n"), waitingLine(got.waiting, zh, letter), photoLine(got.photos, zh), meetingLine(got.meetings, zh), phoneLine(got.calls, zh), claimLine(got.claims, zh), got.byGuess && guess ? guessLine(guess, zh, before, channel === "sms") : ""];
-  /** 写上表、写进材料的那些话里，由它写的那几句（表自己印的字不算）：本人要签字担保的，和信一样要核（doubts.ts）。 */
-  const sworn = (): string[] => {
-    const flat = (t: string) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `, seen = flat([...got.forms.flatMap((f) => Object.values(f.values)), ...got.papers.values()].filter((v) => typeof v === "string").join("\n"));
-    const lines = [...got.given.values()].flatMap((facts) => Object.values(facts).flat()).flatMap((v) => (typeof v === "string" ? v.split("\n") : [])).flatMap((l) => sentences(l)).map((s) => s.trim());
-    // 日子、数字被换成空的也认：连着五个词在表上就算写上了。
-    return [...new Set(lines)].filter((s) => { const w = flat(s).trim().split(" "); return w.length >= 4 && w.some((_, i) => i + Math.min(5, w.length) <= w.length && seen.includes(` ${w.slice(i, i + 5).join(" ")} `)); });
-  };
-  /** 回话旁边他已经看得到的，说给 AI 听，免得它再讲一遍。 */
-  const beside = () => [...(got.forms.length ? [`the court forms ${filledNames(got.forms)} and a list of their blanks`] : []), ...[...got.papers.keys()].map((form) => `the ${form.replace(/_/g, " ")} papers word for word, how to file them, and a list of their blanks`)];
   /** 已经用上、问过的几样，不再递（beyond-letter.ts）。 */
   const had = (before?: BrainState) => {
     const askedFor = (id: keyof typeof NEEDS) => (before?.messages ?? []).some((m) => m.role === "assistant" && Object.values(NEEDS[id]).some((x) => String(m.content ?? "").replace(/您/g, "你").includes(x.replace(/您/g, "你"))));
@@ -383,7 +372,7 @@ export function hearHands(court: Court | undefined, guess?: Guess, /** 他自己
     if (last?.role === "assistant") reply.state.messages[reply.state.messages.length - 1] = { ...last, content: beforeLetter(String(last.content ?? ""), add) };
     return beforeLetter(reply.text, add);
   };
-  return { got, through, lines, had, withPapers, sworn, beside };
+  return { got, through, lines, had, withPapers };
 }
 /** 他在哪个州，说给 AI 听的那一句：他说过的，或者猜的和凭什么猜的。 */
 const BY = { connection: "They are connecting from", signature: "Their email signature says", "area code": "Their phone number is from" };
@@ -404,7 +393,7 @@ export function withGuessBox<T extends { function: { name: string; parameters: u
 
 type Options = NonNullable<Parameters<typeof talk>[2]>;
 export type Step = "work" | "tell";
-export type CaseTurn = { reply?: BrainReply; usd: number; /** 失败过、重跑了的步骤。 */ retried?: Step[]; /** 重跑也没成的那一步；这一轮由外面直接回答。 */ failed?: Step; /** 没成时他说的话照样记进卷宗（keepInFile）。 */ kept?: CaseFile; /** 聊天那条路没成时，记进来往的样子。 */ keptChat?: Chat; /** 没成时仍要告诉他的那句（发给大家的那一份正等他点头）。 */ line?: string; /** 开口前核信的结果，出口接着用（settle-letter.ts）。 */ settled?: Settled; /** AI 自己说的话，和原样给他的材料：代码添的话跟着它的语言（same-tongue.ts）。 */ spoken?: string; asIs?: string; /** 聊天那条路：信里请他核对的句子，出口不再另看（doubts.ts）。 */ seen?: { check: string[]; unchecked: boolean } };
+export type CaseTurn = { reply?: BrainReply; usd: number; /** 失败过、重跑了的步骤。 */ retried?: Step[]; /** 重跑也没成的那一步；这一轮由外面直接回答。 */ failed?: Step; /** 没成时他说的话照样记进卷宗（keepInFile）。 */ kept?: CaseFile; /** 聊天那条路没成时，记进来往的样子。 */ keptChat?: Chat; /** 没成时仍要告诉他的那句（发给大家的那一份正等他点头）。 */ line?: string; /** 开口前核信的结果，出口接着用（settle-letter.ts）。 */ settled?: Settled; /** AI 自己说的话，和原样给他的材料：代码添的话跟着它的语言（same-tongue.ts）。 */ spoken?: string; asIs?: string; /** 聊天那条路答的：这就是定稿，出口不再看、不再动它的字。 */ final?: true };
 const found = (facts: string[] = []) => (facts.length ? [`Found:\n${facts.map((x) => `- ${x}`).join("\n")}`] : []);
 
 /** 直接回答的那一轮：他的话（和查到的）照样进卷宗，回话里的信也记上，下一轮接得上。 */
@@ -415,7 +404,7 @@ export function keepInFile(reply: BrainReply, kept: CaseFile): BrainReply {
 }
 
 /** 这一回合开始时的对话，加上他刚说的这一句。 */
-export const asOf = (before: BrainState | undefined, said: string): BrainState => ({ ...(before ?? { drafts: [] }), messages: [...(before?.messages ?? []), { role: "user", content: said }] });
+const asOf = (before: BrainState | undefined, said: string): BrainState => ({ ...(before ?? { drafts: [] }), messages: [...(before?.messages ?? []), { role: "user", content: said }] });
 
 /** 一个回合。工具、改信、核条号都借 talk 的，不重写；说明书和聊天记录不带。
  *  哪一步没成就把那一步再跑一次；再不成返回空回话，带上要记进卷宗的东西。 */

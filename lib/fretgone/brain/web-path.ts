@@ -125,10 +125,10 @@ export function mailCame(said: string, filed: boolean): string {
 
 /** 邮件里的自写信和剩下说给他的话：信要单独放在署名后面。信怎么认和网页同一处（own-letter.ts）。
  *  own 是最后一封，others 是它前面的几封。 */
-export function mailLetter(text: string): { own?: OwnLetter; others?: OwnLetter[]; talk: string } {
+export function mailLetter(text: string, asIs = false): { own?: OwnLetter; others?: OwnLetter[]; talk: string } {
   const tidy = (t: string) => t.replace(/^[ \t]*(```|>)[ \t]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
   // 法院答辩状不给信（own-letter.ts isPleading）。
-  const found = ownLetters(text);
+  const found = ownLetters(text, asIs);
   if (!found.length) return { talk: text };
   // 紧挨着信的分隔线一起去掉。
   const talk = found.reduceRight((t, { at }) => `${t.slice(0, at[0]).replace(/\n[ \t]*-{3,}[ \t]*\s*$/, "")}\n\n${t.slice(at[1]).replace(/^\s*-{3,}[ \t]*(?=\n|$)/, "")}`, text);
