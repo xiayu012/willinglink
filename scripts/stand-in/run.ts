@@ -63,7 +63,8 @@ export function fakeFetch({ real, answer, key, log }: { real: typeof fetch; answ
     const page = method === "GET" && !gate.carriesKey(init?.headers) && /brain[\\/]pages\.ts/.test(new Error().stack ?? "") ? gate.pageUrl(url) : undefined;
     if (!page) { gate.refuse(`${method} ${host}`); return json({ error: "blocked by the stand-in" }, 503); }
     gate.allow(page.hostname);
-    return real(input, { ...init, redirect: "manual" });
+    // 没打开的也记一笔：网站代码只等 4 秒，慢的网页时好时坏，不记就分不清是网页慢还是被闸拦了。
+    return real(input, { ...init, redirect: "manual" }).catch((e) => { log(`page did not open ${host}`); throw e; });
   }) as typeof fetch;
 }
 
