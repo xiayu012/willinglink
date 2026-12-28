@@ -2,14 +2,8 @@ import "../../../scripts/fresh-feature-index.mjs";
 import assert from "node:assert/strict";
 import { stateNamed } from "./states";
 import { directorUnopposed, notForDirector } from "@/lib/fretgone/features/home-kind";
-import { petitionMode, lostPressure, workWasElsewhere } from "./first-step";
+import { lostPressure, workWasElsewhere } from "./first-step";
 
-assert.equal(petitionMode("She got over 50% of owners to sign a petition for the president to step down"), "remove");
-assert.equal(petitionMode("We want to call a special meeting about the budget"), "meeting");
-assert.equal(petitionMode("The board cancelled the vote on the budget"), null);
-assert.equal(petitionMode("They want me to remove my fence before the board meeting. I signed nothing"), null);
-assert.equal(petitionMode("We want to vote out the whole board at the annual meeting on March 3. We have five candidates and are collecting proxies"), "election");
-assert.equal(petitionMode("We want to recall the board. We signed a petition and collected proxies before the annual meeting"), "remove");
 {
   // 起因帖 1du70tr：协会叫人挖了管子，之后水压只剩一点
   const TX = "Outside, some guys were digging in someone's yard and said it would be restored shortly. I emailed the HOA. Now my water pressure is very low. Upstairs is just a trickle.";

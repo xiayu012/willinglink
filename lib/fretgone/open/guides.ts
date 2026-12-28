@@ -93,8 +93,6 @@ export const newReference = () =>
     (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]
   ).join("");
 
-export const REFERENCE = /^[a-z0-9]{6,12}$/;
-
 /** 这个州的这个流程有没有 HOA / condo 两套规则（页面要不要让人选）。 */
 export function hasKindChoice(flow: FlowId, state: string) {
   const k = FLOWS[flow].kinds;

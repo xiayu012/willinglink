@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL, ASK_LINE, ownWords, SELF_LINE, withAskLine, withSelfLine } from "./own-words";
+import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL, ASK_LINE, ownWords, SELF_LINE, withSelfLine } from "./own-words";
 import { gateLetters } from "./letter-gate";
 import { gateReply, hisWords, UNCHECKED, newInMail, mailLetter, mailWatch, wroteThemselves, mailCame, onlyHello, mailRelated, mailThread, fixedReply, pureThanks, recentTalk, takesCaseFile } from "./web-path";
 
@@ -51,8 +51,8 @@ const fail = async () => ({ flagged: new Set<string>(), usd: 0, ok: false });
   assert.ok(!got.unchecked && Math.abs(got.reply.usd! - 0.011) < 1e-9);
 // 替他补的那句不算他说过的话，给模型的原句一个字不差。
 assert.deepEqual(ASK_LINE, { en: "What are my rights, and what should I do first?", zh: "我该怎么办？" });
-for (const said of [post, "物业收了我两次滞纳金。"]) assert.equal(ownWords(withAskLine(said)), said);
-assert.equal(hisWords({ drafts: [], messages: [{ role: "user", content: withAskLine(post) }] }), post);
+for (const said of [post, "物业收了我两次滞纳金。"]) assert.equal(ownWords(`${said}\n\n${/[\u4e00-\u9fff]/.test(said) ? ASK_LINE.zh : ASK_LINE.en}`), said);
+assert.equal(hisWords({ drafts: [], messages: [{ role: "user", content: `${post}\n\n${ASK_LINE.en}` }] }), post);
 {
   assert.deepEqual([["Fine", false], ["Fine", true], ["Re: Fine", false], ["回复：罚款", false]].map(([s, h]) => mailRelated(s as string, h as boolean)), [false, true, true, true]);
   assert.equal(mailThread("Re: Fwd: Fine for my  fence [FG-ES-4zi18sai]"), mailThread("fine for my fence"));

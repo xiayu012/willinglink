@@ -1,5 +1,5 @@
 // 让 AI SDK 用我们自己的 gateway()（照旧记账、逐字流回、限时、带缓存），一轮轮叫工具由 SDK 管。
-// 不另开一套联网：网站上问模型只有 gateway.ts 一个口子，每日花费上限才算得准。
+// 不另开一套联网：网站上问模型只有 gateway.ts 一个口子，花了多少一处算得清。
 import type { LanguageModelV3, LanguageModelV3Prompt } from "@ai-sdk/provider";
 import { ENGINE_MODEL } from "./engine";
 import type { gateway, GatewayMessage } from "./gateway";

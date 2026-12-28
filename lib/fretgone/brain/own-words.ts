@@ -21,9 +21,8 @@ export function workSystem(tools: string[]): string {
   const list = has.length > 1 ? `${has.slice(0, -1).join(", ")} and ${has.at(-1)}` : has[0];
   return `You are rigorous and take the initiative.${list ? ` You can look through ${list}.` : ""}\n\n${WHOLE_MATTER}`;
 }
-/** 他只讲遭遇、没有问时，代码替他补的那一句问话。jimmy 2026-12-26 点赞批准的原句：一个字不改、不加（什么时候补见 web-path.ts mayAsk）。 */
+/** 以前代码替他补过的那句问话。现在不补了；旧会话里还留着，认他自己的话时去掉。 */
 export const ASK_LINE = { en: "What are my rights, and what should I do first?", zh: "我该怎么办？" };
-export const withAskLine = (wrote: string) => `${wrote}\n\n${/[\u4e00-\u9fff]/.test(wrote) ? ASK_LINE.zh : ASK_LINE.en}`;
 const TAILS = [`\n\n${SELF_LINE}`, `\n\n${SELF_LINE_EN}`, `\n\n${ASK_LINE.en}`, `\n\n${ASK_LINE.zh}`];
 /** 去掉代码追加的那一句，只剩他自己打的。 */
 export const ownWords = (content: unknown) => { const x = String(content ?? ""), tail = TAILS.find((t) => x.endsWith(t)); return tail ? x.slice(0, -tail.length) : x; };

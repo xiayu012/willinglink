@@ -29,10 +29,9 @@ import { type Chat, fileFromChat } from "./chat-state";
 import type { Settle, Settled } from "./settle-letter";
 import { scrub } from "@/workers/gmail/brain.mjs";
 
-// 网页只有一条路：围着卷宗转，不围着聊天转（jimmy 2026-12-26 同意：“让网站每一回合都走这条路”）。
-// 不管来的是第一次说事、对方的回信、随口追问还是新出的事，都一样：卷宗加上刚来的话 → 想、自己去翻、做 → 放回卷宗 → 转过身告诉他。
-// 聊天记录不给它看。
-// 斧头案本机走了四回合到了结，没有跑偏。FRETGONE_CASE_FILE=0 可关，每一轮都用短说明直接回答。
+// 老路：围着卷宗转，每回换一个新的 AI，只递给它卷宗加上刚来的话 → 想、自己去翻、做 → 放回卷宗 → 转过身告诉他。聊天记录不给它看。
+// 网页和邮件 2026-12-28 起走 chat-road.ts。这里只为两样留着：FRETGONE_CHAT_ROAD=0 时的退路（只有这一条），和还没开的短信卷宗（sms-case.ts）。
+// 卷宗本身不再另存：有整段来往的，要看时从来往里算（chat-state.ts fileFromChat）。
 /** 答之前它先对自己说一句：整件事的扭转点在哪（jimmy 2026-12-26：“不是去问用户，而是一个提醒 AI 的动作”）。只有方向，不教规矩。 */
 export const FIND_POINT = "What is the turning point of this whole matter: the one point that, if it flipped, the way one fact proven the other way can flip a court case, would change everything?";
 // 从他现在该做什么讲起，不从内部的关键点讲起，也不叫他自己去查。
@@ -65,7 +64,6 @@ const SEND_SLOTS = {
 const DONE_SEND = { type: "function" as const, function: { ...DONE.function, parameters: { type: "object", properties: { ...SLOTS, ...SEND_SLOTS }, required: ["who", "point", "facts", "letter", "send_to"] } } };
 
 export type CaseFile = { point: string; entries: string[]; /** 这件事走哪种法院证据册（hands/photo-record.ts）。 */ court?: Court };
-export const caseFileOn = () => process.env.FRETGONE_CASE_FILE !== "0";
 const MOST = 24_000, STEPS = 8, STOP_LOOKING_MS = 110_000;
 /** 过了这么久还没成就不重跑了，直接回答：整个请求只有 300 秒。 */
 const RETRY_BY_MS = 150_000;

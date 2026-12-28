@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import postgres from "postgres";
-import { cleanCaseFile, caseFileOn, caseTurn, fileFinalLetter, fileOf, keepInFile, timed, type CaseTurn } from "@/lib/fretgone/brain/case-file";
+import { cleanCaseFile, caseTurn, fileFinalLetter, fileOf, keepInFile, timed, type CaseTurn } from "@/lib/fretgone/brain/case-file";
 import { chatRoadOn, chatTurn } from "@/lib/fretgone/brain/chat-road";
 import { cleanChat, keepFinal, keptOf } from "@/lib/fretgone/brain/chat-state";
 import { ANSWERED } from "@/lib/fretgone/brain/own-words";
@@ -254,7 +254,7 @@ export async function POST(request: Request) {
       // 一条路：网页和邮件都走卷宗（case-file.ts），长短都走。哪几种不走见 web-path.ts takesCaseFile。哪一步没成重跑一次，再不成用短说明直接回答。
       const filedAlready = Boolean(fileOf(start));
       const talked = related || Boolean(start?.messages.some((m) => m.role === "user"));
-      const road = caseFileOn() && (bare || mail) && !natural && takesCaseFile({ said, fresh, filed: filedAlready, talked, done: Boolean(done) });
+      const road = (bare || mail) && !natural && takesCaseFile({ said, fresh, filed: filedAlready, talked, done: Boolean(done) });
       // 网页和邮件都走聊天那条路（chat-road.ts）：整段来往每回都带给它。FRETGONE_CHAT_ROAD=0 都退回卷宗那条老路，只留这一条退路。
       const chatting = road && chatRoadOn();
       // 没有卷宗的旧对话转过来：带上最近几句，和邮件往来一起只给这一轮看。
