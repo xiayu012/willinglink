@@ -363,7 +363,7 @@ export function stateLine(said: string, guess?: Guess): { line: string; /** 只�
 
 type Options = NonNullable<Parameters<typeof talk>[2]>;
 export type Step = "work" | "tell";
-export type CaseTurn = { reply?: BrainReply; usd: number; /** 失败过、重跑了的步骤。 */ retried?: Step[]; /** 重跑也没成的那一步；这一轮由外面直接回答。 */ failed?: Step; /** 没成时他说的话照样记进卷宗（keepInFile）。 */ kept?: CaseFile; /** 聊天那条路没成时，记进来往的样子。 */ keptChat?: Chat; /** 没成时仍要告诉他的那句（发给大家的那一份正等他点头）。 */ line?: string; /** 开口前核信的结果，出口接着用（settle-letter.ts）。 */ settled?: Settled };
+export type CaseTurn = { reply?: BrainReply; usd: number; /** 失败过、重跑了的步骤。 */ retried?: Step[]; /** 重跑也没成的那一步；这一轮由外面直接回答。 */ failed?: Step; /** 没成时他说的话照样记进卷宗（keepInFile）。 */ kept?: CaseFile; /** 聊天那条路没成时，记进来往的样子。 */ keptChat?: Chat; /** 没成时仍要告诉他的那句（发给大家的那一份正等他点头）。 */ line?: string; /** 开口前核信的结果，出口接着用（settle-letter.ts）。 */ settled?: Settled; /** 聊天那条路：信里请他核对的句子，出口不再另看（doubts.ts）。 */ seen?: { check: string[]; unchecked: boolean } };
 const found = (facts: string[] = []) => (facts.length ? [`Found:\n${facts.map((x) => `- ${x}`).join("\n")}`] : []);
 
 /** 直接回答的那一轮：他的话（和查到的）照样进卷宗，回话里的信也记上，下一轮接得上。 */

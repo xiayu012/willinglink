@@ -280,11 +280,11 @@ export async function POST(request: Request) {
       const told = [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, came].join("\n"), mayGuess = road && !levers && !notice && !theirs;
       const seenAt = mayGuess && channel === "web" ? stateGuess(request.headers, told) : "";
       const guess: Guess | undefined = seenAt ? { state: seenAt, by: "connection" } : mayGuess && mail ? mailGuess(fresh, told) : undefined;
-      const turned: CaseTurn = road ? await timed(ms, "case", (chatting ? chatTurn : caseTurn)(talk, start, said, came, { ...options, settle: settler(start, said, undefined, undefined, evidence[1] ?? ""), onText: hear, ...(levers ? { levers } : {}), ...(guess ? { guess } : {}) }, undefined, about)) : { usd: 0 };
+      const turned: CaseTurn = road ? await timed(ms, "case", (chatting ? chatTurn : caseTurn)(talk, start, said, came, { ...options, ...(chatting ? {} : { settle: settler(start, said, undefined, undefined, evidence[1] ?? "") }), onText: hear, ...(levers ? { levers } : {}), ...(guess ? { guess } : {}) }, undefined, about)) : { usd: 0 };
       for (const step of turned.retried ?? []) marks.push(["case_retry", step]);
       if (turned.failed) marks.push(["case_fallback", turned.failed]);
       // 话已经在屏幕上了，后面还在核对信：让页面接着显示“在写信”。
-      if (turned.reply && ownLetter(turned.reply.text)) options.onStep?.("check_letter");
+      if (turned.reply && !turned.seen && ownLetter(turned.reply.text)) options.onStep?.("check_letter");
       let reply: Awaited<ReturnType<typeof talk>> = turned.reply ?? await talk(start, said, { ...options, ...(natural ? { natural } : {}), letterTool: (bare || mail) && !notice }).catch(() => null);
       if (reply && !turned.reply && turned.usd) reply = { ...reply, usd: reply.usd + turned.usd };
       // 发给大家的那一份已经起好、正等他点头：这句不能跟着丢。
@@ -294,15 +294,18 @@ export async function POST(request: Request) {
         if (last?.role === "assistant") reply.state.messages[reply.state.messages.length - 1] = { ...last, content: `${String(last.content ?? "")}\n\n${turned.line}` };
       }
       // 信没用工具单独交、还写在话里的：把头尾标死，后面每一步照它认（hand-in.ts）。
-      if (reply && (bare || mail) && !notice) reply = await handIn(reply, start?.messages.length ?? 0).catch(() => reply);
+      // 聊天那条路答的（turned.seen）：话和信都是它自己改定的，下面几步不再动。
+      const own0 = Boolean(turned.reply && turned.seen);
+      if (reply && !own0 && (bare || mail) && !notice) reply = await handIn(reply, start?.messages.length ?? 0).catch(() => reply);
       // AI 自己写的信：出口把关（只认他自己说过的事实），再单独带给页面让人改、让人发。
       let blanks = 0, unchecked = false, check: string[] = [], removed: string[] = [];
       // 只有回话里真有信才会问判断模型；开口前核过、没再变的信不问第二遍（settle-letter.ts）。
-      if (reply && (bare || mail)) ({ reply, blanks, unchecked, check, removed } = await timed(ms, "gate", exitCheck(reply, start?.messages.length ?? 0, turned.reply ? turned.settled : undefined, undefined, undefined, evidence)));
+      if (own0) ({ check, unchecked } = turned.seen!);
+      else if (reply && (bare || mail)) ({ reply, blanks, unchecked, check, removed } = await timed(ms, "gate", exitCheck(reply, start?.messages.length ?? 0, turned.reply ? turned.settled : undefined, undefined, undefined, evidence)));
       // 回话里讲信的话和信对齐（lib/fretgone/brain/talk-letter.ts）。
-      if (reply && (bare || mail)) reply = talkMatchesLetter(reply, start?.messages.length ?? 0);
+      if (reply && !own0 && (bare || mail)) reply = talkMatchesLetter(reply, start?.messages.length ?? 0);
       // 这一步的话直接寄到他邮箱：信里要对方答复的日子先填好。
-      if (reply && letter) {
+      if (reply && letter && !own0) {
         const text = fillAsks(reply.text), last = reply.state.messages.at(-1);
         if (text !== reply.text) {
           if (last?.role === "assistant") reply.state.messages[reply.state.messages.length - 1] = { ...last, content: fillAsks(String(last.content ?? "")) };

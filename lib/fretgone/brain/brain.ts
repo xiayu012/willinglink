@@ -1349,12 +1349,13 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         if (again) got.text = withLetter(again);
         steps.push(`redo-ms:${Date.now() - from}`);
       }
-      got.text = checked(await runTyped(got.text));
+      // 聊天那条路的话和信到这里已经是它自己改定的，后面一个字不动。
+      if (!desk) got.text = checked(await runTyped(got.text));
       const more = outsider || stripped ? "" : nuisanceAsk(got.text, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
       if (more) got.text += `\n\n${more}`;
       const hand = more || stripped ? "" : handOver(got.text);
       if (hand) got.text += `\n\n${hand}`;
-      got.text = trueToDrafts(got.text);
+      if (!desk) got.text = trueToDrafts(got.text);
       state.messages.push({ role: "assistant", content: got.text });
       return { text: got.text, offer, offers, drafts: state.drafts, state, steps, usd: usd + got.usd, law: material(), lawOriginal: original(), timing: got.timing, ...(redone ? { redone } : {}), ...(lawPassages.size ? { lawPassages: [...lawPassages.values()] } : {}), ...(build ? { build } : {}) };
     }

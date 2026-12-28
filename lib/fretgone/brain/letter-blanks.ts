@@ -68,6 +68,9 @@ function header(text: string, now: Date): string {
   return lines.flatMap((l, i) => (i >= to ? [l] : SENDER_CONTACT.test(l) ? [] : [l.replace(/^([ \t]*(?:date:[ \t]*)?)\[date\](?=[ \t]*$)/i, (_, lead: string) => lead + dateAfter(now, 0))])).join("\n");
 }
 
+/** 聊天那条路只填写信的日子：写明是今天的、写明从今天起几天的，和单独一行的 [Date]。别的一个字不动。 */
+export const dated = (letter: string, now = new Date()) => fillDates(letter, now).replace(/^([ \t]*(?:date:[ \t]*)?)\[date\](?=[ \t]*$)/gim, (_, lead: string) => lead + dateAfter(now, 0));
+
 /** 进信框前代码能定的：日期、抬头称呼里的名字、信头和落款里用不上的行。 */
 /** 回信、到期那几步的话直接寄到邮箱，没有信框替他填：要对方答复的日子在这里填上。 */
 export const fillAsks = (text: string, now = new Date()) => askDates(fillDates(text, now), (days, business) => dateAfter(now, days, business), now);

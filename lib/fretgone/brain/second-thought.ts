@@ -4,7 +4,7 @@
 import { generateText, jsonSchema, type ModelMessage, tool } from "ai";
 import { fileOf } from "./case-file";
 import { chatModel } from "./chat-model";
-import { shownCall } from "./chat-state";
+import { isShown } from "./chat-state";
 import { unread } from "./cited";
 import { deskTool } from "./desk";
 import { ENGINE_MODEL, plain } from "./engine";
@@ -15,7 +15,10 @@ import { GOAL, WHOLE_MATTER } from "./own-words";
 import type { BrainState } from "./brain";
 
 export const secondOn = () => process.env.FRETGONE_SECOND_THOUGHT !== "0";
-export const LOOK_AGAIN = "You have just sent the reply above. Look once more at the turning point, what was found, the letter and your reply. Most of the time nothing needs adding: then answer NOTHING. Only if something that changes what this person should do was missed or is wrong, say it to them in one or two sentences, in their language. Everything listed under what we can do for them is real, and your reply may already offer or have done it: do not speak of what we can or cannot do, and do not take anything back about it.";
+const LOOK = "You have just sent the reply above. Look once more at the turning point, what was found, the letter and your reply. Most of the time nothing needs adding: then answer NOTHING. Only if something that changes what this person should do was missed or is wrong, say it to them in one or two sentences, in their language.";
+export const LOOK_AGAIN = `${LOOK} Everything listed under what we can do for them is real, and your reply may already offer or have done it: do not speak of what we can or cannot do, and do not take anything back about it.`;
+/** 聊天那条路没有“我们能办什么”那张单子，不提它；信旁边已经请他核对的几句也不用再说一遍。 */
+export const LOOK_AGAIN_CHAT = `${LOOK} What is already listed beside the letter for them to check needs no second mention.`;
 
 /** 说“没有了”也算不出声：只认整条就是这么一句的。 */
 const NOTHING = /^[\s"'“”*().（）\[\]]*(?:nothing(?: (?:else|more|further|important))?(?: (?:to add|needs adding))?|none|no|n\/a|没有(?:了|别的了?|其他的?了?|要补充的了?)?|无)[\s"'“”*().。!！（）\[\]]*$/i;
@@ -36,7 +39,7 @@ export function worthAdding(more: string, shown: string, sources: string): strin
 }
 
 /** 来往里的字：他说的、它说的、查到的、写过的信。它自己填给别的工具的参数不算材料。 */
-const wordsIn = (list: ModelMessage[]) => list.flatMap((m) => (typeof m.content === "string" ? [m.content] : m.content.flatMap((p) => (p.type === "text" ? [p.text] : p.type === "tool-result" && p.output.type === "text" && p.output.value !== shownCall ? [p.output.value] : p.type === "tool-call" && p.toolName === "write_letter" ? [Object.values(p.input as object).join("\n")] : [])))).join("\n");
+const wordsIn = (list: ModelMessage[]) => list.flatMap((m) => (typeof m.content === "string" ? [m.content] : m.content.flatMap((p) => (p.type === "text" ? [p.text] : p.type === "tool-result" && p.output.type === "text" && !isShown(p.output.value) ? [p.output.value] : p.type === "tool-call" && p.toolName === "write_letter" ? [Object.values(p.input as object).join("\n")] : [])))).join("\n");
 
 /** 聊天那条路：还是刚才答话的那个 AI、同一段来往（信是改定后的样子），只在最后加一句“再看一眼”。
  *  2026-12-28：以前另起一个只看卷宗摘要的，回话刚说从信里拿掉了一句，它跟着说“是我说错了”。 */
@@ -46,7 +49,7 @@ async function lookInChat(reply: { text: string }, chat: ModelMessage[], call: t
   // 来往里有工具记录时工具单不能空着（接口拒收），只摆写信这一样，没有 execute：叫了也不办，那一回就算没话说。
   const tools = chat.some((m) => m.role === "tool") ? { write_letter: tool({ description, inputSchema: jsonSchema<Record<string, unknown>>(parameters as object) }) } : undefined;
   const model = chatModel({ call, why: "second thought", spent: (x) => { usd += x; }, again: () => false, timeout: () => 60_000 });
-  const r = await generateText({ model, system: GOAL, messages: [...chat, { role: "user", content: LOOK_AGAIN }], tools, maxRetries: 0 }).catch(() => null);
+  const r = await generateText({ model, system: GOAL, messages: [...chat, { role: "user", content: LOOK_AGAIN_CHAT }], tools, maxRetries: 0 }).catch(() => null);
   const raw = plain(r?.text ?? "").trim();
   return { more: r?.toolCalls.length ? "" : worthAdding(raw, reply.text, wordsIn(chat)), raw, usd };
 }

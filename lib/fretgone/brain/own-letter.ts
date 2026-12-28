@@ -192,6 +192,8 @@ export function ownLetter(text: string): OwnLetter | undefined {
   const box = boxed(text);
   const from = box && box.start === at.start ? at.start : headStart(text, at.start);
   const letter = box && box.start === at.start ? box.inner : text.slice(from, at.end);
+  // 聊天那条路上交上来的信（chat-road.ts）：写成什么样就给什么样，空留给他填，这里不收拾。
+  if (sealed(text) && process.env.FRETGONE_CHAT_ROAD !== "0") return letter.trim() ? { subject: SUBJECT.exec(letter)?.[1].trim() || "A written request", body: letter.replace(SUBJECT, "").trim() } : undefined;
   // 主题行有时写在框外面、紧挨着框。
   const above = subjectAbove(text, from);
   const subject = (SUBJECT.exec(letter)?.[1] ?? above?.subject)?.trim();

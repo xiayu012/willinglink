@@ -7,7 +7,7 @@ import type { BrainState } from "./brain";
 import { type CaseFile, cleanCaseFile, fileOf, LETTER, quoted, trimmed } from "./case-file";
 import type { Court } from "./hands/photo-record";
 import { unsealed } from "./own-letter";
-import { ANSWERED, CAME, isNotice } from "./own-words";
+import { ANSWERED, CAME, eventFacts, isNotice, ownCameIn } from "./own-words";
 import { wroteThemselves } from "./web-path";
 import { LOOK } from "@/lib/fretgone/violation/photo-look";
 
@@ -24,6 +24,9 @@ const MOST_SAID = 24_000, MOST_FOUND = 12_000, MOST_ARGS = 12_000, MOST_ALL = 90
 const SEAL = /\u2063{3}\n([\s\S]*?)\n\u2063{2}(?!\u2063)/g;
 /** 写信那次调用的结果：这封给他看了。 */
 export const shownCall = '{"shown_to_them":true}';
+/** 信旁边请他核对的那几句跟着这封信记：他下一句说“是真的”，才知道说的是哪句。 */
+export const shownWith = (listed: string[]) => (listed.length ? JSON.stringify({ shown_to_them: true, listed_for_them_to_check: listed }) : shownCall);
+export const isShown = (value: string) => value.startsWith(shownCall.slice(0, -1));
 const record = (x: unknown): x is Record<string, unknown> => Boolean(x) && typeof x === "object" && !Array.isArray(x);
 const size = (list: ModelMessage[]) => list.reduce((n, m) => n + JSON.stringify(m.content).length, 0);
 const parts = (content: unknown): Record<string, unknown>[] => (typeof content === "string" ? [{ type: "text", text: content }] : Array.isArray(content) ? content.filter(record) : []);
@@ -110,6 +113,8 @@ function opening(before: BrainState, file: CaseFile | undefined): ModelMessage[]
   return [{ role: "user", content: [FILE_HEAD, ...(file.point ? [`${POINT_HEAD}${file.point}`] : []), ...extra].join("\n\n") }, ...talk];
 }
 
+/** 从旧卷宗接上的那一段，拆回一条条。 */
+const inFileHead = (text: string) => text.slice(FILE_HEAD.length).trim().split(/\n\n(?=(?:Came in:|Found:|Letter written for them[^\n]*|Added after your reply:)\n)/);
 /** 来往里他那一条，去掉代码垫在前后的日期、州、照片那句和关键点，只剩他的话。 */
 const asSaid = (text: string) => (/^Today: [\d-]+\./.test(text) ? text.replace(/^Today: [\d-]+\.(?:\n[^\n]+)?\n\n/, "").replace(/\n\nWhat it turns on: [\s\S]*$/, "").replace(`\n\n${LOOK}`, "") : text);
 const dayOf = (text: string) => /^Today: ([\d-]+)\./.exec(text)?.[1];
@@ -135,6 +140,18 @@ export function earlierLetters(state: BrainState | undefined): string {
   const lines = all.filter((x) => x.text).map((x) => `- ${[x.day, `to ${flat(x.to || /^[ \t]*(?:to|dear|attn|attention)\b[ \t:.]*([^\n]*?)[ \t:,]*$/im.exec(x.text!)?.[1] || "someone").trim().slice(0, 200)}`, `subject "${flat(x.subject ?? "").trim().slice(0, 200)}"`].filter(Boolean).join(", ")}`);
   return lines.length ? `Letters written for them earlier in this conversation. Whether one was sent is only what they say:\n${[...new Set(lines)].slice(-20).join("\n")}` : "";
 }
+/** 整段来往，两边说的都在，给判断模型看。查到的不放；信只说给谁、什么主题、请他核对了哪几句，正文不给，不然信里编的事会拿自己当证据。 */
+export const exchange = (list: ModelMessage[]): string => list.flatMap((m): string[] => {
+  if (m.role === "tool") return m.content.flatMap((p) => { const v = p.type === "tool-result" && p.output.type === "text" ? p.output.value : ""; return isShown(v) && v !== shownCall ? [`Listed beside that letter for them to check: ${v.slice(shownCall.length)}`] : []; });
+  const whole = words(m.content), text = asSaid(whole), day = dayOf(whole);
+  if (m.role === "user") {
+    if (whole.startsWith(FILE_HEAD)) return ownCameIn({ entries: inFileHead(whole) }).map((x) => `They said, the day is not recorded:\n${x}`);
+    if (isNotice(text)) return eventFacts([{ role: "user", content: text }]);
+    return text.startsWith(ANSWERED) ? [text] : [`They said${day ? ` on ${day}` : ""}:\n${text}`];
+  }
+  const letters = parts(m.content).flatMap((p) => (p.type === "tool-call" && p.toolName === "write_letter" && record(p.input) ? [`Our AI wrote a letter to ${flat(String(p.input.to ?? ""))}, subject "${flat(String(p.input.subject ?? ""))}".`] : []));
+  return [...(text ? [`Our AI said:\n${text}`] : []), ...letters];
+}).join("\n\n");
 /** 卷宗不另存，要看时从来往里算：他的话、查到的、写的信，一段不差地排成老样子。老路、把关和“再想一下”看的是它。 */
 export function fileFromChat(state: BrainState): CaseFile | undefined {
   const entries: string[] = [];
@@ -145,11 +162,11 @@ export function fileFromChat(state: BrainState): CaseFile | undefined {
       put();
       const text = words(m.content);
       if (!text.startsWith(FILE_HEAD)) { entries.push(`${CAME}${quoted(asSaid(text).slice(0, 8000))}`); continue; }
-      const old = text.slice(FILE_HEAD.length).trim().split(/\n\n(?=(?:Came in:|Found:|Letter written for them[^\n]*|Added after your reply:)\n)/);
+      const old = inFileHead(text);
       if (old[0].startsWith(POINT_HEAD)) { const was = old.shift()!.slice(POINT_HEAD.length); point ||= was; }
       entries.push(...old.filter(Boolean));
     } else if (m.role === "tool") for (const p of m.content) {
-      if (p.type === "tool-result" && p.output.type === "text" && p.output.value !== shownCall && !p.output.value.startsWith('{"error"')) found.push(`- ${p.output.value.slice(0, 400)}`);
+      if (p.type === "tool-result" && p.output.type === "text" && !isShown(p.output.value) && !p.output.value.startsWith('{"error"')) found.push(`- ${p.output.value.slice(0, 400)}`);
     } else if (m.role === "assistant" && typeof m.content !== "string") for (const p of m.content) {
       if (p.type !== "tool-call" || p.toolName !== "write_letter") continue;
       put();
@@ -191,7 +208,7 @@ export function keepFinal<R extends Reply>(reply: R): R {
   const at = chat.messages.findLastIndex((m) => m.role === "user"), old = chat.messages.slice(0, at + 1);
   const before = flat(JSON.stringify(old));
   // 没写成的那次（漏填了格子）没有信，不占位子。
-  const shown = new Set(chat.messages.slice(at + 1).flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.output.type === "text" && p.output.value.includes('"shown_to_them":true') ? [p.toolCallId] : [])));
+  const shown = new Set(chat.messages.slice(at + 1).flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.output.type === "text" && isShown(p.output.value) ? [p.toolCallId] : [])));
   const turn = chat.messages.slice(at + 1).flatMap((m): ModelMessage[] => {
     if (m.role !== "assistant" || typeof m.content === "string") return m.role === "assistant" ? [] : [m];
     const calls = m.content.filter((p): p is Call => p.type === "tool-call").map((p) => {
