@@ -3,7 +3,7 @@
 // 默认关着（phoneHandOn）：关着时网站 AI 手里根本没有这只手。
 import { confirmCallMail, isOfficeLine, newPhoneRef, phoneHandOn, prettyPhone } from "@/workers/gmail/phone-call.mjs";
 import { toE164 } from "@/workers/gmail/ai-call.mjs";
-import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
+import { stateName } from "../state-name";
 
 export { phoneHandOn };
 export const name = "phone_call";
@@ -50,7 +50,7 @@ export async function run(args: Record<string, unknown>, ctx: Ctx, deps: Deps = 
   const by = ctx.key.startsWith("email:") ? ctx.key.slice(6).toLowerCase() : "";
   const who = line(args.who, 120), message = line(args.message, 400), person = line(args.their_name, 100), home = line(args.their_home, 160);
   const email = line(args.their_email, 254).toLowerCase() || by;
-  const state = (MEETING_STATES as readonly string[]).find((s) => s.toLowerCase() === line(args.state, 40).toLowerCase()) ?? "";
+  const state = stateName(args.state);
   const missing = [!who && "who", !args.number && "number", !message && "message", !person && "their_name", !email && "their_email", !state && "state"].filter(Boolean);
   if (missing.length) return { called: false, missing };
   if (FAR.includes(state)) return { called: false, error: `we cannot call ${state}` };

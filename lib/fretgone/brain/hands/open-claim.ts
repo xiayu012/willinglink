@@ -2,12 +2,13 @@
 // 底下是现成的 createCase，页面和已有案子都留着，照片、报价在案卷页补。
 // 规矩：回那封邮件一个 YES 就算确认邮箱（workers/gmail/claim-confirm.mjs），链接照旧能用；邮箱只认本人打出来的；案卷链接带开案钥匙，只寄到本人邮箱，不回给模型、不写进对话；开案不联系协会，页面上他点头才发。
 
+import { stateCode } from "../law-search";
 import { claimTag } from "@/workers/gmail/claim-confirm.mjs";
 
 export const description = "Open a claim file to get this person paid for damage or a loss: we keep the evidence, work out an amount and, only after their yes, write to the association. What they told you goes in as written. The private link goes only to their own email.";
 export const tool = {
   type: "function" as const,
-  function: { name: "open_claim", description, parameters: { type: "object", properties: { their_email: { type: "string" }, state: { type: "string", description: "Two-letter US state code." }, hoa_email: { type: "string", description: "The association's address, only if they gave it." } }, required: ["their_email", "state"] } },
+  function: { name: "open_claim", description, parameters: { type: "object", properties: { their_email: { type: "string" }, state: { type: "string", description: "US state the home is in." }, hoa_email: { type: "string", description: "The association's address, only if they gave it." } }, required: ["their_email", "state"] } },
 };
 
 export type Ctx = { key: string; said: string; ip: string; team: boolean };
@@ -32,7 +33,7 @@ export const NEED = { en: "To open the claim file, just say so, with your email 
 
 export async function openClaim(args: Record<string, unknown>, ctx: Ctx, deps: Deps = live): Promise<Record<string, unknown>> {
   const by = ctx.key.startsWith("email:") ? ctx.key.slice(6).toLowerCase() : "";
-  const email = line(args.their_email) || by, hoaEmail = line(args.hoa_email), state = String(args.state ?? "").trim().toUpperCase(), summary = ctx.said.trim().slice(0, 8000);
+  const email = line(args.their_email) || by, hoaEmail = line(args.hoa_email), state = stateCode(String(args.state ?? "")), summary = ctx.said.trim().slice(0, 8000);
   const missing = [!email && "their_email", !STATES.test(state) && "state", summary.length < 10 && "what happened"].filter(Boolean);
   if (missing.length) return { sent: false, missing };
   const heard = new Set([...(ctx.said.match(MAIL) ?? []), ...(by ? [by] : [])].map((x) => x.toLowerCase()));

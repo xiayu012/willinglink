@@ -14,6 +14,7 @@ import { claimLine, type Deps, openClaim } from "./open-claim";
   const ctx = { key: "web:v1", said, ip: "1", team: false };
   const go = (more: Record<string, unknown> = {}) => openClaim({ their_email: "Ana@example.com", state: "il", ...more }, ctx, deps);
   assert.deepEqual((await openClaim({}, ctx, deps)).missing, ["their_email", "state"]);
+  assert.equal((await openClaim({ their_email: "ana@example.com", state: "Florida" }, ctx, { ...deps, isOpen: async () => true })).already_open, true);
   assert.match(String((await go({ their_email: "me@example.com" })).error), /never gave/);
   assert.match(String((await go({ hoa_email: "made-up@example.org" })).error), /made-up/);
   assert.equal(made.length, 0);
