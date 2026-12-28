@@ -90,7 +90,7 @@ const DONE = /填好了|已经(?:替您)?填好|filled in your|ready to file|\bc
   }
 
   // 2026-12-28 斧头案真跑出来的写法：选项后面带解释、月份带了没说过的年份、它自己留的空。
-  const axe = await run({ form: "protection_order", facts: { state: "Washington", asks: ["contact: no contact with us", "family: include my children"], incidents: ["Since March 2026 he yelled at my kids.", "He had an axe."], police: "I called them. (Report numbers to be filled in.)", told_them: "I asked him to stop." } }, { key: "", said: "Washington. Since March he yelled at my kids. He had an axe. I called the police and asked him to stop." }, now);
+  const axe = await run({ form: "protection_order", facts: { state: "Washington", asks: ["contact: no contact with us", "family: include my children"], incidents: ["Since March 2026 he yelled at my kids.", "He had an axe."], police: "I called them. (Report numbers to be filled in.)", told_them: "I asked him to stop." } }, { key: "", said: "I live in Washington. Since March he yelled at my kids. He had an axe. I called the police and asked him to stop." }, now);
   assert.deepEqual([axe.ticked, axe.not_used], [[], undefined]);
   assert.match(JSON.stringify(axe.forms), /Since March he yelled at my kids/);
   assert.ok((axe.left as string[]).includes("police*"));
