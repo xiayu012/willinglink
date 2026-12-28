@@ -72,7 +72,7 @@ const DONE = /填好了|已经(?:替您)?填好|filled in your|ready to file|\bc
   const guessing = hands({ key: "", ip: "", team: true, guess: () => "Washington" }), heard = hearHands(undefined, { state: "Washington", by: "connection" });
   await heard.through((n, a) => guessing[n].use(a, "My neighbor yells."))("fill_form", { form: "protection_order", facts: { relation: "neighbor" } });
   assert.match(heard.lines({ zh: false, letter: false }).join("\n"), /You did not say which state/);
-  assert.match(String((await run({ form: "court_claim", facts: { orders: ["x"] } }, { key: "", said: "Washington. The HOA sued me." }, now)).error), /being sued/);
+  assert.match(String((await run({ form: "court_claim", facts: { orders: ["x"] } }, { key: "", said: "I live in Washington. The HOA sued me." }, now)).error), /being sued/);
 
   // 各州能电子填写的表：空着的格子都在原件上，涂得上黄；补上以后没有黄的。
   const load = (file: string) => readFile(`public/forms/${file.includes("/") ? file : `ca/${file}`}`);

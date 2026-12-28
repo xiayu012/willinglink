@@ -50,7 +50,7 @@ export async function look({ reply, letters, papers, talk, words, own, law, foun
 
   const asked = before?.asked ?? new Set<string>(), fresh = lines.filter((s) => !asked.has(s)), open = facts.filter((d) => !asked.has(doubtKey(d)));
   const about = before ? [] : letters.length ? [OFFERS, FILLS(blanks)] : mayMiss ? [MISSING] : [], also = [...about, ...inReply.map((x) => NOT_READ(x.s))];
-  const v = await judge(`${talk}${also.length ? `\n\nWhat our AI is about to say:\n${reply}` : ""}`, fresh, { doubts: open, now, both: true, also });
+  const v = await judge(`${talk}${also.length ? `\n\nWhat our AI is about to say:\n${reply}${letters.map((x) => `\n\nA letter shown below that reply: to ${x.to}, subject "${x.subject}".`).join("")}` : ""}`, fresh, { doubts: open, now, both: true, also });
   const verdict: Verdict = { ...v, flagged: new Set([...(before?.verdict.flagged ?? []), ...v.flagged]), unsaid: new Set([...(before?.verdict.unsaid ?? []), ...(v.unsaid ?? [])]) };
   const told = inReply.filter((_, i) => !v.also?.[about.length + i]);
 

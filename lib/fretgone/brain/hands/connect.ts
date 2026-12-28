@@ -58,7 +58,7 @@ export function hands({ key, ip, team, court, facts = {}, read = "", guess, type
       const given = fix ? turn[form] : factsIn(args as FillArgs), earlier = fix ? start[form] : facts[form];
       // 代码认不准他说的州：先听 AI 从他话里读出来的，它没填才用猜的。是猜的，回话里由代码说明，和查法条一样。
       const state = stateNamed(said).length ? undefined : stateName(given.state) || maybe;
-      const out = await fillForm({ form, facts: state ? { ...given, state } : given }, { ...ctx(state ? `${said}\n${state}` : said), earlier, read: `${read}\n${args.read ?? ""}` });
+      const out = await fillForm({ form, facts: state ? { ...given, state } : given }, { ...ctx(state ? `${said}\nIn the state of ${state}.` : said), earlier, read: `${read}\n${args.read ?? ""}` });
       facts[form] = together(earlier, given);
       return state && state === maybe && !mentions(said, state) && !out.error ? { ...out, guessed: true } : out;
     } },
