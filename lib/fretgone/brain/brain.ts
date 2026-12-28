@@ -834,9 +834,6 @@ export function nuisanceAsk(reply: string, o: { tools: string[]; theirs: string;
   return /[\u4e00-\u9fff]/.test(o.theirs) ? NUISANCE_ASK_ZH : NUISANCE_ASK;
 }
 
-/** 这一轮真的写成了一封信：调过写信、而且不缺东西。只调过、因为缺州没出信的不算
- *  （2026-12-23 读帖 107ta7y：信没出来，它自己写了一封完整的，却被“回复要短”换成一句“信在屏幕上了”，屏幕上是空的）。 */
-export const letterDone = (steps: string[], drafts: Pick<Draft, "id" | "body" | "missing">[]) => drafts.some((d) => steps.includes(`draft_letter:${d.id}`) && (Boolean(d.body) || !d.missing.length));
 function lettersSoFar(state: BrainState | undefined) {
   const lines = (state?.drafts ?? []).slice(-6).flatMap((d) => {
     const m = manifestById(d.id);
@@ -1117,7 +1114,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     if (f) steps.push(`cartstart:${f.id}`);
     // 新路上写信类的功能不再由代码起模板信（2026-12-24）：这句话当普通的话交给 AI，由它自己写。
     // 照旧起草稿的两类：自带页面的功能（联名、问每一户、照片记录等），和信下面挂着块的功能（法院表格、举报递交、盯期限等）。
-    const aiWrites = f && stripped && !codeDrafts(text) && process.env.FRETGONE_BARE_DRAFT !== "1";
+    const aiWrites = f && stripped && !codeDrafts(text);
     if (f && !aiWrites && !gateFor(state, f.id)) {
       const every = needsEveryHome(theirWords(state));
       if (every?.add === f.id) steps.push(`forkstart:${every.fork}`);
@@ -1271,13 +1268,12 @@ export async function talk(before: BrainState | undefined, text: string, { chann
   };
   let system = outsider ? OUTSIDER : SHORT;
   if (stripped || leanMail) {
-    // 网页新路不给 draft_letter：信由 AI 自己写（2026-12-24 走查：功能信和自写信一轮出两封，功能信缺日期、没落款）。FRETGONE_BARE_DRAFT=1 放回。
-    // 邮件新路同样（FRETGONE_EMAIL_DRAFT=1 放回）：模板信 AI 改不动。
+    // 网页新路不给 draft_letter：信由 AI 自己写（2026-12-24 走查：功能信和自写信一轮出两封，功能信缺日期、没落款）。
+    // 邮件同样：模板信 AI 改不动。
     // 例外：这段对话里有挂着块的草稿、或点过这种功能的“开始”时网页保留它，只许写那几份（必填项靠它填，填上了块才出得来）。
-    const webOff = stripped && process.env.FRETGONE_BARE_DRAFT !== "1";
-    const clicks = webOff ? personTurns(state.messages).flatMap((m) => startClicked(String(m.content ?? ""))?.id ?? []) : [];
-    const open = webOff ? [...new Set([...state.drafts.map((d) => d.id), ...clicks])].filter((id) => { const m = manifestById(id); return m && hasBlocks(m); }) : [];
-    const noDraft = (webOff && !open.length) || (leanMail && process.env.FRETGONE_EMAIL_DRAFT !== "1");
+    const clicks = stripped ? personTurns(state.messages).flatMap((m) => startClicked(String(m.content ?? ""))?.id ?? []) : [];
+    const open = stripped ? [...new Set([...state.drafts.map((d) => d.id), ...clicks])].filter((id) => { const m = manifestById(id); return m && hasBlocks(m); }) : [];
+    const noDraft = !open.length;
     for (let i = tools.length - 1; i >= 0; i--) if ((!BARE_TOOLS.has(tools[i].function.name) && !BARE_KEPT.has(tools[i].function.name) && !hands?.[tools[i].function.name]) || (noDraft && tools[i].function.name === "draft_letter")) tools.splice(i, 1);
     if (open.length) {
       const at = tools.findIndex((t) => t.function.name === "draft_letter");

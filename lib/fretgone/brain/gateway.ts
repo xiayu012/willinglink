@@ -1,5 +1,3 @@
-import { charge } from "@/lib/fretgone/open/meter";
-
 // 带工具的模型调用（Vercel AI Gateway，OpenAI 兼容格式）。系统提示逐字不变，打上缓存断点：目录很长，每一步都重付一遍太贵。
 export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 export type GatewayMessage = { role: "user" | "assistant" | "tool"; content: string | null; /** 一起递给它看的图（data URL）。 */ images?: string[]; tool_calls?: ToolCall[]; tool_call_id?: string; /** 模型的思考记录，带工具的下一步要原样交回。 */ reasoning_details?: unknown[] };
@@ -88,7 +86,6 @@ export async function gateway({ system, note, messages, tools, model = BRAIN_MOD
     // 说完话顺手做了个动作，下一步常常就没有话可补了（2026-12-20 实测：整条回复因此作废）。正常收尾的空回复照样交回去。
     if (!content && !tool_calls.length && !finish) throw new Error("empty reply");
     const usd = Number(usage.cost ?? 0);
-    charge(usd, true);
     return { usd, ...(finish ? { finish } : {}), message: { role: "assistant", content: content || null, ...(tool_calls.length ? { tool_calls } : {}), ...(thought.length && tool_calls.length ? { reasoning_details: thought.filter(Boolean) } : {}) } };
   } catch (error) {
     console.warn("Brain model failed", error instanceof Error ? error.message.slice(0, 260) : "unknown");

@@ -15,11 +15,6 @@ const CODE_DIRS = /^(workers\/gmail\/|lib\/fretgone\/|app\/(api\/(fretgone|open)
 
 export const spendDay = (now = new Date()) => now.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
 
-export async function spentToday(sql) {
-  const [row] = await sql`select coalesce(sum(usd), 0)::float8 as usd from fretgone.ai_spend where day = ${spendDay()}`;
-  return Number(row?.usd || 0);
-}
-
 const record = (sql, purpose, usd) => sql`insert into fretgone.ai_spend (day, purpose, usd) values (${spendDay()}, ${purpose}, ${usd})`
   .catch(e => console.error('ai spend not recorded:', e.message));
 

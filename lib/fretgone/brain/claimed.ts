@@ -42,7 +42,7 @@ function meant(sentence: string, cards: Card[]) {
   return best;
 }
 
-/** 和 letterDone 同一个标准：屏幕上出得来信就算。 */
+/** 屏幕上出得来信就算。 */
 const complete = (d: Written) => Boolean(d.body) || !d.missing.length;
 
 /** 没有草稿撑着的那些句子。 */
