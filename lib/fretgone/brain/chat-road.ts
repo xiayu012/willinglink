@@ -30,9 +30,10 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 import { talkIn } from "@/workers/gmail/talk-language.mjs";
 
 export const chatRoadOn = () => process.env.FRETGONE_CHAT_ROAD !== "0";
-const STEPS = 20;
-/** 查到这么久就只许写信和说话；过了这么久没答上就不再问第二次。整个请求只有 300 秒。 */
-const STOP_LOOKING_MS = 150_000, RETRY_BY_MS = 150_000, SPOKEN_BY_MS = 230_000;
+/** 不催它（jimmy 2026-12-28：放宽到五十轮，可以很慢）：只在请求本身快到头时收手，桌上的信照当时的样子给他。
+ *  网页一次最多三十分钟（route.ts maxDuration）；邮件那头的收信程序只等五分钟。 */
+const STEPS = 50;
+const WEB_END_MS = 28 * 60_000, MAIL_END_MS = 270_000, ONE_ASK_MS = 240_000;
 /** 查一样东西最多等这么久：数据库或网页卡住时照实说没查到，不让整个回合陪着等（2026-12-28 查法条卡过五分钟）。办事的不掐，免得办成了却以为没办。 */
 const LOOK_MOST_MS = 75_000;
 
@@ -109,15 +110,14 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
 
     // 每一轮说的话都边写边给他看，中间空一行；答完页面换成定稿（brain-chat.tsx）。
     let heard = false, fresh = false;
-    const since = () => now() - began;
-    const model = chatModel({ call, images, spent: (x) => { usd += x; }, timeout: () => Math.min(90_000, Math.max(15_000, SPOKEN_BY_MS - since())), again: () => { if (since() > RETRY_BY_MS) return false; retried = true; return true; }, onText: a.onText && ((piece) => { if (fresh && heard) a.onText?.("\n\n"); fresh = false; heard = true; a.onText?.(piece); }) });
+    const since = () => now() - began, end = options.channel === "email" ? MAIL_END_MS : WEB_END_MS;
+    const model = chatModel({ call, images, spent: (x) => { usd += x; }, timeout: () => Math.min(ONE_ASK_MS, Math.max(15_000, end - since())), again: () => { if (since() > end - 60_000) return false; retried = true; return true; }, onText: a.onText && ((piece) => { if (fresh && heard) a.onText?.("\n\n"); fresh = false; heard = true; a.onText?.(piece); }) });
     const finished: StepResult<ToolSet>[] = [];
     await timed(ms, "chat", generateText({
       model, system: GOAL, messages: [...past, say(aside)], tools, maxRetries: 0,
       // 它不再动工具、开口说完了才算完。到点了桌上的信就照当时的样子给他。
-      stopWhen: [stepCountIs(STEPS), () => since() > SPOKEN_BY_MS],
-      // 时间或次数快到头：只留写信这一样。工具单不能空着，来往里有工具记录时接口会拒收。
-      prepareStep: ({ stepNumber }) => { fresh = true; return stepNumber >= STEPS - 2 || since() > STOP_LOOKING_MS ? { activeTools: ["write_letter", "change_letter"] } : {}; },
+      stopWhen: [stepCountIs(STEPS), () => since() > end - 30_000],
+      prepareStep: () => { fresh = true; return {}; },
       onStepFinish: (s) => { finished.push(s); if (s.toolCalls.some((c) => LOOKUPS.test(c.toolName))) options.onStep?.("writing"); },
     })).catch((e) => {
       // 信已经写好、后面那一问才断的：用已经有的，不整回合重来。

@@ -149,6 +149,8 @@ const clearPrefills = () => {
 export function BrainChat() {
   const [chat, setChat] = useState<Saved>(EMPTY);
   const [live, setLive] = useState("");
+  /** 两分钟还没好时先说的那一句，好了就撤。 */
+  const [slow, setSlow] = useState("");
   const [busy, setBusy] = useState(false);
   // 购物车里点开看全文的那一项（手机界面检查 2026-12-24：英文说明三行后半句被截断）。
   const [wide, setWide] = useState("");
@@ -224,6 +226,7 @@ export function BrainChat() {
       setFileNote("");
     }
     setLive("");
+    setSlow("");
     setDoing("");
     setChat({ ...before, lines, offer: undefined });
     try {
@@ -248,6 +251,8 @@ export function BrainChat() {
             setDoing("");
           } else if (d.t === "doing") {
             setDoing(String(d.tool ?? ""));
+          } else if (d.t === "wait") {
+            setSlow(String(d.text ?? ""));
           } else if (d.t === "done") {
             finished = true;
             if (spokenAloud) readAloud(d.text || spoken);
@@ -426,6 +431,7 @@ export function BrainChat() {
             <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#445f50", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>
           ),
         )}
+        {busy && slow && <div className={styles.askGuide}><span className={styles.askGuideMark} aria-hidden="true">AI</span><p role="status">{slow}</p></div>}
         {busy && (
           <div className={styles.askGuide}>
             <span className={styles.askGuideMark} data-busy="" aria-hidden="true">AI</span>
