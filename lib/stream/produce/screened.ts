@@ -42,7 +42,7 @@ export async function screenImports() {
       const v = r.prompt
         ? (await screenPrompt(r.prompt, r.negative ?? "")).verdict
         : "skip";
-      if (v !== "error") {
+      if (v === "draw" || v === "skip") {
         await markScreened([r.id], v === "draw" ? "pass" : "fail");
       }
     })
