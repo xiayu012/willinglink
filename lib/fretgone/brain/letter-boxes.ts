@@ -27,6 +27,8 @@ export function letterInput(x: Record<string, unknown>): Record<string, unknown>
 
 /** 来往里写过的信，从旧到新。 */
 export const lettersWritten = (list: ModelMessage[]): Letter[] => list.flatMap((m) => (m.role === "assistant" && typeof m.content !== "string" ? m.content : [])).flatMap((p) => (p.type === "tool-call" && p.toolName === "write_letter" && record(p.input) ? [{ ...(letterInput(p.input) as Omit<Letter, "id">), id: p.toolCallId }] : []));
+/** 一封信的全文，头一行是主题。 */
+export const whole = (x: { subject?: string; text?: string }) => `Subject: ${String(x.subject ?? "").replace(/\s+/g, " ").trim().slice(0, 200)}\n\n${String(x.text ?? "").trim().replace(/^\s*subject:[^\n]*\n+/i, "").slice(0, MOST_LETTER)}`;
 /** 同一封重写过的只留后写的那次。 */
 export const sameLetter = (a: { subject?: string; to?: string }, b: { subject?: string; to?: string }) => flat(a.subject) === flat(b.subject) && flat(a.to) === flat(b.to);
 export const latest = <L extends { subject?: string; to?: string }>(all: L[]): L[] => all.filter((x, i) => !all.slice(i + 1).some((y) => sameLetter(x, y)));
@@ -57,12 +59,12 @@ export function withEdits(list: ModelMessage[], raw: unknown): ModelMessage[] {
 /** 他在信框里亲手写的：改过的句子、填的邮箱。 */
 export const typedInBoxes = (list: ModelMessage[] | undefined): string[] => lettersWritten(list ?? []).flatMap((x) => [x.edited_by_them, x.typed_address]).filter((x): x is string => Boolean(x) && x !== "(took some lines out)");
 
-type Reply = { text: string; send?: { letter?: string; also?: { letter?: string }[] }; state: { chat?: { messages: ModelMessage[] } } };
+type Reply = { text: string; steps?: string[]; send?: { letter?: string; also?: { letter?: string }[] }; state: { chat?: { messages: ModelMessage[] } } };
 /** 回话里的每封信，对上来往里是哪一次写的。他改过的那封一个字不动，照来往里存的给。 */
 export function lettersIn(reply: Reply): (Box & { at: [number, number] })[] {
   const list = reply.state.chat?.messages ?? [], from = list.findLastIndex((m) => m.role === "user") + 1;
   const all = lettersWritten(list), done = new Set(list.slice(from).flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.output.type === "text" && p.output.value.includes('"shown_to_them":true') ? [p.toolCallId] : [])));
-  const mine = lettersWritten(list.slice(from)).filter((x) => done.has(x.id)), found = ownLetters(reply.text), used = new Set<string>();
+  const mine = lettersWritten(list.slice(from)).filter((x) => done.has(x.id)), found = ownLetters(reply.text, reply.steps?.includes("chat-road")), used = new Set<string>();
   const take = (x: Letter | undefined) => { if (x && !used.has(x.id)) { used.add(x.id); return x; } return undefined; };
   const words = (t: string) => flat(t.replace(/\u2063/g, "").replace(/^\s*Subject:[^\n]*\n+/i, ""));
   const sealed = reply.text.includes("\u2063\u2063\u2063");

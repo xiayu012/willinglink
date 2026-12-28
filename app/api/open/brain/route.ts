@@ -300,7 +300,7 @@ export async function POST(request: Request) {
       for (const step of turned.retried ?? []) marks.push(["case_retry", step]);
       if (turned.failed) marks.push(["case_fallback", turned.failed]);
       // 话已经在屏幕上了，后面还在核对信：让页面接着显示“在写信”。
-      if (turned.reply && !turned.seen && ownLetter(turned.reply.text)) options.onStep?.("check_letter");
+      if (turned.reply && !turned.final && ownLetter(turned.reply.text)) options.onStep?.("check_letter");
       let reply: Awaited<ReturnType<typeof talk>> = turned.reply ?? await talk(start, said, { ...options, ...(natural ? { natural } : {}), letterTool: (bare || mail) && !notice }).catch(() => null);
       if (reply && !turned.reply && turned.usd) reply = { ...reply, usd: reply.usd + turned.usd };
       // 发给大家的那一份已经起好、正等他点头：这句不能跟着丢。
@@ -310,8 +310,8 @@ export async function POST(request: Request) {
         if (last?.role === "assistant") reply.state.messages[reply.state.messages.length - 1] = { ...last, content: `${String(last.content ?? "")}\n\n${turned.line}` };
       }
       let blanks = 0, unchecked = false, check: string[] = [], removed: string[] = [];
-      if (turned.seen) ({ check, unchecked } = turned.seen); // 聊天那条路答的：话和信都是它自己改定的（chat-road.ts），后面不再动它的字。
-      else if (reply && (bare || mail)) {
+      // 聊天那条路答的就是定稿（chat-road.ts），不过这些步骤，后面不动它的字。
+      if (reply && !turned.final && (bare || mail)) {
         const from = start?.messages.length ?? 0;
         // 信没用工具单独交、还写在话里的：把头尾标死，后面每一步照它认（hand-in.ts）。
         if (!notice) reply = await handIn(reply, from).catch(() => reply) ?? reply;
@@ -359,7 +359,7 @@ export async function POST(request: Request) {
       if (reply) reply = keepFinal(reply);
       // 每封信一个框；发信按钮要不要直接抄送带案号，看写信时填的收信人和称呼行（own-letter.ts letterWatch）。
       const theirs0 = reply ? theirLines(reply.state.messages).join("\n") : "", mailTalk = reply && mail ? mailLetter(reply.text).talk : undefined;
-      const owns = reply && (mail || bare) ? lettersIn(reply).map((x) => ({ ...x, at: mail ? undefined : x.at, blanks, ...(check.length ? { check: turned.seen ? check.filter((l) => x.body.includes(l)) : linesInLetter(check, x.body) } : {}), ...(unchecked ? { unchecked } : {}), watch: mail ? mailWatch(x.body, mailTalk ?? "", undefined, theirs0, x.to) : letterWatch(x.body, undefined, theirs0, x.to) })) : [];
+      const owns = reply && (mail || bare) ? lettersIn(reply).map((x) => ({ ...x, at: mail ? undefined : x.at, blanks, ...(check.length ? { check: linesInLetter(check, x.body) } : {}), ...(unchecked ? { unchecked } : {}), watch: mail ? mailWatch(x.body, mailTalk ?? "", undefined, theirs0, x.to) : letterWatch(x.body, undefined, theirs0, x.to) })) : [];
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + happening.usd;
       down = !reply;
       // 第几回合、累计花多少，存记录之前就加上：邮件下一封、到期那一步接着数。

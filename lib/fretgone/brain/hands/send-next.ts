@@ -15,7 +15,7 @@ export async function sendNext(reply: BrainReply, { caseRef, team, unchecked = f
   const last = await deps.sent(caseRef).catch(() => undefined);
   if (!last) return { reply, mailed: false };
   const clean: BrainReply = { ...reply, send: undefined };
-  const { own, others = [], talk } = mailLetter(clean.text);
+  const { own, others = [], talk } = mailLetter(clean.text, clean.steps.includes("chat-road"));
   const zh = isChinese(last.letter) || isChinese(talk);
   // 信没核对成：talk 开头已经有那句提示，确认信里挪到 YES 说明上面。
   const words = talk.replace(/\u2063/g, "").replace(UNCHECKED.zh, "").replace(UNCHECKED.en, "").trim() + others.map((x) => `\n\n-----\nSubject: ${x.subject}\n\n${x.body}`).join("");

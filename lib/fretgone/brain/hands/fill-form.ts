@@ -237,8 +237,6 @@ function givenIn(args: FillArgs): Facts {
   return facts && typeof facts === "object" && !Array.isArray(facts) ? (facts as Facts) : {};
 }
 export const factsIn = (args: FillArgs): Facts => Object.fromEntries(Object.entries(givenIn(args)).filter(([, v]) => !empty(v)));
-/** 同一回合里自己改正（chat-road.ts）：给了哪几样就整样换掉，给空的就拿掉，不往上加。 */
-export const instead = (now: Facts | undefined, args: FillArgs): Facts => { const given = givenIn(args); return { ...Object.fromEntries(Object.entries(now ?? {}).filter(([k]) => !(k in given))), ...factsIn(args) }; };
 /** 来往里以前读过的法条。 */
 export const lawRead = (list: ModelMessage[]) => list.flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.toolName === "read_law" && p.output.type === "text" ? [p.output.value] : [])).join("\n");
 /** 来往里它以前给每张表的事实，一回回接起来。 */

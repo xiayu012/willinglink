@@ -101,7 +101,7 @@ const SIGN_WORDS = /^[ \t>*]*(?:sincerely(?: yours)?|(?:best|kind|warm) regards|
 const SIG_BLANK = /^\[(?:your |owner(?:['’]s)? )?(?:full |printed )?(?:name|role|unit|apartment|lot|(?:property |mailing |home )?address|phone|e-?mail|date|title|contact)\b[^\]\n]*\]$/i;
 const NAMED = /\[(?:your |owner(?:['’]s)? )?(?:full |printed )?name\b/i;
 /** 整行只有姓名、单元、地址这类空。 */
-export const sigLine = (line: string) => {
+const sigLine = (line: string) => {
   const blanks = line.match(BLANK);
   return Boolean(blanks?.every((b) => SIG_BLANK.test(b))) && !line.replace(BLANK, "").replace(/\bunit\b|[\s,;|/·#*>-]/gi, "");
 };

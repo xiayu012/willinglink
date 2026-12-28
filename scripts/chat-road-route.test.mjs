@@ -1,5 +1,5 @@
 // 真接口（app/api/open/brain 的 POST）走一遍：默认走聊天那条路，信在信框里；开关关掉退回卷宗；问模型不成两条路给的一样。
-// 邮件里叫他写信、信没交的：补写一封，下一封看得到，每步的记录是同一个编号、一封一回合。
+// 邮件里写的信下一封看得到，每步的记录是同一个编号、一封一回合。
 // 邮件两封接得上：第二封看得到第一封的整段来往，法院证据册的选择还在，这一件自己的旧话不再当“以前聊过的”递一遍。
 // 问模型、库、next/server 都是替身，不上网。
 import { execFileSync } from 'node:child_process';
@@ -29,17 +29,16 @@ const later = []; need("./stand-in/next-server.cjs").after = (f) => { later.push
 // 跟真的一样，回话发完才跑。
 const flush = async () => { while (later.length) { const f = later.shift(); await (typeof f === "function" ? f() : f); } };
 let hand;
-let asked = [], broken = false, tells = "";
+let asked = [], broken = false, tells = false;
 const LETTER = "To the Board of Directors:\\n\\nPlease confirm in writing that no approval is required.\\n\\nSincerely,\\n[Your name]";
 globalThis.fetch = fakeFetch({ real: (async () => new Response("", { status: 503 })), log: () => {}, answer: async (q, kind) => {
-  if (kind === "decide") return { decisions: q.questions.map((x) => (tells && x.instructions.startsWith("The reply tells this person to write") ? 0.9 : 0.05)) };
+  if (kind === "decide") return { decisions: q.questions.map((x) => 0.05) };
   if (broken) throw new Error("down");
   asked.push(q);
   const tools = (q.tools ?? []).map((t) => t.function.name), has = (n) => tools.includes(n);
   if (/^You have just sent the reply above/.test(q.messages.at(-1).content)) return { content: "Keep a copy of what you send." };
   if (has("put_in_file")) return { tool_calls: [{ name: "put_in_file", arguments: { who: "owner", point: "P", facts: [], letter: "Subject: Siding\\n\\n" + LETTER } }] };
   if (has("correct_letter")) return { content: "NOTHING" };
-  if (tells && has("write_letter") && !/From our system/.test(q.messages.at(-1).content)) return { content: tells };
   if (tells) return { content: "Send this to the board.", tool_calls: [{ name: "write_letter", arguments: { to: "Board", asks_for: "x", subject: "Parking rule", text: LETTER } }] };
   if (hand && has("write_letter") && q.messages.at(-1).role === "user") return { tool_calls: [hand] };
   if (hand && has("write_letter")) return { content: "Done." };
@@ -97,21 +96,21 @@ void (async () => {
   assert.ok(mailSeen.includes("ANOTHER MATTER") && mailSeen.split("He came at me with an axe").length === 2, "这一件自己的旧话只有一份");
   assert.match(main[1].messages.at(-1).content, /"court_book":"harassment"/, "上一封定的法院证据册还在");
   hand = undefined;
-  // 邮件里叫他写信给董事会、信没交：补写的那封在他手里，也在下一封看得到的来往里。
+  // 邮件里写的那封在他手里，也在下一封看得到的来往里。
   await flush();
   logged.length = 0;
-  tells = "Write to the board and ask for the rule.";
+  tells = true;
   const told = await letterIn("Parking\\n\\nThey towed my car.");
-  assert.ok(told.done.steps.some((s) => s.startsWith("corrected:")) && told.done.own.subject === "Parking rule" && told.done.text.startsWith("Send this to the board."), JSON.stringify(told.done).slice(0, 600));
+  assert.ok(told.done.own.subject === "Parking rule" && told.done.text.startsWith("Send this to the board."), JSON.stringify(told.done).slice(0, 600));
   await flush();
-  tells = "";
+  tells = false;
   asked = [];
   await letterIn("Re: Parking\\n\\nThey answered no.");
   await flush();
   const again = asked.find((q) => (q.tools ?? []).some((t) => t.function.name === "write_letter"));
   assert.ok(again.messages.some((m) => (m.tool_calls ?? []).some((c) => c.function.name === "write_letter" && c.function.arguments.includes("Parking rule"))));
   assert.deepEqual(logged.map((x) => [x.cid, x.turn]), [[told.done.state.cid, 1], [told.done.state.cid, 2]]);
-  assert.equal(logged[0].steps.filter((x) => x.kind === "model" && x.why === "chat").length, 2);
+  assert.equal(logged[0].steps.filter((x) => x.kind === "model" && x.why === "chat").length, 1);
   // 退回卷宗：上一回合的事还在。
   process.env.FRETGONE_CHAT_ROAD = "0";
   asked = [];

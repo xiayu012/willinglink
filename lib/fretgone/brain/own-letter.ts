@@ -200,8 +200,8 @@ const PLEADING = [
 ];
 export const isPleading = (text: string) => PLEADING.some((r) => r.test(text)) || (TO_COURT.test(text) && ARGUES.test(text));
 
-/** 回话里的信：主题和正文。落款后的聊天话、法条闸脚注不进信。 */
-export function ownLetter(text: string): OwnLetter | undefined {
+/** 回话里的信：主题和正文。落款后的聊天话、法条闸脚注不进信。asIs：聊天那条路上直接写在话里的，也不收拾。 */
+export function ownLetter(text: string, asIs = false): OwnLetter | undefined {
   const at = letterSpan(text);
   // 单独交上来的只看这一封：回话里另附的法院材料不连累它。
   if (!at || isPleading(sealed(text) ? text.slice(at.start, at.end) : text)) return;
@@ -216,15 +216,16 @@ export function ownLetter(text: string): OwnLetter | undefined {
   const body = letter.replace(SUBJECT, "").trim();
   // 信上面那句“主题写……”里的主题。
   const told = /\bsubject\b[^"“\n]{0,20}["“]([^"”\n]+?)[.,]?["”]/i.exec(text.slice(0, above?.start ?? at.start))?.[1];
+  if (asIs) return body ? { subject: subject || RE_LINE.exec(letter)?.[1].trim() || told || "A written request", body } : undefined;
   const { body: kept, notes } = takeNotes(body);
   return body ? { subject: tidySubject(subject || RE_LINE.exec(letter)?.[1].trim() || told || "A written request"), body: tidyBlanks(kept), ...(notes.length ? { notes } : {}) } : undefined;
 }
 
 /** 回话里的每一封信，各占一个框。n 是第几封（诉状不给框，数还占着）。没单独交上来的还是只认一封。 */
-export function ownLetters(text: string): (OwnLetter & { at: [number, number]; n: number })[] {
+export function ownLetters(text: string, asIs = false): (OwnLetter & { at: [number, number]; n: number })[] {
   const all = sealed(text) ? letterSpans(text) : [];
   if (all.length > 1) return all.flatMap(({ start, end }, n) => { const own = ownLetter(text.slice(start, end)); return own ? [{ ...own, at: [start, end] as [number, number], n }] : []; });
-  const own = ownLetter(text), at = letterAt(text);
+  const own = ownLetter(text, asIs), at = letterAt(text);
   return own && at ? [{ ...own, at, n: 0 }] : [];
 }
 

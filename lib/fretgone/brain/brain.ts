@@ -1357,7 +1357,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         if (again) got.text = withLetter(again);
         steps.push(`redo-ms:${Date.now() - from}`);
       }
-      // 聊天那条路的话和信到这里已经是它自己改定的，后面一个字不动。
+      // 聊天那条路的话和信到这里就是定稿，后面一个字不动。
       if (!desk) got.text = checked(await runTyped(got.text));
       const more = outsider || stripped ? "" : nuisanceAsk(got.text, { tools: [...offers.map((o) => o.id), ...(state.drafts ?? []).map((d) => d.id)], theirs: theirWords(state), earlier: state.messages.filter((m) => m.role === "assistant").map((m) => String(m.content ?? "")) });
       if (more) got.text += `\n\n${more}`;
