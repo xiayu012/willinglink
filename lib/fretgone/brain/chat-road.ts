@@ -4,7 +4,7 @@
 // 网页和邮件都走这里，记录是同一种（chat-state.ts）。短信不走。FRETGONE_CHAT_ROAD=0：两样都退回卷宗那条老路，只留这一条退路；退回去、再回来都接得上。
 import { generateText, jsonSchema, type ModelMessage, stepCountIs, type StepResult, tool, type ToolSet } from "ai";
 import type { BrainReply, BrainState, talk } from "./brain";
-import { beyondLetter, beyondOn } from "./beyond-letter";
+import { beyondLetter, beyondOn, HANDS } from "./beyond-letter";
 import { type CaseTurn, corrected, fileOf, hearHands, LOOKUPS, type Ms, proofread, quoted, stateLine, timed, today, unheard } from "./case-file";
 import { noteTool } from "./call-log";
 import { chatModel } from "./chat-model";
@@ -161,11 +161,13 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     facts = resultsIn(kept).map((x) => x.slice(0, 400));
     a.onText?.("\n\n");
 
-    // 信先改定，回话才算数。几封同时改；挑功能也同时做，不多等。
+    // 信先改定，回话才算数。几封同时改；手不在时挑功能也同时做，不多等。
     const evidence = [...resultsIn(past), ...resultsIn(kept)].slice(-20).map((x) => x.slice(0, 2000));
+    // 这几只手它自己都有：要不要用由它定，不再另找一个知道得更少的来推（2026-12-28：只说几位证人，却问每一户的门牌）。
+    const holds = HANDS.every((h) => a.tools.some((t) => t.function.name === h.id));
     const [fixed, more] = await Promise.all([
       timed(ms, "settle", Promise.all(keep.map((x) => settled(whole(x), { facts: evidence, own: own.slice(-16_000), call, settle: options.settle, original: a.original, zh })))),
-      beyondOn() && !options.notice && !options.inbound ? timed(ms, "beyond", beyondLetter({ point, facts, letter: keep.map(whole).join("\n\n"), zh, wrote: said, earlier: ownCameIn(file), byMail: options.channel === "email", had: hand.had(shown), canRemind: (!keep.length || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder") && !finished.some((s) => s.toolCalls.some((c) => c.toolName === "set_reminder")), today: new Date(began).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 },
+      beyondOn() && !holds && !options.notice && !options.inbound ? timed(ms, "beyond", beyondLetter({ point, facts, letter: keep.map(whole).join("\n\n"), zh, wrote: said, earlier: ownCameIn(file), byMail: options.channel === "email", had: hand.had(shown), canRemind: (!keep.length || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder") && !finished.some((s) => s.toolCalls.some((c) => c.toolName === "set_reminder")), today: new Date(began).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 },
     ]);
     usd += more.usd + fixed.reduce((n, x) => n + x.usd, 0);
     asks = more.asks ?? [];

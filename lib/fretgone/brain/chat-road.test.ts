@@ -6,7 +6,9 @@ import { cleanBrainState, talk, type BrainState } from "./brain";
 import { chatRoadOn, chatTurn } from "./chat-road";
 import { chatOf, cleanChat, cleanKept, keepFinal, keptOf } from "./chat-state";
 import { fileOf, keepInFile } from "./case-file";
+import { BEYOND, HANDS } from "./beyond-letter";
 import { GOAL, ONE_POINT } from "./own-words";
+import { LOOK_AGAIN, secondThought } from "./second-thought";
 import { exitCheck, settler } from "./settle-letter";
 
 process.env.AI_GATEWAY_API_KEY = "test";
@@ -262,6 +264,46 @@ test("没走成、直接回答的那句也存进往来：邮件下一封看得�
   const kept = cleanKept(JSON.parse(JSON.stringify(keptOf(keepFinal(reply as never as { text: string; steps: string[]; state: BrainState }).state))))!;
   assert.match(JSON.stringify(chatOf({ messages: [], drafts: [], ...kept })), /Call 911/);
 });
+
+test("再看一眼的是同一个 AI：同样的说明、整段来往、改定后的信，最后才是那句话", () => judged(async () => {
+  const look: [string, object] = ["state_office", { state: "Wyoming" }];
+  const got = await turn(undefined, POST, model([calls(null, look), calls("The HOA has no say over siding.", write())]));
+  const asked: Asked[] = [], reply = { text: got.text, state: got.state! };
+  const says = (answer: object) => (async (a: Asked) => { asked.push(a); return answer; }) as never;
+  const more = await secondThought(reply, ["Not shown."], says(words("Keep a copy of what you send.")));
+  assert.deepEqual([more.more, more.usd, asked.length, asked[0].system], ["Keep a copy of what you send.", 0.01, 1, GOAL]);
+  const { messages, tools } = asked[0], letter = JSON.stringify(messages.flatMap((m) => m.tool_calls ?? []));
+  assert.equal(messages.at(-1)!.content, LOOK_AGAIN);
+  assert.ok(messages[0].content!.includes(POST) && messages.at(-2)!.content!.includes("no say over siding") && messages.at(-2)!.content!.includes("I left out of the letter"));
+  assert.ok(letter.includes("confirm in writing") && !letter.includes("has told me") && messages.some((m) => m.role === "tool" && m.content!.includes("about was empty")));
+  assert.deepEqual(tools.map((t) => t.function.name), ["write_letter"], "来往里有工具记录，单子不能空着");
+  // 叫了工具不办，也不出声；没查到过的条号照旧不发；没问成就是空的。
+  for (const quiet of [calls("Here is a better one.", write()), words("You have 10 days under § 33-1805."), words("NOTHING"), null]) assert.equal((await secondThought(reply, [], says(quiet as object))).more, "");
+  // 没用过工具的来往：不带工具单。
+  const plainTurn = await turn(undefined, POST, model([words("Fine.")]));
+  await secondThought({ text: plainTurn.text, state: plainTurn.state! }, [], says(words("NOTHING")));
+  assert.deepEqual(asked.at(-1)!.tools, []);
+}));
+
+test("几只手它自己都有：不再另问一个 AI 推哪一样；缺了手才问", () => judged(async () => {
+  process.env.FRETGONE_BEYOND_LETTER = "1";
+  try {
+    const spec = (name: string) => ({ tool: { type: "function" as const, function: { name, description: "x", parameters: { type: "object", properties: {} } } }, use: async () => ({}) });
+    const run = async (more: object) => {
+      let pushed = 0;
+      const m = model([words("Fine.")]), call = (async (a: Asked) => { if (a.messages[0].content?.includes(BEYOND)) { pushed++; return calls(null, ["answer", { features: [{ id: "photo_record", one_sentence_to_this_person: "Photos show it." }] }]); } return (m.call as (a: Asked) => unknown)(a); }) as never;
+      return { text: (await turn(undefined, POST, { ...m, call }, more)).text, pushed: () => pushed };
+    };
+    const hands = Object.fromEntries(HANDS.filter((h) => h.id !== "ask_people").map((h) => [h.id, spec(h.id)])), askEvery = async () => ({});
+    const all = await run({ hands, askEvery });
+    assert.deepEqual([all.pushed(), all.text], [0, "Fine."]);
+    for (const some of [{}, { hands }]) {
+      const got = await run(some);
+      assert.equal(got.pushed(), 1);
+      assert.match(got.text, /^Fine\.\n\nPhotos show it\./);
+    }
+  } finally { process.env.FRETGONE_BEYOND_LETTER = "0"; }
+}));
 
 test("开关", () => {
   assert.equal(chatRoadOn(), true);
