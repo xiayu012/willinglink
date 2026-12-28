@@ -20,7 +20,7 @@ const line = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").
 const MAIL = /[\w.+%-]+@[\w-]+(?:\.[\w-]+)+/g;
 const zhIn = (t: string) => /[\u4e00-\u9fff]/.test(t);
 
-const SEND_TOOL = { type: "function" as const, function: { name: "send_letter", description: "Email the letter in the file for this person.", parameters: { type: "object", properties: { to: { type: "array", items: { type: "string" }, maxItems: 5 }, their_name: { type: "string" }, their_email: { type: "string" } }, required: ["to", "their_name", "their_email"] } } };
+const SEND_TOOL = { type: "function" as const, function: { name: "send_letter", description: "Email the letter you wrote for this person. If you wrote several, the last one goes: to send another, write it again first. Use it only when they want us to send it. Nothing goes out until they say yes.", parameters: { type: "object", properties: { to: { type: "array", items: { type: "string" }, maxItems: 5 }, their_name: { type: "string" }, their_email: { type: "string" } }, required: ["to", "their_name", "their_email"] } } };
 
 /** 只核对地址，不寄：缺什么、哪个地址他没说过，当场退回给 AI。 */
 export function sendAsk(args: Record<string, unknown>, said: string, key: string): Record<string, unknown> {
@@ -31,7 +31,7 @@ export function sendAsk(args: Record<string, unknown>, said: string, key: string
   const heard = new Set([...(said.match(MAIL) ?? []), ...(key.startsWith("email:") ? [key.slice(6)] : [])].map((x) => x.toLowerCase()));
   const bad = [email, ...to].filter((x) => !heard.has(x));
   if (bad.length) return { sent: false, error: `they never gave this address: ${[...new Set(bad)].slice(0, 3).join(", ")}` };
-  return { sent: false, ready: { to, name, email } satisfies SendAsk, goes_out: "after their yes, with the letter you put in the file" };
+  return { sent: false, ready: { to, name, email } satisfies SendAsk, goes_out: "after their yes, with the letter you wrote" };
 }
 
 /** 这一轮能用的几只手。填好的表：网页在他浏览器里画，邮件渠道由收信程序填成附件（workers/gmail/hand-forms.mjs）。 */
