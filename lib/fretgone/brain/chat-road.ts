@@ -149,7 +149,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const spoken = (answers.length ? answers : heardLast ? [heardLast] : []).map((s) => plain(s.text).trim()).filter(Boolean).reduce((all, x) => [all, notAgain(x, all)].filter(Boolean).join("\n\n"), "");
     // 话里叫他去寄一封、信却没交出来：补写一封，往下和别的信一样改定。太晚了就不补。
     if (!keep.length && !hand.got.ready && !send && now() - began < RETRY_BY_MS) {
-      const earlier = [...past.map((m) => (typeof m.content === "string" ? m.content : m.role === "assistant" ? m.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n") : "")), ...written(past).map((x) => `Letter to ${x.to}\n${whole(x)}`), ...hand.got.papers.values()].filter(Boolean).join("\n\n");
+      const earlier = [...past.map((m) => (typeof m.content === "string" ? m.content : m.role === "assistant" ? m.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n") : "")), ...written(past).map((x) => `Letter to ${x.to}\n${whole(x)}`), ...hand.got.papers.values(), came].filter(Boolean).join("\n\n");
       const got = await timed(ms, "letter-watch", missingLetter({ reply: spoken, earlier, messages: [...past, say(aside), ...kept], system: GOAL, model: chatModel({ ...asking, again: () => false }), tool: tools.write_letter, ok: shownCall }));
       usd += got.usd;
       kept.push(...got.messages);
