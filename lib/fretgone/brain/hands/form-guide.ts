@@ -12,7 +12,7 @@ const TOW = "when, where, company, amount, whose, hoaName, phone";
 const tow = (path: string, pick: string, want: string[], facts = "Same facts"): Guide => ({ pick, facts, want: ["when", "where", "company", "amount", "name", "home", ...want], page: towNotice, path });
 
 export const FORMS = {
-  protection_order: { pick: "court protection from someone who threatens, harasses or stalks them", facts: "other, relation, incidents, fear, told, police, witnesses, proof, asks (contact, away, family, property)", want: ["name", "other", "relation", "incidents"], page: harassmentOrder, note: SAW },
+  protection_order: { pick: "court protection from someone who threatens, harasses or stalks them", facts: "other, relation, incidents, fear (only if they said it), told_them (what they did to make it stop), police, witnesses, proof, asks (any of contact, away, family, property)", want: ["name", "other", "relation", "incidents"], page: harassmentOrder, note: SAW },
   records_small_claims: { pick: "California small claims for records the association did not hand over after a written request", facts: "hoaName, records, first_request_on, final_request_on, final_due", want: ["name", "hoaName", "records", "first_request_on"] },
   urgent_stop: { pick: "a court order to stop something that cannot be undone, only if it happens within days", facts: "hoaName, act, facts, next (day or time only), harm, asked, board_reasons (only what the board said), proof, witnesses, place (county)", want: ["act", "facts", "next", "harm", "place", "hoaName", "name", "home"], page: urgentStop, note: SAW },
   binding_order: { pick: "a state agency orders the association to obey, after written requests failed", facts: "hoaName, issues, fix, tried, discovered", want: ["hoaName", "issues", "fix", "name", "home"] },
@@ -34,13 +34,15 @@ export const FORM_NAMES = Object.keys(FORMS) as FormName[];
 export const isForm = (form: unknown): form is FormName => (FORM_NAMES as unknown[]).includes(form);
 export const guideOf = (form: FormName): Guide => FORMS[form];
 
-/** “reasons” 光看名字多半会填成他自己的理由；对外叫 board_reasons。 */
-export const insideKey = (key: string) => (key === "board_reasons" ? "reasons" : key);
-export const outsideKey = (key: string) => (key === "reasons" ? "board_reasons" : key);
+/** 光看名字会填错的几格，对外换个名字：reasons 会填成他自己的理由，told 会填成他找过律师（2026-12-28 斧头案）。 */
+const OUTSIDE: Record<string, string> = { reasons: "board_reasons", told: "told_them" };
+const INSIDE = Object.fromEntries(Object.entries(OUTSIDE).map(([a, b]) => [b, a]));
+export const insideKey = (key: string) => INSIDE[key] ?? key;
+export const outsideKey = (key: string) => OUTSIDE[key] ?? key;
 
 export const LISTS = new Set(["records", "issues", "orders", "events", "proof", "items", "tried", "evidence"]);
 /** 有页面的表：页面上那一格的说明书。 */
-export const pageField = (form: FormName, key: string): FeatureField | undefined => (key === "path" ? undefined : guideOf(form).page?.fields.find((f) => f.key === insideKey(key) && (key !== "reasons")));
+export const pageField = (form: FormName, key: string): FeatureField | undefined => (key === "path" ? undefined : guideOf(form).page?.fields.find((f) => f.key === insideKey(key) && !(key in OUTSIDE)));
 /** 这张表认得的名字。 */
 export function namesOf(form: FormName): string[] {
   const g = guideOf(form);

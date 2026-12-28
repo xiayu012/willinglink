@@ -19,7 +19,7 @@ const NAMES: Record<string, [en: string, zh: string]> = {
   why: ["why it is owed", "对方为什么欠您"], events: ["what happened, with dates", "发生了什么、哪天"], basis: ["the law or clause it rests on", "依据的法律或条款"], dispute: ["what the dispute is", "争的是什么"], want: ["what you want", "您想要什么"],
   // 同一个名字在某张表上意思不一样的。
   "urgent_stop.harm": ["why it cannot be undone", "为什么做了就没法恢复"], "urgent_stop.place": ["the county", "所在的县"], "agency_complaint.asked": ["what the office should do", "要这个部门做什么"], "agency_complaint.place": ["the address the problem is at", "出问题的地址"],
-  "meeting_order.other": ["the association's name", "协会的名称"], "small_claims.asked": ["how and when you asked to be paid", "您什么时候怎么要过钱"], "adr_request.other": ["who it goes to", "写给谁"],
+  "protection_order.other": ["the other person's name", "对方的姓名"], "protection_order.told": ["what you did to make it stop", "您做过什么让对方停下"], "meeting_order.other": ["the association's name", "协会的名称"], "small_claims.asked": ["how and when you asked to be paid", "您什么时候怎么要过钱"], "adr_request.other": ["who it goes to", "写给谁"],
   "tow_report.when": ["the day it was towed", "哪天拖的"], "tow_card_dispute.when": ["the day it was towed", "哪天拖的"], "tow_court.when": ["the day it was towed", "哪天拖的"], "tow_letter.when": ["the day it was towed", "哪天拖的"],
   delivered: ["the day the request reached the board", "要求送到董事会是哪天"], signed: ["how many homes signed", "有几户签了名"], homes: ["how many homes there are", "一共几户"], items: ["what the meeting is for", "开会要议什么"],
 };

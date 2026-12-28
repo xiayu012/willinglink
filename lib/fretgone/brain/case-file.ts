@@ -314,11 +314,12 @@ type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 /** 几只手交回来的东西：代码要照着说的话、要放进信框和信前面的原文，都从 got 里拿。卷宗和聊天两条路共用。 */
 export function hearHands(court: Court | undefined, guess?: Guess) {
   const none = (): Record<string, unknown>[] => [];
-  const got = { waiting: none(), photos: none(), meetings: none(), calls: none(), claims: none(), court, forms: [] as CourtForm[], /** 照表出的信，原样进信框。 */ ready: "", /** 每张表空着哪几处、替他勾了什么。 */ made: new Map<string, { left: string[]; ticked: string[] }>(), /** 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。 */ papers: new Map<string, string>(), byGuess: false };
+  const got = { waiting: none(), photos: none(), meetings: none(), calls: none(), claims: none(), court, forms: [] as CourtForm[], /** 照表出的信，原样进信框。 */ ready: "", /** 每张表空着哪几处、替他勾了什么。 */ made: new Map<string, { left: string[]; ticked: string[] }>(), /** 这一回读到的法条，填表时核条号用。 */ read: "", /** 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。 */ papers: new Map<string, string>(), byGuess: false };
   const through = (use: Use): Use => async (name, args) => {
     if (guess && /^(?:read_law|state_office)$/.test(name) && stateCode(String(args.state ?? "")) === stateCode(guess.state)) got.byGuess = true;
     if (name === "fill_form") got.court = courtBook(args.form, args.facts, got.court);
-    const out = await use(name, args);
+    const out = await use(name, name === "fill_form" ? { ...args, read: got.read } : args);
+    if (name === "read_law") got.read += `\n${JSON.stringify(out) ?? ""}`;
     if (!out || typeof out !== "object") return out;
     const back = out as Record<string, unknown>;
     if (name === "ask_people") got.waiting.push(back);
@@ -342,11 +343,12 @@ export function hearHands(court: Court | undefined, guess?: Guess) {
       return {
         written: forms.length ? forms.map((x) => x.title) : form,
         ...(left.length ? { left_blank: left.map((k) => outsideKey(bareKey(k))) } : {}),
+        ...(strings(back.asks).length ? { court_is_asked_to: back.asks } : {}),
         ...(back.not_used ? { not_used: back.not_used } : {}),
         ...(letter ? { letter: document } : {}), ...(form === "court_window" ? { court: back.court } : {}), ...(back.filing ? { filing: back.filing } : {}),
         ...(back.other_signatures ? { other_signatures: back.other_signatures, about_other_signatures: back.about_other_signatures } : {}),
         ...(back.also ? { also: back.also } : {}),
-        note: `${letter ? "It is in their letter box word for word." : "They see it with your reply."} The blanks are marked, and listed to them beside it: do not list them, do not ask for them, and do not call it finished. If they already told you one of them, call again with just that; what you gave before is kept. Now go on with the rest of their matter, including any letter it needs.`,
+        note: `${letter ? "It is in their letter box word for word." : "They see it with your reply."} The blanks are marked, and listed to them beside it: do not list them, do not ask for them, and do not call it finished. If they already told you one of them, call again with just that: everything you gave before is kept, and a new incident is added to the earlier ones. Now go on with the rest of their matter, including any letter it needs.`,
       };
     }
     return out;

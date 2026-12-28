@@ -27,7 +27,7 @@ const now = new Date("2026-12-27T18:00:00Z");
     assert.match(String(got.not_used), why);
     await fillable(got.forms as CourtForm[]);
   };
-  await odd({ other: "Patrick Doe" }, /Patrick/, "other", /never typed this: Patrick Doe/);
+  await odd({ other: "Patrick Doe" }, /Patrick/, "protection_order.other", /never typed this: Patrick Doe/);
   await odd({ incidents: 'On March 3 he said "I will kill you".' }, /kill you/, "incidents*", /I will kill you/);
   await odd({ incidents: "On March 3 he pounded on my door. On April 9 he came back." }, /April/, "incidents*", /a date they never gave: April 9/);
   await odd({ police: "report 99-55555" }, /55555/, "", /55555/);

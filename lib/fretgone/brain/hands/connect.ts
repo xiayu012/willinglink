@@ -6,7 +6,7 @@ import type { BrainReply } from "../brain";
 import { ownLetter } from "../own-letter";
 import { TOOL as boardTool, run as boardLetter } from "./board-letter";
 import { stateNamed } from "../states";
-import { type Facts, factsIn, fillFormTool, run as fillForm, together } from "./fill-form";
+import { type FillArgs, type Facts, factsIn, fillFormTool, run as fillForm, together } from "./fill-form";
 import { openClaim, tool as claimTool } from "./open-claim";
 import { description as photoWords, name as photoName, parameters as photoArgs, run as photoRecord, courtBook, type Court } from "./photo-record";
 import { name as phoneName, phoneHandOn, run as phoneCall, tool as phoneTool } from "./phone-call";
@@ -15,7 +15,7 @@ import { name as meetingName, run as callMeeting, tool as meetingTool } from "./
 
 export type Hand = { tool: { type: "function"; function: { name: string; description: string; parameters: unknown } }; use: (args: Record<string, unknown>, said: string) => Promise<Record<string, unknown>> };
 export type SendAsk = { to: string[]; name: string; email: string };
-type Who = { key: string; ip: string; team: boolean; /** 卷宗里记着的：这件事走哪种法院证据册。 */ court?: Court; /** 这段对话里以前给每张表的事实（fill-form.ts earlierFacts）。 */ facts?: Record<string, Facts>; /** 他没说在哪个州时猜的州；用上了就由代码说明是猜的。 */ guess?: () => string | undefined };
+type Who = { key: string; ip: string; team: boolean; /** 卷宗里记着的：这件事走哪种法院证据册。 */ court?: Court; /** 这段对话里以前给每张表的事实（fill-form.ts earlierFacts）。 */ facts?: Record<string, Facts>; /** 以前读过的法条。 */ read?: string; /** 他没说在哪个州时猜的州；用上了就由代码说明是猜的。 */ guess?: () => string | undefined };
 
 const line = (v: unknown, most: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, most);
 const MAIL = /[\w.+%-]+@[\w-]+(?:\.[\w-]+)+/g;
@@ -36,7 +36,7 @@ export function sendAsk(args: Record<string, unknown>, said: string, key: string
 }
 
 /** 这一轮能用的几只手。填好的表：网页在他浏览器里画，邮件渠道由收信程序填成附件（workers/gmail/hand-forms.mjs）。 */
-export function hands({ key, ip, team, court, facts = {}, guess }: Who): Record<string, Hand> {
+export function hands({ key, ip, team, court, facts = {}, read = "", guess }: Who): Record<string, Hand> {
   const ctx = (said: string) => ({ key, said, ip, team });
   return {
     send_letter: { tool: SEND_TOOL, use: async (args, said) => sendAsk(args, said, key) },
@@ -46,9 +46,9 @@ export function hands({ key, ip, team, court, facts = {}, guess }: Who): Record<
     ...(phoneHandOn() ? { [phoneName]: { tool: phoneTool, use: (args: Record<string, unknown>, said: string) => phoneCall(args, ctx(said)) } } : {}),
     fill_form: { tool: fillFormTool, use: async (args, said) => {
       court = courtBook(args.form, args.facts, court);
-      const form = String(args.form), state = stateNamed(said).length ? undefined : guess?.(), given = factsIn(args);
+      const form = String(args.form), state = stateNamed(said).length ? undefined : guess?.(), given = factsIn(args as FillArgs);
       // 没说在哪个州、有猜的：照猜的那个州出，和查法条一样，回话里由代码说明是猜的。
-      const out = await fillForm({ form, facts: state ? { ...given, state } : given }, { ...ctx(state ? `${said}\n${state}` : said), earlier: facts[form] });
+      const out = await fillForm({ form, facts: state ? { ...given, state } : given }, { ...ctx(state ? `${said}\n${state}` : said), earlier: facts[form], read: `${read}\n${args.read ?? ""}` });
       facts[form] = together(facts[form], given);
       return state && !out.error ? { ...out, guessed: true } : out;
     } },

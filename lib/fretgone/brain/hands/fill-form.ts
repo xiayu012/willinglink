@@ -8,7 +8,7 @@ import { type Answers, blanksOf, type CourtForm, type FeatureField } from "@/lib
 import { addBusinessDays, californiaToday } from "@/workers/gmail/court-records.mjs";
 import { filingFormValues } from "@/workers/gmail/court-form-values.mjs";
 import { formFor } from "@/workers/gmail/harassment-forms.mjs";
-import { PARTNER_NOTE, partnerCase } from "@/workers/gmail/harassment-order.mjs";
+import { ASKS, PARTNER_NOTE, partnerCase } from "@/workers/gmail/harassment-order.mjs";
 import { MEETING_STATES } from "@/workers/gmail/special-meeting-states.mjs";
 import { stateNamed } from "../states";
 import { signedFor } from "@/workers/gmail/signed-texts.mjs";
@@ -39,7 +39,7 @@ export const fillFormTool = {
 
 export type Facts = Record<string, unknown>;
 /** earlier：这段对话里以前为同一张表给过的事实，后来只说一样也接得上。 */
-export type HandContext = { key: string; said: string; ip?: string; team?: boolean; earlier?: Facts };
+export type HandContext = { key: string; said: string; ip?: string; team?: boolean; earlier?: Facts; /** 这段对话里读过的法条：依据那一格里的条号照它核，不算他没说过。 */ read?: string };
 export type FillArgs = { form?: unknown; facts?: unknown };
 type Result = Record<string, unknown>;
 
@@ -70,7 +70,8 @@ function wrong(said: string, key: string, value: string): string | undefined {
 function onlySaid(said: string, key: string, value: string, today: string): { text: string; why: string[] } {
   if (FOREIGN.test(value)) return { text: "", why: ["has to be in English"] };
   const why: string[] = [];
-  let text = value.replace(/["“]([^"“”]{3,})["”]/g, (all, words: string) => (typed(said, words) ? all : (why.push(`words they never typed: "${words}"`), "[exact words]")));
+  // 它自己留的空（"(report number to be filled in)"）也写成方括号，一起数。
+  let text = value.replace(/\(([^()\n]*\bto be (?:filled in|added|confirmed)\b[^()\n]*)\)/gi, "[to be filled in]").replace(/["“]([^"“”]{3,})["”]/g, (all, words: string) => (typed(said, words) ? all : (why.push(`words they never typed: "${words}"`), "[exact words]")));
   text = text.replace(DATES, (raw) => {
     const iso = isoDate(raw, today);
     if (!typed(said, raw) && !saidDate(said, iso)) return (why.push(`a date they never gave: ${raw}`), "[date]");
@@ -79,8 +80,11 @@ function onlySaid(said: string, key: string, value: string, today: string): { te
     const year = /,?\s+(\d{4})$/.exec(raw);
     return year && !typed(said, year[1]) ? raw.slice(0, year.index) : raw;
   });
+  // 说过月份、没说过年份的（"March 2026"）：年份去掉。
+  text = text.replace(new RegExp(`\\b(${MONTH})\\.?,?\\s+((?:19|20)\\d{2})\\b`, "gi"), (raw, month: string, year: string) => (typed(said, year) ? raw : month));
   const heard = new Set(digits(said).split(" "));
   text = text.replace(/\[[^\]\n]*\]|\d[\d,]*/g, (raw) => (raw.startsWith("[") || digits(raw).split(" ").every((n) => n.length < 3 || heard.has(n)) || typed(said, raw) ? raw : (why.push(`a number they never gave: ${raw}`), "[number]")));
+  if (LAW.has(key) && text.includes("[number]")) return { text: "", why };
   return { text: /[a-z0-9]/i.test(text.replace(/\[[^\]\n]*\]/g, "")) ? text : "", why };
 }
 
@@ -89,10 +93,11 @@ const DIGITS_ONLY = new Set(["age", "otherAge", "yards"]);
 function read(field: FeatureField, raw: unknown): string | boolean | string[] | undefined {
   if (field.kind === "check") return raw === true ? true : undefined;
   if (field.kind === "choices" || field.kind === "choice") {
-    const pick = (v: unknown) => field.options.find((o) => [o.id, o.label].some((x) => x.toLowerCase() === String(v).trim().toLowerCase()))?.id;
+    // 它常在选项后面接着解释（"contact: no contact with me"）：认前面那个词。
+    const pick = (v: unknown) => { const t = String(v).trim().toLowerCase(); return field.options.find((o) => o.id.toLowerCase() === t || o.label.toLowerCase() === t)?.id ?? field.options.find((o) => t.startsWith(`${o.id.toLowerCase()}:`))?.id; };
     if (field.kind === "choice") return pick(raw);
     const got = (Array.isArray(raw) ? raw : []).map(pick).filter((x): x is string => Boolean(x));
-    return got.length ? got : undefined;
+    return got.length ? [...new Set(got)] : undefined;
   }
   const text = typeof raw === "string" || typeof raw === "number" ? String(raw).trim() : "";
   return text ? text.slice(0, 3000) : undefined;
@@ -121,12 +126,14 @@ function withOpen(made: (a: Facts) => CourtForm[], facts: Facts, texts: string[]
     }
     for (const t of tries) for (const k of Object.keys(like(t.forms, f)?.values ?? {})) if (!(k in f.values)) { open.push(k); seen.add(t.key); }
     // 写了、里头有一小处空着的，那一格也标。
-    for (const [k, v] of Object.entries(values)) if (typeof v === "string" && /\[(?:exact words|date|number)\]/.test(v)) open.push(k);
+    for (const [k, v] of Object.entries(values)) if (typeof v === "string" && /\[(?:exact words|date|number|to be filled in)\]/.test(v)) open.push(k);
     return { ...f, values, ...(open.length ? { open: [...new Set(open)] } : {}) };
   });
   return { forms, left: [...texts, ...choices.map((f) => f.key)].filter((k) => seen.has(k)) };
 }
 export type WithOpen = typeof withOpen;
+
+const asksOf = (a: Answers) => (Array.isArray(a.asks) ? a.asks : []).map((k) => (ASKS as Record<string, string>)[k]).filter(Boolean);
 
 function protectionOrder({ state, facts }: Known, want: string[], now: Date): Result {
   const m = harassmentOrder;
@@ -139,10 +146,10 @@ function protectionOrder({ state, facts }: Known, want: string[], now: Date): Re
   const { forms, left } = withOpen((a) => m.forms?.(a as Answers) ?? [], answers, missing.filter(isText).map((f) => f.key), missing.filter((f) => !isText(f)));
   const filing = m.filing?.(answers, californiaToday(now)) ?? null;
   // 接着填的那一页跟着头一张走；空着哪几样在 run 里加上。
-  if (forms.length) return { filled: true, forms: forms.map((x, i) => (i ? x : { ...x, page: { id: m.id, values: answers } })), left, ticked, ...(filing ? { filing } : {}) };
+  if (forms.length) return { filled: true, forms: forms.map((x, i) => (i ? x : { ...x, page: { id: m.id, values: answers } })), left, ticked, asks: asksOf(answers), ...(filing ? { filing } : {}) };
   // 没有能电子填写的原件的州：给陈述，和去哪里拿官方表格、怎么抄。
   const open = missing.map((f) => f.key), steps = (typeof m.steps === "function" ? m.steps(answers) : (m.steps ?? [])).slice(1, 3).map((x) => `${x.title}. ${x.text}${x.href ? ` ${x.href}` : ""}`);
-  return { filled: true, document: m.letter?.({ ...answers, ...Object.fromEntries(open.map((k) => [k, token(k)])) }), steps, left: open, ticked };
+  return { filled: true, document: m.letter?.({ ...answers, ...Object.fromEntries(open.map((k) => [k, token(k)])) }), steps, left: open, ticked, asks: asksOf(answers) };
 }
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
@@ -205,15 +212,32 @@ const MONTH = `(?:${MONTHS.join("|")}|${MONTHS.map((x) => x.slice(0, 3)).join("|
 const DATES = new RegExp(`\\b${MONTH}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?!\\d)(?:,?\\s+\\d{4})?|\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b|\\b\\d{4}-\\d{2}-\\d{2}\\b|\\b\\d{1,2}/\\d{1,2}(?:/\\d{4})?\\b`, "gi");
 /** 已经发生的那几格，日子不能在今天以后。 */
 const PAST = new Set(["when", "discovered", "tried", "events", "asked", "delivered"]);
+/** 经过、证据这几格后来说的是往上加，不是换掉（2026-12-28 斧头案第三回：只说了昨天那次，前面拿斧头威胁那几件全没了）。
+ *  以前那一句的字多半都在新写的里头，就算新写的改过它；不在的留着，排在前面。 */
+const GROWS = new Set(["incidents", "facts", "events", "happened", "police", "witnesses", "proof", "evidence", "tried", "issues", "orders", "records", "items", "asks", "others"]);
+const pieces = (v: unknown) => (Array.isArray(v) ? v.map(String) : String(v).split(/\n|(?<=[.!?])\s+/)).map((x) => x.trim()).filter(Boolean);
+function added(before: unknown, now: unknown): unknown {
+  const heard = new Set(flat(pieces(now).join(" ")).trim().split(" "));
+  const kept = pieces(before).filter((x) => { const w = [...new Set(flat(x).trim().split(" "))].filter((y) => y.length > 2); return w.filter((y) => heard.has(y)).length < w.length * 0.6; });
+  return kept.length ? [...kept, ...pieces(now)] : now;
+}
 /** 换了一个对方、换了一家拖车公司，就是另一件事：以前给的不接。名字写全了（Dan 变成 Dan Roe）还是同一个。 */
 const SAME = ["other", "company", "hoaName", "act", "against"];
 export function together(before: Facts | undefined, now: Facts): Facts {
   if (!before) return now;
   const other = SAME.some((k) => { const [a, b] = [before[k], now[k]].map((x) => flat(String(x ?? "")).trim()); return a && b && !a.includes(b) && !b.includes(a); });
-  return other ? now : { ...before, ...now };
+  if (other) return now;
+  return { ...before, ...now, ...Object.fromEntries(Object.keys(now).filter((k) => GROWS.has(k) && !empty(before[k])).map((k) => [k, added(before[k], now[k])])) };
 }
 const empty = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
-export const factsIn = (args: FillArgs): Facts => Object.fromEntries(Object.entries(args.facts && typeof args.facts === "object" ? args.facts : {}).filter(([, v]) => !empty(v)));
+/** facts 有时整个写成一段 JSON 文字（2026-12-28 斧头案第二回）：照样认。 */
+export function factsIn(args: FillArgs): Facts {
+  let facts = args.facts;
+  if (typeof facts === "string") try { facts = JSON.parse(facts); } catch { facts = {}; }
+  return Object.fromEntries(Object.entries(facts && typeof facts === "object" && !Array.isArray(facts) ? facts : {}).filter(([, v]) => !empty(v)));
+}
+/** 来往里以前读过的法条。 */
+export const lawRead = (list: ModelMessage[]) => list.flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.toolName === "read_law" && p.output.type === "text" ? [p.output.value] : [])).join("\n");
 /** 来往里它以前给每张表的事实，一回回接起来。 */
 export function earlierFacts(list: ModelMessage[]): Record<string, Facts> {
   const out: Record<string, Facts> = {};
@@ -227,11 +251,13 @@ export function earlierFacts(list: ModelMessage[]): Record<string, Facts> {
 
 const DAYS = new Set(["first_request_on", "final_request_on", "final_due", "delivered"]), COUNTS = new Set(["signed", "homes", "amount"]);
 const EXACT = new Set(["name", "home", "other", "otherAddress", "county", "hoaName", "place", "against", "email", "phone"]);
+/** 写法条的两格。 */
+const LAW = new Set(["basis", "rule"]);
 /** AI 挑的、不是他说的事实：州、哪一级部门、递什么、部门网页。 */
 const CHOSEN = new Set(["state", "level", "kind", "website"]);
 
 /** 一样样过：他说过的留下，没说过的不写，说清哪一样为什么没用上。inside：写了、但里头有一小处空着的。 */
-function usable(form: FormName, given: Facts, said: string, today: string, trusted: (key: string, item: string) => boolean) {
+function usable(form: FormName, given: Facts, said: string, law: string, today: string, trusted: (key: string, item: string) => boolean) {
   const facts: Facts = {}, not_used: string[] = [], inside = new Set<string>();
   for (const [name, raw] of Object.entries(given)) {
     const no = (why: string) => { not_used.push(`${name}: ${why}`); };
@@ -273,7 +299,7 @@ function usable(form: FormName, given: Facts, said: string, today: string, trust
     const many = LISTS.has(key) && !field, items = (many ? (Array.isArray(raw) ? raw.map(String) : line.split(key === "records" ? /[;,\n]|\band\b/ : /\n|;\s+/)) : [line]).map((x) => x.trim().slice(0, many ? 600 : 3000)).filter(Boolean).slice(0, 20);
     const kept = items.map((x) => {
       if (trusted(key, x)) return x;
-      const { text, why } = onlySaid(said, key, x, today);
+      const { text, why } = onlySaid(LAW.has(key) ? `${said}\n${law}` : said, key, x, today);
       if (why.length) no(why.join("; "));
       if (/\[[^\]\n]+\]/.test(text)) inside.add(key);
       return text;
@@ -292,8 +318,9 @@ export async function run(args: FillArgs, ctx: HandContext, now = new Date(), { 
   const { want, note } = guideOf(form), given = together(ctx.earlier, factsIn(args)), says = stateNamed(ctx.said);
   // 照大家签过的那一句抄的，不算编的。
   const signed: Signed[] = form === "injunctive_relief" && ctx.key ? await signatures(ctx.key).catch((e) => (console.warn("signatures not read", e instanceof Error ? e.message.slice(0, 120) : "unknown"), [])) : [];
-  const { facts, not_used, inside } = usable(form, given, ctx.said, californiaToday(now), (key, x) => key === "orders" && signed.some((r) => signedFor(r, x)));
-  const unused = not_used.length ? { not_used } : {};
+  const { facts, not_used, inside } = usable(form, given, ctx.said, ctx.read ?? "", californiaToday(now), (key, x) => key === "orders" && signed.some((r) => signedFor(r, x)));
+  // 只报这一次给的里头没用上的；以前那几样当时已经报过。
+  const news = not_used.filter((x) => x.split(":")[0] in factsIn(args)), unused = news.length ? { not_used: news } : {};
   const asked = String(facts.state ?? "").trim().toLowerCase() || (says.length === 1 ? says[0] : "");
   const state = (MEETING_STATES as readonly string[]).find((x) => x.toLowerCase() === asked);
   if (state && says.length && !says.includes(state.toLowerCase())) return { sent: false, error: `they named ${says.join(" and ")}, not ${state}` };

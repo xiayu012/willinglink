@@ -12,7 +12,7 @@ import { FORM_NAMES, type FormName, namesOf } from "./form-guide";
 // 缺的留空、表当场给（2026-12-28）：十五张表各给一两样事实，都要出得来，空着哪几处报得对，从来不说“填好了”。
 const now = new Date("2026-12-27T18:00:00Z");
 const FEW: Record<FormName, { facts: Record<string, unknown>; left: string[]; state?: string }> = {
-  protection_order: { facts: { relation: "neighbor" }, left: ["name", "other", "incidents"] },
+  protection_order: { facts: { relation: "neighbor" }, left: ["name", "protection_order.other", "incidents"] },
   records_small_claims: { facts: { records: ["bank statements"] }, left: ["name", "hoaName", "first_request_on"], state: "California" },
   urgent_stop: { facts: { act: "cut the oak trees" }, left: ["facts", "next", "urgent_stop.harm", "urgent_stop.place", "hoaName", "name", "home"] },
   binding_order: { facts: { issues: ["It refused to show the records."] }, left: ["hoaName", "fix"], state: "Arizona" },
@@ -89,18 +89,36 @@ const DONE = /填好了|已经(?:替您)?填好|filled in your|ready to file|\bc
     for (const f of forms) for (const k of Object.keys(f.values)) assert.doesNotMatch(k, /Signature - Electronic|SIGNATURE OF|Petitioners Signature/, `${state} ${k}`);
   }
 
+  // 2026-12-28 斧头案真跑出来的写法：选项后面带解释、月份带了没说过的年份、它自己留的空。
+  const axe = await run({ form: "protection_order", facts: { state: "Washington", asks: ["contact: no contact with us", "family: include my children"], incidents: ["Since March 2026 he yelled at my kids.", "He had an axe."], police: "I called them. (Report numbers to be filled in.)", told_them: "I asked him to stop." } }, { key: "", said: "Washington. Since March he yelled at my kids. He had an axe. I called the police and asked him to stop." }, now);
+  assert.deepEqual([axe.ticked, axe.not_used], [[], undefined]);
+  assert.match(JSON.stringify(axe.forms), /Since March he yelled at my kids/);
+  assert.ok((axe.left as string[]).includes("police*"));
+
+  // 依据里的条号：这段对话里读过的才写；没读过的整格空着，不写成一串方括号。
+  const adr = { form: "adr_request", facts: JSON.stringify({ state: "Florida", dispute: "They ignore me.", basis: "Fla. Stat. § 720.311(2)(a)" }) };
+  const read = await run(adr, { key: "", said: "Florida", read: '{"section":"720.311(2)(a)"}' }, now), unread = await run(adr, { key: "", said: "Florida" }, now);
+  assert.match(String(read.document), /as provided by: Fla\. Stat\. § 720\.311\(2\)\(a\)/);
+  assert.ok((unread.left as string[]).includes("basis") && !String(unread.document).includes("[number]"));
+
   // 后来只补一样：以前说过的都还在。同一段对话里、隔了几回从来往里接，两种都行；换了一个对方就是另一件事。
   const said = "I live in Washington. My neighbor yelled at my kids on March 3. I am Dana Whitfield. He is Pat Doe.";
   const first = { form: "protection_order", facts: { relation: "neighbor", incidents: "On March 3 he yelled at my kids." } };
   const again = hands({ key: "", ip: "", team: true });
   await again.fill_form.use(first, said);
   const more = await again.fill_form.use({ form: "protection_order", facts: { name: "Dana Whitfield" } }, said);
-  assert.deepEqual(more.left, ["other"]);
+  assert.deepEqual(more.left, ["protection_order.other"]);
   assert.match(JSON.stringify(more.forms), /yelled at my kids/);
   const chat: ModelMessage[] = [{ role: "assistant", content: [{ type: "tool-call", toolCallId: "1", toolName: "fill_form", input: first }] }];
   const later = await hands({ key: "", ip: "", team: true, facts: earlierFacts(chat) }).fill_form.use({ form: "protection_order", facts: { name: "Dana Whitfield", other: "Pat Doe" } }, said);
   assert.deepEqual(later.left, []);
   assert.match(JSON.stringify(later.forms), /yelled at my kids/);
+  // 又出了一件事：加在以前那几件后面；改写过的那一句换成新的。
+  const once = hands({ key: "", ip: "", team: true, facts: { protection_order: { state: "Washington", incidents: ["Since March 3 he yelled at my kids and told them not to play outside.", "He went into his house, came out with an axe, and threatened me."] } } });
+  const next = JSON.stringify((await once.fill_form.use({ form: "protection_order", facts: { incidents: "Yesterday he came out again and yelled at my kids, after the axe threat." } }, said)).forms);
+  assert.ok(["told them not to play", "came out with an axe", "Yesterday he came out again"].every((x) => next.replace(/\\n/g, " ").includes(x)), next);
+  const redone = JSON.stringify((await once.fill_form.use({ form: "protection_order", facts: { incidents: "He went into his house, came out with a hammer, and threatened me." } }, said)).forms).replace(/\\n/g, " ");
+  assert.ok(redone.includes("a hammer") && !redone.includes("with an axe, and") && redone.includes("told them not to play"), redone);
   const two = await run({ form: "protection_order", facts: { other: "Pat Doe" } }, { key: "", said, earlier: { other: "Lee Roe", incidents: "He yelled." } }, now);
   assert.ok((two.left as string[]).includes("incidents"));
   console.log("form-guide ok");
