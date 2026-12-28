@@ -1,11 +1,12 @@
 // 代码添的话跟着 AI 的语言和称呼走；信、给法院的材料不动；翻过的记着。
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { BrainState } from "./brain";
 import { cleanTold, sameTongue, toldBefore } from "./same-tongue";
 
 const LINE = "We emailed the camera link to ann@x.com. Reply YES to start it, and nothing goes out before that.";
 const LETTER = "\u2063\u2063\u2063\nSubject: Fence\n\nDear Board,\n\nPlease send me the rule that you rely on for this fine.\n\u2063\u2063";
-const reply = (spoken: string, line: string) => { const text = `${spoken}\n\n${line}\n\n${LETTER}`; return { text, steps: [] as string[], usd: 0, state: { drafts: [], messages: [{ role: "user" as const, content: "x" }, { role: "assistant" as const, content: text }] } }; };
+const reply = (spoken: string, line: string) => { const text = `${spoken}\n\n${line}\n\n${LETTER}`; return { text, steps: [] as string[], usd: 0, state: { drafts: [], messages: [{ role: "user", content: "x" }, { role: "assistant", content: text }] } as BrainState }; };
 const helper = (answer: (list: string[]) => unknown) => { let n = 0; return { n: () => n, call: (async (a: { messages: { content: string }[] }) => { n++; return { usd: 0.001, message: { role: "assistant", content: JSON.stringify(answer(JSON.parse(a.messages[0].content.split("\n\n").slice(1).join("\n\n")))) } }; }) as never }; };
 const ES = "No pagues todavía. La carta para la junta está abajo.", ES_LINE = "Enviamos el enlace de la cámara a ann@x.com. Responde YES para empezar; antes no sale nada.";
 
