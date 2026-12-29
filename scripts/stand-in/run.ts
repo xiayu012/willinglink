@@ -1,6 +1,5 @@
 // 用真的网站代码跑一回合，问模型那一下不花网关的钱。用法见 README.md。
 //   npx tsx scripts/stand-in/run.ts --text-file case.txt --out /tmp/run1 [--answer mail|cli] [--state prev/state.json] [--region IA] [--levers true] [--law law.json]
-import { CARRY_OUT, DOOR_ASK, ONE_POINT, SETTLE_IT, TELL_THEM, WHAT_NOW } from "../../lib/fretgone/brain/own-words";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -96,7 +95,6 @@ async function main() {
   const how = arg("answer") ?? "mail", began = performance.now(), asked: { model: string; as: string; /** 这一问一共多少字，估花费用。 */ size: number; tools?: string[] }[] = [], notes: string[] = [], errors: string[] = [], calls: { name: string; arguments: unknown }[] = [];
   // 再想一下那一问它原话说了什么（没给访客看的也留着）。
   let second = "";
-  const kept: Record<string, Answer[]> = {};
   const key = process.env.AI_GATEWAY_API_KEY?.trim();
   // 装过本机法条库（law-db.mjs）的就用它。
   const local = process.env.STAND_IN_PG || (existsSync("/tmp/stand-in-pg.url") ? readFileSync("/tmp/stand-in-pg.url", "utf8").trim() : "");
@@ -122,16 +120,9 @@ async function main() {
     const model = answeredBy(q.model, process.env, q.messages), page = requestPage(q, kind);
     const tools = ((q.tools ?? []) as { function?: { name?: string } }[]).map((t) => String(t.function?.name));
     asked.push({ model: q.model, as: model, size: JSON.stringify([q.messages, q.tools ?? []]).length, ...(tools.length ? { tools } : {}) });
-    // SKIP_DOOR=1：不过门口。FREEZE=文件：写在里面的那几步照抄，不问模型，只真跑剩下的（一次只测一处）。
-    if (process.env.SKIP_DOOR === "1" && JSON.stringify(q.messages).includes(JSON.stringify(DOOR_ASK).slice(1, -1))) return Promise.resolve<Answer>({ content: '{"ours":true}' });
-    const lastSaid = String((q.messages ?? []).findLast((m) => m.role === "user")?.content ?? ""), after = (q.messages ?? []).slice((q.messages ?? []).findLastIndex((m) => m.role === "user") + 1);
-    const stepName = kind !== "chat" ? "" : ([["point", ONE_POINT], ["settle", SETTLE_IT], ["decide", WHAT_NOW], ["do", CARRY_OUT], ["tell", TELL_THEM]] as const).find(([, ask]) => lastSaid.endsWith(ask))?.[0] ?? "";
-    const frozen = process.env.FREEZE ? (JSON.parse(readFileSync(process.env.FREEZE, "utf8")) as Record<string, Answer[]>)[stepName] : undefined;
-    if (frozen) { const got = frozen[Math.min(after.filter((m) => m.role === "assistant").length, frozen.length - 1)]; calls.push(...(got.tool_calls ?? [])); return Promise.resolve(got); }
-    const keepStep = (got: Answer) => { if (stepName) { (kept[stepName] ??= []).push(got); writeFileSync(`${out}/steps.json`, JSON.stringify(kept, null, 1)); } return got; };
     // --answer tools：不问任何模型，只看它手里有哪些工具。
     if (how === "tools") return Promise.resolve<Answer>(kind === "decide" ? { decisions: (q.questions ?? []).map(() => 0) } : { content: tools.length ? "Noted." : "NOTHING" });
-    return paused(how === "cli" ? (model === "websearch" ? searchCli(q) : kind === "chat" && (tools.includes("read_law") || tools.includes("write_letter")) ? byTalk(q, model) : byCli(page, model)) : byMail(out, page, model)).then((got) => { keepStep(got); calls.push(...(got.tool_calls ?? [])); if (page.includes("You have just sent the reply above.")) second = String(got.content ?? ""); return got; }, (e: Error) => { errors.push(e.message); throw e; });
+    return paused(how === "cli" ? (model === "websearch" ? searchCli(q) : kind === "chat" && (tools.includes("read_law") || tools.includes("write_letter")) ? byTalk(q, model) : byCli(page, model)) : byMail(out, page, model)).then((got) => { calls.push(...(got.tool_calls ?? [])); if (page.includes("You have just sent the reply above.")) second = String(got.content ?? ""); return got; }, (e: Error) => { errors.push(e.message); throw e; });
   } });
   const { POST } = require_("../../app/api/open/brain/route") as { POST: (r: Request) => Promise<Response> };
   const state = arg("state") ? JSON.parse(readFileSync(arg("state") as string, "utf8")) : undefined;
