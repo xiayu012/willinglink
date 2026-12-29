@@ -291,6 +291,8 @@ export function waitingLine(got: Record<string, unknown>[], zh: boolean, letter:
   const w = got.find((x) => typeof x.sent_to === "string");
   if (!w) return "";
   const n = Number(w.people ?? w.homes) || 0;
+  // 名单上只有他自己家：说“发给 1 户”不通，照实说回 YES 之后寄给他什么（owner-survey.mjs passOnMail）。
+  if (w.link) return zh ? `我们已经把要发的那一份发到 ${w.sent_to}，请您过目。您回那封邮件一个词 YES，我们就把${w.notice ? "可以打印或转发的那一份" : "给邻居的链接"}寄给您；在那之前不联系任何人。${w.signing && letter ? "下面这封信先别寄，等签名收齐了再寄，结果会回到这里。" : w.notice ? "" : "结果会回到这里。"}` : `We emailed what they will get to ${w.sent_to}, for you to check. Reply to that email with the single word YES and we send you ${w.notice ? "a copy to print or forward" : "a link to pass on to your neighbors, who add their own homes"}. Nobody else is contacted before that.${w.signing && letter ? " Hold the letter below until the signatures are in; they come back here." : w.notice ? "" : " The answers come back here."}`;
   if (zh) return `我们已经把要发给大家的那一份发到 ${w.sent_to}。您回那封邮件一个词 YES，它就发给 ${n} ${w.people ? "个人" : "户"}；您点头之前，不会联系任何人。${w.signing && letter ? "下面这封信先别寄，等签名收齐了再寄，结果会回到这里。" : w.notice ? "没有人需要回复；到期我们告诉您有几户打开过。" : "结果会回到这里。"}`;
   return `We emailed what they will get to ${w.sent_to}, for you to check. Reply to that email with the single word YES and it goes to ${n} ${w.people ? (n === 1 ? "person" : "people") : n === 1 ? "home" : "homes"}. Nobody is contacted before that. ${w.signing && letter ? "Hold the letter below until the signatures are in; they come back here." : w.notice ? "Nobody is asked to answer; we tell you how many opened it." : "The answers come back here."}`;
 }

@@ -6,6 +6,7 @@ import { claimFile } from "./claim-file";
 import { courtForms } from "./court-forms";
 import { emergencyRepairs } from "./emergency-repairs";
 import { letters } from "./letters";
+import { askPeople, boardMeetingThing, inviteThing, ownerVoteThing } from "./neighbors";
 import { photoRecord } from "./photo-record";
 
 export type Thing = {
@@ -29,7 +30,7 @@ export type Thing = {
 /** 他点发送那一刻才加上的：标题前后各加什么、抄送谁、记在哪本账上。 */
 export type SendAs = { before: string; after: string; cc: string; flow: string; ref: string };
 
-export const THINGS: Thing[] = [letters, photoRecord, claimFile, emergencyRepairs, courtForms];
+export const THINGS: Thing[] = [letters, photoRecord, claimFile, emergencyRepairs, courtForms, askPeople, ownerVoteThing, boardMeetingThing, inviteThing];
 /** 连里面那一层一起。 */
 const every = (things: Thing[]): Thing[] => things.flatMap((t) => [t, ...(t.inside ?? [])]);
 /** 这只手这一次动的是里面哪一样。 */
