@@ -1,5 +1,6 @@
 // 用真的网站代码跑一回合，问模型那一下不花网关的钱。用法见 README.md。
-//   npx tsx scripts/stand-in/run.ts --text-file case.txt --out /tmp/run1 [--answer mail|cli] [--state prev/state.json] [--region IA] [--levers true] [--law law.json]
+//   npx tsx scripts/stand-in/run.ts --text-file case.txt --out /tmp/run1 [--answer mail|cli] [--state prev/state.json] [--region IA] [--levers true] [--law law.json] [--freeze steps.json]
+import { ANSWER_THEM, CARRY_OUT, DOOR_ASK, ONE_POINT, SETTLE_IT, TELL_THEM, WHAT_NEXT, WHAT_NOW } from "../../lib/fretgone/brain/own-words";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -73,6 +74,23 @@ export function fakeFetch({ real, answer, key, log }: { real: typeof fetch; answ
 /** 谁来答。STAND_IN_HAIKU=1：本该 Sonnet 答的也换 Haiku，只有看关键点那一问仍用 Sonnet。 */
 export const answeredBy = (model: string, env: NodeJS.ProcessEnv = process.env, messages?: unknown) => { const as = standIn(model); return as === "sonnet" && env.STAND_IN_HAIKU === "1" && !JSON.stringify(messages ?? "").includes("the one point it all turns on") ? "haiku" : as; };
 
+/** 聊天那条路上的几步：看它这一问末尾那句话认。往后的回合问法不同（WHAT_NEXT、ANSWER_THEM），算同一步。 */
+const STEP_ASKS = [["point", ONE_POINT], ["settle", SETTLE_IT], ["decide", WHAT_NOW], ["decide", WHAT_NEXT], ["do", CARRY_OUT], ["tell", TELL_THEM], ["tell", ANSWER_THEM]] as const;
+export function stepOf(messages: Asked["messages"]): string {
+  const last = messages.findLast((m) => m.role === "user")?.content;
+  return typeof last === "string" || Array.isArray(last) ? (STEP_ASKS.find(([, ask]) => (typeof last === "string" ? last : last.map((p) => String((p as { text?: unknown }).text ?? "")).join("")).endsWith(ask))?.[0] ?? "") : "";
+}
+
+/** 照抄：写在里面的那几步不问模型，按它这一步已经答过几次给第几份。照抄任何一步都顺带放过门口（它排在最前面）。 */
+export function frozenAnswer(frozen: Record<string, Answer[]> | undefined, q: Asked): Answer | undefined {
+  if (!frozen || !q.messages) return undefined;
+  if (JSON.stringify(q.messages).includes(JSON.stringify(DOOR_ASK).slice(1, -1))) return { content: '{"ours":true}' };
+  const list = frozen[stepOf(q.messages)];
+  if (!list?.length) return undefined;
+  const after = q.messages.slice(q.messages.findLastIndex((m) => m.role === "user") + 1);
+  return list[Math.min(after.filter((m) => m.role === "assistant").length, list.length - 1)];
+}
+
 /** 这几类错再跑下去也一样：停，别把排着的活一条条烧掉。 */
 export const fatal = (message: string) => /authenticat|not logged in|\/login|api key|oauth|usage limit|rate limit|limit reached|credit balance|余额/i.test(message);
 
@@ -95,6 +113,9 @@ async function main() {
   const how = arg("answer") ?? "mail", began = performance.now(), asked: { model: string; as: string; /** 这一问一共多少字，估花费用。 */ size: number; tools?: string[] }[] = [], notes: string[] = [], errors: string[] = [], calls: { name: string; arguments: unknown }[] = [];
   // 再想一下那一问它原话说了什么（没给访客看的也留着）。
   let second = "";
+  // 每一步模型原样答的，存进 steps.json：以后照抄它，或拿来并排看。
+  const kept: Record<string, Answer[]> = {};
+  const frozen = arg("freeze") ? (JSON.parse(readFileSync(arg("freeze") as string, "utf8")) as Record<string, Answer[]>) : undefined;
   const key = process.env.AI_GATEWAY_API_KEY?.trim();
   // 装过本机法条库（law-db.mjs）的就用它。
   const local = process.env.STAND_IN_PG || (existsSync("/tmp/stand-in-pg.url") ? readFileSync("/tmp/stand-in-pg.url", "utf8").trim() : "");
@@ -117,12 +138,16 @@ async function main() {
   require_("./hooks.cjs");
   const paused = stoppedClock();
   globalThis.fetch = fakeFetch({ real: globalThis.fetch, key, log: (x) => notes.push(x), answer: (q, kind) => {
+    const step = kind === "chat" && q.messages ? stepOf(q.messages) : "";
+    const keep = (got: Answer) => { if (step) { (kept[step] ??= []).push(got); writeFileSync(`${out}/steps.json`, JSON.stringify(kept, null, 1)); } };
+    const copied = frozenAnswer(frozen, q);
+    if (copied) { keep(copied); calls.push(...(copied.tool_calls ?? [])); return Promise.resolve(copied); }
     const model = answeredBy(q.model, process.env, q.messages), page = requestPage(q, kind);
     const tools = ((q.tools ?? []) as { function?: { name?: string } }[]).map((t) => String(t.function?.name));
     asked.push({ model: q.model, as: model, size: JSON.stringify([q.messages, q.tools ?? []]).length, ...(tools.length ? { tools } : {}) });
     // --answer tools：不问任何模型，只看它手里有哪些工具。
     if (how === "tools") return Promise.resolve<Answer>(kind === "decide" ? { decisions: (q.questions ?? []).map(() => 0) } : { content: tools.length ? "Noted." : "NOTHING" });
-    return paused(how === "cli" ? (model === "websearch" ? searchCli(q) : kind === "chat" && (tools.includes("read_law") || tools.includes("write_letter")) ? byTalk(q, model) : byCli(page, model)) : byMail(out, page, model)).then((got) => { calls.push(...(got.tool_calls ?? [])); if (page.includes("You have just sent the reply above.")) second = String(got.content ?? ""); return got; }, (e: Error) => { errors.push(e.message); throw e; });
+    return paused(how === "cli" ? (model === "websearch" ? searchCli(q) : kind === "chat" && (tools.includes("read_law") || tools.includes("write_letter")) ? byTalk(q, model) : byCli(page, model)) : byMail(out, page, model)).then((got) => { keep(got); calls.push(...(got.tool_calls ?? [])); if (page.includes("You have just sent the reply above.")) second = String(got.content ?? ""); return got; }, (e: Error) => { errors.push(e.message); throw e; });
   } });
   const { POST } = require_("../../app/api/open/brain/route") as { POST: (r: Request) => Promise<Response> };
   const state = arg("state") ? JSON.parse(readFileSync(arg("state") as string, "utf8")) : undefined;

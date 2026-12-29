@@ -50,6 +50,21 @@ cat /tmp/run1/reply.txt
 
 同时跑几段对话就用几个 `--out` 目录。
 
+## 母体：挑几个帖子重跑，跟以前并排看
+
+一批攒下来的帖子和以前的记录，在仓库外面的文件夹里（默认 `/mnt/project-files/mother`，电脑上用 `--dir` 指别处；帖子和记录不许提交）。改了提示词想看看变成什么样，就挑几个跑。不打分、没有过关线。
+
+```bash
+npx tsx scripts/stand-in/mother.ts --list                                   # 有哪些帖子
+npx tsx scripts/stand-in/mother.ts --posts abc123,def456 --tag 改了什么      # 从头跑；--posts all 全跑
+npx tsx scripts/stand-in/mother.ts --posts abc123 --tag 改了什么 --from decide # 前两步照抄以前的，只真跑后面的
+```
+
+- 电脑上加 `--answer cli`（claude 订阅），查线上法条再加 `--env D:\WillingLink\.env.local`；网关钥匙不会带下去。云端默认 mail：先 `node scripts/stand-in/law-db.mjs`，把上面那条命令放后台，它打印工作目录，再反复 `node scripts/stand-in/next.mjs <工作目录>` 派子代理回答，直到 DONE。
+- `--at-once 2` 同时跑几段（默认 2，8 GB 内存的电脑别调大）；`--times 3` 每个帖子跑几遍；`--turns 1` 只跑头几回合（默认接着说完）；`--against m4` 左边指定拿哪一版。
+- `--from decide|do|tell`：查关键点、查答案两步优先用材料里固定的照抄文件；`do`、`tell` 只有用这个工具跑出来的记录才照抄得了。凑不齐的帖子从头跑，会说一声。
+- 结果在材料文件夹的 `runs/`：每帖一个 JSON，加一份并排网页（左边以前、右边这次：回话、信、动了哪些手、几秒）。
+
 ## 排队：云端点菜，电脑自动做
 
 电脑上起一条常驻命令（跑哪个版本就在哪个版本的目录里起）：
