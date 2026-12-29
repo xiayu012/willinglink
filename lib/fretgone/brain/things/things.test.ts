@@ -5,7 +5,9 @@ import { claimFile, type Row, said as claimSaid } from "./claim-file";
 import { said } from "./emergency-repairs";
 import { isPlanOpening } from "@/workers/gmail/emergency-repair.mjs";
 import { sending } from "../hands/which-letter";
-import { menu, readAbout, sendAs, startedBy, type Thing, THINGS } from "./index";
+import { FORM_NAMES } from "../hands/form-guide";
+import { courtForms } from "./court-forms";
+import { insideFor, menu, readAbout, sendAs, startedBy, type Thing, THINGS } from "./index";
 import { said as letterSaid } from "./letters";
 import { photoRecord, said as photos } from "./photo-record";
 
@@ -96,4 +98,19 @@ test("索赔案卷走到哪了", () => {
 test("索赔案卷那一页替掉手的那一句目录", () => {
   assert.equal(claimFile.hand, "open_claim");
   assert.deepEqual(menu([{ name: "open_claim", first: "Old." }, { name: "read_about", first: "Read." }], [claimFile]), [`- claim_file: ${claimFile.line}`]);
+});
+
+test("十三样表：目录一行，翻开十三句，再翻开那一样；交没交照实说不知道", async () => {
+  assert.deepEqual(menu([{ name: "fill_form", first: "Old." }, { name: "read_about", first: "Read." }]).filter((x) => x.startsWith("- court_forms")), [`- court_forms: ${courtForms.line}`]);
+  const list = await readAbout("court_forms", "web:a");
+  for (const form of FORM_NAMES) {
+    assert.ok((list.how_it_goes as string[]).some((x) => x.startsWith(`${form}: `)), form);
+    const one = await readAbout(form, "web:a");
+    assert.match((one.how_it_goes as string[]).at(-1)!, new RegExp(`form ${form}\\)`), form);
+    assert.match(String(one.where_it_stands), /we do not know/, form);
+  }
+  assert.match(String((await readAbout("urgent_stop", "web:a", THINGS, { urgent_stop: { act: "cut" } })).where_it_stands), /filled in this conversation \(act\)/);
+  assert.equal(insideFor("fill_form", { form: "tow_court" })?.id, "tow_court");
+  assert.equal(insideFor("fill_form", {}), undefined);
+  assert.equal(insideFor("write_letter", { form: "tow_court" }), undefined);
 });
