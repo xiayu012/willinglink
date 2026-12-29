@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { ANSWER_THEM, DOOR_ASK, ONE_POINT, SETTLE_IT, WHAT_NOW } from "../lib/fretgone/brain/own-words";
 import { frozenAnswer, stepOf } from "./stand-in/run";
-import { against, droppedTags, freezeFor, loadMother, page, splitLetter } from "./stand-in/mother";
+import { against, choose, droppedTags, gather, part, freezeFor, loadMother, page, splitLetter } from "./stand-in/mother";
 
 const ask = (last: string, more: { role: string; content: string }[] = []) => ({ model: "m", messages: [{ role: "user", content: `earlier\n\n${last}` }, ...more] });
 
@@ -57,4 +57,32 @@ test("放弃的标签从说明里认；信从回话里分出来；页面不带�
   assert.deepEqual(splitLetter("Do this.\n\nSubject: Fence\n\nDear board"), ["Do this.", "Subject: Fence\n\nDear board"]);
   const html = page("t", [{ id: "aaa111", now: { tag: "t", at: "now", turns: [{ said: "<script>x</script>", reply: "hi", calls: [{ name: "read_law" }], seconds: 3 }] } }]);
   assert.ok(!html.includes("<script>") && html.includes("read_law") && html.includes("3 秒") && html.includes("没有记录"));
+});
+
+test("按用途挑、摊匀分份、同一标签并页", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mother-"));
+  try {
+    const posts = Object.fromEntries(["aaa111", "bbb222", "ccc333", "ddd444", "eee555"].map((id, i) => [id, { says: Array(i < 2 ? 4 : 1).fill("x") }]));
+    const rec = (tag: string, at: string, post?: string) => ({ tag, at, post, turns: [{ said: "x", reply: tag }] });
+    writeFileSync(join(dir, "posts.json"), JSON.stringify(posts));
+    writeFileSync(join(dir, "groups.json"), JSON.stringify({ fences: { use: ["aaa111", "ccc333"], not: ["ddd444", "aaa111"] } }));
+    writeFileSync(join(dir, "runs.json"), JSON.stringify({ aaa111: [rec("old1", "2026-01-01"), rec("old2", "2026-01-02")] }));
+    mkdirSync(join(dir, "runs"));
+    writeFileSync(join(dir, "runs", "a.json"), JSON.stringify(rec("base#1", "2026-01-03", "aaa111")));
+    writeFileSync(join(dir, "runs", "b.json"), JSON.stringify(rec("base#2", "2026-01-03", "aaa111")));
+    writeFileSync(join(dir, "runs", "half.json"), '{"post":"aaa');
+    const mother = loadMother(dir);
+    const got = choose(mother, undefined, "fences");
+    assert.deepEqual([got.ids, [...got.unused]], [["aaa111", "ccc333", "ddd444"], ["ddd444"]]);
+    assert.throws(() => choose(mother, undefined, "roofs"), /fences/);
+    const shares = [1, 2, 3].map((k) => part(mother, Object.keys(posts), `${k}/3`));
+    assert.deepEqual(shares.flat().sort(), Object.keys(posts));
+    // 两个四回合的不挤在一份里。
+    assert.deepEqual(shares.map((s) => s.reduce((n, id) => n + posts[id].says.length, 0)), [4, 4, 3]);
+    assert.throws(() => part(mother, ["aaa111"], "4/3"));
+    const rows = gather(mother, "base", Object.keys(posts));
+    assert.deepEqual(rows.map((r) => [r.id, r.before?.tag, r.now.tag]), [["aaa111#1", "old2", "base#1"], ["aaa111#2", "old2", "base#2"]]);
+    assert.equal(gather(mother, "base", ["aaa111"], "old1")[0].before?.tag, "old1");
+    assert.equal(freezeFor(mother, "aaa111", "settle").missing?.[0], "point");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

@@ -1,6 +1,7 @@
 // 母体：攒下来的一批帖子和以前跑过的记录，改了提示词以后挑几个重跑，跟以前那次并排看。不打分、不设过关线、不拦任何东西。
 //   npx tsx scripts/stand-in/mother.ts --posts <编号,编号|all> --tag 改了什么 [--from decide] [--answer mail|cli] [--at-once 2] [--times 1]
-//     [--turns N] [--dir 材料文件夹] [--env .env.local] [--against 以前的标签开头] [--work 目录]；--list 只列帖子。
+//     [--turns N] [--dir 材料文件夹] [--env .env.local] [--against 以前的标签开头] [--work 目录]
+//     [--about 用途,用途（材料里的 groups.json）] [--part 2/7]；--list 只列帖子和用途；--page 标签：不跑，把记录并成一页。
 // 材料（帖子、记录）放在仓库外面的文件夹里（--dir），仓库是公开的，里面的字一个都不许提交。用法见 README.md。
 import { spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -16,7 +17,9 @@ export type Post = { region?: string | null; says: string[] };
 export type Call = { name: string; arguments?: unknown };
 export type Turn = { said: string; reply?: string; more?: string; steps?: Record<string, string> | null; raw?: Record<string, Answer[]>; errors?: string[]; calls?: Call[]; seconds?: number };
 export type Run = { tag: string; at: string; turns: Turn[]; post?: string; version?: string; code?: string; answer?: string; from?: string; haiku?: boolean };
-export type Mother = { posts: Record<string, Post>; runs: Record<string, Run[]>; frozen: Record<string, Record<string, Answer[]>>; dropped: string[] };
+/** 一个用途：use 是用得着它的帖子，not 是用不着它的（看有没有带坏别的）。 */
+export type Group = { use?: string[]; not?: string[] };
+export type Mother = { posts: Record<string, Post>; runs: Record<string, Run[]>; frozen: Record<string, Record<string, Answer[]>>; dropped: string[]; groups: Record<string, Group> };
 
 const read = <T>(file: string, or: T): T => (existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as T) : or);
 const files = (dir: string) => (existsSync(dir) ? readdirSync(dir).sort() : []);
@@ -47,14 +50,60 @@ export function loadMother(dir: string): Mother {
   const posts = read<Record<string, Post>>(join(home, "posts.json"), {}), runs = read<Record<string, Run[]>>(join(home, "runs.json"), {});
   // 以后每次跑的存在 runs/ 里，一个文件一条（多 post、version 两个字段），一起算作记录。
   for (const f of files(join(home, "runs")).filter((x) => x.endsWith(".json"))) {
-    const run = read<Run | null>(join(home, "runs", f), null);
-    if (run?.post && Array.isArray(run.turns)) (runs[run.post] ??= []).push(run);
+    let run: Run | null = null;
+    // 好几处同时在写：读到半截的、写坏的跳过，不让整页出不来。
+    try { run = read<Run | null>(join(home, "runs", f), null); } catch { console.warn(`读不了，跳过：runs/${f}`); }
+    if (run?.post && typeof run.tag === "string" && typeof run.at === "string" && Array.isArray(run.turns)) (runs[run.post] ??= []).push(run);
   }
   for (const list of Object.values(runs)) list.sort((a, b) => a.at.localeCompare(b.at));
   const frozen: Mother["frozen"] = {};
   for (const at of [join(home, "frozen-first-two-steps"), join(home, "frozen")])
     for (const f of files(at)) { const id = freezeOwner(f, posts, runs); if (id) frozen[id] = read(join(at, f), {}); }
-  return { posts, runs, frozen, dropped: droppedTags(existsSync(join(home, "tags.md")) ? readFileSync(join(home, "tags.md"), "utf8") : "") };
+  return { posts, runs, frozen, groups: read(join(home, "groups.json"), {}), dropped: droppedTags(existsSync(join(home, "tags.md")) ? readFileSync(join(home, "tags.md"), "utf8") : "") };
+}
+
+/** --posts 和 --about 挑出来的帖子，两样合起来；unused 是只因为“用不着它”才进来的。 */
+export function choose(mother: Mother, posts?: string, about?: string): { ids: string[]; unused: Set<string> } {
+  const list = (x?: string) => (x ?? "").split(/[,，]/).map((v) => v.trim()).filter(Boolean);
+  const used = new Set(posts === "all" ? Object.keys(mother.posts) : list(posts)), other = new Set<string>();
+  for (const name of list(about)) {
+    const group = mother.groups[name];
+    if (!group) throw new Error(`groups.json 里没有“${name}”。有的是：${Object.keys(mother.groups).join("、") || "（还没有这个文件）"}`);
+    for (const id of group.use ?? []) used.add(id);
+    for (const id of group.not ?? []) other.add(id);
+  }
+  const unused = new Set([...other].filter((id) => !used.has(id))), ids = [...used, ...unused], unknown = ids.filter((id) => !mother.posts[id]);
+  if (unknown.length) throw new Error(`没有这几个帖子：${unknown.join(", ")}`);
+  return { ids, unused };
+}
+
+/**
+ * 分成 n 份取第 k 份：按回合数摊匀（长的先分，给当时最轻的那份）。只看帖子本身，不看记录，
+ * 这样几处各跑一份时分法一样，不重也不漏。
+ */
+export function part(mother: Mother, ids: string[], spec: string, most = Infinity): string[] {
+  const [, k, n] = spec.match(/^(\d+)\/(\d+)$/)?.map(Number) ?? [];
+  if (!n || k < 1 || k > n) throw new Error("--part 写成 2/7 这样：分几份、要第几份");
+  const weight = (id: string) => Math.min(mother.posts[id].says.length, most);
+  const bins = Array.from({ length: n }, () => ({ load: 0, ids: [] as string[] }));
+  for (const id of [...ids].sort((a, b) => weight(b) - weight(a) || a.localeCompare(b))) {
+    const bin = bins.reduce((x, y) => (y.load < x.load || (y.load === x.load && y.ids.length < x.ids.length) ? y : x));
+    bin.load += weight(id);
+    bin.ids.push(id);
+  }
+  return bins[k - 1].ids;
+}
+
+/** --page：同一个标签的各份记录，每份配它的“上一次”（同一帖里比它早、不是这个标签、没放弃的最近一次；--against 可指定）。 */
+export function gather(mother: Mother, tag: string, ids: string[], prefix?: string): { id: string; before?: Run; now: Run; note?: string }[] {
+  const same = (r: Run) => r.tag.replace(/#\d+$/, "") === tag;
+  return ids.flatMap((id) => {
+    const list = mother.runs[id] ?? [], mine = list.filter(same);
+    return mine.map((now, i) => {
+      const earlier = list.filter((r) => !same(r) && (prefix ? r.tag.startsWith(prefix) : r.at <= now.at && !mother.dropped.includes(r.tag.split("-")[0])));
+      return { id: mine.length > 1 ? `${id}#${i + 1}` : id, before: earlier.at(-1), now, note: now.version };
+    });
+  });
 }
 
 export const STEPS = ["point", "settle", "decide", "do", "tell"] as const;
@@ -101,7 +150,7 @@ function cell(t: Turn | undefined): string {
   if (!t) return "<td>（没有）</td>";
   const [said, letter] = splitLetter(t.reply ?? "");
   const block = (name: string, text: string) => (text ? `<h4>${name}</h4><pre>${esc(text)}</pre>` : "");
-  const hands = (t.calls ?? []).map((c) => `<li><details><summary>${esc(c.name)}</summary><pre>${esc(JSON.stringify(c.arguments ?? {}, null, 1))}</pre></details></li>`).join("");
+  const hands = (t.calls ?? []).map((c: Call | string) => (typeof c === "string" ? { name: c } : c)).map((c) => `<li><details><summary>${esc(c.name)}</summary><pre>${esc(JSON.stringify(c.arguments ?? {}, null, 1))}</pre></details></li>`).join("");
   const steps = Object.entries(t.steps ?? {}).map(([name, text]) => `<h5>${esc(name)}</h5><pre>${esc(String(text))}</pre>`).join("");
   return `<td><p>${t.seconds ?? "?"} 秒</p>${block("出错", (t.errors ?? []).join("\n"))}${block("回话", said)}${block("回话后补的一句", t.more ?? "")}${block("信", letter)}<h4>动了哪些手</h4>${hands ? `<ol>${hands}</ol>` : "<p>没有</p>"}${steps ? `<details><summary>每一步说了什么</summary>${steps}</details>` : ""}</td>`;
 }
@@ -109,8 +158,8 @@ function cell(t: Turn | undefined): string {
 export function page(title: string, rows: { id: string; before?: Run; now: Run; note?: string }[]): string {
   const posts = rows.map(({ id, before, now, note }) => {
     const turns = Array.from({ length: Math.max(now.turns.length, before?.turns.length ?? 0) }, (_, i) => {
-      const said = now.turns[i]?.said ?? before?.turns[i]?.said ?? "", old = before?.turns[i];
-      const other = old && now.turns[i] && old.said.trim() !== now.turns[i].said.trim() ? `<p>左边这一回合他说的不一样：</p><pre>${esc(old.said)}</pre>` : "";
+      const said = String(now.turns[i]?.said ?? before?.turns[i]?.said ?? ""), old = before?.turns[i];
+      const other = old && now.turns[i] && String(old.said).trim() !== String(now.turns[i].said).trim() ? `<p>左边这一回合他说的不一样：</p><pre>${esc(old.said)}</pre>` : "";
       return `<details${i ? "" : " open"}><summary>第 ${i + 1} 回合他说的：${esc(said.slice(0, 80))}</summary><pre>${esc(said)}</pre>${other}</details><table><tr><th>以前：${before ? `${esc(before.tag)}（${esc(before.at)}）` : "没有记录"}</th><th>这次：${esc(now.tag)}（${esc(now.at)}）</th></tr><tr>${cell(old)}${cell(now.turns[i])}</tr></table>`;
     }).join("");
     return `<h2 id="${esc(id)}">${esc(id)}</h2>${note ? `<p>${esc(note)}</p>` : ""}${turns}`;
@@ -137,17 +186,29 @@ async function main() {
   const dir = resolve(arg("dir") ?? DEFAULT_DIR), mother = loadMother(dir), home = existsSync(join(dir, "posts.json")) ? dir : join(dir, "mother");
   if (process.argv.includes("--list")) {
     for (const [id, p] of Object.entries(mother.posts)) console.log(`${id}\t${p.says.length} 回合\t记录 ${mother.runs[id]?.length ?? 0}\t${mother.frozen[id] ? "有照抄文件" : ""}\t${p.says[0].split("\n")[0].slice(0, 60)}`);
+    for (const [name, g] of Object.entries(mother.groups)) console.log(`--about ${name}\t用得着：${(g.use ?? []).join(",")}\t用不着：${(g.not ?? []).join(",")}`);
     return;
   }
-  const wanted = arg("posts"), tag = arg("tag"), from = arg("from"), answer = arg("answer") ?? "mail";
-  if (!wanted || !tag) throw new Error("need --posts 编号,编号|all 和 --tag 改了什么（--list 看有哪些帖子）");
+  const wanted = arg("posts"), about = arg("about"), share = arg("part"), pageTag = arg("page"), tag = arg("tag"), from = arg("from"), answer = arg("answer") ?? "mail";
+  const most = Number(arg("turns") ?? 0) || Infinity;
+  const picked = choose(mother, wanted ?? (pageTag && !about ? "all" : undefined), about);
+  const ids = share ? part(mother, picked.ids, share, most) : picked.ids;
+  const suffix = share ? `-p${share.replace("/", "of")}` : "";
+  const stampNow = () => pacific(new Date()).replace(/[-:]/g, "").replace(" ", "-");
+  if (pageTag !== undefined) {
+    const rows = gather(mother, pageTag, ids, arg("against"));
+    if (!rows.length) throw new Error(`runs/ 里没有标签是“${pageTag}”的记录`);
+    mkdirSync(join(home, "runs"), { recursive: true });
+    const file = join(home, "runs", `${stampNow()}-${pageTag}${suffix}-page.html`);
+    writeFileSync(file, page(pageTag, rows));
+    console.log(`${rows.length} 份记录，并排 ${file}`);
+    return;
+  }
+  if (!(wanted || about) || !tag) throw new Error("need --posts 编号,编号|all 或 --about 用途，和 --tag 改了什么（--list 看有哪些）");
   if (/[\\/:*?"<>|]/.test(tag)) throw new Error("--tag 里不要放 \\ / : * ? \" < > |，它要当文件名");
   if (answer !== "mail" && answer !== "cli") throw new Error("--answer 只认 mail 或 cli");
-  if (from && !["decide", "do", "tell"].includes(from)) throw new Error("--from 只认 decide、do、tell");
-  const ids = wanted === "all" ? Object.keys(mother.posts) : wanted.split(",").map((x) => x.trim()).filter(Boolean);
-  const unknown = ids.filter((id) => !mother.posts[id]);
-  if (unknown.length) throw new Error(`没有这几个帖子：${unknown.join(", ")}`);
-  const atOnce = Math.max(1, Number(arg("at-once") ?? 2) || 2), times = Math.max(1, Number(arg("times") ?? 1) || 1), most = Number(arg("turns") ?? 0) || Infinity;
+  if (from && !(STEPS as readonly string[]).includes(from)) throw new Error(`--from 只认 ${STEPS.join("、")}`);
+  const atOnce = Math.max(1, Number(arg("at-once") ?? 2) || 2), times = Math.max(1, Number(arg("times") ?? 1) || 1);
 
   const envFile = arg("env"), fromFile = envFile ? parse(readFileSync(envFile)) : {};
   const env: NodeJS.ProcessEnv = { ...process.env, ...fromFile, ...(envFile ? { STAND_IN_ENV_KEYS: Object.keys(fromFile).join(",") } : {}) };
@@ -155,11 +216,11 @@ async function main() {
   delete env.AI_GATEWAY_API_KEY;
   env.STAND_IN_NO_GATEWAY = "1";
 
-  const date = pacific(new Date()).slice(0, 10), saved = join(home, "runs");
+  const saved = join(home, "runs");
   mkdirSync(saved, { recursive: true });
-  const stamp = `${date.replaceAll("-", "")}-${pacific(new Date()).slice(11).replace(":", "")}`;
-  let name = `${stamp}-${tag}`;
-  for (let n = 2; existsSync(join(saved, `${name}.html`)); n++) name = `${stamp}-${tag}-${n}`;
+  const stamp = stampNow();
+  let name = `${stamp}-${tag}${suffix}`;
+  for (let n = 2; existsSync(join(saved, `${name}.html`)); n++) name = `${stamp}-${tag}${suffix}-${n}`;
   const work = resolve(arg("work") ?? join(tmpdir(), "stand-in-mother", `${name}-${process.pid}`));
   mkdirSync(work, { recursive: true });
   const code = String(spawnSync("git", ["describe", "--always", "--dirty"], { cwd: __dirname, encoding: "utf8" }).stdout ?? "").trim();
@@ -174,8 +235,11 @@ async function main() {
   const queue = ids.flatMap((id) => Array.from({ length: times }, (_, i) => ({ id, i: i + 1 })));
   const one = async ({ id, i }: { id: string; i: number }) => {
     const post = mother.posts[id], says = post.says.slice(0, most);
-    const got = from ? freezeFor(mother, id, from) : {};
-    const note = got.missing ? `以前的记录里缺 ${got.missing.join("、") || "配得上的"} 这步，这个帖子从头跑。` : got.frozen ? `${from} 前面几步照抄，秒数只算真跑的部分。` : undefined;
+    // 从第一步起就是从头跑，没有要照抄的。
+    const got = from && from !== "point" ? freezeFor(mother, id, from) : {};
+    const beside = picked.unused.has(id) ? "这个帖子用不着这次挑的用途，看有没有被带坏。" : "";
+    const how = got.missing ? `以前的记录里缺 ${got.missing.join("、") || "配得上的"} 这步，这个帖子从头跑。` : got.frozen ? `${from} 前面几步照抄，秒数只算真跑的部分。` : undefined;
+    const note = [beside, how].filter(Boolean).join(" ") || undefined;
     const label = times > 1 ? `${tag}#${i}` : tag;
     const haiku = env.STAND_IN_HAIKU === "1";
     const version = `${tag}；${got.frozen ? `${from} 前面照抄` : "从头跑"}；代码 ${code}；${answer}${haiku ? "，全用 Haiku" : ""}`;
