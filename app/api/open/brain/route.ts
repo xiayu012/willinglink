@@ -11,6 +11,7 @@ import { wroteThemselves, newInMail, mailLetter, mailWatch, mailCame, mailRelate
 import { holdLetter } from "@/lib/fretgone/brain/letter-gate";
 import { letterWatch, ownLetter } from "@/lib/fretgone/brain/own-letter";
 import { lettersIn, typedInBoxes, withEdits } from "@/lib/fretgone/brain/letter-boxes";
+import { sendAs } from "@/lib/fretgone/brain/things";
 import { notePath, theirLines, turnSteps } from "@/lib/fretgone/brain/path-run";
 import { noteSurveyTap, startSurvey } from "@/lib/fretgone/owner-survey/actions";
 import { askHomes } from "@/lib/fretgone/brain/ask-homes";
@@ -368,7 +369,7 @@ export async function POST(request: Request) {
       if (reply) reply = keepFinal(reply);
       // 每封信一个框；发信按钮要不要直接抄送带案号，看写信时填的收信人和称呼行（own-letter.ts letterWatch）。
       const theirs0 = reply ? theirLines(reply.state.messages).join("\n") : "", mailTalk = reply && mail ? mailLetter(reply.text).talk : undefined;
-      const owns = reply && (mail || bare) ? lettersIn(reply).map((x) => ({ ...x, at: mail ? undefined : x.at, blanks, ...(check.length ? { check: linesInLetter(check, x.body) } : {}), ...(unchecked ? { unchecked } : {}), watch: mail ? mailWatch(x.body, mailTalk ?? "", undefined, theirs0, x.to) : letterWatch(x.body, undefined, theirs0, x.to) })) : [];
+      const owns = reply && (mail || bare) ? lettersIn(reply).map((x) => ({ ...x, ...(sendAs(x) ? { sendAs: sendAs(x) } : {}), at: mail ? undefined : x.at, blanks, ...(check.length ? { check: linesInLetter(check, x.body) } : {}), ...(unchecked ? { unchecked } : {}), watch: mail ? mailWatch(x.body, mailTalk ?? "", undefined, theirs0, x.to) : letterWatch(x.body, undefined, theirs0, x.to) })) : [];
       usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + happening.usd;
       down = !reply;
       // 第几回合、累计花多少，存记录之前就加上：邮件下一封、到期那一步接着数。

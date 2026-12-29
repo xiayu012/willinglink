@@ -35,6 +35,7 @@ import { DraftLinks, MailedIt } from "./webmail-links";
 import { blanksIn, fillBlankSlots, NAME_BLANK, UNIT_BLANK } from "@/lib/fretgone/brain/letter-blanks";
 import { stillIn } from "@/lib/fretgone/brain/check-list";
 import type { Edit } from "@/lib/fretgone/brain/letter-boxes";
+import type { SendAs } from "@/lib/fretgone/brain/things";
 
 // 手写页面的功能：原样搬进对话里，答案经 use-prefill 自己填上。页面本身没有 id，放两份不打架。
 const PAGES: Record<string, () => React.ReactNode> = {
@@ -157,7 +158,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true, home }: 
 /** 中文页面里最常留下的几格写中文，信里照旧是英文。 */
 const ZH_LABEL: Record<string, string> = { "your name": "您的姓名（英文）", "your name and unit": "您的姓名（英文）和门牌或单元号", "name": "姓名（英文）", "your name and title": "您的姓名（英文）和职务", "title": "职务", "role": "职务", "your unit": "您的单元号", "your address": "您的地址", "signature": "签名（英文姓名）" };
 
-export function OwnLetter({ subject, body, check = [], notes = [], unchecked = false, watch = "remind", zh = false, fresh = true, many = false, edit: was, onEdit, onOpen }: { /** 不止一封：标题上写是哪一封。 */ many?: boolean; /** 他以前在这个框里改过的。 */ edit?: Edit; /** 他改了字、填了空或邮箱：告诉对话，AI 替他寄的也是这一份。 */ onEdit?: (e: Edit) => void; /** 这一轮刚写好的才展开；接着聊别的时收成一行，别让旧信占满屏幕（2026-12-26 手机走查）。 */ fresh?: boolean; subject: string; body: string; blanks?: number; /** 从信里拿出来、要他或律师确认的话。 */ notes?: string[]; /** 信里他没跟我们说过的句子：留在信里，请他核对。 */ check?: string[]; /** 这封信的事实没能核对。 */ unchecked?: boolean; watch?: true | "remind"; zh?: boolean; onOpen: () => void }) {
+export function OwnLetter({ subject, body, check = [], notes = [], unchecked = false, watch = "remind", zh = false, fresh = true, many = false, edit: was, onEdit, onOpen, sendAs }: { /** 这封信是开某一样用的：编号、标题、抄送在他点发送时由代码加（lib/fretgone/brain/things）。 */ sendAs?: SendAs; /** 不止一封：标题上写是哪一封。 */ many?: boolean; /** 他以前在这个框里改过的。 */ edit?: Edit; /** 他改了字、填了空或邮箱：告诉对话，AI 替他寄的也是这一份。 */ onEdit?: (e: Edit) => void; /** 这一轮刚写好的才展开；接着聊别的时收成一行，别让旧信占满屏幕（2026-12-26 手机走查）。 */ fresh?: boolean; subject: string; body: string; blanks?: number; /** 从信里拿出来、要他或律师确认的话。 */ notes?: string[]; /** 信里他没跟我们说过的句子：留在信里，请他核对。 */ check?: string[]; /** 这封信的事实没能核对。 */ unchecked?: boolean; watch?: true | "remind"; zh?: boolean; onOpen: () => void }) {
   const [text, setText] = useState(was?.text ?? body);
   const [to, setTo] = useState(was?.to ?? "");
   // 标题里常带 [unit number] 这类空，给他改（2026-12-24 走查）。
@@ -220,11 +221,21 @@ export function OwnLetter({ subject, body, check = [], notes = [], unchecked = f
           <ul style={{ margin: "4px 0 0", paddingLeft: 22, listStyle: "disc" }}>{notes.map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
       )}
-      <DraftLinks zh={zh} watch={watch} className={styles.idrOpenMail} to={to} subject={shownTitle} body={shown} onOpen={onOpen} />
-      <MailOptions selfOnly zh={zh} letter={shown} onPick={onOpen} />
-      <MailedIt zh={zh} subject={shownTitle} body={shown} outside={watch !== true} onOpen={onOpen} />
+      {sendAs ? (
+        <DraftLinks zh={zh} watch={false} cc={sendAs.cc} className={styles.idrOpenMail} to={to} subject={`${sendAs.before}${shownTitle}${sendAs.after}`} body={shown} onOpen={() => { noteStart(sendAs); onOpen(); }} />
+      ) : (<>
+        <DraftLinks zh={zh} watch={watch} className={styles.idrOpenMail} to={to} subject={shownTitle} body={shown} onOpen={onOpen} />
+        <MailOptions selfOnly zh={zh} letter={shown} onPick={onOpen} />
+        <MailedIt zh={zh} subject={shownTitle} body={shown} outside={watch !== true} onOpen={onOpen} />
+      </>)}
     </details>
   );
+}
+
+/** 记下这个浏览器点开过这一封，往后查得到走到哪了。 */
+function noteStart({ flow, ref }: SendAs) {
+  const data = JSON.stringify({ flow, step: "draft_click", ref });
+  if (!navigator.sendBeacon?.("/api/fretgone/event", new Blob([data], { type: "application/json" }))) void fetch("/api/fretgone/event", { method: "POST", headers: { "content-type": "application/json" }, body: data, keepalive: true }).catch(() => {});
 }
 
 /** 信的文字框：按内容长高，不把最后一行切在半行（2026-12-22 手机挑刺：信框固定高度、要在框里再滑一次）。 */

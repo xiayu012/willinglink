@@ -9,12 +9,18 @@ export const emergencyRepairs: Thing = {
   page: [
     "It is for the common areas, and it belongs to the board: when it sends for a repair, it is the association asking. For fire, a gas smell or an injury, people call 911.",
     "First: the board has to want it. One director's approval turns it on.",
-    "It starts with a letter to the board that is already written on our emergency repairs page, https://fretgone.com/#emergency-plan-preview. This person changes what they like there and sends it from their own mailbox to the directors. The letter on that page carries the board's link, so no other letter starts it.",
+    "It starts with one letter to the directors, written with write_letter with starts set to emergency_repairs. Where that letter says [board link], the directors get the link to approve it. This person sends it from their own mailbox: that is what starts it, so we cannot send this one for them.",
     "Next: a director opens the link, approves, and fills in there the repair companies with their phone numbers and the owners who may report. Once that is in, it is on, and we email the directors a notice for all owners.",
     "Then: an owner calls, texts or emails us, and our AI emails the right repair company, and phones it too if the company has agreed to our calls. No officer has to be reachable.",
-    "The board can set the most one repair may cost. We do not pay the repair company: the association pays it the way it does now.",
+    "The most one repair may cost is the amount the letter names, if it names one; a director can change it later by email, replying LIMIT and the amount. It is not on the page behind the link. We do not pay the repair company: the association pays it the way it does now.",
   ],
   now: (key) => status(key),
+  // 标题的样子是收信程序认的（workers/gmail/emergency-repair.mjs isPlanOpening）；抄送我们，才立得起来。
+  letter: {
+    here: "[board link]",
+    link: (ref) => `https://fretgone.com/board/plan/${ref}`,
+    sendAs: (ref) => ({ before: "Emergency repair plan — ", after: ` [FG-EP-${ref}]`, cc: "contact@fretgone.com", flow: "emergency_plan", ref }),
+  },
 };
 
 type Row = { status: string; directors: number; approved: number; vendors: number; owners: number };

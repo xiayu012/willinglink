@@ -25,7 +25,7 @@ import type { Guess } from "./levers/clues";
 import { sealLetter } from "./own-letter";
 import { ANSWER_THEM, ANSWERED, CARRY_OUT, GOAL, ONE_POINT, ownCameIn, SETTLE_IT, TELL_THEM, WHAT_NEXT, WHAT_NOW, WHOLE_MATTER } from "./own-words";
 import { pageParts } from "./page-parts";
-import { ABOUT, menu } from "./things";
+import { ABOUT, menu, THINGS } from "./things";
 import { heardFrom } from "./web-path";
 import { LOOK, photosFor } from "@/lib/fretgone/violation/photo-look";
 import { scrub } from "@/workers/gmail/brain.mjs";
@@ -104,6 +104,8 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       description: f.description, inputSchema: jsonSchema<Record<string, unknown>>(f.parameters as object),
       execute: (args, { toolCallId }) => noteTool(f.name, args, async () => {
         const missed = blank(f, args);
+        // 真动了手的那样，说话那一步也要知道接下来谁做什么，不管它翻没翻开过。
+        if (!missed) for (const t of THINGS) if ((f.name === "write_letter" && args.starts ? args.starts === t.id : t.hand === f.name) && !opened.has(t.id)) opened.set(t.id, { about: t.id, how_it_goes: t.page });
         if (missed) { if (acts(f.name)) waiting(f, (JSON.parse(missed) as { needs: string[] }).needs); return missed; }
         if (f.name === "write_letter") { options.onStep?.("writing"); return mail.wrote(toolCallId, args); }
         if (f.name === "change_letter") { options.onStep?.("writing"); return mail.changed(toolCallId, args); }
@@ -269,7 +271,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     // 填过的表：这一回最后那份整个记下，改掉的那句下一回不会又回来。
     for (const [form, facts] of hand.got.given) { const id = `form_${form}_${began.toString(36)}`; kept.push({ role: "assistant", content: [{ type: "tool-call", toolCallId: id, toolName: "fill_form", input: { form, facts, whole: true } }] }, { role: "tool", content: [{ type: "tool-result", toolCallId: id, toolName: "fill_form", output: { type: "text", value: "{\"filled\":true}" } }] }); }
     if (mine.length) kept.push(
-      { role: "assistant", content: mine.map((x) => ({ type: "tool-call" as const, toolCallId: x.id, toolName: "write_letter", input: { to: x.to, subject: x.subject, text: x.text } })) },
+      { role: "assistant", content: mine.map((x) => ({ type: "tool-call" as const, toolCallId: x.id, toolName: "write_letter", input: { to: x.to, subject: x.subject, text: x.text, ...(x.starts && x.ref ? { starts: x.starts, ref: x.ref } : {}) } })) },
       { role: "tool", content: mine.map((x) => ({ type: "tool-result" as const, toolCallId: x.id, toolName: "write_letter", output: { type: "text" as const, value: shownCall } })) },
     );
 

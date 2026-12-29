@@ -2,13 +2,14 @@
 // 改过的字由页面随来往带上来（state.chat.edits），写回当初那次 write_letter；按钮寄的、说“寄出去”寄的、AI 下一回看到的都是这一封。
 // 页面和服务器都用，不引服务器的东西。页面带来的不可信：长短有上限，只认得到来往里真有的那几封信。
 import type { ModelMessage } from "ai";
+import type { SendAs } from "./things";
 import { MOST_LETTER, ownLetter, ownLetters, type OwnLetter, sealLetter } from "./own-letter";
 
 /** edited_by_them：他在框里改出来的那几句；typed_address：他在框里填的收信邮箱。AI 看得到，把关时算他自己说的。 */
-export type Letter = { id: string; to: string; subject: string; text: string; edited_by_them?: string; typed_address?: string };
+export type Letter = { id: string; to: string; subject: string; text: string; edited_by_them?: string; typed_address?: string; /** 这封信用来开哪一样（things/），和它的编号。 */ starts?: string; ref?: string };
 export type Edit = { subject?: string; text?: string; to?: string };
 /** 页面上的一个框。 */
-export type Box = OwnLetter & { id?: string; to?: string; at?: [number, number]; check?: string[]; unchecked?: boolean; watch?: true | "remind"; blanks?: number; /** 他在框里改过，字照他的。 */ edited?: boolean };
+export type Box = OwnLetter & { id?: string; to?: string; at?: [number, number]; check?: string[]; unchecked?: boolean; watch?: true | "remind"; blanks?: number; /** 他在框里改过，字照他的。 */ edited?: boolean; /** 开的是哪一样、编号；sendAs 是服务器照它填的：从他自己邮箱发出去时代码加的标题和抄送（things/）。 */ starts?: string; ref?: string; sendAs?: SendAs };
 
 const record = (x: unknown): x is Record<string, unknown> => Boolean(x) && typeof x === "object" && !Array.isArray(x);
 const line = (x: unknown, most: number) => String(x ?? "").replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim().slice(0, most);
@@ -74,7 +75,7 @@ export function lettersIn(reply: Reply): (Box & { at: [number, number] })[] {
   for (let i = found.length - 1; i >= 0 && asked.length; i--) if (!calls[i]) calls[i] = take(asked.pop());
   return found.map(({ n: _, ...b }, i) => {
     const call = calls[i];
-    return { ...b, ...(call ? { id: call.id, to: call.to } : {}), ...(call?.edited_by_them ? { subject: call.subject, body: call.text, edited: true } : {}) };
+    return { ...b, ...(call ? { id: call.id, to: call.to } : {}), ...(call?.starts && call.ref ? { starts: call.starts, ref: call.ref } : {}), ...(call?.edited_by_them ? { subject: call.subject, body: call.text, edited: true } : {}) };
   });
 }
 
