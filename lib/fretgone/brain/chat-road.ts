@@ -22,7 +22,7 @@ import { named, searchLaw, stateCode } from "./law-search";
 import { whole } from "./letter-boxes";
 import type { Guess } from "./levers/clues";
 import { sealLetter } from "./own-letter";
-import { ANSWERED, CARRY_OUT, GOAL, ONE_POINT, ownCameIn, SETTLE_IT, TELL_THEM, WHAT_NOW, WHOLE_MATTER } from "./own-words";
+import { ANSWER_THEM, ANSWERED, CARRY_OUT, GOAL, ONE_POINT, ownCameIn, SETTLE_IT, TELL_THEM, WHAT_NEXT, WHAT_NOW, WHOLE_MATTER } from "./own-words";
 import { pageParts } from "./page-parts";
 import { heardFrom } from "./web-path";
 import { LOOK, photosFor } from "@/lib/fretgone/violation/photo-look";
@@ -140,14 +140,14 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const say = (extra: string[]): ModelMessage => ({ role: "user", content: [facts0, ...extra, came, ...(images.length ? [LOOK] : []), ...thoughts()].join("\n\n") });
     /** 这件事到现在的记录，给下一步看。 */
     const file2 = (more: string[] = []) => [recordOf(past), ...aside, dayAndPlace, `What they just wrote:\n${quoted(came)}`, ...(images.length ? [LOOK] : []), ...(first || !point ? [] : [`What it turns on: ${point}`]), ...thoughts(), ...more].filter(Boolean).join("\n\n");
-    plan = (await step("decide", WHOLE_MATTER, [], `${file2()}\n\n${WHAT_NOW}`, reading)).text.slice(0, 4000);
+    plan = (await step("decide", WHOLE_MATTER, [], `${file2()}\n\n${first ? WHAT_NOW : `Things we can do for them:\n${Object.values(doing).map((t) => `- ${String(t.description).split(/(?<=[.!?])\s/)[0]}`).join("\n")}\n\n${WHAT_NEXT}`}`, reading)).text.slice(0, 4000);
     const did = await step("do", WHOLE_MATTER, [], `${file2()}\n\n${CARRY_OUT}`, doing);
     const day = new Date(began);
     const letterNow = () => mail.drafts().map((x) => ({ ...x, text: dated(x.text, day), subject: dated(x.subject, day) }));
     const [formsLine, ...others] = hand.lines({ zh, letter: mail.drafts().length > 0, before: shown, channel: options.channel });
     const made = [formsLine, ...others, ...hand.got.papers.values(), ...letterNow().map((x) => `Letter to ${x.to}:\n${whole(x)}`), ...(hand.got.ready ? [hand.got.ready] : [])].filter(Boolean).join("\n\n");
     options.onStep?.("look_again");
-    const told = await step("tell", GOAL, [], `${file2([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${TELL_THEM}`);
+    const told = await step("tell", GOAL, [], `${file2([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`);
     const spoken = told.text;
     /* 参考代码，不再走（jimmy 2026-12-28）：一个主 AI 拿着全部工具，自己查、写、改、说、回头看。换成了上面一步一步的做法，缺什么再从这里拿。
     // 一个大循环：查、写、改、说、回头看，每一步工具都在手上。说完了把他会收到的整份摆给它看，它觉得没有要改的才算完。
