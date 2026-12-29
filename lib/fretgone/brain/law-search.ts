@@ -5,6 +5,13 @@ import { noted } from "./call-log";
 import postgres from "postgres";
 import { lawFits } from "@/lib/fretgone/features/home-kind";
 
+/**
+ * 库里实际有什么，照实告诉 AI（2026-12-28 数过：前几类每个州都有，打官司的规矩和刑法只有少数州有零星几段）。
+ * 原来写着“每个州的法和联邦法”，它信了：密苏里那案子问“驳回以后能不能再告”，库里一条没有，它就停下，没上网。
+ * 往库里加了新的一类，这一句要跟着改。
+ */
+export const LIBRARY_HOLDS = "It holds, for every state and federally: homeowners association, condominium, nonprofit corporation, real property, landlord and tenant, and fair housing law. It holds almost nothing on criminal law, court procedure or how long someone has to sue: those are on the web.";
+
 const MODEL = "alibaba/qwen3-embedding-8b";
 const DIM = 512;
 const CODES: Record<string, string> = Object.fromEntries("alabama:AL alaska:AK american samoa:AS arizona:AZ arkansas:AR california:CA colorado:CO connecticut:CT delaware:DE district of columbia:DC florida:FL georgia:GA guam:GU hawaii:HI idaho:ID illinois:IL indiana:IN iowa:IA kansas:KS kentucky:KY louisiana:LA maine:ME maryland:MD massachusetts:MA michigan:MI minnesota:MN mississippi:MS missouri:MO montana:MT nebraska:NE nevada:NV new hampshire:NH new jersey:NJ new mexico:NM new york:NY north carolina:NC north dakota:ND northern mariana islands:MP ohio:OH oklahoma:OK oregon:OR pennsylvania:PA puerto rico:PR rhode island:RI south carolina:SC south dakota:SD tennessee:TN texas:TX us virgin islands:VI utah:UT vermont:VT virginia:VA washington:WA west virginia:WV wisconsin:WI wyoming:WY".match(/[a-z ]+:[A-Z]{2}/g)!.map((x) => x.trim().split(":")));

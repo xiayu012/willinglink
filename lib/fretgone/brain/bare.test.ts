@@ -21,7 +21,8 @@ import { OWNER_VOTE_TOOL } from "./owner-vote";
   const tool = (n: string) => tools.find((t) => t.function.name === n)!.function;
   assert.deepEqual(tool("read_law").parameters.required, ["question", "legal_wording"]);
   assert.equal(tool("read_law").parameters.properties.state.description, "US state, if known. Without it you get federal law only: then also search the web for what states commonly require.");
-  assert.equal(tool("read_law").description, "Read the statute passages closest to a question, from our own library of state and federal law. The first place to look for any point of law, before the web.");
+  // 库里没有刑法和打官司的规矩，要照实告诉它，它才会上网查。
+  assert.match(tool("read_law").description, /almost nothing on criminal law, court procedure or how long someone has to sue: those are on the web/);
   assert.equal(tool("read_sample_documents").description, "Read passages from other communities' declarations, CC&Rs, bylaws and rules closest to a question, to see how such documents usually put it. They are never this person's own documents.");
   assert.ok(JSON.stringify(found).includes(tail.trim()), JSON.stringify(found));
   const seen: { system: string; note: string; tools: string[]; bare?: boolean }[] = [];
