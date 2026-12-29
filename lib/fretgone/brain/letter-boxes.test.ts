@@ -199,7 +199,7 @@ test("29：只有明明白白是自己小区的才抄送我们", () => {
 
 test("31：紧急维修给董事会的那封由 AI 自己写：手里只给事实，信照常进框、下一回寄得出", async () => {
   const letter = { to: "The board", asks_for: "Set up emergency repairs", subject: "Emergency repairs", text: "Dear Board,\n\nPlease let our AI send Harbor Plumbing when an owner reports an emergency.\n\nSincerely,\n[Your name]" };
-  const one = await turn(undefined, `${ME}A pipe burst at Pinecrest Condominiums. Our plumber is Harbor Plumbing.`, [calls(null, ["repair_board_letter", {}]), calls(null, ["write_letter", letter]), words("The letter for your board is ready below.")]);
+  const one = await turn(undefined, `${ME}A pipe burst at Pinecrest Condominiums. Our plumber is Harbor Plumbing.`, [calls(null, ["read_about", { which: "emergency_repairs" }]), calls(null, ["write_letter", letter]), words("The letter for your board is ready below.")]);
   assert.equal(one.boxes.length, 1);
   assert.equal(one.boxes[0].subject, "Emergency repairs");
   const two = await turn(one.state, "Send it to board@oak.org", [calls(null, send()), words("Look in your inbox.")]);

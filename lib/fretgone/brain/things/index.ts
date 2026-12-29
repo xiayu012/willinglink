@@ -1,0 +1,41 @@
+// 我们能替人办的事：平时只摆一张目录，用得上哪样才翻开哪一页（jimmy 2026-12-29 同意先拿紧急维修一样试）。
+// 我们的手不是按一下就完的工具，是一件要办好几天、中间几步在别人手里的事；用户也不知道有这东西。所以每样讲来龙去脉，不写“工具说明”。
+// 五步的代码（chat-road.ts）只认下面这个样子，不认得任何一样的名字。加一样：写一个文件，在 THINGS 里加它。
+import { emergencyRepairs } from "./emergency-repairs";
+
+export type Thing = {
+  id: string;
+  /** 动手的是哪只手（hands/）：它的说明头一句不再另占目录一行。没有的，就是不用我们动手。 */
+  hand?: string;
+  /** 目录里的一句，一直带着：什么人用得着，最后得到什么。 */
+  line: string;
+  /** 翻开才看：要先有什么，接着谁做什么，做不到什么。只写事实，不教它怎么说。 */
+  page: string[];
+  /** 这个人的这件事眼下走到哪了，翻开那一刻现查。没有就回空字。 */
+  now?: (key: string) => Promise<string>;
+};
+
+export const THINGS: Thing[] = [emergencyRepairs];
+
+export const ABOUT = "read_about";
+export const aboutTool = {
+  type: "function" as const,
+  function: {
+    name: ABOUT,
+    description: "How one of the things we can do really goes: what has to be there first, who does what next, what it cannot do, and where it stands for this person now. Read it when that thing may fit, before you decide on it.",
+    parameters: { type: "object", properties: { which: { type: "string", enum: THINGS.map((t) => t.id) } }, required: ["which"] },
+  },
+};
+
+/** 目录：手上这几只手，讲过来龙去脉的用自己那一句，别的照旧用说明的头一句。 */
+export const menu = (hands: { name: string; first: string }[], things = THINGS) => {
+  const told = new Set(things.map((t) => t.hand));
+  return [...hands.filter((h) => h.name !== ABOUT && !told.has(h.name)).map((h) => `- ${h.first}`), ...(hands.some((h) => h.name === ABOUT) ? things.map((t) => `- ${t.id}: ${t.line}`) : [])];
+};
+
+export async function readAbout(which: unknown, key: string, things = THINGS): Promise<Record<string, unknown>> {
+  const thing = things.find((t) => t.id === which);
+  if (!thing) return { error: `no such thing; there is: ${things.map((t) => t.id).join(", ")}` };
+  const now = await thing.now?.(key).catch((e) => { console.warn("about: status not read", thing.id, e instanceof Error ? e.message.slice(0, 120) : "unknown"); return "we could not look that up just now"; });
+  return { about: thing.id, how_it_goes: thing.page, ...(now === undefined ? {} : { where_it_stands: now || "not started" }) };
+}
