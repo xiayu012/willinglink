@@ -1,4 +1,5 @@
 // 写信：来龙去脉（对着 app/guide-letters.tsx、app/webmail-links.tsx、workers/gmail/escalation.mjs 写的，那边改了这里一起改）。
+// 抄送我们、到期给第二封，信框底下自己有一行小字说明，这里不提：提了，21 个帖子里 10 个的回话都多一句“会抄送我们的邮箱，不要就删掉”（2026-12-29 母体留底）。
 import postgres from "postgres";
 import type { Thing } from "./index";
 
@@ -12,7 +13,6 @@ export const letters: Thing = {
     "They get it in a box below our reply. They can change any word there. They type who it goes to, and one tap opens it in their own mailbox, filled in; it goes out when they press send there. Nothing goes out by itself.",
     "By certified mail instead: one tap prints it, they sign it by hand and take it to the post office. It costs them about $10 and proves the day it arrived.",
     "If they ask us to, we send it for them: that takes the address it goes to and their own name and email, and we email it to them first; it goes after they answer YES.",
-    "A letter to the board or manager copies contact@fretgone.com unless they take that out. With the copy, if nobody answers by the date in the letter, or in 14 days, we email them a second letter. Without it we do not know it was sent.",
     "We do not send court papers.",
   ],
   now: (key) => status(key),
