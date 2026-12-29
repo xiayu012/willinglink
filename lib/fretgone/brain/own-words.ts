@@ -82,7 +82,7 @@ export const WHAT_NEXT = "What does what they just wrote call for? Look somethin
 export const CARRY_OUT = "Make what was decided, with your tools, ready for this person to use. State as fact only what they told us and what was looked up. When all of it is made, say in one sentence what is still missing, or nothing.";
 /** 第四步：跟他说。 */
 export const TELL_THEM = "Now speak to this person, in the language they wrote in, in a few short sentences: what their matter turns on and what we found about it, what we made for them, and what they do next.";
-
+
 /** 往后的回合跟他说。 */
 export const ANSWER_THEM = "Now answer what this person just wrote, in the language they wrote in, in a few short sentences. They still have what we told them before: say only what is new.";
 /** 循环里的回头看（jimmy 2026-12-28：每个环节都能随时换去别的工具、回去想）：把他此刻会收到的整份摆给它看，工具全在手上。没有要改的才算完。 */
