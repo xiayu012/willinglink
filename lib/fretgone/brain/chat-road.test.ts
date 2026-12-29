@@ -384,3 +384,15 @@ test("叫工具前想过的，工具回来时原样带着；不存进会话", as
 });
 
 test("判断模型一次也没问", () => assert.equal(judged, 0));
+
+test("第三问前就知道手里有哪些手；手伸出去只差他的邮箱时，最后那一步听得到要跟他要什么", async () => {
+  const photo = { tool: { type: "function" as const, function: { name: "photo_record", description: "Keep a dated photo record for this matter. More words.", parameters: { type: "object", properties: {}, required: ["about", "their_email"] } } }, use: async () => ({ sent: true, sent_to: "a@example.com" }) };
+  const m = model({ make: [calls(null, ["photo_record", { about: "the wall", their_email: "" }]), words("Nothing.")] });
+  await turn(undefined, POST, m, { hands: { photo_record: photo } });
+  assert.match(m.at("decide")[0].messages.at(-1)!.content!, /Things we can do for them:[\s\S]*- Keep a dated photo record for this matter\.\n/);
+  assert.match(m.at("tell")[0].messages.at(-1)!.content!, /Not started: Keep a dated photo record for this matter\. We can start it once they give us: their email\./);
+  // 补上再叫一次、叫成了：不再要。
+  const n = model({ make: [calls(null, ["photo_record", { about: "the wall", their_email: "" }]), calls(null, ["photo_record", { about: "the wall", their_email: "a@example.com" }]), words("Nothing.")] });
+  await turn(undefined, POST, n, { hands: { photo_record: photo } });
+  assert.ok(!n.at("tell")[0].messages.at(-1)!.content!.includes("Not started"));
+});

@@ -75,11 +75,11 @@ export const ONE_POINT = "The text above concerns a homeowners association: its 
 export const SETTLE_IT = "Look up what settles it, then say what you found in one or two sentences.";
 
 /** 第二步：该怎么办。 */
-export const WHAT_NOW = "What are the one or two things to do about it now that would change the most for this person? Look up what you need to be sure of them, then answer in a few sentences: who must get what, and what it has to say.";
+export const WHAT_NOW = "What are the one or two things to do about it now that would change the most for this person? Look up what you need to be sure of them, then answer in a few sentences: what we make or do for them, who it is for, and what it has to say or show.";
 /** 往后的回合：他又写来一句，先定这一句要什么。 */
 export const WHAT_NEXT = "What does what they just wrote call for? Look something up only if it needs what is not yet in the record. Answer in a few sentences: what we make, change or send for them now, and what it has to say; or that an answer is all it needs, and what the answer is.";
 /** 第三步：照着做。 */
-export const CARRY_OUT = "Make what was decided, with your tools, ready for this person to use. State as fact only what they told us and what was looked up. When all of it is made, say in one sentence what is still missing, or nothing.";
+export const CARRY_OUT = "Make what was decided, with your tools, ready for this person to use. Start each thing that was decided, even when you still lack something from this person: leave that blank, and the tool says what to ask for. State as fact only what they told us and what was looked up. When all of it is made, say in one sentence what is still missing, or nothing.";
 /** 第四步：跟他说。 */
 export const TELL_THEM = "Now speak to this person, in the language they wrote in, in a few short sentences: what their matter turns on and what we found about it, what we made for them, and what they do next.";
 

@@ -50,6 +50,8 @@ type Deps = { pages?: typeof pageParts; look?: typeof photosFor; law?: typeof se
 const resultsIn = (list: ModelMessage[]) => list.flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.output.type === "text" && !isShown(p.output.value) ? [p.output.value] : []));
 /** 记进来往的那一行，也是“这件事查过了”的记号。 */
 const LOOKED_UP = "What was looked up about it: ";
+/** 工具说明的头一句。 */
+const headline = (text: unknown) => String(text).split(/(?<=[.!?])\s/)[0];
 /** 第一步手里的：只看，不办事。 */
 const READS = new Set(["read_law", "read_sample_documents", "search_web", "open_page", "state_office"]);
 /** 真去办事的那几样（open_claim 名字像查东西，也是办事）。 */
@@ -80,16 +82,23 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     /** 漏填了必填的格子：照实告诉它，让它自己补上再叫。 */
     const blank = (f: Spec["function"], args: Record<string, unknown>) => {
       const empty = ((f.parameters as { required?: string[] }).required ?? []).filter((k) => args[k] === undefined || args[k] === null || !String(args[k]).trim());
-      return empty.length ? JSON.stringify({ error: `not run: ${empty.join(", ")} was empty` }) : "";
+      return empty.length ? JSON.stringify({ error: `not run: ${empty.join(", ")} was empty`, needs: empty }) : "";
+    };
+    /** 手已经伸出去、只差他一两样东西才能开始的：最后那一步要开口跟他要（2026-12-28 挡土墙案：拍照存证差他的邮箱，它就叫他自己拍）。 */
+    const waits = new Map<string, string>();
+    const waiting = (f: Spec["function"], needs: unknown) => {
+      if (LOOKUPS.test(f.name) || !Array.isArray(needs) || !needs.length) { waits.delete(f.name); return; }
+      waits.set(f.name, `Not started: ${headline(f.description)} We can start it once they give us: ${needs.map((x) => String(x).replaceAll("_", " ")).join(", ")}.`);
     };
     const tools: ToolSet = Object.fromEntries(list.map(({ function: f }) => [f.name, tool({
       description: f.description, inputSchema: jsonSchema<Record<string, unknown>>(f.parameters as object),
       execute: (args, { toolCallId }) => noteTool(f.name, args, async () => {
         const missed = blank(f, args);
-        if (missed) return missed;
+        if (missed) { if (acts(f.name)) waiting(f, (JSON.parse(missed) as { needs: string[] }).needs); return missed; }
         if (f.name === "write_letter") { options.onStep?.("writing"); return mail.wrote(toolCallId, args); }
         if (f.name === "change_letter") { options.onStep?.("writing"); return mail.changed(toolCallId, args); }
         const out = await timed(ms, `tool:${f.name}`, inTime(f.name, f.name === "open_page" ? openPage(args) : f.name === "change_form" ? use("fill_form", { form: args.form, change: { was: String(args.old_words), now: String(args.new_words ?? "") } }) : use(f.name, args))).catch(() => ({ error: "that did not work" }));
+        if (acts(f.name)) waiting(f, (out as { missing?: unknown } | undefined)?.missing);
         const got = f.name === "send_letter" ? await mail.send(args, out, hand.got.ready) : out;
         return fit(got, stateCode(String(args.state ?? "")));
       }),
@@ -167,8 +176,8 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     /** 这件事到现在的记录，给下一步看。 */
     const soFar = (more: string[] = []) => [recordOf(past), ...aside, dayAndPlace, `What they just wrote:\n${quoted(came)}`, ...(images.length ? [LOOK] : []), ...(first || !point || recordOf(past).includes(point) ? [] : [`What it turns on: ${point}`]), ...thoughts(), ...more].filter(Boolean).join("\n\n");
     if (!thread.length) laid = new Set();
-    const can = `Things we can do for them:\n${Object.values(doing).map((t) => `- ${String(t.description).split(/(?<=[.!?])\s/)[0]}`).join("\n")}`;
-    plan = (thread.length ? await step("decide", WHOLE_MATTER, thread, [...aside, WHAT_NOW].join("\n\n"), reading) : await step("decide", WHOLE_MATTER, [], `${soFar()}\n\n${first ? WHAT_NOW : `${can}\n\n${WHAT_NEXT}`}`, reading)).text.slice(0, 4000);
+    const can = `Things we can do for them:\n${Object.values(doing).map((t) => `- ${headline(t.description)}`).join("\n")}`;
+    plan = (thread.length ? await step("decide", WHOLE_MATTER, thread, [...aside, can, WHAT_NOW].join("\n\n"), reading) : await step("decide", WHOLE_MATTER, [], `${soFar()}\n\n${can}\n\n${first ? WHAT_NOW : WHAT_NEXT}`, reading)).text.slice(0, 4000);
     const did = await step("do", WHOLE_MATTER, [], `${soFar()}\n\n${CARRY_OUT}`, doing);
     const day = new Date(began);
     const letterNow = () => mail.drafts().map((x) => ({ ...x, text: dated(x.text, day), subject: dated(x.subject, day) }));
@@ -176,7 +185,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const made = [formsLine, ...others, ...hand.got.papers.values(), ...letterNow().map((x) => `Letter to ${x.to}:\n${whole(x)}`), ...(hand.got.ready ? [hand.got.ready] : [])].filter(Boolean).join("\n\n");
     options.onStep?.("look_again");
     const goes = mail.asks();
-    const told = await step("tell", GOAL, [], `${soFar([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`);
+    const told = await step("tell", GOAL, [], `${soFar([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...waits.values(), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`);
     const spoken = told.text;
     /* 参考代码，不再走（jimmy 2026-12-28）：一个主 AI 拿着全部工具，自己查、写、改、说、回头看。换成了上面一步一步的做法，缺什么再从这里拿。
     // 一个大循环：查、写、改、说、回头看，每一步工具都在手上。说完了把他会收到的整份摆给它看，它觉得没有要改的才算完。
