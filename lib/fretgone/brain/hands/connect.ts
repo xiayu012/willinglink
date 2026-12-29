@@ -7,7 +7,7 @@ import type { BrainReply } from "../brain";
 import { type Box, lettersIn } from "../letter-boxes";
 import { isPleading } from "../own-letter";
 import { toldBefore } from "../same-tongue";
-import { TOOL as boardTool, run as boardLetter } from "./board-letter";
+import { ABOUT, aboutTool, readAbout } from "../things";
 import { stateName } from "../state-name";
 import { mentions, stateNamed } from "../states";
 import { type FillArgs, type Facts, changedFacts, factsIn, fillFormTool, run as fillForm, together } from "./fill-form";
@@ -45,7 +45,7 @@ export function hands({ key, ip, team, court, facts = {}, read = "", guess, type
   const ctx = (said: string) => ({ key, said, ip, team });
   return {
     send_letter: { tool: SEND_TOOL, use: async (args, said) => sendAsk(args, `${said}\n${typed}`, key) },
-    [boardTool.name]: { tool: { type: "function", function: boardTool }, use: async () => boardLetter() },
+    [ABOUT]: { tool: aboutTool, use: (args) => readAbout(args.which, key) },
     [photoName]: { tool: { type: "function", function: { name: photoName, description: photoWords, parameters: photoArgs } }, use: (args, said) => photoRecord(args, { ...ctx(said), court }) },
     [meetingName]: { tool: meetingTool, use: (args, said) => callMeeting(args, ctx(said)) },
     ...(phoneHandOn() ? { [phoneName]: { tool: phoneTool, use: (args: Record<string, unknown>, said: string) => phoneCall(args, ctx(said)) } } : {}),
@@ -141,7 +141,8 @@ export async function sendFinal(reply: BrainReply, { key, ip, team, said, notice
     adds.push(add);
     steps.push(step);
   }
-  if (!asks.length && !notice && !signing && !Object.values(WANT).some((w) => toldBefore(reply.state, w))) {
+  // 开某一样用的信只有他自己寄才算数，不说我们可以代寄。
+  if (!asks.length && !notice && !signing && !(boxes.length && boxes.every((x) => x.starts)) && !Object.values(WANT).some((w) => toldBefore(reply.state, w))) {
     adds.push(zh ? `${WANT.zh}要的话说一声，附上收信人的邮箱；您的名字和邮箱还没说过，也一起告诉我们。您点头以后才寄。` : `${WANT.en} If you want that, say so, with the email address it goes to, and your name and email if you have not given them yet. It goes out only after you say yes.`);
   }
   if (!adds.length) return reply;

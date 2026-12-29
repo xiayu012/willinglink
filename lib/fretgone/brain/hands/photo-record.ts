@@ -8,8 +8,8 @@
 import { stateName } from "../state-name";
 
 export const name = "photo_record";
-/** 前三句是 jimmy 2026-12-27 看过的原句；后两句是接上法院证据册时加的。 */
-export const description = "Keep a dated photo record for this matter. Say what to photograph and how often. This person adds photos from their phone, each saved with its time, and the record comes back to this matter. After you filled a protection order or urgent stop form, this opens the evidence book for the court instead: neighbors may read the about line, so leave the other person's name out of it, and those photos stay private, not sent back here.";
+/** 来龙去脉在 things/photo-record.ts，这里只留填格子要用的。第一句和“说拍什么、多久拍一次”是 jimmy 2026-12-27 看过的原句。 */
+export const description = "Keep a dated photo record for this matter. Say what to photograph and how often. After you filled a protection order or urgent stop form, this opens the evidence book for the court instead: neighbors may read the about line, so leave the other person's name out of it.";
 export const parameters = {
   type: "object",
   properties: { about: { type: "string" }, rule: { type: "string", description: "The rule they were told, in its own words, if they gave it." }, state: { type: "string", description: "US state the home is in." }, association: { type: "string" }, home: { type: "string" }, their_name: { type: "string" }, their_email: { type: "string" } },
