@@ -9,7 +9,7 @@ import { hands } from "./connect";
 import { earlierFacts, fillFormTool, run } from "./fill-form";
 import { FORM_NAMES, type FormName, namesOf } from "./form-guide";
 
-// 缺的留空、表当场给（2026-12-28）：十五张表各给一两样事实，都要出得来，空着哪几处报得对，从来不说“填好了”。
+// 缺的留空、表当场给（2026-12-28）：十三张表各给一两样事实，都要出得来，空着哪几处报得对，从来不说“填好了”。
 const now = new Date("2026-12-27T18:00:00Z");
 const FEW: Record<FormName, { facts: Record<string, unknown>; left: string[]; state?: string }> = {
   protection_order: { facts: { relation: "neighbor" }, left: ["name", "protection_order.other", "incidents"] },
@@ -20,18 +20,16 @@ const FEW: Record<FormName, { facts: Record<string, unknown>; left: string[]; st
   tow_report: { facts: { where: "the visitor lot" }, left: ["tow_report.when", "company", "amount", "name", "home", "phone"] },
   tow_card_dispute: { facts: { where: "the visitor lot" }, left: ["tow_card_dispute.when", "company", "amount", "name", "home"] },
   tow_court: { facts: { where: "the visitor lot" }, left: ["tow_court.when", "company", "amount", "name", "home", "phone"] },
-  tow_letter: { facts: { where: "the visitor lot" }, left: ["tow_letter.when", "company", "amount", "name", "home", "hoaName"] },
   court_window: { facts: { kind: "harassment" }, left: ["county"] },
   agency_complaint: { facts: { level: "local", happened: "The drain floods my unit." }, left: ["office", "agency_complaint.asked", "name", "home"] },
   small_claims: { facts: { why: "They broke my window." }, left: ["name", "home", "other", "amount", "small_claims.asked"] },
   court_claim: { facts: { orders: ["Fix the drain."] }, left: ["name", "home", "other", "events", "asked"] },
-  adr_request: { facts: { dispute: "They did not fix the drain." }, left: ["name", "adr_request.other", "want", "basis"] },
   meeting_order: { facts: { items: ["Elect a new board"] }, left: ["name", "home", "meeting_order.other", "delivered", "signed", "events"], state: "North Carolina" },
 };
 const DONE = /填好了|已经(?:替您)?填好|filled in your|ready to file|\bcomplete[d]?\b|已完成/i;
 
 (async () => {
-  assert.equal(FORM_NAMES.length, 15);
+  assert.equal(FORM_NAMES.length, 13);
   const { description, parameters } = fillFormTool.function, size = description.length + JSON.stringify(parameters).length;
   assert.ok(size < 3400, `说明又长回去了：${size}`);
   assert.match(description, /does not replace a letter[\s\S]*Never for answering a lawsuit/);
@@ -55,13 +53,12 @@ const DONE = /填好了|已经(?:替您)?填好|filled in your|ready to file|\bc
     assert.equal((told.left_blank as string[]).length, left.length, form);
     assert.equal(told.missing, undefined, form);
     assert.match(String(told.note), /do not ask for them/, form);
-    if (form !== "tow_letter" && form !== "adr_request") assert.ok(JSON.stringify(told).length < 1100, `${form} ${JSON.stringify(told).length}`);
+    assert.ok(JSON.stringify(told).length < 1100, `${form} ${JSON.stringify(told).length}`);
     for (const zh of [true, false]) {
       const line = hear.lines({ zh, letter: false })[0];
       assert.doesNotMatch(line, DONE, form);
       if (form === "court_window") continue;
-      if (form === "tow_letter" || form === "adr_request") assert.match(line, zh ? /方括号里的还空着/ : /in \[brackets\] is still blank/, form);
-      else assert.match(line, zh ? new RegExp(`还没填完：空着 ${left.length} 处[\\s\\S]*签名、日期和宣誓的地方由您自己来`) : new RegExp(`not finished: ${left.length} blanks are left[\\s\\S]*Signing, dating and swearing to it are yours`), form);
+      assert.match(line, zh ? new RegExp(`还没填完：空着 ${left.length} 处[\\s\\S]*签名、日期和宣誓的地方由您自己来`) : new RegExp(`not finished: ${left.length} blanks are left[\\s\\S]*Signing, dating and swearing to it are yours`), form);
     }
     // 不认得的名字、一样事实都没有。
     assert.match(String((await run({ form, facts: { ...facts, madeUp: "x" } }, { key: "", said }, now)).not_used), /madeUp: not a fact/, form);
@@ -96,10 +93,10 @@ const DONE = /填好了|已经(?:替您)?填好|filled in your|ready to file|\bc
   assert.ok((axe.left as string[]).includes("police*"));
 
   // 依据里的条号：这段对话里读过的才写；没读过的整格空着，不写成一串方括号。
-  const adr = { form: "adr_request", facts: JSON.stringify({ state: "Florida", dispute: "They ignore me.", basis: "Fla. Stat. § 720.311(2)(a)" }) };
+  const adr = { form: "court_claim", facts: JSON.stringify({ state: "Florida", events: ["They ignore me."], basis: "Fla. Stat. § 720.311(2)(a)" }) };
   const read = await run(adr, { key: "", said: "Florida", read: '{"section":"720.311(2)(a)"}' }, now), unread = await run(adr, { key: "", said: "Florida" }, now);
-  assert.match(String(read.document), /as provided by: Fla\. Stat\. § 720\.311\(2\)\(a\)/);
-  assert.ok((unread.left as string[]).includes("basis") && !String(unread.document).includes("[number]"));
+  assert.match(String(read.document), /What this rests on:\nFla\. Stat\. § 720\.311\(2\)\(a\)/);
+  assert.ok(!String(unread.document).includes("[number]"));
 
   // 后来只补一样：以前说过的都还在。同一段对话里、隔了几回从来往里接，两种都行；换了一个对方就是另一件事。
   const said = "I live in Washington. My neighbor yelled at my kids on March 3. I am Dana Whitfield. He is Pat Doe.";

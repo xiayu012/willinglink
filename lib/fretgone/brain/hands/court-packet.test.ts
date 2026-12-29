@@ -48,12 +48,14 @@ const clean = (d: unknown) => {
       const got = await call(form, { ...me, state, issues: ["a"], orders: ["Fix the drain."], fix: "Fix it." }, s);
       if (state === "Alaska" && form === "binding_order") continue;
       clean(got.document);
+      // 夹在里头、写死 30 天的那封信不在了；加州等 30 天那一步是法条，照留。
+      if (form === "injunctive_relief") { assert.doesNotMatch(String(got.document), /To the Board of Directors|answer in writing within 30 days/, state); assert.match(String(got.document), state === "California" ? /§5935[\s\S]*Wait 30 days/ : /Send the board your written demand/, state); assert.match(String(got.board_letter), /write_letter/); }
     }
   }
 
   const tow = { state: "California", when: "July 12", name: "Priya Raman", home: "12 Alder Court", phone: "555-010-2000", hoaName: me.hoaName, where: "the visitor lot", company: "Northline Towing", amount: "$285", noSign: true };
   const towSaid = `${said} Northline Towing towed my car July 12 and I paid $285. No sign. 555-010-2000.`;
-  for (const form of ["tow_report", "tow_card_dispute", "tow_court", "tow_letter"] as const) clean((await call(form, tow, towSaid)).document);
+  for (const form of ["tow_report", "tow_card_dispute", "tow_court"] as const) { const { document } = await call(form, tow, towSaid); clean(document); assert.doesNotMatch(String(document), /photos of every entrance|photos of the entrances/, form); }
   assert.match(String((await call("tow_court", tow, towSaid)).document), /22658/);
   assert.deepEqual(await left("tow_card_dispute", { state: "California", where: "the lot" }, towSaid), ["tow_card_dispute.when", "company", "amount", "name", "home"]);
 

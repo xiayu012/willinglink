@@ -45,7 +45,7 @@ export function hands({ key, ip, team, court, facts = {}, read = "", guess, type
   const ctx = (said: string) => ({ key, said, ip, team });
   return {
     send_letter: { tool: SEND_TOOL, use: async (args, said) => sendAsk(args, `${said}\n${typed}`, key) },
-    [boardTool.name]: { tool: { type: "function", function: boardTool }, use: async (args, said) => boardLetter(args, said) },
+    [boardTool.name]: { tool: { type: "function", function: boardTool }, use: async () => boardLetter() },
     [photoName]: { tool: { type: "function", function: { name: photoName, description: photoWords, parameters: photoArgs } }, use: (args, said) => photoRecord(args, { ...ctx(said), court }) },
     [meetingName]: { tool: meetingTool, use: (args, said) => callMeeting(args, ctx(said)) },
     ...(phoneHandOn() ? { [phoneName]: { tool: phoneTool, use: (args: Record<string, unknown>, said: string) => phoneCall(args, ctx(said)) } } : {}),

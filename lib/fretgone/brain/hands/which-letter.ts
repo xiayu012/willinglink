@@ -51,13 +51,13 @@ export function sending(past: ModelMessage[]) {
     },
     /** 这一回桌上的信，照现在的样子；重写过的只留后写的。 */
     drafts: (): Letter[] => latest(now),
-    /** out 是核对过地址的结果；ready 是这一回照表出的那封。 */
-    async send(args: Record<string, unknown>, out: unknown, ready = ""): Promise<unknown> {
+    /** out 是核对过地址的结果。 */
+    async send(args: Record<string, unknown>, out: unknown): Promise<unknown> {
       const ask = (out as { ready?: SendAsk } | undefined)?.ready;
       if (!ask) return out;
       // 同一步里先叫寄、后写信的：等那封也收下。
       await new Promise((go) => setTimeout(go, 0));
-      const all = latest([...old, ...now, ...(ready ? [{ id: "", to: "", subject: /^Subject:[ \t]*([^\n]*)/.exec(ready)?.[1] ?? "", text: ready }] : [])]).filter((x) => x.text.trim());
+      const all = latest([...old, ...now]).filter((x) => x.text.trim());
       if (!all.length) return { sent: false, error: "there is no letter yet: write it with write_letter first" };
       const want = flat(args.letter), same = all.filter((x) => want && (flat(x.subject) === want || flat(named(x)) === want)), hit = same.length ? same : all.filter((x) => want && flat(named(x)).includes(want));
       const one = all.length === 1 ? all[0] : hit.length === 1 ? hit[0] : undefined;

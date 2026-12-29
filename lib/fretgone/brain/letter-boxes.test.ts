@@ -197,14 +197,13 @@ test("29：只有明明白白是自己小区的才抄送我们", () => {
   assert.equal(mailWatch("The gate is broken.", "Send this to your manager today."), true);
 });
 
-test("31：紧急维修给董事会的那封由代码放进框，下一回也寄得出", async () => {
-  const one = await turn(undefined, `${ME}A pipe burst at Pinecrest Condominiums. Our plumber is Harbor Plumbing.`, [calls(null, ["repair_board_letter", { company: "Harbor Plumbing" }]), words("The letter for your board is ready below.")]);
+test("31：紧急维修给董事会的那封由 AI 自己写：手里只给事实，信照常进框、下一回寄得出", async () => {
+  const letter = { to: "The board", asks_for: "Set up emergency repairs", subject: "Emergency repairs", text: "Dear Board,\n\nPlease let our AI send Harbor Plumbing when an owner reports an emergency.\n\nSincerely,\n[Your name]" };
+  const one = await turn(undefined, `${ME}A pipe burst at Pinecrest Condominiums. Our plumber is Harbor Plumbing.`, [calls(null, ["repair_board_letter", {}]), calls(null, ["write_letter", letter]), words("The letter for your board is ready below.")]);
   assert.equal(one.boxes.length, 1);
-  assert.match(one.boxes[0].subject, /^Emergency repair plan/);
-  assert.match(one.boxes[0].body, /dispatches Harbor Plumbing right away/);
-  assert.ok(one.boxes[0].id);
+  assert.equal(one.boxes[0].subject, "Emergency repairs");
   const two = await turn(one.state, "Send it to board@oak.org", [calls(null, send()), words("Look in your inbox.")]);
-  assert.match(two.drafts[0]?.letter ?? "", /dispatches Harbor Plumbing/);
+  assert.match(two.drafts[0]?.letter ?? "", /send Harbor Plumbing/);
 });
 
 test("35：聊得再长，写过的信也不丢，“寄出去”照样寄得出", async () => {
