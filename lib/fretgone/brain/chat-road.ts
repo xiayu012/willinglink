@@ -107,10 +107,11 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const finished: StepResult<ToolSet>[] = [];
     /** 走一步。kit 空着就只想、只说。 */
     const step = async (name: string, system: string, before: ModelMessage[], ask: string, kit: ToolSet = {}): Promise<{ text: string; made: ModelMessage[] }> => {
-      const mind = chatModel({ call, why: name, images: name === "point" ? [] : images, spent: (x) => { usd += x; }, timeout: () => Math.min(ONE_ASK_MS, Math.max(15_000, left())), again: () => { if (left() < 60_000) return false; retried = true; return true; } });
-      const mineNow: StepResult<ToolSet>[] = [];
+      // 查资料的给后面写信、说话的留出时间（邮件一共只有四分半）。
+      const spare = kit === reading ? 100_000 : 0, mineNow: StepResult<ToolSet>[] = [];
+      const mind = chatModel({ call, why: name, images: name === "point" ? [] : images, spent: (x) => { usd += x; }, timeout: () => Math.min(ONE_ASK_MS, Math.max(15_000, left() - spare)), again: () => { if (left() < 60_000) return false; retried = true; return true; } });
       await timed(ms, name, generateText({
-        model: mind, ...(system ? { system } : {}), messages: [...before, { role: "user", content: ask }], tools: kit, maxRetries: 0, stopWhen: [stepCountIs(STEPS), () => left() < 45_000],
+        model: mind, ...(system ? { system } : {}), messages: [...before, { role: "user", content: ask }], tools: kit, maxRetries: 0, stopWhen: [stepCountIs(STEPS), () => left() - spare < 45_000],
         onStepFinish: (x) => { finished.push(x); mineNow.push(x); },
       })).catch((e) => { console.warn("step cut short", name, e instanceof Error ? e.message.slice(0, 200) : "unknown"); });
       const text = plain(mineNow.at(-1)?.text ?? "").trim();
@@ -133,11 +134,11 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
         const got = await step("point", WHOLE_MATTER, [], asked);
         point = got.text.slice(0, 1500);
         if (!point || (await options.happening)) return;
-        const ask2 = [recordOf(past), dayAndPlace, SETTLE_IT].filter(Boolean).join("\n\n"), before2: ModelMessage[] = [{ role: "user", content: asked }, { role: "assistant", content: point }];
-        const got2 = await step("settle", WHOLE_MATTER, before2, ask2, reading);
+        const lookUp = [recordOf(past), dayAndPlace, SETTLE_IT].filter(Boolean).join("\n\n"), opened: ModelMessage[] = [{ role: "user", content: asked }, { role: "assistant", content: point }];
+        const found = await step("settle", WHOLE_MATTER, opened, lookUp, reading);
         // 一样都没查的不算查过：那是还没说出什么事。
-        settled = got2.made.some((m) => m.role === "tool") ? got2.text.slice(0, 2000) : "";
-        if (settled) thread = [...before2, { role: "user", content: ask2 }, ...got2.made];
+        settled = found.made.some((m) => m.role === "tool") ? found.text.slice(0, 2000) : "";
+        if (settled) thread = [...opened, { role: "user", content: lookUp }, ...found.made];
       };
       const ask = settle();
       await (options.happening ? Promise.race([ask, options.happening.then((x) => (x ? undefined : ask))]) : ask);
@@ -145,22 +146,22 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     // 这件事以外我们手里已有的（他在别处说过的、在办的事、邮件往来）：每回现给，只给这一回看，不记进来往，免得越滚越长。
     const aside = ([["From before, not part of this matter:", options.status], ["What we already had about them:", about]] as const).flatMap(([label, text]) => (text ? [`${label}\n${quoted(text)}`] : []));
     const facts0 = [today(began).trim(), ...(first && where ? [where] : [])].join("\n");
-    /** 他这一句和我们为它想好的，记进来往的就是这一条；他的话以外的都在 TURNS_ON 后面，看他原话时从那里切掉。 */
+    /** 他这一句和我们为它想好的，记进来往的就是这一条；他的话以外的都接在后面，看他原话时从那里切掉（chat-state.ts asSaid）。 */
     const thoughts = () => [...(first && point ? [`What it turns on: ${point}`] : []), ...(settled ? [`${LOOKED_UP}${settled}`] : []), ...(plan ? [`What was decided: ${plan}`] : [])];
     const say = (extra: string[]): ModelMessage => ({ role: "user", content: [facts0, ...extra, came, ...(images.length ? [LOOK] : []), ...thoughts()].join("\n\n") });
     /** 这件事到现在的记录，给下一步看。 */
-    const file2 = (more: string[] = []) => [recordOf(past), ...aside, dayAndPlace, `What they just wrote:\n${quoted(came)}`, ...(images.length ? [LOOK] : []), ...(first || !point ? [] : [`What it turns on: ${point}`]), ...thoughts(), ...more].filter(Boolean).join("\n\n");
+    const soFar = (more: string[] = []) => [recordOf(past), ...aside, dayAndPlace, `What they just wrote:\n${quoted(came)}`, ...(images.length ? [LOOK] : []), ...(first || !point ? [] : [`What it turns on: ${point}`]), ...thoughts(), ...more].filter(Boolean).join("\n\n");
     const can = `Things we can do for them:\n${Object.values(doing).map((t) => `- ${String(t.description).split(/(?<=[.!?])\s/)[0]}`).join("\n")}`;
-    plan = (thread.length ? await step("decide", WHOLE_MATTER, thread, [...aside, WHAT_NOW].join("\n\n"), reading) : await step("decide", WHOLE_MATTER, [], `${file2()}\n\n${first ? WHAT_NOW : `${can}\n\n${WHAT_NEXT}`}`, reading)).text.slice(0, 4000);
-    const did = await step("do", WHOLE_MATTER, [], `${file2()}\n\n${CARRY_OUT}`, doing);
+    plan = (thread.length ? await step("decide", WHOLE_MATTER, thread, [...aside, WHAT_NOW].join("\n\n"), reading) : await step("decide", WHOLE_MATTER, [], `${soFar()}\n\n${first ? WHAT_NOW : `${can}\n\n${WHAT_NEXT}`}`, reading)).text.slice(0, 4000);
+    const did = await step("do", WHOLE_MATTER, [], `${soFar()}\n\n${CARRY_OUT}`, doing);
     const day = new Date(began);
     const letterNow = () => mail.drafts().map((x) => ({ ...x, text: dated(x.text, day), subject: dated(x.subject, day) }));
     const [formsLine, ...others] = hand.lines({ zh, letter: mail.drafts().length > 0, before: shown, channel: options.channel });
     const made = [formsLine, ...others, ...hand.got.papers.values(), ...letterNow().map((x) => `Letter to ${x.to}:\n${whole(x)}`), ...(hand.got.ready ? [hand.got.ready] : [])].filter(Boolean).join("\n\n");
     options.onStep?.("look_again");
     const goes = mail.asks();
-    const told = await step("tell", GOAL, [], `${file2([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`);
-    const spoken = told.text;
+    const told = await step("tell", GOAL, [], `${soFar([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`);
+    const spoken = told.text || plan;
     /* 参考代码，不再走（jimmy 2026-12-28）：一个主 AI 拿着全部工具，自己查、写、改、说、回头看。换成了上面一步一步的做法，缺什么再从这里拿。
     // 一个大循环：查、写、改、说、回头看，每一步工具都在手上。说完了把他会收到的整份摆给它看，它觉得没有要改的才算完。
     // 还可能改，所以字不边想边往屏幕上写，只说在做什么。

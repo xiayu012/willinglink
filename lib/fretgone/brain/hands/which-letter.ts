@@ -26,6 +26,16 @@ export function sending(past: ModelMessage[]) {
     changed(id: string, args: Record<string, unknown>): string {
       const want = flat(args.letter), all = latest([...old, ...now]), hit = all.filter((x) => flat(x.subject) === want), one = hit.length === 1 ? hit[0] : all.length === 1 ? all[0] : undefined;
       if (!one) return JSON.stringify({ error: all.length ? "give the subject of the letter to change" : "there is no letter yet: start it with write_letter", ...(all.length ? { letters: all.map(named) } : {}) });
+      // 改的是标题那一行。
+      const line = flat(args.old_words).replace(/^subject: ?/, "");
+      if (line && flat(one.subject).includes(line) && !one.text.includes(String(args.old_words))) {
+        const subject = String(args.new_words ?? "").replace(/^subject:\s*/i, "").replace(/\s+/g, " ").trim();
+        if (!subject) return JSON.stringify({ error: "a letter needs a subject" });
+        const next = line === flat(one.subject) ? subject : one.subject.replace(String(args.old_words), subject), mine = now.includes(one) ? one : { id, to: one.to, subject: next, text: one.text };
+        mine.subject = next;
+        if (!now.includes(mine)) now.push(mine);
+        return onDesk(mine);
+      }
       const was = String(args.old_words ?? ""), at = was ? one.text.indexOf(was) : -1;
       if (at < 0 || one.text.indexOf(was, at + 1) >= 0) return JSON.stringify({ error: at < 0 ? "those words are not in the letter" : "those words are in the letter more than once: copy more around them", letter: whole(one) });
       const text = one.text.slice(0, at) + String(args.new_words ?? "") + one.text.slice(at + was.length);
