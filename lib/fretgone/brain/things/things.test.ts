@@ -1,4 +1,5 @@
 // 目录、翻开的那一页、眼下走到哪了；加新的一样也过这几条。
+import { inviteSaid, meetingSaid, surveySaid, voteSaid } from "./neighbors";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { claimFile, type Row, said as claimSaid } from "./claim-file";
@@ -7,7 +8,7 @@ import { isPlanOpening } from "@/workers/gmail/emergency-repair.mjs";
 import { sending } from "../hands/which-letter";
 import { FORM_NAMES } from "../hands/form-guide";
 import { courtForms } from "./court-forms";
-import { insideFor, menu, readAbout, sendAs, startedBy, type Thing, THINGS } from "./index";
+import { ABOUT, insideFor, menu, readAbout, sendAs, startedBy, type Thing, THINGS } from "./index";
 import { said as letterSaid } from "./letters";
 import { photoRecord, said as photos } from "./photo-record";
 
@@ -113,4 +114,20 @@ test("十三样表：目录一行，翻开十三句，再翻开那一样；交�
   assert.equal(insideFor("fill_form", { form: "tow_court" })?.id, "tow_court");
   assert.equal(insideFor("fill_form", {}), undefined);
   assert.equal(insideFor("write_letter", { form: "tow_court" }), undefined);
+});
+
+test("拉邻居一起：四只手各一页，进度照库里的几格说，别人的看不到", async () => {
+  const hands = ["ask_people", "hold_owner_vote", "call_board_meeting", "invite_person", ABOUT].map((name) => ({ name, first: "old." }));
+  const lines = menu(hands).join("\n");
+  for (const id of ["ask_people", "hold_owner_vote", "call_board_meeting", "invite_person"]) assert.match(lines, new RegExp(`- ${id}: `));
+  assert.ok(!lines.includes("old."));
+  assert.match(surveySaid([{ question: "Trees", stage: "open", close_at: "2027-01-12T20:00:00Z", how: "sign", homes: 3, answered: 2, yes: 2, enough: 10 }]), /2 of 3 homes on the page signed \(10 set as enough\)/);
+  assert.match(voteSaid({ stage: "voting", meeting: "2027-01-20T19:00:00Z", homes: 40, voted: 7 }), /meeting 2027-01-20; 7 of 40/);
+  assert.match(meetingSaid({ status: "pending", meeting_at: "2027-01-20", directors: 3, voted: 0 }), /no director contacted/);
+  assert.match(inviteSaid([{ name: "Bo", ref: "sent", said: 0, out: false }]), /no answer yet/);
+  for (const id of ["ask_people", "hold_owner_vote", "call_board_meeting", "invite_person"]) {
+    const got = await readAbout(id, "sms:1") as { how_it_goes: string[]; where_it_stands: string };
+    assert.ok(got.how_it_goes.length > 2);
+    assert.equal(got.where_it_stands, "not started");
+  }
 });

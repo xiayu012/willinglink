@@ -80,7 +80,7 @@ export function need(id: keyof typeof NEEDS, has: ReturnType<typeof given>, zh: 
   if (id === "open_claim") return zh ? `要开索赔案的话说一声${cn ? `，附上${cn}` : ""}。您点头之前不会联系协会。` : `To open the claim file, just say so${en ? `, with your ${en}` : ""}. The association hears nothing until you approve it.`;
   if (id === "photo_record") return zh ? `要开始的话说一声就行，拍照的链接会寄给您。${cn ? `请一起告诉我们${cn}。` : ""}` : `To start it, just say so, and we email you the camera link.${en ? ` Add your ${en}.` : ""}`;
   const own = [!has.name && "name", !has.email && "email"].filter(Boolean) as string[];
-  return zh ? `要开始的话说一声就行，附上每一户的门牌、名字、邮箱${own.length ? `，还有您自己的${own.map((k) => (k === "name" ? "名字" : "邮箱")).join("、")}` : ""}。没有别家的也行：您把一条链接转给邻居，他们自己加进来。` : `To start it, just say so, with the unit, name and email of each home${own.length ? `, and your own ${listed(own)}` : ""}. Without theirs it works too: neighbors can add themselves from a link you pass on.`;
+  return zh ? `要开始的话说一声就行，附上您自己家的门牌${own.length ? `、您的${own.map((k) => (k === "name" ? "名字" : "邮箱")).join("、")}` : ""}。别家的不用您填：您把一条链接转给邻居，他们自己加进来。` : `To start it, just say so, with your own unit or address${own.length ? `, ${listed(own.map((k) => `your ${k}`))}` : ""}. You need no one else's details: neighbors can add themselves from a link you pass on.`;
 }
 
 type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;

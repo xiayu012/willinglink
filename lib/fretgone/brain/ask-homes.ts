@@ -17,7 +17,7 @@ export async function askHomes(ask: Ask, said: string, start: Start, now = new D
   const how = ask.answer === "sign" || ask.answer === "write" ? ask.answer : ask.answer === "none" ? "read" : "choose", named = ask.who === "named_people";
   const title = line(ask.title, 300), read = String(ask.what_they_read ?? "").trim().slice(0, 4000), choices = list(ask.choices), association = line(ask.association, 200);
   const name = line(ask.their_name, 100), email = line(ask.their_email, 254).toLowerCase(), people = list(ask.list);
-  const missing = [!title && "title", how === "choose" && choices.length < 2 && "choices", (how === "sign" || how === "read") && !read && "what_they_read", !association && "association", !name && "their_name", !email && "their_email", !people.length && "list"].filter(Boolean);
+  const missing = [!title && "title", how === "choose" && choices.length < 2 && "choices", (how === "sign" || how === "read") && !read && "what_they_read", !association && "association", !name && "their_name", !email && "their_email", !people.length && (named || ask.for_board === true ? "list" : "their own unit or address (their home only, no neighbor's; they pass a link on)")].filter(Boolean);
   if (missing.length) return { sent: false, missing };
   // 给人签、给人读的正文里不能留着没填的空。
   const blank = /\[[^\]\n]{1,60}\]/.exec(`${title}\n${read}`)?.[0];
@@ -36,5 +36,5 @@ export async function askHomes(ask: Ask, said: string, start: Start, now = new D
   } catch (e) {
     return { sent: false, error: e instanceof Error && e.name !== "PostgresError" ? e.message.slice(0, 200) : "could not save it just now" };
   }
-  return { sent: false, waiting_for: `${name}'s yes; the email we just sent to ${email} says how to give it`, sent_to: email, ...(how === "sign" ? { signing: true } : {}), ...(how === "read" ? { notice: true } : {}), ...(statement ? { statements: "each writes on their own page, then prints it and signs; theirs and this person's page have the printable copy" } : {}), [named ? "people" : "homes"]: people.length, last_day: day };
+  return { sent: false, waiting_for: `${name}'s yes; the email we just sent to ${email} says how to give it`, sent_to: email, ...(!named && ask.for_board !== true && people.length < 2 ? { link: how === "read" ? "after their yes they get a copy to print or forward" : "after their yes they get a link to pass on; neighbors add themselves" } : {}), ...(how === "sign" ? { signing: true } : {}), ...(how === "read" ? { notice: true } : {}), ...(statement ? { statements: "each writes on their own page, then prints it and signs; theirs and this person's page have the printable copy" } : {}), [named ? "people" : "homes"]: people.length, last_day: day };
 }
