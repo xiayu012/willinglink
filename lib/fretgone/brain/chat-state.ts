@@ -123,10 +123,21 @@ function opening(before: BrainState, file: CaseFile | undefined): ModelMessage[]
   return [{ role: "user", content: [FILE_HEAD, ...(file.point ? [`${POINT_HEAD}${file.point}`] : []), ...extra].join("\n\n") }, ...talk];
 }
 
+/** 整段来往写成一份记录，给一步一步的那条路看（chat-road.ts）：谁说了什么、查到什么、写过什么，照先后。 */
+export function recordOf(list: ModelMessage[]): string {
+  const out = list.flatMap((m): string[] => {
+    if (m.role === "user") { const text = words(m.content), day = dayOf(text), said = asSaid(text), more = /\n\n((?:What it turns on|What was decided): [\s\S]*)$/.exec(text)?.[1]; return [text.startsWith(FILE_HEAD) ? text : `They wrote${day ? ` on ${day}` : ""}:\n${quoted(said)}`, ...(more ? [more] : [])]; }
+    if (m.role === "tool") return m.content.flatMap((p) => (p.type === "tool-result" && p.output.type === "text" && !isShown(p.output.value) && p.toolName !== "fill_form" ? [`From ${p.toolName}: ${p.output.value.slice(0, 1200)}`] : []));
+    if (m.role !== "assistant") return [];
+    return [...parts(m.content).flatMap((p) => (p.type !== "tool-call" || !record(p.input) ? [] : p.toolName === "write_letter" ? [`Letter we wrote for them, to ${p.input.to || "someone"}${p.input.edited_by_them ? `, since changed by them. Their own words in it: ${String(p.input.edited_by_them)}` : ""}${p.input.typed_address ? `. They typed this address on it: ${String(p.input.typed_address)}` : ""}:\n${quoted(`Subject: ${p.input.subject}\n\n${p.input.text}`)}`] : p.toolName === "fill_form" ? [`Paper we filled in for them (${String(p.input.form)}):\n${JSON.stringify(p.input.facts)}`] : [])), ...(words(m.content) ? [`We told them:\n${quoted(words(m.content))}`] : [])];
+  });
+  return out.length ? `The record of this matter so far.\n\n${out.join("\n\n")}` : "";
+}
+
 /** 从旧卷宗接上的那一段，拆回一条条。 */
 const inFileHead = (text: string) => text.slice(FILE_HEAD.length).trim().split(/\n\n(?=(?:Came in:|Found:|Letter written for them[^\n]*|Added after your reply:)\n)/);
 /** 来往里他那一条，去掉代码垫在前后的日期、州、照片那句和关键点，只剩他的话。 */
-const asSaid = (text: string) => (/^Today: [\d-]+\./.test(text) ? text.replace(/^Today: [\d-]+\.(?:\n[^\n]+)?\n\n/, "").replace(/\n\nWhat it turns on: [\s\S]*$/, "").replace(`\n\n${LOOK}`, "") : text);
+const asSaid = (text: string) => (/^Today: [\d-]+\./.test(text) ? text.replace(/^Today: [\d-]+\.(?:\n[^\n]+)?\n\n/, "").replace(/\n\n(?:What it turns on|What was decided): [\s\S]*$/, "").replace(`\n\n${LOOK}`, "") : text);
 const dayOf = (text: string) => /^Today: ([\d-]+)\./.exec(text)?.[1];
 /** 来往里他每次说的话，和说的那天。对方的回信、系统通知、旧卷宗那一段（没记日子）不在内。 */
 export const saidByDay = (state: BrainState): { day?: string; text: string }[] => (state.chat?.messages ?? []).flatMap((m) => {

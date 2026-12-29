@@ -28,6 +28,11 @@ need("./stand-in/db.cjs"); need.cache[need.resolve("./stand-in/db.cjs")].exports
 const later = []; need("./stand-in/next-server.cjs").after = (f) => { later.push(f); };
 // 跟真的一样，回话发完才跑。
 const flush = async () => { while (later.length) { const f = later.shift(); await (typeof f === "function" ? f() : f); } };
+// 走到哪一步：看最后那条用户消息收尾的问话。
+const Q = need("../lib/fretgone/brain/own-words");
+const STEPS = { point: [Q.ONE_POINT], look: [Q.SETTLE_IT], decide: [Q.WHAT_NOW, Q.WHAT_NEXT], make: [Q.CARRY_OUT], tell: [Q.TELL_THEM, Q.ANSWER_THEM] };
+const stepOf = (q) => { const last = String(q.messages.findLast((m) => m.role === "user")?.content ?? ""); return Object.keys(STEPS).find((k) => STEPS[k].some((x) => last.endsWith(x))); };
+const at = (step) => asked.filter((q) => stepOf(q) === step);
 let hand;
 let asked = [], broken = false, tells = false;
 const LETTER = "To the Board of Directors:\\n\\nPlease confirm in writing that no approval is required.\\n\\nSincerely,\\n[Your name]";
@@ -37,14 +42,14 @@ globalThis.fetch = fakeFetch({ real: (async () => new Response("", { status: 503
   asked.push(q);
   const tools = (q.tools ?? []).map((t) => t.function.name), has = (n) => tools.includes(n);
   const last = q.messages.at(-1);
-  if (String(last.content ?? "").endsWith("answer NOTHING.")) return { content: "NOTHING" };
   if (has("put_in_file")) return { tool_calls: [{ name: "put_in_file", arguments: { who: "owner", point: "P", facts: [], letter: "Subject: Siding\\n\\n" + LETTER } }] };
   if (has("correct_letter")) return { content: "NOTHING" };
-  if (tells) return last.role === "tool" ? { content: "Send this to the board." } : { content: "Send this to the board.", tool_calls: [{ name: "write_letter", arguments: { to: "Board", asks_for: "x", subject: "Parking rule", text: LETTER } }] };
-  if (hand && has("write_letter") && q.messages.at(-1).role === "user") return { tool_calls: [hand] };
-  if (hand && has("write_letter")) return { content: "Done." };
-  if (has("write_letter") && !q.messages.some((m) => m.role === "assistant")) return { content: "They have no say over siding.", tool_calls: [{ name: "write_letter", arguments: { to: "Board", asks_for: "x", subject: "Siding", text: LETTER } }] };
-  if (last.role === "tool" && has("write_letter") && !q.messages.some((m) => m.content === "Told.") && q.messages.filter((m) => m.role === "user").length === 1) return { content: "They have no say over siding." };
+  if (has("hand_back")) return { tool_calls: [{ name: "hand_back", arguments: { holds: "yes" } }] };
+  const step = stepOf(q), begun = last.role !== "tool", firstTime = !JSON.stringify(q.messages).includes("They wrote on");
+  const letter = (subject) => ({ tool_calls: [{ name: "write_letter", arguments: { to: "Board", asks_for: "x", subject, text: LETTER } }] });
+  if (step === "look") return begun ? { tool_calls: [{ name: "state_office", arguments: { state: "Texas", about: "x" } }] } : { content: "FOUND" };
+  if (step === "make") return !begun ? { content: "Nothing." } : tells ? letter("Parking rule") : hand ? { tool_calls: [hand] } : firstTime ? letter("Siding") : { content: "Nothing." };
+  if (step === "tell") return { content: tells ? "Send this to the board." : hand ? "Done." : firstTime ? "They have no say over siding." : "Told." };
   return { content: "Told." };
 } });
 const { POST } = need("../app/api/open/brain/route");
@@ -58,14 +63,15 @@ void (async () => {
   assert.ok(one.done.steps.includes("chat-road"), JSON.stringify(one.done).slice(0, 500));
   assert.match(one.done.own.body, /no approval is required/);
   assert.ok(Array.isArray(one.done.own.at) && /no say over siding/.test(one.done.text) && !one.lines.some((l) => l.t === "text") && one.lines.some((l) => l.tool === "look_again"));
-  const first = asked.find((q) => (q.tools ?? []).some((t) => t.function.name === "write_letter"));
-  assert.match(first.messages.at(-1).content, /connecting from Texas/);
+  assert.deepEqual(asked.map(stepOf).filter(Boolean), ["point", "look", "look", "decide", "make", "make", "tell"]);
+  for (const step of ["look", "make", "tell"]) assert.match(at(step)[0].messages.at(-1).content, /connecting from Texas/, step);
   asked = [];
   const two = await say("They wrote back: no such rule.", one.done.state);
+  assert.deepEqual(asked.map(stepOf).filter(Boolean), ["decide", "make", "tell"]);
   const seen = JSON.stringify(asked[0].messages);
   assert.ok(seen.includes("no say over siding") && seen.includes("no approval is required") && seen.includes("no such rule"));
   assert.match(two.done.text, /Told\\./);
-  // 回头看在循环里，另外那条“补一句”这条路上没有了。
+  // 没有回头看那一步，另外那条“补一句”这条路上没有了。
   process.env.FRETGONE_SECOND_THOUGHT = "1";
   const more = await say("Do we need HOA approval to repair our siding?", undefined, { more: true });
   assert.ok(more.done.t === "done" && !more.lines.some((l) => l.t === "more"));
@@ -85,9 +91,9 @@ void (async () => {
   hand = { name: "photo_record", arguments: { about: "What he does", state: "California", their_name: "Ann Lee", their_email: who } };
   asked = [];
   await letterIn("Re: Neighbor with an axe\\n\\nLet us keep photos. ann@example.com");
-  const main = asked.filter((q) => (q.tools ?? []).some((t) => t.function.name === "write_letter"));
+  const main = at("make");
   const mailSeen = main[0].messages.map((m) => m.content ?? "").join("\\n");
-  assert.ok(mailSeen.includes("He came at me with an axe") && main[0].messages.some((m) => m.role === "assistant"));
+  assert.ok(mailSeen.includes("He came at me with an axe") && mailSeen.includes("We told them:"));
   assert.ok(mailSeen.includes("ANOTHER MATTER") && mailSeen.split("He came at me with an axe").length === 2, "这一件自己的旧话只有一份");
   assert.match(main[1].messages.at(-1).content, /"court_book":"harassment"/, "上一封定的法院证据册还在");
   hand = undefined;
@@ -102,10 +108,9 @@ void (async () => {
   asked = [];
   await letterIn("Re: Parking\\n\\nThey answered no.");
   await flush();
-  const again = asked.find((q) => (q.tools ?? []).some((t) => t.function.name === "write_letter"));
-  assert.ok(again.messages.some((m) => (m.tool_calls ?? []).some((c) => c.function.name === "write_letter" && c.function.arguments.includes("Parking rule"))));
+  for (const step of ["decide", "make", "tell"]) assert.match(at(step)[0].messages.at(-1).content, /Letter we wrote for them, to Board:[\\s\\S]*Subject: Parking rule[\\s\\S]*no approval is required/, step);
   assert.deepEqual(logged.map((x) => [x.cid, x.turn]), [[told.done.state.cid, 1], [told.done.state.cid, 2]]);
-  assert.equal(logged[0].steps.filter((x) => x.kind === "model" && x.why === "chat").length, 3);
+  assert.deepEqual(logged[0].steps.filter((x) => x.kind === "model" && ["point", "settle", "decide", "do", "tell"].includes(x.why)).map((x) => x.why), ["point", "settle", "settle", "decide", "do", "do", "tell"]);
   // 退回卷宗：上一回合的事还在。
   process.env.FRETGONE_CHAT_ROAD = "0";
   asked = [];

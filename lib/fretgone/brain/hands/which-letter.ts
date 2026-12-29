@@ -11,7 +11,10 @@ const named = (x: Letter) => (x.to ? `${x.subject} (to ${x.to})` : x.subject);
 const onDesk = (x: Letter) => `Still your draft, not shown to them:\n\n${whole(x)}`;
 /** 一回合用一个。past 是这一回以前的来往。 */
 export function sending(past: ModelMessage[]) {
-  const old = lettersWritten(past), now: Letter[] = [], asked = new Map<string, SendAsk>();
+  /** 以前写的、这一回改了标题的：原来那封由改过的顶掉。 */
+  const gone = new Set<string>();
+  let old = lettersWritten(past);
+  const now: Letter[] = [], asked = new Map<string, SendAsk>();
   /** 他要寄的那封后来又重写了一遍：寄重写的。 */
   const final = (id: string) => { const x = now.find((y) => y.id === id); return x ? now.findLast((y) => sameLetter(x, y))!.id : id; };
   return {
@@ -26,9 +29,20 @@ export function sending(past: ModelMessage[]) {
     changed(id: string, args: Record<string, unknown>): string {
       const want = flat(args.letter), all = latest([...old, ...now]), hit = all.filter((x) => flat(x.subject) === want), one = hit.length === 1 ? hit[0] : all.length === 1 ? all[0] : undefined;
       if (!one) return JSON.stringify({ error: all.length ? "give the subject of the letter to change" : "there is no letter yet: start it with write_letter", ...(all.length ? { letters: all.map(named) } : {}) });
+      // 改的是标题那一行。
+      const line = String(args.old_words ?? "").replace(/^\s*subject:\s*/i, "").trim(), from = line ? one.subject.toLowerCase().indexOf(line.toLowerCase()) : -1;
+      if (from >= 0 && !one.text.includes(String(args.old_words))) {
+        const subject = String(args.new_words ?? "").replace(/^subject:\s*/i, "").replace(/\s+/g, " ").trim();
+        const next = `${one.subject.slice(0, from)}${subject}${one.subject.slice(from + line.length)}`.trim();
+        if (!next) return JSON.stringify({ error: "a letter needs a subject" });
+        const mine = now.includes(one) ? one : { id, to: one.to, subject: next, text: one.text };
+        mine.subject = next;
+        if (!now.includes(mine)) { now.push(mine); gone.add(one.id); old = old.filter((x) => x !== one); }
+        return onDesk(mine);
+      }
       const was = String(args.old_words ?? ""), at = was ? one.text.indexOf(was) : -1;
       if (at < 0 || one.text.indexOf(was, at + 1) >= 0) return JSON.stringify({ error: at < 0 ? "those words are not in the letter" : "those words are in the letter more than once: copy more around them", letter: whole(one) });
-      const text = one.text.slice(0, at) + String(args.new_words ?? "") + one.text.slice(at + was.length);
+      const text = (one.text.slice(0, at) + String(args.new_words ?? "") + one.text.slice(at + was.length)).replace(/\n{3,}/g, "\n\n");
       if (text.length > MOST_LETTER) return JSON.stringify({ error: `not changed: the letter would be ${text.length} characters, the most is ${MOST_LETTER}` });
       const mine = now.includes(one) ? one : { id, to: one.to, subject: one.subject, text };
       mine.text = text;
@@ -55,6 +69,12 @@ export function sending(past: ModelMessage[]) {
       const [first, ...also] = [...new Map([...asked].map(([id, x]) => [final(id), { ...x, letter: final(id) }])).values()];
       return first && { ...first, ...(also.length ? { also } : {}) };
     },
+    /** 以前的来往，去掉被改了标题的那封。 */
+    kept: (): ModelMessage[] => (!gone.size ? past : past.flatMap((m): ModelMessage[] => {
+      if ((m.role !== "assistant" && m.role !== "tool") || typeof m.content === "string") return [m];
+      const content = m.content.filter((p) => !("toolCallId" in p) || !gone.has(p.toolCallId));
+      return content.length ? [{ ...m, content } as ModelMessage] : [];
+    })),
     /** 以前写的、这一回要寄的：摆回信框里。 */
     again: (): Letter[] => old.filter((x) => asked.has(x.id)),
   };

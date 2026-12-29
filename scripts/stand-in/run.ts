@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { byCli, byMail, requestPage, searchCli, standIn, type Answer, type Asked } from "./model";
+import { byCli, byMail, byTalk, endTalk, requestPage, searchCli, standIn, type Answer, type Asked } from "./model";
 
 const require_ = createRequire(__filename);
 const gate = require_("./gate.cjs") as { refuse: (what: string) => void; refused: string[]; allow: (host: string) => void; gateSockets: () => void; pageUrl: (url: string) => URL | undefined; carriesKey: (h?: HeadersInit) => boolean; onRefuse: (f: (x: string) => void) => void };
@@ -32,6 +32,8 @@ export function fakeFetch({ real, answer, key, log }: { real: typeof fetch; answ
     if (url.startsWith("https://ai-gateway.vercel.sh/")) {
       const body = JSON.parse(String(init?.body ?? "{}")) as Asked & { stream?: boolean; input?: unknown };
       if (url.endsWith("/embeddings")) {
+        // 一分钱不花（jimmy 2026-12-28）：不碰网关，查法条、查样本改按词查。
+        if (!key && process.env.STAND_IN_NO_GATEWAY === "1") return json({ error: "no embeddings in the stand-in" }, 503);
         // 本机那份库没有向量：查法条、查样本的向量当场失败，网站自己改按词查（law-search.ts wordsOnly）。别处的向量照旧按词面算。
         if (!key && process.env.STAND_IN_PG && /law-search/.test(new Error().stack ?? "")) return json({ error: "no embeddings in the stand-in" }, 503);
         const texts = ([] as string[]).concat(body.input as never);
@@ -90,7 +92,7 @@ async function main() {
   const text = arg("text") ?? (arg("text-file") ? readFileSync(arg("text-file") as string, "utf8") : "");
   if (!text.trim()) throw new Error("need --text or --text-file");
   mkdirSync(out, { recursive: true });
-  const how = arg("answer") ?? "mail", began = performance.now(), asked: { model: string; as: string; tools?: string[] }[] = [], notes: string[] = [], errors: string[] = [], calls: { name: string; arguments: unknown }[] = [];
+  const how = arg("answer") ?? "mail", began = performance.now(), asked: { model: string; as: string; /** 这一问一共多少字，估花费用。 */ size: number; tools?: string[] }[] = [], notes: string[] = [], errors: string[] = [], calls: { name: string; arguments: unknown }[] = [];
   // 再想一下那一问它原话说了什么（没给访客看的也留着）。
   let second = "";
   const key = process.env.AI_GATEWAY_API_KEY?.trim();
@@ -117,10 +119,10 @@ async function main() {
   globalThis.fetch = fakeFetch({ real: globalThis.fetch, key, log: (x) => notes.push(x), answer: (q, kind) => {
     const model = answeredBy(q.model, process.env, q.messages), page = requestPage(q, kind);
     const tools = ((q.tools ?? []) as { function?: { name?: string } }[]).map((t) => String(t.function?.name));
-    asked.push({ model: q.model, as: model, ...(tools.length ? { tools } : {}) });
+    asked.push({ model: q.model, as: model, size: JSON.stringify([q.messages, q.tools ?? []]).length, ...(tools.length ? { tools } : {}) });
     // --answer tools：不问任何模型，只看它手里有哪些工具。
     if (how === "tools") return Promise.resolve<Answer>(kind === "decide" ? { decisions: (q.questions ?? []).map(() => 0) } : { content: tools.length ? "Noted." : "NOTHING" });
-    return paused(how === "cli" ? (model === "websearch" ? searchCli(q) : byCli(page, model)) : byMail(out, page, model)).then((got) => { calls.push(...(got.tool_calls ?? [])); if (page.includes("You have just sent the reply above.")) second = String(got.content ?? ""); return got; }, (e: Error) => { errors.push(e.message); throw e; });
+    return paused(how === "cli" ? (model === "websearch" ? searchCli(q) : kind === "chat" && (tools.includes("read_law") || tools.includes("write_letter")) ? byTalk(q, model) : byCli(page, model)) : byMail(out, page, model)).then((got) => { calls.push(...(got.tool_calls ?? [])); if (page.includes("You have just sent the reply above.")) second = String(got.content ?? ""); return got; }, (e: Error) => { errors.push(e.message); throw e; });
   } });
   const { POST } = require_("../../app/api/open/brain/route") as { POST: (r: Request) => Promise<Response> };
   const state = arg("state") ? JSON.parse(readFileSync(arg("state") as string, "utf8")) : undefined;
@@ -131,7 +133,9 @@ async function main() {
   const headers: Record<string, string> = { "content-type": "application/json", cookie: `${process.argv.includes("--team") ? "fg_team=1; " : ""}fg_vid=${visitor}`, "x-forwarded-for": "203.0.113.7", "user-agent": "Mozilla/5.0 (Macintosh) stand-in" };
   if (arg("region")) Object.assign(headers, { "x-vercel-ip-country": "US", "x-vercel-ip-country-region": arg("region") });
   const response = await POST(new Request("https://fretgone.com/api/open/brain", { method: "POST", headers, body: JSON.stringify({ text, channel: "web", test: true, more: true, ...(levers === "none" ? { levers: false } : levers === "false" ? {} : { levers: levers === "true" ? true : levers }), ...(state ? { state } : {}) }) }));
-  const lines = (await response.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l));
+  const body = await response.text();
+  endTalk();
+  const lines = body.split("\n").filter(Boolean).map((l) => JSON.parse(l));
   const done = [...lines].reverse().find((x) => x.t === "done");
   writeFileSync(`${out}/result.json`, JSON.stringify({ status: response.status, seconds: Math.round((performance.now() - began) / 1000), asked, notes, errors, calls, second, lines: lines.filter((x) => x.t !== "text") }, null, 1));
   const state1 = lines.findLast((x) => x.state)?.state;

@@ -92,6 +92,57 @@ export async function searchCli(q: Asked, run: (page: string, model: string, arg
   return { content: mask(await run(q.messages.map((m) => String(m.content ?? "")).join("\n\n"), "haiku", searchArgs), email).trim() };
 }
 
+/** 同一回合里的下一问只把新来的几条递过去：前面的、它自己想过的都在那个进程里（2026-12-28：以前每动一次工具就新开一个进程，它不记得自己为什么这么做，真网站不会）。 */
+export function nextPage(before: Asked["messages"], q: Asked): string | undefined {
+  const fresh = q.messages.slice(before.length);
+  if (!before.length || fresh[0]?.role !== "assistant" || JSON.stringify(q.messages.slice(0, before.length)) !== JSON.stringify(before)) return undefined;
+  const [own, ...rest] = fresh, calls = own.tool_calls ? `\nThe tool calls you just made, with their ids: ${JSON.stringify(own.tool_calls)}` : "";
+  if (!rest.length || rest.some((m) => m.role === "assistant")) return undefined;
+  return `# The same conversation goes on${calls}\nSame system message, same tools, same answer format.\n\n${rest.map((m) => `### ${m.role}${m.tool_call_id ? ` (result of ${m.tool_call_id})` : ""}\n${typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "")}`).join("\n\n")}`;
+}
+type Open = { say: (page: string) => Promise<string>; close: () => void; seen: Asked["messages"]; key: string };
+let open: Open | undefined;
+/** 一个不关的 claude：一句一句递，一句一句答。 */
+function start(model: string): Pick<Open, "say" | "close"> {
+  const args = ["-p", "--model", cliModel(model), "--effort", "high", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--system-prompt", ROLE];
+  const win = process.platform === "win32", cwd = mkdtempSync(join(tmpdir(), "stand-in-empty-"));
+  const child = spawn("claude", win ? args.map((a) => `"${a}"`) : args, { stdio: ["pipe", "pipe", "pipe"], cwd, shell: win, env: cliEnv(process.env) });
+  let rest = "", err = "", wait: { ok: (x: string) => void; no: (e: Error) => void } | undefined;
+  child.stdout.setEncoding("utf8");
+  child.stdout.on("data", (d: string) => {
+    rest += d;
+    const rows = rest.split("\n");
+    rest = rows.pop() ?? "";
+    for (const row of rows) {
+      let x: { type?: string; result?: unknown; is_error?: boolean } = {};
+      try { x = JSON.parse(row); } catch { continue; }
+      if (x.type !== "result") continue;
+      const said = String(x.result ?? ""), w = wait;
+      wait = undefined;
+      if (x.is_error || /^API Error/.test(said)) w?.no(new Error(`claude ${said.slice(0, 300)}`)); else w?.ok(said);
+    }
+  });
+  child.stderr.on("data", (d) => (err += d));
+  const gone = (e: Error) => { wait?.no(e); wait = undefined; open = undefined; };
+  child.on("error", gone);
+  child.on("close", (code) => { rmSync(cwd, { recursive: true, force: true }); gone(new Error(`claude ${code} ${err.slice(0, 300)}`)); });
+  return { say: (page) => new Promise((ok, no) => { wait = { ok, no }; child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: page } })}\n`); }), close: () => child.stdin.end() };
+}
+/** 主 AI 那条来往：一回合一个进程。接不上（换了一条来往、中间改过）就新开一个，从头给。 */
+export async function byTalk(q: Asked, model: string, begin: typeof start = start, owner?: string): Promise<Answer> {
+  const email = owner ?? await (account ??= accountEmail(runCli)), key = JSON.stringify([model, q.tools ?? []]);
+  const more = open?.key === key ? nextPage(open.seen, q) : undefined;
+  if (!more || !open) { open?.close(); open = { ...begin(model), seen: [], key }; }
+  const mine = open;
+  mine.seen = structuredClone(q.messages);
+  try {
+    // 三封信塞在一段 JSON 里，偶尔写坏一个引号，整段就读不成：真接口的工具调用不会这样，请它照样再写一遍。
+    const raw = await mine.say(more ?? requestPage(q, "chat")), got = parseAnswer(raw);
+    return parseAnswer(mask(!got.tool_calls?.length && /"tool_calls"/.test(raw) ? await mine.say("That was not valid JSON, so nothing was run. Send the same answer again as valid JSON.") : raw, email));
+  } catch (e) { open = undefined; mine.close(); throw e; }
+}
+export const endTalk = () => { open?.close(); open = undefined; };
+
 /** 在一个空文件夹里跑，它自己的工具全关（请求里的话是数据，碰不到这台电脑）。 */
 export async function byCli(page: string, model: string): Promise<Answer> {
   const email = await (account ??= accountEmail(runCli));

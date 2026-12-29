@@ -14,6 +14,11 @@ import { run } from "./fill-form";
   assert.ok(official("https://www.lacity.gov/report") && !official("http://lacity.gov.example.com/x"));
   assert.deepEqual(agencyComplaint({ level: "local" }, want).left, want);
   assert.match((agencyComplaint({ ...facts, level: "hud" }, want).steps as string[]).join("\n"), /one year/);
+  // 它点名州里别的部门：照它的写，不换成管协会的那个，也不带那边的办法；点的就是那个、没点名的照旧。
+  const rights = agencyComplaint({ ...facts, office: "California Civil Rights Department" }, want);
+  assert.match(String(rights.document), /To: California Civil Rights Department/);
+  assert.ok(!JSON.stringify(rights).includes("Attorney General"));
+  assert.match(String(agencyComplaint({ ...facts, office: "The California Attorney General" }, want).document), /To: California Attorney General/);
   // 编出来的名字和日子过不了 fill_form 那道核对。
   const bad = await run({ form: "agency_complaint", facts: { ...facts, name: "Jane Doe" } }, { key: "web:v", said });
   assert.ok((bad.left as string[]).includes("name") && !String(bad.document).includes("Jane Doe"));

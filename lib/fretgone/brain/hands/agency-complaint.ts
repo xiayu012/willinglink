@@ -26,7 +26,10 @@ const FEDERAL = {
 export function agencyComplaint(facts: Record<string, unknown>, want: string[]): Record<string, unknown> {
   const asks = text(facts.level, 10).toLowerCase(), level = (["state", "local", "hud", "cfpb"] as const).find((x) => x === asks) ?? "other";
   const state = text(facts.state, 40);
-  const found = level === "state" && state ? (stateOffice(state) as Office) : undefined;
+  // 州里不止一个部门：它点名的不是管协会的那个（佛州人权委员会），照它点的写，别换成公寓管理处（2026-12-28 斧头案）。
+  const flat = (x: string) => x.toLowerCase().replace(/[^a-z]+/g, " ").trim(), named = flat(text(facts.office, 200)), ours = level === "state" && state ? (stateOffice(state) as Office) : undefined;
+  const other = Boolean(named && !(ours?.office && (flat(ours.office).includes(named) || named.includes(flat(ours.office)))));
+  const found = other ? undefined : ours;
   if (found?.none || found?.error) return { sent: false, error: found.none ?? found.error };
   const have: Record<string, unknown> = { ...facts, office: level === "hud" || level === "cfpb" ? FEDERAL[level].office : found?.office ?? text(facts.office, 200) }, left = want.filter((k) => !text(have[k]));
   const one = (k: string, most = 200) => text(have[k], most) || (left.includes(k) ? token(k) : "");
