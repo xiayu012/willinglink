@@ -6,6 +6,7 @@ import { chatRoadOn, chatTurn, inTime } from "./chat-road";
 import { chatOf, cleanChat, cleanKept, keepFinal, keptOf } from "./chat-state";
 import { fileOf, keepInFile } from "./case-file";
 import { BEYOND, HANDS } from "./beyond-letter";
+import { ABOUT, aboutTool, readAbout } from "./things";
 import { ANSWER_THEM, CARRY_OUT, GOAL, ONE_POINT, SETTLE_IT, TELL_THEM, WHAT_NEXT, WHAT_NOW, WHOLE_MATTER } from "./own-words";
 import { lettersIn } from "./letter-boxes";
 
@@ -420,4 +421,16 @@ test("门口：没问成、答得读不懂、说放行，都放进去；传了�
   assert.equal(file.door.length, 0);
   const now = model({ tell: [words("Shut the water off.")] }, [NO]);
   assert.equal((await turn(undefined, "Water everywhere!", now, { happening: Promise.resolve(true) })).text, "Shut the water off.");
+});
+
+test("十三样表：没翻过那一样就填，先给那一页，这次不填；再叫一次才填", async () => {
+  let filled = 0;
+  const hands = { fill_form: { tool: { type: "function" as const, function: { name: "fill_form", description: "x", parameters: { type: "object", properties: {} } } }, use: async () => { filled++; return { ok: true }; } } };
+  const about = { tool: aboutTool, use: async (a: Record<string, unknown>) => readAbout(a.which, "k") };
+  const fill: [string, object] = ["fill_form", { form: "urgent_stop", facts: { state: "CA" } }];
+  const m = model({ make: [calls(null, fill), calls(null, fill), words("Nothing.")] });
+  await turn(undefined, POST, m, { hands: { ...hands, [ABOUT]: about } });
+  assert.equal(filled, 1);
+  assert.match(lastOf(m.at("make")[1]), /nothing filled yet: this is the page for urgent_stop/);
+  assert.match(lastOf(m.at("tell")[0]), /"about":"urgent_stop"/);
 });
