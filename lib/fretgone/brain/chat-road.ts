@@ -150,7 +150,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       if (!Array.isArray(got)) return JSON.stringify(got);
       const all = got.slice(0, LAID_MOST).map((p) => named(p.url, p.text)), fresh = all.filter((x) => !laid.has(x));
       for (const x of fresh) laid.add(x);
-      return [...fresh, ...(got.notHeld?.length ? [`Our library does not hold ${got.notHeld.join(", ")}: that says nothing about whether it exists.`] : []), ...(fresh.length < all.length ? [`${all.length - fresh.length} more passages are ones you already have above.`] : [])].join("\n---\n") || "nothing found";
+      return [...fresh, ...(got.notHeld?.length ? [`Our library does not hold ${got.notHeld.join(", ")}: that says nothing about whether it exists. The web may have it.`] : []), ...(fresh.length < all.length ? [`${all.length - fresh.length} more passages are ones you already have above.`] : [])].join("\n---\n") || "Nothing found in our library. The web may have it.";
     };
     // 照旧从 hand 那里过：是猜的州由代码说一句，读过的条号填表时认。
     const heard = hand.through(pagesOf), lawSpec = list.find((t) => t.function.name === "read_law")?.function;
