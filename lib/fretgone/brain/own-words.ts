@@ -74,5 +74,12 @@ export const ONE_POINT = "The text above concerns a homeowners association: its 
  *  以前只交出一个问题，主 AI 从没去查它：斧头案三遍都没查“一个董事说了算不算”，回话里也就没有。 */
 export const SETTLE_IT = "Look up what settles it, then say what you found in one or two sentences.";
 
+/** 第二步：该怎么办。 */
+export const WHAT_NOW = "What are the one or two things to do about it now that would change the most for this person? Look up what you need to be sure of them, then answer in a few sentences: who must get what, and what it has to say.";
+/** 第三步：照着做。 */
+export const CARRY_OUT = "Make what was decided, with your tools, ready for this person to use. State as fact only what they told us and what was looked up. When all of it is made, say in one sentence what is still missing, or nothing.";
+/** 第四步：跟他说。 */
+export const TELL_THEM = "Now speak to this person, in the language they wrote in, in a few short sentences: what their matter turns on and what we found about it, what we made for them, and what they do next.";
+
 /** 循环里的回头看（jimmy 2026-12-28：每个环节都能随时换去别的工具、回去想）：把他此刻会收到的整份摆给它看，工具全在手上。没有要改的才算完。 */
 export const ONCE_MORE = (now: string) => `[From our system, not from the person] They have not got your reply yet. This is what they would get now:\n\n"""\n${now}\n"""\n\nLook at it once more, with the turning point and what was found in mind. If something that matters is missing or wrong, put it right yourself with your tools, then say your whole reply again. If not, answer NOTHING.`;

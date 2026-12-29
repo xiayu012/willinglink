@@ -9,7 +9,7 @@ import { beyondLetter, beyondOn, HANDS } from "./beyond-letter";
 import { type CaseTurn, fileOf, guessedFrom, hearHands, LETTER, LOOKUPS, type Ms, quoted, timed, today, withGuessBox } from "./case-file";
 import { noteTool } from "./call-log";
 import { chatModel } from "./chat-model";
-import { chatOf, cleanChat, isShown, shownCall } from "./chat-state";
+import { chatOf, cleanChat, isShown, recordOf, shownCall } from "./chat-state";
 import { deskTool, pageDesk } from "./desk";
 import { ENGINE_MODEL, plain } from "./engine";
 import { fit } from "./fit";
@@ -22,7 +22,7 @@ import { named, searchLaw, stateCode } from "./law-search";
 import { whole } from "./letter-boxes";
 import type { Guess } from "./levers/clues";
 import { sealLetter } from "./own-letter";
-import { ANSWERED, GOAL, ONCE_MORE, ONE_POINT, ownCameIn, SETTLE_IT, WHOLE_MATTER } from "./own-words";
+import { ANSWERED, CARRY_OUT, GOAL, ONE_POINT, ownCameIn, SETTLE_IT, TELL_THEM, WHAT_NOW, WHOLE_MATTER } from "./own-words";
 import { pageParts } from "./page-parts";
 import { heardFrom } from "./web-path";
 import { LOOK, photosFor } from "@/lib/fretgone/violation/photo-look";
@@ -65,7 +65,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
   // 以前查到的、卷宗。以前写的信不算。
   const known = [...(file ? [file.point, ...file.entries.filter((e) => !e.startsWith(LETTER))] : []), ...resultsIn(past)];
   let usd = 0, asks: string[] = [], send: SendAsk | undefined, chat = past, facts: string[] = [], letters: string[] = [], retried = false, answered = false;
-  let point = before?.point ?? file?.point ?? "", settled = "", spokenNow = "";
+  let point = before?.point ?? file?.point ?? "", settled = "", plan = "", spokenNow = "";
   const engine = async (a: Engine) => {
     const use = hand.through(a.use);
     const images = await look(came).catch((): string[] => []);
@@ -96,41 +96,60 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       return got.out;
     };
 
-    // 第一步（jimmy 2026-12-28：“整出一个第一步一整个步骤”）：头一句话进来，先由一个只干这件事的 AI 说出关键点，再自己去查答案，一起交给主 AI。
-    // 查资料的工具全给它，写信、填表、办事的不给。往后都在来往里，不再问。没看成就不带那一行。
+    // 一步一步来，每步是一个只干这一件事的 AI，眼前只有这件事的记录和一句问话（jimmy 2026-12-28：不再用一个什么都管的主 AI）。
+    // 一：关键点和它的答案。二：该怎么办。三：照着写信、填表、办事。四：跟他说。往后的回合关键点已经有了，从第二步起。
     const where = guessedFrom(options.guess);
+    const end = began + (options.channel === "email" ? MAIL_END_MS : WEB_END_MS), left = () => end - now();
+    const finished: StepResult<ToolSet>[] = [];
+    /** 走一步。kit 空着就只想、只说。 */
+    const step = async (name: string, system: string, before: ModelMessage[], ask: string, kit: ToolSet = {}): Promise<{ text: string; made: ModelMessage[] }> => {
+      const mind = chatModel({ call, why: name, images: name === "point" ? [] : images, spent: (x) => { usd += x; }, timeout: () => Math.min(ONE_ASK_MS, Math.max(15_000, left())), again: () => { if (left() < 60_000) return false; retried = true; return true; } });
+      const mineNow: StepResult<ToolSet>[] = [];
+      await timed(ms, name, generateText({
+        model: mind, ...(system ? { system } : {}), messages: [...before, { role: "user", content: ask }], tools: kit, maxRetries: 0, stopWhen: [stepCountIs(STEPS), () => left() < 45_000],
+        onStepFinish: (x) => { finished.push(x); mineNow.push(x); },
+      })).catch((e) => { console.warn("step cut short", name, e instanceof Error ? e.message.slice(0, 200) : "unknown"); });
+      const text = plain(mineNow.at(-1)?.text ?? "").trim();
+      steps.push(`step:${name}:${text || mineNow.length ? mineNow.length : "failed"}`);
+      return { text, made: (mineNow.at(-1)?.response.messages ?? []) as ModelMessage[] };
+    };
+    // 法条原文直接摊在它面前，不经柜台那个小模型转述（2026-12-28 斧头案：要的那条就在交过去的 44 段里，小模型没看见，交回来“没写”）。
+    const reading: ToolSet = Object.fromEntries(Object.entries(tools).filter(([name]) => READS.has(name)).map(([name, t]) => [name, name !== "read_law" ? t : tool({ description: t.description, inputSchema: t.inputSchema as ReturnType<typeof jsonSchema<Record<string, unknown>>>, execute: (args) => noteTool(name, args, async () => {
+      options.onStep?.("read_law");
+      const got = await timed(ms, "tool:read_law", inTime(name, law(String(args.state ?? ""), [String(args.question ?? ""), String(args.legal_wording ?? "")]))).catch(() => ({ error: "the look-up failed, so this says nothing about the law" }));
+      return Array.isArray(got) ? got.map((p) => named(p.url, p.text)).join("\n---\n") || "nothing found" : JSON.stringify(got);
+    }) })]));
+    const doing: ToolSet = Object.fromEntries(Object.entries(tools).filter(([name]) => !READS.has(name)));
+    const dayAndPlace = [today(began).trim(), ...(where ? [where] : [])].join("\n");
     if (first) {
       const asked = `${quoted(came)}\n\n${ONE_POINT}`;
       const settle = async () => {
+        const got = await step("point", WHOLE_MATTER, [], asked);
+        point = got.text.slice(0, 1500);
         if (!point || (await options.happening)) return;
-        const until = now() + (options.channel === "email" ? 80_000 : 240_000), left = () => until - now();
-        const mind = chatModel({ call, why: "point", spent: (x) => { usd += x; }, timeout: () => Math.max(15_000, left()), again: () => false });
-        // 法条原文直接摊在它面前，不经柜台那个小模型转述（2026-12-28 斧头案：要的那条就在交过去的 44 段里，小模型没看见，交回来“没写”）。
-        const kit = Object.fromEntries(Object.entries(tools).filter(([name]) => READS.has(name)).map(([name, t]) => [name, name !== "read_law" ? t : tool({ description: t.description, inputSchema: t.inputSchema as ReturnType<typeof jsonSchema<Record<string, unknown>>>, execute: (args) => noteTool(name, args, async () => {
-          options.onStep?.("read_law");
-          const got = await timed(ms, "tool:read_law", inTime(name, law(String(args.state ?? ""), [String(args.question ?? ""), String(args.legal_wording ?? "")]))).catch(() => ({ error: "the look-up failed, so this says nothing about the law" }));
-          return Array.isArray(got) ? got.map((p) => named(p.url, p.text)).join("\n---\n") || "nothing found" : JSON.stringify(got);
-        }) })]));
-        const got = await generateText({
-          model: mind, system: WHOLE_MATTER, tools: kit, maxRetries: 0, stopWhen: [stepCountIs(10), () => left() < 20_000],
-          messages: [{ role: "user", content: asked }, { role: "assistant", content: point }, { role: "user", content: [today(began).trim(), ...(where ? [where] : []), SETTLE_IT].join("\n\n") }],
-        }).catch(() => null);
-        settled = plain(got?.text ?? "").trim().slice(0, 2000);
-        if (settled) known.push(settled);
-        steps.push(`point:${settled ? "settled" : "open"}`);
+        settled = (await step("settle", WHOLE_MATTER, [{ role: "user", content: asked }, { role: "assistant", content: point }], `${dayAndPlace}\n\n${SETTLE_IT}`, reading)).text.slice(0, 2000);
       };
-      const ask = timed(ms, "point", call({ why: "point", system: WHOLE_MATTER, note: "", messages: [{ role: "user", content: asked }], tools: [], model: ENGINE_MODEL, effort: "high", timeout: 60_000, maxTokens: 4000 }).catch(() => null).then((got) => {
-        usd += got?.usd ?? 0;
-        point = String(got?.message.content ?? "").trim().slice(0, 1500);
-        return settle();
-      }));
+      const ask = settle();
       await (options.happening ? Promise.race([ask, options.happening.then((x) => (x ? undefined : ask))]) : ask);
     }
     // 这件事以外我们手里已有的（他在别处说过的、在办的事、邮件往来）：每回现给，只给这一回看，不记进来往，免得越滚越长。
     const aside = ([["From before, not part of this matter:", options.status], ["What we already had about them:", about]] as const).flatMap(([label, text]) => (text ? [`${label}\n${quoted(text)}`] : []));
     const facts0 = [today(began).trim(), ...(first && where ? [where] : [])].join("\n");
-    const say = (extra: string[]): ModelMessage => ({ role: "user", content: [facts0, ...extra, came, ...(images.length ? [LOOK] : []), ...(first && point ? [`What it turns on: ${point}${settled ? `\n\nWhat was looked up about it: ${settled}` : ""}`] : [])].join("\n\n") });
-
+    /** 他这一句和我们为它想好的，记进来往的就是这一条；他的话以外的都在 TURNS_ON 后面，看他原话时从那里切掉。 */
+    const thoughts = () => [...(first && point ? [`What it turns on: ${point}`] : []), ...(settled ? [`What was looked up about it: ${settled}`] : []), ...(plan ? [`What was decided: ${plan}`] : [])];
+    const say = (extra: string[]): ModelMessage => ({ role: "user", content: [facts0, ...extra, came, ...(images.length ? [LOOK] : []), ...thoughts()].join("\n\n") });
+    /** 这件事到现在的记录，给下一步看。 */
+    const file2 = (more: string[] = []) => [recordOf(past), ...aside, dayAndPlace, `What they just wrote:\n${quoted(came)}`, ...(images.length ? [LOOK] : []), ...(first || !point ? [] : [`What it turns on: ${point}`]), ...thoughts(), ...more].filter(Boolean).join("\n\n");
+    plan = (await step("decide", WHOLE_MATTER, [], `${file2()}\n\n${WHAT_NOW}`, reading)).text.slice(0, 4000);
+    const did = await step("do", WHOLE_MATTER, [], `${file2()}\n\n${CARRY_OUT}`, doing);
+    const day = new Date(began);
+    const letterNow = () => mail.drafts().map((x) => ({ ...x, text: dated(x.text, day), subject: dated(x.subject, day) }));
+    const [formsLine, ...others] = hand.lines({ zh, letter: mail.drafts().length > 0, before: shown, channel: options.channel });
+    const made = [formsLine, ...others, ...hand.got.papers.values(), ...letterNow().map((x) => `Letter to ${x.to}:\n${whole(x)}`), ...(hand.got.ready ? [hand.got.ready] : [])].filter(Boolean).join("\n\n");
+    options.onStep?.("look_again");
+    const told = await step("tell", GOAL, [], `${file2([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${TELL_THEM}`);
+    const spoken = told.text;
+    /* 参考代码，不再走（jimmy 2026-12-28）：一个主 AI 拿着全部工具，自己查、写、改、说、回头看。换成了上面一步一步的做法，缺什么再从这里拿。
     // 一个大循环：查、写、改、说、回头看，每一步工具都在手上。说完了把他会收到的整份摆给它看，它觉得没有要改的才算完。
     // 还可能改，所以字不边想边往屏幕上写，只说在做什么。
     const since = () => now() - began, end = options.channel === "email" ? MAIL_END_MS : WEB_END_MS;
@@ -138,7 +157,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const finished: StepResult<ToolSet>[] = [], talkNow = [...past, say(aside)], day = new Date(began);
     const letterNow = () => mail.drafts().map((x) => ({ ...x, text: dated(x.text, day), subject: dated(x.subject, day) }));
     let spoken = "";
-    /** 走一趟：查、写、改随便几轮，直到它不再动工具。broke：半路断了，已经做好的照样算数。 */
+    // 走一趟：查、写、改随便几轮，直到它不再动工具。broke：半路断了，已经做好的照样算数。
     const go = async () => {
       const mineNow: StepResult<ToolSet>[] = [];
       let broke = false;
@@ -167,8 +186,9 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
         if (none && !last.used) break;
       }
     })());
+    */
     // 收下的信：同一封写了两遍的只留后写的，写信的日子填上，别的一个字不动。
-    const back = talkNow.slice(past.length + 1), results = finished.flatMap((s) => s.toolResults), mine = letterNow();
+    const back = did.made, results = finished.flatMap((s) => s.toolResults), mine = letterNow();
     send = mail.asks();
 
     if (!spoken && !mine.length && !hand.got.ready && !send) throw new Error("the turn ended without a word");

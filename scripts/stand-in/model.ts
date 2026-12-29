@@ -135,7 +135,11 @@ export async function byTalk(q: Asked, model: string, begin: typeof start = star
   if (!more || !open) { open?.close(); open = { ...begin(model), seen: [], key }; }
   const mine = open;
   mine.seen = structuredClone(q.messages);
-  try { return parseAnswer(mask(await mine.say(more ?? requestPage(q, "chat")), email)); } catch (e) { open = undefined; mine.close(); throw e; }
+  try {
+    // 三封信塞在一段 JSON 里，偶尔写坏一个引号，整段就读不成：真接口的工具调用不会这样，请它照样再写一遍。
+    const raw = await mine.say(more ?? requestPage(q, "chat")), got = parseAnswer(raw);
+    return parseAnswer(mask(!got.tool_calls?.length && /"tool_calls"/.test(raw) ? await mine.say("That was not valid JSON, so nothing was run. Send the same answer again as valid JSON.") : raw, email));
+  } catch (e) { open = undefined; mine.close(); throw e; }
 }
 export const endTalk = () => { open?.close(); open = undefined; };
 
