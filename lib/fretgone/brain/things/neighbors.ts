@@ -2,6 +2,7 @@
 // 对着 ask-homes.ts、lib/fretgone/owner-survey/actions.ts、workers/gmail/owner-survey.mjs、owner-vote.ts、lib/fretgone/assessment/actions.ts、
 // hands/call-board-meeting.ts、lib/fretgone/board-meeting/、workers/gmail/invite.mjs 写的，那边改了这里一起改。
 import postgres from "postgres";
+import { beganBy } from "./began";
 import type { Thing } from "./index";
 
 export const askPeople: Thing = {
@@ -91,18 +92,13 @@ const surveyStatus = (key: string) => mine(key, async (sql, where, who) => {
   return surveySaid(rows);
 });
 
-/**
- * 表决和董事会没记浏览器号。跟索赔案卷同一个办法：网页上只认这个浏览器某一轮记录（plate）里有那个邮箱、
- * 且那件事是在那一轮回话前几分钟里开的；邮件里按发起邮箱。
- */
+/** 网页上只认开的时候记下的浏览器号（began.ts）；邮件里按发起邮箱。 */
 export type Vote = { stage: string; meeting: string | null; homes: number; voted: number };
 export const voteSaid = (v: Vote | undefined) => (!v ? "" : v.stage === "draft" ? "drafted; waiting for a director to approve the notice, no owner contacted" : v.stage === "voting" ? `notice out${v.meeting ? `, meeting ${v.meeting.slice(0, 10)}` : ""}; ${v.voted} of ${v.homes} homes have voted` : `the vote is ${v.stage}; ${v.voted} of ${v.homes} homes voted`);
 const voteStatus = (key: string) => mine(key, async (sql, where, who) => {
   const found = where === "email"
     ? sql`select s.ref from fretgone.special_assessment s join fretgone.special_assessment_person p on p.ref = s.ref where p.role = 'board' and lower(p.email) = ${who} order by s.created_at desc limit 1`
-    : sql`select s.ref from fretgone.funnel_event e join fretgone.special_assessment s on s.created_at between e.created_at - interval '6 minutes' and e.created_at
-        join fretgone.special_assessment_person p on p.ref = s.ref and p.role = 'board' and position(lower(p.email) in lower(e.detail)) > 0
-        where e.flow = 'plate' and e.step = ${`web:${who}`} order by s.created_at desc limit 1`;
+    : sql`select s.ref from fretgone.special_assessment s where s.ref in (${beganBy(sql, "hold_owner_vote", who)}) order by s.created_at desc limit 1`;
   const [row] = await sql<Vote[]>`select s.stage, s.data->'meeting'->>'at' as meeting,
       (select count(distinct p.home)::int from fretgone.special_assessment_person p where p.ref = s.ref and p.role = 'owner' and p.active) as homes,
       (select count(*)::int from fretgone.special_assessment_vote v where v.ref = s.ref and v.counted) as voted
@@ -121,8 +117,7 @@ export const meetingSaid = (m: Meeting | undefined, now = Date.now()) => {
 const meetingStatus = (key: string) => mine(key, async (sql, where, who) => {
   const found = where === "email"
     ? sql`select b.id from fretgone.board_meeting b where b.initiator_email = ${who} order by b.created_at desc limit 1`
-    : sql`select b.id from fretgone.funnel_event e join fretgone.board_meeting b on b.created_at between e.created_at - interval '6 minutes' and e.created_at and position(b.initiator_email in lower(e.detail)) > 0
-        where e.flow = 'plate' and e.step = ${`web:${who}`} order by b.created_at desc limit 1`;
+    : sql`select b.id from fretgone.board_meeting b where b.id::text in (${beganBy(sql, "call_board_meeting", who)}) order by b.created_at desc limit 1`;
   const [row] = await sql<Meeting[]>`select b.status, b.meeting_at,
       (select count(*)::int from fretgone.board_meeting_member m where m.meeting_id = b.id) as directors,
       (select count(*)::int from fretgone.board_meeting_member m where m.meeting_id = b.id and m.voted_at is not null) as voted

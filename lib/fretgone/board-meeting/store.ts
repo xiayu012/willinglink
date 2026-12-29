@@ -51,6 +51,17 @@ export async function hasOpenMeeting(emails: string[]) {
   }
 }
 
+/** 这个邮箱最新发起的那一场的编号。 */
+export async function latestMeeting(email: string) {
+  const sql = db();
+  try {
+    const [row] = await sql<{ id: string }[]>`select id::text as id from fretgone.board_meeting where initiator_email=${email} order by created_at desc limit 1`;
+    return row?.id ?? "";
+  } finally {
+    await sql.end();
+  }
+}
+
 /** 发起人确认：pending → sending 原子切换，同时为每位董事生成新的个人口令（只在内存里返回一次）。 */
 export async function claimMeeting(id: string, verifyToken: string) {
   const sql = db();

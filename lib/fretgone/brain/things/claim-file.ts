@@ -1,6 +1,7 @@
 // 损坏索赔案卷：来龙去脉。对着 hands/open-claim.ts、lib/fretgone/settlement/、app/api/fretgone/settlement/[caseId]/route.ts、
 // app/settlement/claim-case.tsx、workers/gmail/claim-confirm.mjs 和 settlement.mjs 写的，那边改了这里一起改。
 import postgres from "postgres";
+import { beganBy } from "./began";
 import type { Thing } from "./index";
 
 export const claimFile: Thing = {
@@ -40,8 +41,7 @@ export function said(row: Row | undefined): string {
 }
 
 /**
- * 只认他自己的。邮件里：这个邮箱名下最近那一个案子。网页上：案子没记浏览器号，只认这个浏览器自己聊出来的——
- * 这个浏览器的某一轮记录（plate）里有那个邮箱，且案子是在那一轮回话前几分钟里开的。光打别人的邮箱看不到别人以前的案子。
+ * 只认他自己的。邮件里：这个邮箱名下最近那一个案子。网页上：开案时记下的浏览器号（began.ts）。光打别人的邮箱看不到别人的案子。
  */
 async function status(key: string): Promise<string> {
   const [, where, who] = /^(web|email):(.+)$/.exec(key) ?? [], url = process.env.POSTGRES_URL?.trim();
@@ -50,9 +50,7 @@ async function status(key: string): Promise<string> {
   try {
     const mine = where === "email"
       ? sql`select c.id from fretgone.settlement_case c where c.owner_email = ${who.toLowerCase()} order by c.created_at desc limit 1`
-      : sql`select c.id from fretgone.funnel_event e join fretgone.settlement_case c
-          on c.created_at between e.created_at - interval '6 minutes' and e.created_at and position(c.owner_email in lower(e.detail)) > 0
-          where e.flow = 'plate' and e.step = ${key} order by c.created_at desc limit 1`;
+      : sql`select c.id from fretgone.settlement_case c where c.id::text in (${beganBy(sql, "open_claim", who)}) order by c.created_at desc limit 1`;
     const [row] = await sql<Row[]>`select coalesce(c.data->>'ownerVerified' = 'true', false) as verified,
         (select count(*)::int from fretgone.settlement_evidence v where v.case_id = c.id and v.id::text <> coalesce(c.data->>'signedAgreementFileId', '')) as files,
         c.data->'analysis'->>'status' as review, coalesce(jsonb_typeof(c.data->'analysis'->'proposal') = 'object', false) as amount,
