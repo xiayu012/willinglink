@@ -138,8 +138,8 @@ test("邮件：同一套；信单独放，一字不差", async () => {
 test("表：它给的事实照写，空着几处由代码说一句，不另列“您没说过”；下一次再填是往上加", async () => {
   const facts = { state: "California", other: "Dan Roe", incidents: "He came at me with an axe. I fear for the safety of my wife and my five young children." };
   const form = (f: object) => ({ name: "fill_form", arguments: { form: "protection_order", facts: f } });
-  const got = await say("I live in California. My neighbor Dan Roe came at me with an axe.", { make: [{ tool_calls: [form(facts)] }, { tool_calls: [form({ incidents: "He came back on Monday." })] }], ...talks("File this form.") });
+  const got = await say("I live in California. My neighbor Dan Roe came at me with an axe.", { make: [{ tool_calls: [form(facts)] }, /* 没翻过说明：先拿到那一页，再叫一次 */ { tool_calls: [form(facts)] }, { tool_calls: [form({ incidents: "He came back on Monday." })] }], ...talks("File this form.") });
   const forms = JSON.stringify((got.done as unknown as { forms: unknown }).forms);
   assert.ok(forms.includes("came at me with an axe") && forms.includes("I fear for the safety") && forms.includes("He came back on Monday"));
-  assert.ok(got.done.text.includes("File this form.") && !got.done.text.includes("You did not tell us these lines") && got.asked.filter((x) => x.step === "make").length === 3);
+  assert.ok(got.done.text.includes("File this form.") && !got.done.text.includes("You did not tell us these lines") && got.asked.filter((x) => x.step === "make").length === 4);
 });
