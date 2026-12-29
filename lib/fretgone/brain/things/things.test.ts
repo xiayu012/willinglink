@@ -1,6 +1,12 @@
 // 目录、翻开的那一页、眼下走到哪了；加新的一样也过这几条。
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { PRICE } from "../brain";
+import { deskTool } from "../desk";
+import { stateCode } from "../law-search";
+import RECORD from "@/workers/gmail/law-sweeps/state-complaint-office.mjs";
+import { OFFICE_STATES } from "@/workers/gmail/state-office.mjs";
+import { price } from "./price";
 import { claimFile, type Row, said as claimSaid } from "./claim-file";
 import { said } from "./emergency-repairs";
 import { isPlanOpening } from "@/workers/gmail/emergency-repair.mjs";
@@ -113,4 +119,18 @@ test("十三样表：目录一行，翻开十三句，再翻开那一样；交�
   assert.equal(insideFor("fill_form", { form: "tow_court" })?.id, "tow_court");
   assert.equal(insideFor("fill_form", {}), undefined);
   assert.equal(insideFor("write_letter", { form: "tow_court" }), undefined);
+});
+
+test("收费：照网站现在说的", () => {
+  assert.match(price.page.join(" "), /\$1 per unit a month/);
+  assert.ok(PRICE.includes("$1 per unit a month"));
+  assert.ok(menu([{ name: "read_about", first: "Read." }]).includes(`- price: ${price.line}`));
+});
+
+test("州里部门那句说明里的州，跟查证资料对得上", () => {
+  const text = deskTool({ type: "function", function: { name: "state_office", description: "", parameters: {} } }).function.description, listed = text.match(/\b[A-Z]{2}\b/g)!;
+  const code = (name: string) => stateCode(name)!;
+  const where = RECORD.where as Record<string, { none?: boolean }>;
+  const offices = OFFICE_STATES.map(code), unchecked = Object.keys(where).filter((s) => !where[s].none && !OFFICE_STATES.includes(s)).map(code);
+  assert.deepEqual([...listed].sort(), [...offices, ...unchecked].sort());
 });
