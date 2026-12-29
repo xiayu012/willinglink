@@ -33,6 +33,18 @@ const now = new Date("2026-12-27T18:00:00Z");
   const dated = await call({ incidents: "On March 3 he pounded on my door. On December 26, 2026 he came back." });
   assert.match(JSON.stringify(dated.forms), /December 26, 2026 he came back/);
   assert.match(String(dated.not_used), /never wrote the date December 26, 2026/);
+  // 他说了“昨天”，写成昨天的日期：照留，不另说；写成别的日子照旧说。
+  for (const word of ["Yesterday he came back.", "他昨天又来了。"]) {
+    const near = async (day: string) => call({ incidents: `On March 3 he pounded on my door. On ${day} he came back.` }, { key: "web:v1", said: `${said} ${word}` });
+    const yes = await near("December 26, 2026"), no = await near("December 20, 2026");
+    assert.match(JSON.stringify(yes.forms), /December 26(?:, 2026)? he came back/);
+    assert.ok(!String(yes.not_used ?? "").includes("December 26"), String(yes.not_used));
+    assert.match(String(no.not_used), /never wrote the date December 20, 2026/);
+  }
+  // 他说的不是英文：引号里是译文，对不上原字也留着。
+  const zh = await call({ incidents: 'He said "I will kill you".' }, { key: "web:v1", said: `${said} 他说我要杀了你。` });
+  assert.match(JSON.stringify(zh.forms), /I will kill you/);
+  assert.ok(!String(zh.not_used ?? "").includes("kill you"));
   await odd({ police: "report 99-55555" }, /55555/, "", /55555/);
   await odd({ incidents: "他砸我的门" }, /砸/, "incidents", /English/);
   assert.match(String((await call({ ...facts, state: "Oregon" })).error), /not Oregon/);

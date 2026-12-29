@@ -92,7 +92,7 @@ async function main() {
   const text = arg("text") ?? (arg("text-file") ? readFileSync(arg("text-file") as string, "utf8") : "");
   if (!text.trim()) throw new Error("need --text or --text-file");
   mkdirSync(out, { recursive: true });
-  const how = arg("answer") ?? "mail", began = performance.now(), asked: { model: string; as: string; tools?: string[] }[] = [], notes: string[] = [], errors: string[] = [], calls: { name: string; arguments: unknown }[] = [];
+  const how = arg("answer") ?? "mail", began = performance.now(), asked: { model: string; as: string; /** 这一问一共多少字，估花费用。 */ size: number; tools?: string[] }[] = [], notes: string[] = [], errors: string[] = [], calls: { name: string; arguments: unknown }[] = [];
   // 再想一下那一问它原话说了什么（没给访客看的也留着）。
   let second = "";
   const key = process.env.AI_GATEWAY_API_KEY?.trim();
@@ -119,7 +119,7 @@ async function main() {
   globalThis.fetch = fakeFetch({ real: globalThis.fetch, key, log: (x) => notes.push(x), answer: (q, kind) => {
     const model = answeredBy(q.model, process.env, q.messages), page = requestPage(q, kind);
     const tools = ((q.tools ?? []) as { function?: { name?: string } }[]).map((t) => String(t.function?.name));
-    asked.push({ model: q.model, as: model, ...(tools.length ? { tools } : {}) });
+    asked.push({ model: q.model, as: model, size: JSON.stringify([q.messages, q.tools ?? []]).length, ...(tools.length ? { tools } : {}) });
     // --answer tools：不问任何模型，只看它手里有哪些工具。
     if (how === "tools") return Promise.resolve<Answer>(kind === "decide" ? { decisions: (q.questions ?? []).map(() => 0) } : { content: tools.length ? "Noted." : "NOTHING" });
     return paused(how === "cli" ? (model === "websearch" ? searchCli(q) : kind === "chat" && (tools.includes("read_law") || tools.includes("write_letter")) ? byTalk(q, model) : byCli(page, model)) : byMail(out, page, model)).then((got) => { calls.push(...(got.tool_calls ?? [])); if (page.includes("You have just sent the reply above.")) second = String(got.content ?? ""); return got; }, (e: Error) => { errors.push(e.message); throw e; });

@@ -14,7 +14,11 @@ process.env.FEATURE_PIPELINE_SECRET = "s";
 const db = () => { const sql = (strings) => (strings.raw ? Promise.resolve(/violation_case/.test(strings.join("?")) ? [{}] : []) : strings); sql.end = async () => {}; sql.json = (x) => x; return sql; };
 need("./stand-in/db.cjs"); need.cache[need.resolve("./stand-in/db.cjs")].exports = db;
 need("./stand-in/next-server.cjs").after = () => {};
-// steps：主 AI 一步一步答什么；urgent：判断模型说此刻出没出事；null 是没问成。
+// 走到哪一步：看最后那条用户消息收尾的问话。
+const Q = need("../lib/fretgone/brain/own-words");
+const STEPS = { point: [Q.ONE_POINT], look: [Q.SETTLE_IT, Q.WHAT_NOW, Q.WHAT_NEXT], make: [Q.CARRY_OUT], tell: [Q.TELL_THEM, Q.ANSWER_THEM] };
+const stepOf = (q) => { const last = String(q.messages.findLast((m) => m.role === "user")?.content ?? ""); return Object.keys(STEPS).find((k) => STEPS[k].some((x) => last.endsWith(x))); };
+// steps：叫工具的，查的给查那一步、办的给办那一步；说的话给最后跟他说那一步。urgent：判断模型说此刻出没出事；null 是没问成。
 let steps = [], urgent = 0.05, asked = [], judged = [], slowPoint = 0, slowJudge = 0;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 globalThis.fetch = fakeFetch({ real: (async () => new Response("", { status: 503 })), log: () => {}, answer: async (q, kind) => {
@@ -25,11 +29,12 @@ globalThis.fetch = fakeFetch({ real: (async () => new Response("", { status: 503
   }
   const last = String(q.messages.at(-1).content ?? ""), tools = (q.tools ?? []).map((t) => t.function.name);
   if (last.startsWith("Translate each string")) { const list = JSON.parse(last.slice(last.indexOf("\\n\\n") + 2)); return { content: JSON.stringify(list.map((x) => "ES<" + x + ">")) }; }
-  if (/What is the one point it all turns on/.test(last)) { await wait(slowPoint); return { content: "P" }; }
-  if (!tools.includes("write_letter")) return { content: "NOTHING" };
-  if (last.endsWith("answer NOTHING.")) return { content: "NOTHING" };
+  const step = stepOf(q);
+  if (step === "point") { await wait(slowPoint); return { content: "P" }; }
+  if (!step) return { content: "NOTHING" };
   asked.push(q);
-  return steps.shift() ?? { content: "Told." };
+  const mine = steps.findIndex((x) => (x.tool_calls ? step === (x.tool_calls[0].name === "state_office" ? "look" : "make") : step === "tell"));
+  return mine < 0 ? { content: step === "tell" ? "Told." : "Fine." } : steps.splice(mine, 1)[0];
 } });
 const { POST } = need("../app/api/open/brain/route");
 const say = async (text, state, more = {}) => {
@@ -92,6 +97,7 @@ void (async () => {
   assert.match(asked[0].messages.at(-1).content, /connecting from Ohio, which is only a guess/);
   assert.doesNotMatch(asked[0].messages.at(-1).content, /state they named/);
   assert.ok(asked[0].tools.find((t) => t.function.name === "read_law").function.parameters.properties.state_is_a_guess);
+  assert.equal(steps.length, 0);
   assert.match(cole.done.text, /You did not say which state, so I looked up Ohio law/);
   reset(); steps = [office("Ohio", false)];
   assert.doesNotMatch((await say("Our place near Dayton got a $50 fine.")).done.text, /did not say which state/);

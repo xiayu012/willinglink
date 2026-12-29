@@ -1,5 +1,5 @@
-// 网页上的主路（jimmy 2026-12-28）：一个 AI，整段来往每回都带给它（他说的、它说的、查到的、信最后改定的样子），跟 app/(chat)/api/chat/route.ts 同一套做法，AI SDK 一轮轮叫工具。
-// 原来那条路（case-file.ts）每回都换一个新的 AI，只递给它一份卷宗，它自己说过什么都不在里面，不算对话。
+// 网页上的主路（jimmy 2026-12-28）：拆成几步，每步一个只干一件事的 AI，只问它一句话。头一回五问：关键点、查答案、该怎么办、动手做、跟他说；往后三问：这句要什么、动手做、回他。
+// 每一步看到的是整段来往写成的一份记录（chat-state.ts recordOf），不是一个越聊越长的 AI。以前那个什么都管的主 AI 留在下面当参考，不再走。
 // 它说的话、写的信原样给他（jimmy 2026-12-28：挑可疑、交回去改那一步整个拿掉）：后面没有别的步骤再看、再动它的字。
 // 信框、替他寄、存底稿照旧在 app/api/open/brain/route.ts。
 // 网页和邮件都走这里，记录是同一种（chat-state.ts）。短信不走。FRETGONE_CHAT_ROAD=0：两样都退回卷宗那条老路，只留这一条退路；退回去、再回来都接得上。
@@ -33,12 +33,15 @@ export const chatRoadOn = () => process.env.FRETGONE_CHAT_ROAD !== "0";
 /** 不催它（jimmy 2026-12-28：放宽到五十轮，可以很慢）：只在请求本身快到头时收手，桌上的信照当时的样子给他。
  *  网页一次最多三十分钟（route.ts maxDuration）；邮件那头的收信程序只等五分钟。 */
 const STEPS = 50;
+/** 查一次法条，最多摊这么多段原文。 */
+const LAID_MOST = 30;
 const WEB_END_MS = 28 * 60_000, MAIL_END_MS = 270_000, ONE_ASK_MS = 240_000;
 /** 查一样东西最多等这么久：数据库或网页卡住时照实说没查到，不让整个回合陪着等（2026-12-28 查法条卡过五分钟）。办事的不掐，免得办成了却以为没办。 */
 const LOOK_MOST_MS = 75_000;
 
 type Options = NonNullable<Parameters<typeof talk>[2]> & { guess?: Guess; /** 此刻是不是在出事（urgent.ts）：是，就不等关键点那一问，马上开口。 */ happening?: Promise<boolean> };
 type Spec = { type: "function"; function: { name: string; description: string; parameters: unknown } };
+type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 type Engine = { tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void };
 /** 换得掉的几处，考试时用。 */
 type Deps = { pages?: typeof pageParts; look?: typeof photosFor; law?: typeof searchLaw; now?: () => number };
@@ -74,12 +77,16 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const use = hand.through(a.use);
     const images = await look(came).catch((): string[] => []);
     const list = [...a.tools.filter((t) => t.function.name !== "write_letter"), deskTool(LETTER_TOOL), ...["change_letter", ...(a.tools.some((t) => t.function.name === "fill_form") ? ["change_form"] : [])].map((name) => deskTool({ type: "function", function: { name, description: "", parameters: {} } }))].map((t) => withGuessBox(t, options.guess));
+    /** 漏填了必填的格子：照实告诉它，让它自己补上再叫。 */
+    const blank = (f: Spec["function"], args: Record<string, unknown>) => {
+      const empty = ((f.parameters as { required?: string[] }).required ?? []).filter((k) => args[k] === undefined || args[k] === null || !String(args[k]).trim());
+      return empty.length ? JSON.stringify({ error: `not run: ${empty.join(", ")} was empty` }) : "";
+    };
     const tools: ToolSet = Object.fromEntries(list.map(({ function: f }) => [f.name, tool({
       description: f.description, inputSchema: jsonSchema<Record<string, unknown>>(f.parameters as object),
       execute: (args, { toolCallId }) => noteTool(f.name, args, async () => {
-        // 漏填了必填的格子：照实告诉它，让它自己补上再叫。
-        const empty = ((f.parameters as { required?: string[] }).required ?? []).filter((k) => args[k] === undefined || args[k] === null || !String(args[k]).trim());
-        if (empty.length) return JSON.stringify({ error: `not run: ${empty.join(", ")} was empty` });
+        const missed = blank(f, args);
+        if (missed) return missed;
         if (f.name === "write_letter") { options.onStep?.("writing"); return mail.wrote(toolCallId, args); }
         if (f.name === "change_letter") { options.onStep?.("writing"); return mail.changed(toolCallId, args); }
         const out = await timed(ms, `tool:${f.name}`, inTime(f.name, f.name === "open_page" ? openPage(args) : f.name === "change_form" ? use("fill_form", { form: args.form, change: { was: String(args.old_words), now: String(args.new_words ?? "") } }) : use(f.name, args))).catch(() => ({ error: "that did not work" }));
@@ -119,11 +126,19 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       return { text, made: (mineNow.at(-1)?.response.messages ?? []) as ModelMessage[] };
     };
     // 法条原文直接摊在它面前，不经柜台那个小模型转述（2026-12-28 斧头案：要的那条就在交过去的 44 段里，小模型没看见，交回来“没写”）。
-    const reading: ToolSet = Object.fromEntries(Object.entries(tools).filter(([name]) => READS.has(name)).map(([name, t]) => [name, name !== "read_law" ? t : tool({ description: t.description, inputSchema: t.inputSchema as ReturnType<typeof jsonSchema<Record<string, unknown>>>, execute: (args) => noteTool(name, args, async () => {
+    // 同一段对话里摊过的不再摊第二遍，一次最多三十段：原文是最花钱的一样（一回几十万字）。
+    let laid = new Set<string>();
+    const pagesOf: Use = async (name, args) => {
       options.onStep?.("read_law");
       const got = await timed(ms, "tool:read_law", inTime(name, law(String(args.state ?? ""), [String(args.question ?? ""), String(args.legal_wording ?? "")]))).catch(() => ({ error: "the look-up failed, so this says nothing about the law" }));
-      return Array.isArray(got) ? got.map((p) => named(p.url, p.text)).join("\n---\n") || "nothing found" : JSON.stringify(got);
-    }) })]));
+      if (!Array.isArray(got)) return JSON.stringify(got);
+      const all = got.slice(0, LAID_MOST).map((p) => named(p.url, p.text)), fresh = all.filter((x) => !laid.has(x));
+      for (const x of fresh) laid.add(x);
+      return [...fresh, ...(got.notHeld?.length ? [`Our library does not hold ${got.notHeld.join(", ")}: that says nothing about whether it exists.`] : []), ...(fresh.length < all.length ? [`${all.length - fresh.length} more passages are ones you already have above.`] : [])].join("\n---\n") || "nothing found";
+    };
+    // 照旧从 hand 那里过：是猜的州由代码说一句，读过的条号填表时认。
+    const heard = hand.through(pagesOf), lawSpec = list.find((t) => t.function.name === "read_law")?.function;
+    const reading: ToolSet = Object.fromEntries(Object.entries(tools).filter(([name]) => READS.has(name)).map(([name, t]) => [name, name !== "read_law" || !lawSpec ? t : tool({ description: t.description, inputSchema: t.inputSchema as ReturnType<typeof jsonSchema<Record<string, unknown>>>, execute: (args) => noteTool(name, args, async () => blank(lawSpec, args) || String(await heard(name, args))) })]));
     const doing: ToolSet = Object.fromEntries(Object.entries(tools).filter(([name]) => !READS.has(name)));
     const dayAndPlace = [today(began).trim(), ...(where ? [where] : [])].join("\n");
     /** 头一回：关键点、答案、该怎么办，是同一个 AI 接着答的三问，读过的法条还摊在眼前，不用再查一遍。 */
@@ -150,7 +165,8 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const thoughts = () => [...(first && point ? [`What it turns on: ${point}`] : []), ...(settled ? [`${LOOKED_UP}${settled}`] : []), ...(plan ? [`What was decided: ${plan}`] : [])];
     const say = (extra: string[]): ModelMessage => ({ role: "user", content: [facts0, ...extra, came, ...(images.length ? [LOOK] : []), ...thoughts()].join("\n\n") });
     /** 这件事到现在的记录，给下一步看。 */
-    const soFar = (more: string[] = []) => [recordOf(past), ...aside, dayAndPlace, `What they just wrote:\n${quoted(came)}`, ...(images.length ? [LOOK] : []), ...(first || !point ? [] : [`What it turns on: ${point}`]), ...thoughts(), ...more].filter(Boolean).join("\n\n");
+    const soFar = (more: string[] = []) => [recordOf(past), ...aside, dayAndPlace, `What they just wrote:\n${quoted(came)}`, ...(images.length ? [LOOK] : []), ...(first || !point || recordOf(past).includes(point) ? [] : [`What it turns on: ${point}`]), ...thoughts(), ...more].filter(Boolean).join("\n\n");
+    if (!thread.length) laid = new Set();
     const can = `Things we can do for them:\n${Object.values(doing).map((t) => `- ${String(t.description).split(/(?<=[.!?])\s/)[0]}`).join("\n")}`;
     plan = (thread.length ? await step("decide", WHOLE_MATTER, thread, [...aside, WHAT_NOW].join("\n\n"), reading) : await step("decide", WHOLE_MATTER, [], `${soFar()}\n\n${first ? WHAT_NOW : `${can}\n\n${WHAT_NEXT}`}`, reading)).text.slice(0, 4000);
     const did = await step("do", WHOLE_MATTER, [], `${soFar()}\n\n${CARRY_OUT}`, doing);
@@ -161,7 +177,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     options.onStep?.("look_again");
     const goes = mail.asks();
     const told = await step("tell", GOAL, [], `${soFar([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`);
-    const spoken = told.text || plan;
+    const spoken = told.text;
     /* 参考代码，不再走（jimmy 2026-12-28）：一个主 AI 拿着全部工具，自己查、写、改、说、回头看。换成了上面一步一步的做法，缺什么再从这里拿。
     // 一个大循环：查、写、改、说、回头看，每一步工具都在手上。说完了把他会收到的整份摆给它看，它觉得没有要改的才算完。
     // 还可能改，所以字不边想边往屏幕上写，只说在做什么。
@@ -235,7 +251,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
 
     spokenNow = spoken;
     const [formsSaid, ...lines] = hand.lines({ zh, letter: sealed.length > 0, before: shown, channel: options.channel });
-    chat = [...past, say([]), ...kept, ...(spoken ? [{ role: "assistant" as const, content: [{ type: "text" as const, text: spoken }] }] : [])];
+    chat = [...mail.kept(), say([]), ...kept, ...(spoken ? [{ role: "assistant" as const, content: [{ type: "text" as const, text: spoken }] }] : [])];
     answered = true;
     return { text: [formsSaid, spoken, ...lines, ...more.lines, ...sealed].filter(Boolean).join("\n\n"), usd: 0, timing: { tools: [] } };
   };

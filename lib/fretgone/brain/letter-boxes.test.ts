@@ -9,7 +9,7 @@ import { hands, notSent, sendAsk, sendFinal } from "./hands/connect";
 import { replaces, run as sendLetter, type Deps, type Draft } from "./hands/send-letter";
 import { addBoxes, type Box, boxesOf, boxKey, lettersIn, lettersWritten, withBoxEdits } from "./letter-boxes";
 import { letterWatch, MOST_LETTER, ownLetter, ownLetters, sealLetter } from "./own-letter";
-import { ONE_POINT } from "./own-words";
+import { ANSWER_THEM, CARRY_OUT, TELL_THEM } from "./own-words";
 import { exitCheck, settler } from "./settle-letter";
 import { talkMatchesLetter } from "./talk-letter";
 import { mailLetter, mailWatch } from "./web-path";
@@ -27,14 +27,17 @@ const words = (content: string) => ({ usd: 0, message: { role: "assistant", cont
 const write = (subject: string, text = letter(subject), to = "Board"): Call => ["write_letter", { to, subject, text, asks_for: "x", about: "x" }];
 const send = (more: object = {}): Call => ["send_letter", { to: ["board@oak.org"], their_name: "Ana Li", their_email: "ana@example.com", ...more }];
 
-/** 跟接口一样的一回合：页面带来的状态洗过、想、把关、替他寄、记进来往、分框。judge 全说“他说过”。 */
+/** 跟接口一样的一回合：页面带来的状态洗过、想、把关、替他寄、记进来往、分框。judge 全说“他说过”。
+ *  answers：叫工具的给写信办事那一步（照先后），说的话给最后跟他说那一步；seen 是办事那一步看到的。 */
 async function turn(raw: unknown, said: string, answers: object[], mail: Partial<Deps> = {}) {
-  const before = raw ? cleanBrainState(JSON.parse(JSON.stringify(raw))) : undefined, seen: { messages: { role: string; content: string | null; tool_calls?: unknown }[] }[] = [], drafts: Draft[] = [];
+  const before = raw ? cleanBrainState(JSON.parse(JSON.stringify(raw))) : undefined, seen: { messages: { role: string; content: string | null; tool_calls?: unknown }[] }[] = [], drafts: Draft[] = [], making = answers.filter((x) => "tool_calls" in (x as ReturnType<typeof words>).message);
   const call = (async (a: { messages: { role: string; content: string | null }[]; tools: { function: { name: string } }[] }) => {
-    if (a.messages[0].content?.includes(ONE_POINT)) return words("The gate.");
+    const asked = a.messages.findLast((m) => m.role === "user")?.content ?? "";
+    if ([TELL_THEM, ANSWER_THEM].some((q) => asked.endsWith(q))) return words(answers.map((x) => (x as ReturnType<typeof words>).message.content).filter(Boolean).at(-1) ?? "Here.");
     if (a.tools.some((t) => t.function.name === "correct_letter")) return words("NOTHING");
+    if (!asked.endsWith(CARRY_OUT)) return words("The gate.");
     seen.push(structuredClone({ messages: a.messages }));
-    return answers[seen.length - 1] ?? null;
+    return making[seen.length - 1] ?? words("Nothing.");
   }) as never;
   const real = globalThis.fetch;
   globalThis.fetch = (async (_u: unknown, init: { body: string }) => new Response(JSON.stringify({ answers: JSON.parse(init.body).questions.map((x: { name: string }) => ({ name: x.name, probability: 0.05 })) }))) as never;
@@ -103,12 +106,18 @@ test("15：框里改的字就是寄出去的字，也是 AI 下一回看到的�
   assert.equal(got.drafts[0].subject, "The front gate");
   const seen = JSON.stringify(got.seen[0].messages);
   assert.ok(seen.includes("April 9") && !seen.includes("since May 2. Please tell"), seen);
-  assert.match(seen, /edited_by_them[^}]*April 9/);
   assert.ok(!got.text.includes("left out"), got.text);
   assert.equal(got.boxes[0].body, mine);
   // 再下一回还是他改的那封。
   const next = await turn(got.state, "Thanks, what now?", [words("Wait for the answer.")]);
   assert.ok(JSON.stringify(next.seen[0].messages).includes("April 9"));
+});
+
+// 写成一份记录以后丢了这个记号：信只写着“我们替他写的”，他自己改的字看不出是他的（recordOf）。
+test("15：记录里写明哪几句是他在框里自己改的", async () => {
+  const one = await turn(undefined, POST, [calls("Here.", write("gate"))]), box = one.boxes[0];
+  const got = await turn(withBoxEdits(one.state, { [box.id!]: { text: box.body.replace("May 2", "April 9") } }), "What now?", []);
+  assert.match(JSON.stringify(got.seen[0].messages), /(?:edited|changed) by them[\s\S]*April 9/i);
 });
 
 test("15：框里填的邮箱算他亲手写的；别的地址照旧不认", () => {
@@ -229,4 +238,11 @@ test("邮件：两封信都单独列出来，话里不留信的原文", () => {
   const text = `Send both.\n\n${sealLetter(`Subject: gate\n\n${letter("gate")}`)}\n\n${sealLetter(`Subject: roof\n\n${letter("roof")}`)}`, got = mailLetter(text);
   assert.equal(got.talk, "Send both.");
   assert.deepEqual([...(got.others ?? []), got.own!].map((x) => x.subject), ["gate", "roof"]);
+});
+
+test("以前那封改了标题：只剩改过的那封，只改一半、大小写不同也认", async () => {
+  const one = await turn(undefined, POST, [calls("Here.", write("gate"))]), old = one.boxes[0].subject;
+  const got = await turn(one.state, "Change its title.", [calls(null, ["change_letter", { letter: old, old_words: `Subject: ${old.toUpperCase()}`, new_words: "A new title" }]), words("Done.")]);
+  assert.deepEqual(got.boxes.map((b) => b.subject), ["A new title"]);
+  assert.ok(!JSON.stringify(got.state!.chat!.messages).includes(`"subject":"${old}"`));
 });
