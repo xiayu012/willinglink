@@ -70,8 +70,11 @@ function wrong(said: string, key: string, value: string): string | undefined {
 const NEAR: [RegExp, number][] = [[/\b(?:today|tonight|this (?:morning|afternoon|evening))\b|今天|今晚|今早/i, 0], [/\b(?:yesterday|last night)\b|昨天|昨晚|昨夜/i, 1], [/前天|前晚|\bday before yesterday\b/i, 2]];
 const nearDay = (said: string, iso: string, today: string) => NEAR.some(([word, ago]) => word.test(said) && iso === new Date(Date.parse(`${today}T12:00:00Z`) - ago * 86_400_000).toISOString().slice(0, 10));
 
+/** 这个条号整个在读过的法条里出现过（355.35 不算 355.356）。 */
+const cited = (law: string, no: string) => new RegExp(`(?<![\\d.:-])${no.replace(/[.]/g, "\\.")}(?![\\d]|[.:-]\\d)`).test(law);
+
 /** 一段经过：他没说过的日子、数字、引号里的话换成方括号，别的照留。不是英文的、换完一个字都不剩的，算没有。 */
-function onlySaid(said: string, key: string, value: string, today: string): { text: string; why: string[] } {
+function onlySaid(said: string, key: string, value: string, today: string, law = ""): { text: string; why: string[] } {
   if (FOREIGN.test(value)) return { text: "", why: ["has to be in English"] };
   const why: string[] = [], dates: string[] = [];
   // 它自己留的空（"(report number to be filled in)"）也写成方括号，一起数。
@@ -87,8 +90,10 @@ function onlySaid(said: string, key: string, value: string, today: string): { te
   });
   // 说过月份、没说过年份的（"March 2026"）：年份去掉。
   text = text.replace(new RegExp(`\\b(${MONTH})\\.?,?\\s+((?:19|20)\\d{2})\\b`, "gi"), (raw, month: string, year: string) => (typed(said, year) ? raw : month));
+  // 读过的法条的条号（“§ 355.356”），写在哪一格都不算编的（2026-12-28：请法院做什么那一格里的条号全成了空格）。
+  text = text.replace(/(§{1,2}\s*|\bsections?\s+)(\d[\d.:-]*\d)/gi, (raw, _mark, no: string) => (cited(law, no) ? `\u0001${dates.push(raw) - 1}\u0001` : raw));
   const heard = new Set(digits(said).split(" "));
-  text = text.replace(/\[[^\]\n]*\]|\d[\d,]*/g, (raw) => (raw.startsWith("[") || digits(raw).split(" ").every((n) => n.length < 3 || heard.has(n)) || typed(said, raw) ? raw : (why.push(`a number they never gave: ${raw}`), "[number]")));
+  text = text.replace(/\[[^\]\n]*\]|\u0001\d+\u0001|\d[\d,]*/g, (raw) => (/^[[\u0001]/.test(raw) || digits(raw).split(" ").every((n) => n.length < 3 || heard.has(n)) || typed(said, raw) ? raw : (why.push(`a number they never gave: ${raw}`), "[number]")));
   text = text.replace(/\u0001(\d+)\u0001/g, (_, i) => dates[Number(i)]);
   if (LAW.has(key) && text.includes("[number]")) return { text: "", why };
   return { text: /[a-z0-9]/i.test(text.replace(/\[[^\]\n]*\]/g, "")) ? text : "", why };
@@ -222,9 +227,12 @@ const PAST = new Set(["when", "discovered", "tried", "events", "asked", "deliver
  *  以前那一句的字多半都在新写的里头，就算新写的改过它；不在的留着，排在前面。 */
 const GROWS = new Set(["incidents", "facts", "events", "happened", "police", "witnesses", "proof", "evidence", "tried", "issues", "orders", "records", "items", "asks", "others"]);
 const pieces = (v: unknown) => (Array.isArray(v) ? v.map(String) : String(v).split(/\n|(?<=[.!?])\s+/)).map((x) => x.trim()).filter(Boolean);
-function added(before: unknown, now: unknown): unknown {
+/** 请法院下的命令是要求，不是经过：新写的一条整个就在旧的那条里头，是把旧的改短了，不是又加了一条（2026-12-28 受托人案，头两条要求重复了）。
+ *  经过那几格不能这样认：说得短，不等于前面说的细节不要了。 */
+const shorter = (key: string, old: string, now: unknown) => key === "orders" && pieces(now).some((x) => { const w = [...new Set(flat(x).trim().split(" "))].filter((y) => y.length > 2), had = new Set(flat(old).trim().split(" ")); return w.length > 3 && w.filter((y) => had.has(y)).length >= w.length * 0.9; });
+function added(key: string, before: unknown, now: unknown): unknown {
   const heard = new Set(flat(pieces(now).join(" ")).trim().split(" "));
-  const kept = pieces(before).filter((x) => { const w = [...new Set(flat(x).trim().split(" "))].filter((y) => y.length > 2); return w.filter((y) => heard.has(y)).length < w.length * 0.6; });
+  const kept = pieces(before).filter((x) => { const w = [...new Set(flat(x).trim().split(" "))].filter((y) => y.length > 2); return w.filter((y) => heard.has(y)).length < w.length * 0.6 && !shorter(key, x, now); });
   return kept.length ? [...kept, ...pieces(now)] : now;
 }
 /** 换了一个对方、换了一家拖车公司，就是另一件事：以前给的不接。名字写全了（Dan 变成 Dan Roe）还是同一个。 */
@@ -233,7 +241,7 @@ export function together(before: Facts | undefined, now: Facts): Facts {
   if (!before) return now;
   const other = SAME.some((k) => { const [a, b] = [before[k], now[k]].map((x) => flat(String(x ?? "")).trim()); return a && b && !a.includes(b) && !b.includes(a); });
   if (other) return now;
-  return { ...before, ...now, ...Object.fromEntries(Object.keys(now).filter((k) => GROWS.has(k) && !empty(before[k])).map((k) => [k, added(before[k], now[k])])) };
+  return { ...before, ...now, ...Object.fromEntries(Object.keys(now).filter((k) => GROWS.has(k) && !empty(before[k])).map((k) => [k, added(k, before[k], now[k])])) };
 }
 const empty = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
 /** facts 有时整个写成一段 JSON 文字（2026-12-28 斧头案第二回）：照样认。 */
@@ -314,7 +322,7 @@ function usable(form: FormName, given: Facts, said: string, law: string, today: 
     const many = LISTS.has(key) && !field, items = (many ? (Array.isArray(raw) ? raw.map(String) : line.split(key === "records" ? /[;,\n]|\band\b/ : /\n|;\s+/)) : [line]).map((x) => x.trim().slice(0, many ? 600 : 3000)).filter(Boolean).slice(0, 20);
     const kept = items.map((x) => {
       if (trusted(key, x)) return x;
-      const { text, why } = onlySaid(LAW.has(key) ? `${said}\n${law}` : said, key, x, today);
+      const { text, why } = onlySaid(LAW.has(key) ? `${said}\n${law}` : said, key, x, today, law);
       if (why.length) no(why.join("; "));
       if (/\[[^\]\n]+\]/.test(text)) inside.add(key);
       return text;
