@@ -84,7 +84,13 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       const empty = ((f.parameters as { required?: string[] }).required ?? []).filter((k) => args[k] === undefined || args[k] === null || !String(args[k]).trim());
       return empty.length ? JSON.stringify({ error: `not run: ${empty.join(", ")} was empty`, needs: empty }) : "";
     };
-    /** 手已经伸出去、只差他一两样东西才能开始的：最后那一步要开口跟他要（2026-12-28 挡土墙案：拍照存证差他的邮箱，它就叫他自己拍）。 */
+    /**
+     * 【样板之二，以后照着学】手伸出去，只差他一点东西，就开口跟他要。
+     * jimmy 2026-12-28：“这改的两处真是太对味儿了，太对劲了……以后肯定要经常模仿一下。”
+     * 好在哪：不写“记得要邮箱”这种规矩，也不替它写话。手自己最清楚差什么，代码只把“这件事还没开始、差哪几样”原样递给最后说话的那一步，
+     * 怎么开口由它。每只手都一样，新接一只手不用改这里。
+     * 来历：挡土墙案，拍照存证差他的邮箱，它就叫他自己去拍。
+     */
     const waits = new Map<string, string>();
     const waiting = (f: Spec["function"], needs: unknown) => {
       if (LOOKUPS.test(f.name) || !Array.isArray(needs) || !needs.length) { waits.delete(f.name); return; }
@@ -176,6 +182,12 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     /** 这件事到现在的记录，给下一步看。 */
     const soFar = (more: string[] = []) => [recordOf(past), ...aside, dayAndPlace, `What they just wrote:\n${quoted(came)}`, ...(images.length ? [LOOK] : []), ...(first || !point || recordOf(past).includes(point) ? [] : [`What it turns on: ${point}`]), ...thoughts(), ...more].filter(Boolean).join("\n\n");
     if (!thread.length) laid = new Set();
+    /**
+     * 【样板之一，以后照着学】先让它看一眼自己有哪些手，再问该怎么办。
+     * jimmy 2026-12-28：“这改的两处真是太对味儿了，太对劲了……以后肯定要经常模仿一下。”
+     * 好在哪：不教它什么时候用哪只手，只让它知道自己有手，用不用、用哪只由它判断；单子从工具说明的头一句现取，新接一只手自动就在里面。
+     * 来历：挡土墙案，明明有拍照存证，它却叫他自己附上带日期的照片，因为定主意的时候没人告诉它我们会这个。
+     */
     const can = `Things we can do for them:\n${Object.values(doing).map((t) => `- ${headline(t.description)}`).join("\n")}`;
     plan = (thread.length ? await step("decide", WHOLE_MATTER, thread, [...aside, can, WHAT_NOW].join("\n\n"), reading) : await step("decide", WHOLE_MATTER, [], `${soFar()}\n\n${can}\n\n${first ? WHAT_NOW : WHAT_NEXT}`, reading)).text.slice(0, 4000);
     const did = await step("do", WHOLE_MATTER, [], `${soFar()}\n\n${CARRY_OUT}`, doing);
