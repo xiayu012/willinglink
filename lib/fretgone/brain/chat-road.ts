@@ -20,6 +20,7 @@ import { dated } from "./letter-blanks";
 import type { SendAsk } from "./hands/connect";
 import { sending } from "./hands/which-letter";
 import { named, searchLaw, stateCode } from "./law-search";
+import { tableFor } from "./law-table";
 import { whole } from "./letter-boxes";
 import type { Guess } from "./levers/clues";
 import { sealLetter } from "./own-letter";
@@ -157,13 +158,20 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     // 法条原文直接摊在它面前，不经柜台那个小模型转述（2026-12-28 斧头案：要的那条就在交过去的 44 段里，小模型没看见，交回来“没写”）。
     // 同一段对话里摊过的不再摊第二遍，一次最多三十段：原文是最花钱的一样（一回几十万字）。
     let laid = new Set<string>();
+    const tabled = new Set<string>();
     const pagesOf: Use = async (name, args) => {
       options.onStep?.("read_law");
-      const got = await timed(ms, "tool:read_law", inTime(name, law(String(args.state ?? ""), [String(args.question ?? ""), String(args.legal_wording ?? "")]))).catch(() => ({ error: "the look-up failed, so this says nothing about the law" }));
-      if (!Array.isArray(got)) return JSON.stringify(got);
+      // 原文之外，各州核对过的结论表里对得上的也给它（law-table.ts）。放在原文前面：记进来往时长的从后面截。
+      const [got, table] = await Promise.all([
+        timed(ms, "tool:read_law", inTime(name, law(String(args.state ?? ""), [String(args.question ?? ""), String(args.legal_wording ?? "")]))).catch(() => ({ error: "the look-up failed, so this says nothing about the law" })),
+        timed(ms, "tool:law_table", tableFor(call, String(args.state ?? ""), String(args.question ?? ""), tabled)).catch(() => ({ text: "", usd: 0, topics: [] })),
+      ]);
+      usd += table.usd;
+      if (table.text) steps.push(`law-table:${table.topics.join(",")}`);
+      if (!Array.isArray(got)) return [table.text, JSON.stringify(got)].filter(Boolean).join("\n---\n");
       const all = got.slice(0, LAID_MOST).map((p) => named(p.url, p.text)), fresh = all.filter((x) => !laid.has(x));
       for (const x of fresh) laid.add(x);
-      return [...fresh, ...(got.notHeld?.length ? [`Our library does not hold ${got.notHeld.join(", ")}: that says nothing about whether it exists. The web may have it.`] : []), ...(fresh.length < all.length ? [`${all.length - fresh.length} more passages are ones you already have above.`] : [])].join("\n---\n") || "Nothing found in our library. The web may have it.";
+      return [...(table.text ? [table.text] : []), ...fresh, ...(got.notHeld?.length ? [`Our library does not hold ${got.notHeld.join(", ")}: that says nothing about whether it exists. The web may have it.`] : []), ...(fresh.length < all.length ? [`${all.length - fresh.length} more passages are ones you already have above.`] : [])].join("\n---\n") || "Nothing found in our library. The web may have it.";
     };
     // 照旧从 hand 那里过：是猜的州由代码说一句，读过的条号填表时认。
     const heard = hand.through(pagesOf), lawSpec = list.find((t) => t.function.name === "read_law")?.function;
