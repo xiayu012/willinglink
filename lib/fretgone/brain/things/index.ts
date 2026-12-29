@@ -2,6 +2,7 @@
 // 我们的手不是按一下就完的工具，是一件要办好几天、中间几步在别人手里的事；用户也不知道有这东西。所以每样讲来龙去脉，不写“工具说明”。
 // 五步的代码（chat-road.ts）只认下面这个样子，不认得任何一样的名字。加一样：写一个文件，在 THINGS 里加它。
 import { randomBytes } from "node:crypto";
+import { claimFile } from "./claim-file";
 import { emergencyRepairs } from "./emergency-repairs";
 import { letters } from "./letters";
 import { photoRecord } from "./photo-record";
@@ -24,7 +25,7 @@ export type Thing = {
 /** 他点发送那一刻才加上的：标题前后各加什么、抄送谁、记在哪本账上。 */
 export type SendAs = { before: string; after: string; cc: string; flow: string; ref: string };
 
-export const THINGS: Thing[] = [letters, photoRecord, emergencyRepairs];
+export const THINGS: Thing[] = [letters, photoRecord, claimFile, emergencyRepairs];
 
 /** 写信那次调用说它是用来开哪一样的：换上链接，记下编号。没说的、说错的原样。 */
 export function startedBy(starts: unknown, text: string, ref = randomBytes(4).toString("hex"), things = THINGS): { text: string; starts?: string; ref?: string } {

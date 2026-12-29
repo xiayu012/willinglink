@@ -5,7 +5,7 @@
 import { stateCode } from "../law-search";
 import { claimTag } from "@/workers/gmail/claim-confirm.mjs";
 
-export const description = "Open a claim file to get this person paid for damage or a loss: we keep the evidence, work out an amount and, only after their yes, write to the association. What they told you goes in as written. The private link goes only to their own email.";
+export const description = "Open a claim file to get this person paid for damage or a loss. What they told you goes in as written.";
 export const tool = {
   type: "function" as const,
   function: { name: "open_claim", description, parameters: { type: "object", properties: { their_email: { type: "string" }, state: { type: "string", description: "US state the home is in." }, hoa_email: { type: "string", description: "The association's address, only if they gave it." } }, required: ["their_email", "state"] } },

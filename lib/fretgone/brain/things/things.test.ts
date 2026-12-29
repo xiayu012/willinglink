@@ -1,6 +1,7 @@
 // 目录、翻开的那一页、眼下走到哪了；加新的一样也过这几条。
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { claimFile, type Row, said as claimSaid } from "./claim-file";
 import { said } from "./emergency-repairs";
 import { isPlanOpening } from "@/workers/gmail/emergency-repair.mjs";
 import { sending } from "../hands/which-letter";
@@ -80,4 +81,19 @@ test("没有库连接：拍照存证的现况不瞎说", async () => {
   const was = process.env.POSTGRES_URL;
   delete process.env.POSTGRES_URL;
   try { assert.equal((await readAbout("photo_record", "web:a")).where_it_stands, "not started"); } finally { if (was !== undefined) process.env.POSTGRES_URL = was; }
+});
+
+test("索赔案卷走到哪了", () => {
+  const row: Row = { verified: false, files: 0, review: null, amount: false, hoa: false, offer: false, draft: false, sent: false, unsure: false, replies: 0, agreement: false, signed: false, paid: false };
+  assert.equal(claimSaid(undefined), "");
+  assert.equal(claimSaid(row), "claim file opened; their email is not confirmed yet; 0 files added; no current review; nothing has been sent to the association; no association email saved, no proposal saved");
+  assert.match(claimSaid({ ...row, verified: true, files: 1, review: "draft", amount: true, hoa: true, offer: true, draft: true }), /1 file added; the review suggests an amount; .*prepared and waits for their send/);
+  assert.match(claimSaid({ ...row, review: "provider_unavailable", unsure: true }), /could not run; a send was tried/);
+  assert.match(claimSaid({ ...row, sent: true, replies: 1 }), /sent to the association; 1 reply from the association/);
+  assert.match(claimSaid({ ...row, paid: true }), /closed$/);
+});
+
+test("索赔案卷那一页替掉手的那一句目录", () => {
+  assert.equal(claimFile.hand, "open_claim");
+  assert.deepEqual(menu([{ name: "open_claim", first: "Old." }, { name: "read_about", first: "Read." }], [claimFile]), [`- claim_file: ${claimFile.line}`]);
 });
