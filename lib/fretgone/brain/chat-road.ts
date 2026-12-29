@@ -45,6 +45,8 @@ type Deps = { pages?: typeof pageParts; look?: typeof photosFor; law?: typeof se
 
 /** 来往里查到过的东西。 */
 const resultsIn = (list: ModelMessage[]) => list.flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.output.type === "text" && !isShown(p.output.value) ? [p.output.value] : []));
+/** 记进来往的那一行，也是“这件事查过了”的记号。 */
+const LOOKED_UP = "What was looked up about it: ";
 /** 第一步手里的：只看，不办事。 */
 const READS = new Set(["read_law", "read_sample_documents", "search_web", "open_page", "state_office"]);
 /** 真去办事的那几样（open_claim 名字像查东西，也是办事）。 */
@@ -58,7 +60,9 @@ export const inTime = <T>(name: string, work: Promise<T>, most = LOOK_MOST_MS): 
 /** 网页或邮件的一回合：以前的来往加上这一句 → 回话（信标好头尾）和新的来往。没答成返回空回话，由外面照旧直接回答。 */
 export async function chatTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options, call: typeof gateway = gateway, about = options.background, { pages = pageParts, look = photosFor, law = searchLaw, now = Date.now }: Deps = {}): Promise<CaseTurn> {
   const began = now(), ms: Ms = {}, steps: string[] = [];
-  const file = fileOf(before), past = chatOf(before), first = !past.length, own = [...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came])].join("\n\n");
+  const file = fileOf(before), past = chatOf(before), own = [...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came])].join("\n\n");
+  // 前三问每件事只问一次。以前没真查过的（只打了个招呼、正在漏水先救急），他再开口就从头问。
+  const first = !past.length || (!options.notice && !options.inbound && !came.startsWith(ANSWERED) && !past.some((m) => m.role === "user" && JSON.stringify(m.content).includes(LOOKED_UP)));
   const mail = sending(past), hand = hearHands(file?.court, options.guess, own), zh = talkIn([...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came])]) === "zh";
   // 以前跟他说过什么从来往里看：邮件每封单独来，会话是空的，只看会话会把问过的又问一遍。
   const shown: BrainState = { ...(before ?? { drafts: [] }), messages: past.flatMap((m) => (m.role === "tool" || m.role === "system" ? [] : [{ role: m.role, content: typeof m.content === "string" ? m.content : m.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n") }])) };
@@ -124,14 +128,15 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     /** 头一回：关键点、答案、该怎么办，是同一个 AI 接着答的三问，读过的法条还摊在眼前，不用再查一遍。 */
     let thread: ModelMessage[] = [];
     if (first) {
-      const asked = `${quoted(came)}\n\n${ONE_POINT}`;
+      const asked = `${quoted(own)}\n\n${ONE_POINT}`;
       const settle = async () => {
         const got = await step("point", WHOLE_MATTER, [], asked);
         point = got.text.slice(0, 1500);
         if (!point || (await options.happening)) return;
-        const ask2 = `${dayAndPlace}\n\n${SETTLE_IT}`, before2: ModelMessage[] = [{ role: "user", content: asked }, { role: "assistant", content: point }];
+        const ask2 = [recordOf(past), dayAndPlace, SETTLE_IT].filter(Boolean).join("\n\n"), before2: ModelMessage[] = [{ role: "user", content: asked }, { role: "assistant", content: point }];
         const got2 = await step("settle", WHOLE_MATTER, before2, ask2, reading);
-        settled = got2.text.slice(0, 2000);
+        // 一样都没查的不算查过：那是还没说出什么事。
+        settled = got2.made.some((m) => m.role === "tool") ? got2.text.slice(0, 2000) : "";
         if (settled) thread = [...before2, { role: "user", content: ask2 }, ...got2.made];
       };
       const ask = settle();
@@ -141,7 +146,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const aside = ([["From before, not part of this matter:", options.status], ["What we already had about them:", about]] as const).flatMap(([label, text]) => (text ? [`${label}\n${quoted(text)}`] : []));
     const facts0 = [today(began).trim(), ...(first && where ? [where] : [])].join("\n");
     /** 他这一句和我们为它想好的，记进来往的就是这一条；他的话以外的都在 TURNS_ON 后面，看他原话时从那里切掉。 */
-    const thoughts = () => [...(first && point ? [`What it turns on: ${point}`] : []), ...(settled ? [`What was looked up about it: ${settled}`] : []), ...(plan ? [`What was decided: ${plan}`] : [])];
+    const thoughts = () => [...(first && point ? [`What it turns on: ${point}`] : []), ...(settled ? [`${LOOKED_UP}${settled}`] : []), ...(plan ? [`What was decided: ${plan}`] : [])];
     const say = (extra: string[]): ModelMessage => ({ role: "user", content: [facts0, ...extra, came, ...(images.length ? [LOOK] : []), ...thoughts()].join("\n\n") });
     /** 这件事到现在的记录，给下一步看。 */
     const file2 = (more: string[] = []) => [recordOf(past), ...aside, dayAndPlace, `What they just wrote:\n${quoted(came)}`, ...(images.length ? [LOOK] : []), ...(first || !point ? [] : [`What it turns on: ${point}`]), ...thoughts(), ...more].filter(Boolean).join("\n\n");
