@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { formAttachments } from './hand-forms.mjs';
+import { isPlanOpening } from './emergency-repair.mjs';
 import assert from 'node:assert/strict';
 import { emailAiClock } from './email-ai.mjs';
 
@@ -154,6 +155,12 @@ console.log('email ai tests passed');
 
 // 自写信放进邮件：给董事会的带追踪编号和抄送，给外人的不带。
 const { ownBlock, askTheBrain: ask } = await import('./email-ai.mjs');
+// 从邮件来的人开紧急维修：标题要收信程序认得，抄送我们；有旧信也不沿用跟进的案号。
+{
+  const start = ownBlock({ subject: 'Repairs with nobody on call', body: 'Dear Board,\nhttps://fretgone.com/board/plan/ab12cd34', watch: true, sendAs: { before: 'Emergency repair plan — ', after: ' [FG-EP-ab12cd34]', cc: 'contact@fretgone.com' } }, false, { subject: 'Old', tag: '[FG-ES-aaa111]' });
+  const [, subject, cc] = /Subject: (.+)\nCc: (.+)\n/.exec(start);
+  assert.ok(isPlanOpening(subject) && cc === 'contact@fretgone.com' && !start.includes('FG-ES'));
+}
 const toBoard = ownBlock({ subject: 'Gate fob', body: 'Dear Board,\nPlease turn it on.', watch: true, check: ['I paid on May 3.'] });
 assert.match(toBoard, /^Before you send it[\s\S]*- I paid on May 3\.\n\n----- Your letter -----\nSubject: Gate fob \[FG-ES-[a-z0-9]{8}\]\nCc: contact@fretgone\.com\n\nDear Board,/);
 assert.equal(ownBlock({ subject: 'Fence', body: 'Dear neighbor,\nHi.', watch: 'remind' }), '----- Your letter -----\nSubject: Fence\n\nDear neighbor,\nHi.');
