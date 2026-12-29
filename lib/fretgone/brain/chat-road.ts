@@ -25,7 +25,7 @@ import type { Guess } from "./levers/clues";
 import { sealLetter } from "./own-letter";
 import { ANSWER_THEM, ANSWERED, CARRY_OUT, GOAL, ONE_POINT, ownCameIn, SETTLE_IT, TELL_THEM, WHAT_NEXT, WHAT_NOW, WHOLE_MATTER } from "./own-words";
 import { pageParts } from "./page-parts";
-import { ABOUT, menu, THINGS } from "./things";
+import { ABOUT, insideFor, menu, THINGS } from "./things";
 import { heardFrom } from "./web-path";
 import { LOOK, photosFor } from "@/lib/fretgone/violation/photo-look";
 import { scrub } from "@/workers/gmail/brain.mjs";
@@ -105,10 +105,17 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       execute: (args, { toolCallId }) => noteTool(f.name, args, async () => {
         const missed = blank(f, args);
         // 真动了手的那样，说话那一步也要知道接下来谁做什么，不管它翻没翻开过。
-        if (!missed) for (const t of THINGS) if ((f.name === "write_letter" && args.starts ? args.starts === t.id : t.hand === f.name) && !opened.has(t.id)) opened.set(t.id, { about: t.id, how_it_goes: t.page });
+        if (!missed) for (const t of THINGS) if ((f.name === "write_letter" && args.starts ? args.starts === t.id : t.hand === f.name && !t.inside) && !opened.has(t.id)) opened.set(t.id, { about: t.id, how_it_goes: t.page });
         if (missed) { if (acts(f.name)) waiting(f, (JSON.parse(missed) as { needs: string[] }).needs); return missed; }
         if (f.name === "write_letter") { options.onStep?.("writing"); return mail.wrote(toolCallId, args); }
         if (f.name === "change_letter") { options.onStep?.("writing"); return mail.changed(toolCallId, args); }
+        // 里面那一层的哪一样还没翻开过就动手：要填哪几格在那一页上，先把那一页给它，它照着再叫一次（这一次什么都没填）。
+        const sheet = insideFor(f.name, args);
+        if (sheet && !opened.has(sheet.id)) {
+          const page = (await use(ABOUT, { which: sheet.id })) as Record<string, unknown>;
+          opened.set(sheet.id, page);
+          return JSON.stringify({ error: `nothing filled yet: this is the page for ${sheet.id}; call ${f.name} again with its cells`, ...page });
+        }
         const out = await timed(ms, `tool:${f.name}`, inTime(f.name, f.name === "open_page" ? openPage(args) : f.name === "change_form" ? use("fill_form", { form: args.form, change: { was: String(args.old_words), now: String(args.new_words ?? "") } }) : use(f.name, args))).catch(() => ({ error: "that did not work" }));
         if (acts(f.name)) waiting(f, (out as { missing?: unknown } | undefined)?.missing);
         if (f.name === ABOUT && !(out as { error?: unknown }).error) opened.set(String(args.which), out);
