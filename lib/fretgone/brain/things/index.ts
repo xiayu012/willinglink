@@ -1,6 +1,7 @@
 // 我们能替人办的事：平时只摆一张目录，用得上哪样才翻开哪一页（jimmy 2026-12-29 同意先拿紧急维修一样试）。
 // 我们的手不是按一下就完的工具，是一件要办好几天、中间几步在别人手里的事；用户也不知道有这东西。所以每样讲来龙去脉，不写“工具说明”。
 // 五步的代码（chat-road.ts）只认下面这个样子，不认得任何一样的名字。加一样：写一个文件，在 THINGS 里加它。
+import { claimFile } from "./claim-file";
 import { emergencyRepairs } from "./emergency-repairs";
 
 export type Thing = {
@@ -15,7 +16,7 @@ export type Thing = {
   now?: (key: string) => Promise<string>;
 };
 
-export const THINGS: Thing[] = [emergencyRepairs];
+export const THINGS: Thing[] = [emergencyRepairs, claimFile];
 
 export const ABOUT = "read_about";
 export const aboutTool = {
