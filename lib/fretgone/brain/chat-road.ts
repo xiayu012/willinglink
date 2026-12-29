@@ -121,13 +121,18 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     }) })]));
     const doing: ToolSet = Object.fromEntries(Object.entries(tools).filter(([name]) => !READS.has(name)));
     const dayAndPlace = [today(began).trim(), ...(where ? [where] : [])].join("\n");
+    /** 头一回：关键点、答案、该怎么办，是同一个 AI 接着答的三问，读过的法条还摊在眼前，不用再查一遍。 */
+    let thread: ModelMessage[] = [];
     if (first) {
       const asked = `${quoted(came)}\n\n${ONE_POINT}`;
       const settle = async () => {
         const got = await step("point", WHOLE_MATTER, [], asked);
         point = got.text.slice(0, 1500);
         if (!point || (await options.happening)) return;
-        settled = (await step("settle", WHOLE_MATTER, [{ role: "user", content: asked }, { role: "assistant", content: point }], `${dayAndPlace}\n\n${SETTLE_IT}`, reading)).text.slice(0, 2000);
+        const ask2 = `${dayAndPlace}\n\n${SETTLE_IT}`, before2: ModelMessage[] = [{ role: "user", content: asked }, { role: "assistant", content: point }];
+        const got2 = await step("settle", WHOLE_MATTER, before2, ask2, reading);
+        settled = got2.text.slice(0, 2000);
+        if (settled) thread = [...before2, { role: "user", content: ask2 }, ...got2.made];
       };
       const ask = settle();
       await (options.happening ? Promise.race([ask, options.happening.then((x) => (x ? undefined : ask))]) : ask);
@@ -140,14 +145,16 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const say = (extra: string[]): ModelMessage => ({ role: "user", content: [facts0, ...extra, came, ...(images.length ? [LOOK] : []), ...thoughts()].join("\n\n") });
     /** 这件事到现在的记录，给下一步看。 */
     const file2 = (more: string[] = []) => [recordOf(past), ...aside, dayAndPlace, `What they just wrote:\n${quoted(came)}`, ...(images.length ? [LOOK] : []), ...(first || !point ? [] : [`What it turns on: ${point}`]), ...thoughts(), ...more].filter(Boolean).join("\n\n");
-    plan = (await step("decide", WHOLE_MATTER, [], `${file2()}\n\n${first ? WHAT_NOW : `Things we can do for them:\n${Object.values(doing).map((t) => `- ${String(t.description).split(/(?<=[.!?])\s/)[0]}`).join("\n")}\n\n${WHAT_NEXT}`}`, reading)).text.slice(0, 4000);
+    const can = `Things we can do for them:\n${Object.values(doing).map((t) => `- ${String(t.description).split(/(?<=[.!?])\s/)[0]}`).join("\n")}`;
+    plan = (thread.length ? await step("decide", WHOLE_MATTER, thread, [...aside, WHAT_NOW].join("\n\n"), reading) : await step("decide", WHOLE_MATTER, [], `${file2()}\n\n${first ? WHAT_NOW : `${can}\n\n${WHAT_NEXT}`}`, reading)).text.slice(0, 4000);
     const did = await step("do", WHOLE_MATTER, [], `${file2()}\n\n${CARRY_OUT}`, doing);
     const day = new Date(began);
     const letterNow = () => mail.drafts().map((x) => ({ ...x, text: dated(x.text, day), subject: dated(x.subject, day) }));
     const [formsLine, ...others] = hand.lines({ zh, letter: mail.drafts().length > 0, before: shown, channel: options.channel });
     const made = [formsLine, ...others, ...hand.got.papers.values(), ...letterNow().map((x) => `Letter to ${x.to}:\n${whole(x)}`), ...(hand.got.ready ? [hand.got.ready] : [])].filter(Boolean).join("\n\n");
     options.onStep?.("look_again");
-    const told = await step("tell", GOAL, [], `${file2([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`);
+    const goes = mail.asks();
+    const told = await step("tell", GOAL, [], `${file2([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`);
     const spoken = told.text;
     /* 参考代码，不再走（jimmy 2026-12-28）：一个主 AI 拿着全部工具，自己查、写、改、说、回头看。换成了上面一步一步的做法，缺什么再从这里拿。
     // 一个大循环：查、写、改、说、回头看，每一步工具都在手上。说完了把他会收到的整份摆给它看，它觉得没有要改的才算完。
