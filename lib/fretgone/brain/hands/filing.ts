@@ -1,9 +1,9 @@
-// 对方不理以后递出去的那一份：追钱（小额法庭）、请法院下命令（书面陈述）、要求调解或仲裁（一封信）。按能力做，不按处境做，对谁都行。
+// 对方不理以后递出去的那一份：追钱（小额法庭）、请法院下命令（书面陈述）。按能力做，不按处境做，对谁都行。
 // 读帖考试 100 帖里这一类最常缺，26 帖（总管 2026-12-27 派）。挂在现有 fill_form 上当几种 form 值。
 // 法条只用这几处：
 //  - 加州自然人小额上限 $12,500：Code Civ. Proc. §116.221（california.public.law 和 codes.findlaw.com 两处转载一致；官网 leginfo 云端打不开，没核官网原文）。
 //  - 请法院下令开特别会议（meeting_order）：条文和来源在 workers/gmail/meeting-court.mjs。
-//  - 加州 Request for Resolution 要写明“收到后 30 天内”答复、不答视为拒绝：Civ. Code §5935(a)(3)、(c)（california.public.law、findlaw、davis-stirling.com 三处一致；同样没核官网原文）。
+// 信不在这里：要求调解的信由 AI 自己写（2026-12-29）。原来写死“30 天内答复”，那是加州的数；佛州查出来是 20 天，AI 看见两个数打架，却改不了写死的那句。
 // 别的州不写上限、费用、期限：递给谁、多少钱、怎么送达，交给现成的法院窗口查询（逐句核原文），查不到就叫他问书记员。
 // 官方可填表格目前只有加州 SC-100。不做被起诉后的答辩（jimmy 2026-12-23）。
 import type { CourtForm } from "@/lib/fretgone/features/types";
@@ -15,7 +15,7 @@ import { type Lookup, windowOf, live, NOT_LOOKED } from "./court-packet";
 import { token } from "./fact-names";
 import type { WithOpen } from "./fill-form";
 
-export const FILING_FORMS = ["small_claims", "court_claim", "adr_request", "meeting_order"] as const;
+export const FILING_FORMS = ["small_claims", "court_claim", "meeting_order"] as const;
 export type FilingForm = (typeof FILING_FORMS)[number];
 export const isFiling = (form: unknown): form is FilingForm => (FILING_FORMS as readonly unknown[]).includes(form);
 
@@ -44,14 +44,12 @@ export async function run(form: FilingForm, facts: Record<string, unknown>, said
   if (SUED.test(said)) return { sent: false, error: "they are being sued: we do not write an answer to a lawsuit; say so and point them to a lawyer or the court's self-help center" };
   const state = text(facts.state), lists = ["events", "orders", "proof", "items"];
   const list = (k: string) => (Array.isArray(facts[k]) ? (facts[k] as unknown[]) : []).map((x) => text(x)).filter(Boolean).slice(0, 15);
-  const caHoa = state === "California" && /association|\bhoa\b/i.test(text(facts.other));
-  // 加州协会的调解请求照法条写，不用他给依据。
-  const left = want.filter((k) => !(k === "basis" && caHoa) && !(Array.isArray(facts[k]) ? facts[k].length : text(facts[k])));
+  const left = want.filter((k) => !(Array.isArray(facts[k]) ? facts[k].length : text(facts[k])));
   const one = (k: string, most = 600) => text(facts[k], most) || (left.includes(k) ? token(k) : "");
   const f = {
     name: one("name", 100), home: one("home", 150), other: one("other", 200), otherAddress: one("otherAddress", 200),
     county: one("county", 60), amount: text(facts.amount, 20).replace(/^\$/, ""), why: one("why", 2000), when: one("when", 60),
-    asked: one("asked"), basis: one("basis"), dispute: one("dispute", 1500), want: one("want"),
+    asked: one("asked"), basis: one("basis"),
   };
   const [events, orders, proof, items] = lists.map((k) => (left.includes(k) ? [token(k)] : list(k)));
   const delivered = one("delivered", 40), money = f.amount ? Number(f.amount.replace(/,/g, "")) : 0;
@@ -59,25 +57,6 @@ export async function run(form: FilingForm, facts: Record<string, unknown>, said
   const me = [f.name, f.home].filter(Boolean).join(", ");
   const them = [f.other, f.otherAddress].filter(Boolean).join(", ");
   const usd = money ? `$${money.toLocaleString("en-US", { minimumFractionDigits: money % 1 ? 2 : 0 })}` : left.includes("amount") ? token("amount") : "";
-
-  if (form === "adr_request") {
-    const document = [
-      `To: ${them}`,
-      "",
-      caHoa ? "This is a Request for Resolution under California Civil Code §5935." : `I ask to resolve this through mediation or arbitration, as provided by: ${f.basis}`,
-      "",
-      `The dispute: ${f.dispute}`,
-      "",
-      `What I ask: ${f.want}`,
-      "",
-      caHoa
-        ? "I ask to resolve this through alternative dispute resolution. Please accept in writing within 30 days of receipt. If you do not, this request is deemed rejected (Civil Code §5935)."
-        : "Please answer in writing within 30 days of the date of this letter, and name the mediators or arbitrators you would accept.",
-      "",
-      me,
-    ].join("\n");
-    return { document, left };
-  }
 
   if (form === "meeting_order") {
     // 能自己召集的州不出法院材料。

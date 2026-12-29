@@ -9,12 +9,12 @@ import type { Answers, FeatureManifest } from "@/lib/fretgone/features/types";
 import { buildBindingPacket } from "@/workers/gmail/binding-order.mjs";
 import { OFFICES } from "@/workers/gmail/state-offices.mjs";
 import { californiaToday } from "@/workers/gmail/court-records.mjs";
-import { TOW_DAYS } from "@/workers/gmail/tow-notice.mjs";
 import { buildCaseFile } from "@/workers/gmail/injunctive-relief.mjs";
+import { PAUSES } from "@/workers/gmail/urgent-stop.mjs";
 import { signedFor, signedTexts } from "@/workers/gmail/signed-texts.mjs";
 import { token } from "./fact-names";
 
-export const PACKET_FORMS = ["urgent_stop", "binding_order", "injunctive_relief", "tow_report", "tow_card_dispute", "tow_court", "tow_letter", "court_window"] as const;
+export const PACKET_FORMS = ["urgent_stop", "binding_order", "injunctive_relief", "tow_report", "tow_card_dispute", "tow_court", "court_window"] as const;
 export type PacketForm = (typeof PACKET_FORMS)[number];
 export const isPacket = (form: unknown): form is PacketForm => (PACKET_FORMS as readonly unknown[]).includes(form);
 
@@ -60,18 +60,21 @@ const URGENT_OTHER = /\bforeclos|\bevict|(utility|water|power|gas|electric\w*) (
 async function urgentPapers(facts: Facts, want: string[], ip: string, lookup: Lookup): Promise<Result> {
   if (URGENT_OTHER.test(text(facts.act))) return { error: "foreclosure, eviction and utility shutoff have their own urgent court rules; these papers are not for them" };
   const { left, all } = holes(facts, want), place = text(facts.place);
-  return done(urgentStop.letter!({ pauses: ["work", "contract", "evidence"], ...all } as Answers), left, {
+  // 他没说要法院命令什么的，先写常见三样；写了哪几样要告诉 AI，它才改得了。
+  const pauses = list(facts.pauses).length ? list(facts.pauses) : ["work", "contract", "evidence"];
+  return done(urgentStop.letter!({ ...all, pauses } as Answers), left, {
+    asks: pauses.map((k) => `${k}: ${(PAUSES as Record<string, string>)[k] ?? k}`),
     steps: stepsOf(urgentStop, facts as Answers).map((x) => `${x.title}. ${x.text}`),
     court: place ? await windowOf(text(facts.state), place, "urgent-stop", ip, lookup) : { not_looked_up: "Tell us the county and we look up which court window takes this." },
   });
 }
 
 function towPapers(form: PacketForm, facts: Facts, want: string[]): Result {
-  const path = { tow_report: "report", tow_card_dispute: "card", tow_court: "court", tow_letter: "letter" }[form as "tow_report"];
+  const path = { tow_report: "report", tow_card_dispute: "card", tow_court: "court" }[form as "tow_report"];
   const { left, all } = holes(facts, want), written = towNotice.letter!({ ...all, path } as Answers);
-  // 这封要当正文信寄出去。代码算的答复日期他没说过，出口把关会挖成空、寄不出去：改说“几天内”。
-  return done(path === "letter" ? written.replace(/by \d{4}-\d{2}-\d{2}/g, `within ${TOW_DAYS} days of the date of this letter`) : written, left, {
-    steps: stepsOf(towNotice, { ...facts, path } as Answers).slice(1).map((x) => `${x.title}. ${x.text}`),
+  // 手里有什么他自己知道：不替他说“附上了收据和每个入口的照片”。
+  return done(written.replace(/\n+Attached: .*$/m, ""), left, {
+    steps: ["Attach what you have: the receipt, photos of the entrances and signs, any notice, your messages.", ...stepsOf(towNotice, { ...facts, path } as Answers).slice(1).map((x) => `${x.title}. ${x.text}`)],
     ...(path === "court" ? { court: { not_looked_up: NOT_LOOKED } } : {}),
     ticked: towNotice.fields.filter((f) => f.kind === "check" && facts[f.key] === true).map((f) => f.key),
   });
@@ -96,7 +99,9 @@ async function hoaPapers(form: "binding_order" | "injunctive_relief", facts: Fac
   const file = buildCaseFile("", { ...p, orders: items, earlier: null, earlierText: "" }, null, californiaToday(now), signed).body;
   // 签过的是别的字：不算进材料，只告诉 AI 有这么一段。
   const other = signed.filter((r) => !items.some((x) => signedFor(r, x))).map((r) => ({ homes_signed: r.homes, signed_text: r.text.slice(0, 1500) }));
-  return done(inChat(file), left, { court: { not_looked_up: NOT_LOOKED }, ...(other.length ? { other_signatures: other, about_other_signatures: "Not counted: they signed other words. Only if one asks for the same thing, call again with its sentence as an order, word for word." } : {}) });
+  // 夹在步骤里的那封给董事会的信拿掉：写死了 30 天，AI 改不了，还跟它自己写的信重复（2026-12-29）。
+  const papers = inChat(file.replace(/\n---\nTo the Board of Directors[\s\S]*?\n---\n/, "\n").replace("Send this Request for Resolution to the board", "Send the board a Request for Resolution under Civil Code §5935").replace("Send this written demand to the board", "Send the board your written demand")).replace(/\n{3,}/g, "\n\n");
+  return done(papers, left, { board_letter: "The demand to the board that has to come first is not in these papers: write it with write_letter.", court: { not_looked_up: NOT_LOOKED }, ...(other.length ? { other_signatures: other, about_other_signatures: "Not counted: they signed other words. Only if one asks for the same thing, call again with its sentence as an order, word for word." } : {}) });
 }
 
 type Sheet = { title?: string; head?: string; rows?: { label: string; text: string }[]; ask?: string[]; sources?: string[]; checked?: string; not_looked_up?: string };

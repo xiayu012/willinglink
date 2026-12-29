@@ -1,24 +1,18 @@
-// 紧急维修的小手（2026-12-27）：把页面那封给董事的信交给网站 AI，放进卷宗，走 send_letter 寄。
-// 填的只能是他自己说过的话：AI 报上来的对不上原话就丢掉，再用代码从原话里认一遍。
-import { boardLetter, boardSubject, repairFacts, type RepairFacts } from "@/lib/fretgone/emergency/board-letter";
-
+// 紧急维修的小手：告诉 AI 这个工具是什么、怎么开，给董事会的信由它自己写（2026-12-29）。
+// 原来整封写死，AI 改不了，只好对用户说“这封信哪里不对”。页面上他从自己邮箱发的那封还用原来的字（lib/fretgone/emergency/board-letter.ts）。
 export const TOOL = {
   name: "repair_board_letter",
-  description: "The letter asking a board to let our AI send the repair company when an owner reports an emergency. Use it when they want their board to set that up.",
-  parameters: { type: "object", properties: { community: { type: "string" }, company: { type: "string", description: "repair company" }, limit: { type: "string", description: "most one repair may cost, in dollars" }, their_name: { type: "string" } } },
+  description: "Ask a board to let our AI send the repair company when an owner reports an emergency. Call it for what the tool is and how it is turned on, then write the board the letter with write_letter.",
+  parameters: { type: "object", properties: {} },
 } as const;
 
-export function run(args: Record<string, unknown>, said: string): Record<string, unknown> {
-  const flat = (t: unknown) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, 100);
-  const heard = flat(said.slice(-20_000)) && said.replace(/\s+/g, " ").toLowerCase();
-  const mine = (v: unknown) => { const t = flat(v); return t && heard && heard.includes(t.toLowerCase()) ? t : undefined; };
-  const found = repairFacts(said);
-  const amount = flat(args.limit).replace(/[^\d.]/g, "").replace(/\..*$/, "");
-  const facts: RepairFacts = {
-    community: mine(args.community) ?? found.community,
-    company: mine(args.company) ?? found.company,
-    cap: amount && new RegExp(`(?<!\\d)${amount}(?!\\d)`).test(said.replace(/(\d),(?=\d)/g, "$1")) ? amount : found.cap,
-    name: mine(args.their_name),
+export function run(): Record<string, unknown> {
+  return {
+    what_it_is: [
+      "When something in the common areas breaks, an owner reports it and our AI sends the association's own repair company right away. No director has to be on call.",
+      "It belongs to the board: a repair it sends for is the association asking, for its common areas.",
+      "The board can set the most one repair may cost without a separate vote.",
+    ],
+    how_it_is_turned_on: "The board's reply to a letter turns nothing on. To turn it on, this person sends the letter on our emergency repairs page (https://fretgone.com/#emergency-plan-preview) from their own email, and the directors fill in their repair company there.",
   };
-  return { subject: boardSubject(facts.community), letter: boardLetter(facts), note: "A reply from the board reaches them and turns nothing on. To turn it on they send the letter on the emergency repairs page from their own email." };
 }

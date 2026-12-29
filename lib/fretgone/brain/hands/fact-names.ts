@@ -19,8 +19,8 @@ const NAMES: Record<string, [en: string, zh: string]> = {
   why: ["why it is owed", "对方为什么欠您"], events: ["what happened, with dates", "发生了什么、哪天"], basis: ["the law or clause it rests on", "依据的法律或条款"], dispute: ["what the dispute is", "争的是什么"], want: ["what you want", "您想要什么"],
   // 同一个名字在某张表上意思不一样的。
   "urgent_stop.harm": ["why it cannot be undone", "为什么做了就没法恢复"], "urgent_stop.place": ["the county", "所在的县"], "agency_complaint.asked": ["what the office should do", "要这个部门做什么"], "agency_complaint.place": ["the address the problem is at", "出问题的地址"],
-  "protection_order.other": ["the other person's name", "对方的姓名"], "protection_order.told": ["what you did to make it stop", "您做过什么让对方停下"], "meeting_order.other": ["the association's name", "协会的名称"], "small_claims.asked": ["how and when you asked to be paid", "您什么时候怎么要过钱"], "adr_request.other": ["who it goes to", "写给谁"],
-  "tow_report.when": ["the day it was towed", "哪天拖的"], "tow_card_dispute.when": ["the day it was towed", "哪天拖的"], "tow_court.when": ["the day it was towed", "哪天拖的"], "tow_letter.when": ["the day it was towed", "哪天拖的"],
+  "protection_order.other": ["the other person's name", "对方的姓名"], "protection_order.told": ["what you did to make it stop", "您做过什么让对方停下"], "meeting_order.other": ["the association's name", "协会的名称"], "small_claims.asked": ["how and when you asked to be paid", "您什么时候怎么要过钱"],
+  "tow_report.when": ["the day it was towed", "哪天拖的"], "tow_card_dispute.when": ["the day it was towed", "哪天拖的"], "tow_court.when": ["the day it was towed", "哪天拖的"],
   delivered: ["the day the request reached the board", "要求送到董事会是哪天"], signed: ["how many homes signed", "有几户签了名"], homes: ["how many homes there are", "一共几户"], items: ["what the meeting is for", "开会要议什么"],
 };
 
@@ -42,9 +42,9 @@ export const named = (text: string, form = "") => text.replace(TOKEN, (_, key: s
 const FORM_NAMES: Record<string, [en: string, zh: string]> = {
   protection_order: ["your statement for the court's protection order", "申请禁止令的事实陈述"], records_small_claims: ["your small claims forms", "小额诉讼的表"], urgent_stop: ["your papers asking a court to stop it", "请法院紧急叫停的材料"],
   binding_order: ["your request to the state agency", "请州政府部门下令的材料"], injunctive_relief: ["your papers asking a court to order the association", "请法院命令协会的材料"],
-  tow_report: ["your report of the tow", "拖车的报案材料"], tow_card_dispute: ["your card dispute", "刷卡争议的材料"], tow_court: ["your tow papers for the court", "拖车的法院材料"], tow_letter: ["the letter about the tow", "关于拖车的信"],
+  tow_report: ["your report of the tow", "拖车的报案材料"], tow_card_dispute: ["your card dispute", "刷卡争议的材料"], tow_court: ["your tow papers for the court", "拖车的法院材料"],
   court_window: ["where to file", "去哪里递"], agency_complaint: ["your complaint to the office", "给政府部门的投诉"], small_claims: ["your small claims papers", "小额诉讼的材料"], court_claim: ["your statement to the court", "给法院的陈述"],
-  adr_request: ["the letter asking for mediation", "要求调解的信"], meeting_order: ["your application for a court-ordered meeting", "请法院下令开会的申请"],
+  meeting_order: ["your application for a court-ordered meeting", "请法院下令开会的申请"],
 };
 const formName = (form: string, zh: boolean) => FORM_NAMES[form]?.[zh ? 1 : 0] ?? (zh ? "材料" : "your papers");
 /** 签名、日期、宣誓：从来不替他填，每次都说。 */
@@ -68,10 +68,9 @@ export function filledLine(names: string, left: string[], ticked: string[], zh: 
     tickedLine(ticked, zh), YOURS[zh ? "zh" : "en"],
   ].filter(Boolean).join(zh ? "" : " ");
 }
-/** 文字材料的那句。信那两种放在信框里，空处由信框自己数、自己填，这里只说一声。 */
-export function paperLine(form: string, left: string[], ticked: string[], zh: boolean, letter: boolean): string {
+/** 文字材料的那句。 */
+export function paperLine(form: string, left: string[], ticked: string[], zh: boolean): string {
   const name = formName(form, zh), title = name[0].toUpperCase() + name.slice(1);
-  if (letter) return zh ? `${name}写在下面的信框里，您说过的都写进去了。${left.length ? "方括号里的还空着，补上再寄。" : ""}` : `${title} is in the letter box below, with what you told us.${left.length ? " Anything in [brackets] is still blank; fill it in before you send it." : ""}`;
   if (form === "court_window") return "";
   return [
     zh ? `${name}写在下面。` : `${title}: written out below.`,

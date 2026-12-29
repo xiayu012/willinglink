@@ -106,7 +106,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
         if (f.name === "change_letter") { options.onStep?.("writing"); return mail.changed(toolCallId, args); }
         const out = await timed(ms, `tool:${f.name}`, inTime(f.name, f.name === "open_page" ? openPage(args) : f.name === "change_form" ? use("fill_form", { form: args.form, change: { was: String(args.old_words), now: String(args.new_words ?? "") } }) : use(f.name, args))).catch(() => ({ error: "that did not work" }));
         if (acts(f.name)) waiting(f, (out as { missing?: unknown } | undefined)?.missing);
-        const got = f.name === "send_letter" ? await mail.send(args, out, hand.got.ready) : out;
+        const got = f.name === "send_letter" ? await mail.send(args, out) : out;
         return fit(got, stateCode(String(args.state ?? "")));
       }),
     })]));
@@ -200,7 +200,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const day = new Date(began);
     const letterNow = () => mail.drafts().map((x) => ({ ...x, text: dated(x.text, day), subject: dated(x.subject, day) }));
     const [formsLine, ...others] = hand.lines({ zh, letter: mail.drafts().length > 0, before: shown, channel: options.channel });
-    const made = [formsLine, ...others, ...hand.got.papers.values(), ...letterNow().map((x) => `Letter to ${x.to}:\n${whole(x)}`), ...(hand.got.ready ? [hand.got.ready] : [])].filter(Boolean).join("\n\n");
+    const made = [formsLine, ...others, ...hand.got.papers.values(), ...letterNow().map((x) => `Letter to ${x.to}:\n${whole(x)}`)].filter(Boolean).join("\n\n");
     if (!closed) options.onStep?.("look_again");
     const goes = mail.asks();
     const told = closed ? { text: closed } : await step("tell", GOAL, [], `${soFar([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...waits.values(), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`);
@@ -227,7 +227,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       const said = plain(mineNow.at(-1)?.text ?? "").trim() || mineNow.map((s) => plain(s.text).trim()).filter(Boolean).join("\n\n");
       return { said, used: mineNow.some((s) => s.toolCalls.length > 0), broke };
     };
-    const wholeNow = () => { const [head, ...tail] = hand.lines({ zh, letter: mail.drafts().length > 0, before: shown, channel: options.channel }); return [head, spoken, ...tail, ...hand.got.papers.values(), ...letterNow().map((x) => `Letter to ${x.to}:\n${whole(x)}`), ...(hand.got.ready ? [hand.got.ready] : [])].filter(Boolean).join("\n\n"); };
+    const wholeNow = () => { const [head, ...tail] = hand.lines({ zh, letter: mail.drafts().length > 0, before: shown, channel: options.channel }); return [head, spoken, ...tail, ...hand.got.papers.values(), ...letterNow().map((x) => `Letter to ${x.to}:\n${whole(x)}`)].filter(Boolean).join("\n\n"); };
     const NOTHING = /^\W*NOTHING\b/;
     await timed(ms, "chat", (async () => {
       let last = await go();
@@ -247,7 +247,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const back = did.made, results = finished.flatMap((s) => s.toolResults), mine = letterNow();
     send = mail.asks();
 
-    if (!spoken && !mine.length && !hand.got.ready && !send) throw new Error("the turn ended without a word");
+    if (!spoken && !mine.length && !send) throw new Error("the turn ended without a word");
 
     facts = resultsIn(back).map((x) => x.slice(0, 400));
     // 这几只手它自己都有：要不要用由它定，不再另找一个知道得更少的来推（2026-12-28：只说几位证人，却问每一户的门牌）。
@@ -271,8 +271,6 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
 
     letters = mine.map(whole);
     const sealed = letters.map((x) => sealLetter(x));
-    // 照表出的信一个字不动，自己占信框。
-    if (hand.got.ready) { letters.push(hand.got.ready); sealed.push(sealLetter(hand.got.ready)); }
     // 他叫我们寄的是以前写的：原样摆回信框，放在这一回的信后面。他在框里改过的就是他改的那封。
     for (const x of mail.again()) { letters.push(whole(x)); sealed.push(sealLetter(whole(x))); }
 

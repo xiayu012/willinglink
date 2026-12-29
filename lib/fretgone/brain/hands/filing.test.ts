@@ -41,11 +41,6 @@ const now = new Date("2026-12-27T18:00:00Z");
   assert.match(String(claim.document), /I ask the court to order:\n1\. Pay what it approved\.\n2\. Pay me \$11,000\./);
   assert.deepEqual((await call("court_claim", { ...facts, state: "Texas" }, tx)).left, ["events", "orders"]);
 
-  const adr = { state: "California", name: "Dana Whitfield", other: "Elm Way HOA", dispute: "They have not paid for the roof repair.", want: "Payment in full." };
-  assert.match(String((await call("adr_request", adr)).document), /§5935[\s\S]*deemed rejected/);
-  assert.deepEqual((await call("adr_request", { ...adr, state: "Texas" }, tx)).left, ["basis"]);
-  assert.doesNotMatch(String((await call("adr_request", { ...adr, state: "Texas", basis: "our rules" }, `${tx} Our rules give mediation.`)).document), /§/);
-
   assert.ok(onTopic("How to file a small claim at the clerk's window", "small-claims"));
   const sheet = tripSheet({ state: "Texas", place: "Travis County", items: { fee: { value: "The fee is $54.", url: "https://x.gov" }, serve: { value: "A constable serves it.", url: "https://x.gov" } }, checked: "2026-12-27", kind: "small-claims" });
   assert.ok(sheet.rows.some((r) => r.label === "Serving the other side"));

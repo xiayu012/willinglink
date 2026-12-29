@@ -14,18 +14,16 @@ const tow = (path: string, pick: string, want: string[], facts = "Same facts"): 
 export const FORMS = {
   protection_order: { pick: "court protection from someone who threatens, harasses or stalks them", facts: "other, relation, incidents, fear (only if they said it), told_them (what they did to make it stop), police, witnesses, proof, asks (any of contact, away, family, property)", want: ["name", "other", "relation", "incidents"], page: harassmentOrder, note: SAW },
   records_small_claims: { pick: "California small claims for records the association did not hand over after a written request", facts: "hoaName, records, first_request_on, final_request_on, final_due", want: ["name", "hoaName", "records", "first_request_on"] },
-  urgent_stop: { pick: "a court order to stop something that cannot be undone, only if it happens within days", facts: "hoaName, act, facts, next (day or time only), harm, asked, board_reasons (only what the board said), proof, witnesses, place (county)", want: ["act", "facts", "next", "harm", "place", "hoaName", "name", "home"], page: urgentStop, note: SAW },
+  urgent_stop: { pick: "a court order to stop something that cannot be undone, only if it happens within days", facts: "hoaName, act, facts, next (day or time only), harm, pauses (any of work, contract, evidence, notice), asked, board_reasons (only what the board said), proof, witnesses, place (county)", want: ["act", "facts", "next", "harm", "place", "hoaName", "name", "home"], page: urgentStop, note: SAW },
   binding_order: { pick: "a state agency orders the association to obey, after written requests failed", facts: "hoaName, issues, fix, tried, discovered", want: ["hoaName", "issues", "fix", "name", "home"] },
   injunctive_relief: { pick: "a court orders the association to do its duty, after written requests or mediation failed", facts: "hoaName, orders, tried", want: ["hoaName", "orders", "name", "home"], note: SAW },
   tow_report: tow("report", "report a tow to the police or city attorney", ["phone"], `${TOW}, and true only if they said it: noSign, noNotice, noAuth, nobodyThere, notReleased`),
   tow_card_dispute: tow("card", "get a tow fee back through the card they paid with", []),
   tow_court: tow("court", "a tow hearing or small claims over a tow", ["phone"]),
-  tow_letter: tow("letter", "a letter about a tow", ["hoaName"]),
   court_window: { pick: "only where to file, if no other form fits", facts: "county, kind (harassment, urgent-stop, small-claims, civil-claim)", want: ["county"] },
   agency_complaint: { pick: "a complaint to a government office", facts: "level (state = see state_office; local = city or county; hud = housing discrimination; cfpb = debt collector or lender; other), office, website (government only), happened, asked, tried, evidence, place, against, hoaName, email, phone", want: ["office", "happened", "asked", "name", "home"], note: SAW },
   small_claims: { pick: "money someone owes them and will not pay", facts: "other, otherAddress, county, amount, why, when, asked, events, proof", want: ["name", "home", "other", "amount", "why", "asked"] },
   court_claim: { pick: "a court order against anyone, if no other form fits", facts: "other, county, events, orders, amount, basis, asked, proof", want: ["name", "home", "other", "events", "orders", "asked"], note: SAW },
-  adr_request: { pick: "a letter asking the other side for mediation or arbitration", facts: "other, dispute, want, basis (law or clause)", want: ["name", "other", "dispute", "want", "basis"] },
   meeting_order: { pick: "a court orders the special meeting owners asked for in writing and the board did not call", facts: "other, county, delivered, signed (homes), homes (total), items, events", want: ["name", "home", "other", "delivered", "signed", "items", "events"] },
 } satisfies Record<string, Guide>;
 

@@ -316,7 +316,7 @@ type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 /** 几只手交回来的东西：代码要照着说的话、要放进信框和信前面的原文，都从 got 里拿。卷宗和聊天两条路共用。 */
 export function hearHands(court: Court | undefined, guess?: Guess, /** 他自己的话：AI 没说这个州是不是猜的时，看话里有没有。 */ said = "") {
   const none = (): Record<string, unknown>[] => [];
-  const got = { waiting: none(), photos: none(), meetings: none(), calls: none(), claims: none(), court, forms: [] as CourtForm[], /** 照表出的信，原样进信框。 */ ready: "", /** 每张表空着哪几处、替他勾了什么。 */ made: new Map<string, { left: string[]; ticked: string[] }>(), /** 这一回读到的法条，填表时核条号用。 */ read: "", /** 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。 */ papers: new Map<string, string>(), byGuess: false, /** 每张表这一回最后定下的事实。 */ given: new Map<string, object>() };
+  const got = { waiting: none(), photos: none(), meetings: none(), calls: none(), claims: none(), court, forms: [] as CourtForm[], /** 每张表空着哪几处、替他勾了什么。 */ made: new Map<string, { left: string[]; ticked: string[] }>(), /** 这一回读到的法条，填表时核条号用。 */ read: "", /** 材料包由代码原样放到回话里，不靠模型照抄（hands/court-packet.ts）。 */ papers: new Map<string, string>(), byGuess: false, /** 每张表这一回最后定下的事实。 */ given: new Map<string, object>() };
   const through = (use: Use): Use => async (name, args) => {
     if (guess && /^(?:read_law|state_office)$/.test(name) && stateCode(String(args.state ?? "")) === stateCode(guess.state) && (typeof args.state_is_a_guess === "boolean" ? args.state_is_a_guess : !mentions(said, guess.state))) got.byGuess = true;
     if (name === "fill_form") got.court = courtBook(args.form, args.facts ?? {}, got.court);
@@ -329,8 +329,6 @@ export function hearHands(court: Court | undefined, guess?: Guess, /** 他自己
     if (name === "photo_record") got.photos.push(back);
     if (name === "call_board_meeting") got.meetings.push(back);
     if (name === "open_claim") got.claims.push(back);
-    // 紧急维修给董事会的那封：和拖车那封一样由代码放进信框（2026-12-28：说“信在下面”，下面没有）。
-    if (name === "repair_board_letter" && back.letter) { got.ready = `Subject: ${back.subject}\n\n${back.letter}`; return { ...back, note: `Code puts this in the letter box word for word. ${back.note}` }; }
     if (name === "fill_form") {
       const form = String(args.form), { forms } = formsOf(back), strings = (x: unknown) => (Array.isArray(x) ? x.map(String) : []);
       if (typeof back.error === "string") return back;
@@ -340,26 +338,23 @@ export function hearHands(court: Court | undefined, guess?: Guess, /** 他自己
       got.made.set(form, { left, ticked: strings(back.ticked) });
       if (forms.length) got.forms = [...got.forms.filter((x) => !forms.some((y) => y.file === x.file && y.name === x.name)), ...forms];
       const document = typeof back.document === "string" ? back.document : "";
-      // 给董事会和拖车公司的那封是正文信，直接进信那一格。
-      const letter = document && (form === "tow_letter" || form === "adr_request");
-      if (letter) got.ready = document;
-      else if (document || back.court) got.papers.set(form, shownText(back));
+      if (document || back.court) got.papers.set(form, shownText(back));
       // 给 AI 的结果要短：写了什么、空着什么、他自己看得到。不是叫它去追问。
       return {
         written: forms.length ? forms.map((x) => x.title) : form,
         ...(left.length ? { left_blank: left.map((k) => outsideKey(bareKey(k))) } : {}),
         ...(strings(back.asks).length ? { court_is_asked_to: back.asks } : {}),
         ...(back.not_used ? { not_used: back.not_used } : {}),
-        ...(letter ? { letter: document } : {}), ...(form === "court_window" ? { court: back.court } : {}), ...(back.filing ? { filing: back.filing } : {}),
+        ...(back.board_letter ? { board_letter: back.board_letter } : {}), ...(form === "court_window" ? { court: back.court } : {}), ...(back.filing ? { filing: back.filing } : {}),
         ...(back.other_signatures ? { other_signatures: back.other_signatures, about_other_signatures: back.about_other_signatures } : {}),
         ...(back.also ? { also: back.also } : {}),
-        note: `${letter ? "It is in their letter box word for word." : "They see it with your reply."} The blanks are marked, and listed to them beside it: do not list them, do not ask for them, and do not call it finished. If they already told you one of them, call again with just that: everything you gave before is kept, and a new incident is added to the earlier ones. Now go on with the rest of their matter, including any letter it needs.`,
+        note: `They see it with your reply. The blanks are marked, and listed to them beside it: do not list them, do not ask for them, and do not call it finished. If they already told you one of them, call again with just that: everything you gave before is kept, and a new incident is added to the earlier ones. Now go on with the rest of their matter, including any letter it needs.`,
       };
     }
     return out;
   };
   /** 回话前后由代码说的几句：第一句（表填好了）放在话前面，其余接在话后面。 */
-  const lines = ({ zh, letter, before, channel }: { zh: boolean; letter: boolean; before?: BrainState; channel?: string }) => [[formsLine(got.forms, zh, channel === "email", got.made.get("protection_order")?.ticked), ...[...got.made].filter(([form]) => got.papers.has(form) || (got.ready && (form === "tow_letter" || form === "adr_request"))).map(([form, x]) => paperLine(form, x.left, x.ticked, zh, !got.papers.has(form)))].filter(Boolean).join("\n\n"), waitingLine(got.waiting, zh, letter), photoLine(got.photos, zh), meetingLine(got.meetings, zh), phoneLine(got.calls, zh), claimLine(got.claims, zh), got.byGuess && guess ? guessLine(guess, zh, before, channel === "sms") : ""];
+  const lines = ({ zh, letter, before, channel }: { zh: boolean; letter: boolean; before?: BrainState; channel?: string }) => [[formsLine(got.forms, zh, channel === "email", got.made.get("protection_order")?.ticked), ...[...got.made].filter(([form]) => got.papers.has(form)).map(([form, x]) => paperLine(form, x.left, x.ticked, zh))].filter(Boolean).join("\n\n"), waitingLine(got.waiting, zh, letter), photoLine(got.photos, zh), meetingLine(got.meetings, zh), phoneLine(got.calls, zh), claimLine(got.claims, zh), got.byGuess && guess ? guessLine(guess, zh, before, channel === "sms") : ""];
   /** 已经用上、问过的几样，不再递（beyond-letter.ts）。 */
   const had = (before?: BrainState) => {
     const askedFor = (id: keyof typeof NEEDS) => (before?.messages ?? []).some((m) => m.role === "assistant" && Object.values(NEEDS[id]).some((x) => String(m.content ?? "").replace(/您/g, "你").includes(x.replace(/您/g, "你"))));
@@ -442,14 +437,14 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
     if (got.work) {
       facts = got.work.facts;
       point = got.work.point;
-      letter = hand.got.ready || (/^\W*NONE\b/i.test(got.work.letter) ? "" : onlyTheLetter(got.work.letter) || plain(got.work.letter).trim());
+      letter = /^\W*NONE\b/i.test(got.work.letter) ? "" : onlyTheLetter(got.work.letter) || plain(got.work.letter).trim();
       // 先改定信，再开口（settle-letter.ts）。
       let cut = "";
-      if (letter && !hand.got.ready && options.settle) { const done = await timed(ms, "settle", options.settle(letter, (a as { original?: () => string }).original)); letter = done.letter; cut = done.note; usd += done.usd; if ("removed" in done) settled = done; }
+      if (letter && options.settle) { const done = await timed(ms, "settle", options.settle(letter, (a as { original?: () => string }).original)); letter = done.letter; cut = done.note; usd += done.usd; if ("removed" in done) settled = done; }
       if (got.work.send && letter) send = ((await a.use("send_letter", got.work.send).catch(() => null)) as { ready?: SendAsk } | null)?.ready;
       const lang = `${before?.messages.find((m) => m.role === "user")?.content ?? ""}\n${came}`;
       const zh = isChinese(lang);
-      const { forms, papers, ready } = hand.got;
+      const { forms, papers } = hand.got;
       const parts = (said: string) => { const [first, ...rest] = hand.lines({ zh, letter: Boolean(letter), before, channel: options.channel }); return [first, said, ...rest]; };
       // 说话和挑功能同时做。话边生成边给他看（过同一道条号核对），信、挑功能、把关在后面接着做。
       const early = (line: string) => { if (line) a.onText?.(`${line}\n\n`); };
@@ -472,8 +467,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
           return t;
         }),
         beyondOn() && !options.notice && !options.inbound && options.channel !== "sms" ? timed(ms, "beyond", beyondLetter({ ...got.work, letter, zh, wrote: said, earlier: (before?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), byMail: options.channel === "email", had: hand.had(before), canRemind: (!letter || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder"), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 },
-        // 照表原样放的信一个字不动。
-        letter && !ready ? timed(ms, "proof", proofread(letter, got.work.facts, saidWhen(asOf(before, said), [came]).slice(-16_000), call, earlierLetters(asOf(before, said)))).catch(() => ({ letter, usd: 0 })) : { letter, usd: 0 },
+        letter ? timed(ms, "proof", proofread(letter, got.work.facts, saidWhen(asOf(before, said), [came]).slice(-16_000), call, earlierLetters(asOf(before, said)))).catch(() => ({ letter, usd: 0 })) : { letter, usd: 0 },
       ]);
       usd += t.usd + more.usd + proof.usd;
       // 校过、改了：用改过的那封，出口照常再核一遍（exitCheck 认得出信变了）。
