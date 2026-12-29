@@ -2,6 +2,12 @@
 import { inviteSaid, meetingSaid, surveySaid, voteSaid } from "./neighbors";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { PRICE } from "../brain";
+import { deskTool } from "../desk";
+import { stateCode } from "../law-search";
+import RECORD from "@/workers/gmail/law-sweeps/state-complaint-office.mjs";
+import { OFFICE_STATES } from "@/workers/gmail/state-office.mjs";
+import { price } from "./price";
 import { claimFile, type Row, said as claimSaid } from "./claim-file";
 import { said } from "./emergency-repairs";
 import { isPlanOpening } from "@/workers/gmail/emergency-repair.mjs";
@@ -130,4 +136,18 @@ test("拉邻居一起：四只手各一页，进度照库里的几格说，别�
     assert.ok(got.how_it_goes.length > 2);
     assert.equal(got.where_it_stands, "not started");
   }
+});
+
+test("收费：照网站现在说的", () => {
+  assert.match(price.page.join(" "), /\$1 per unit a month/);
+  assert.ok(PRICE.includes("$1 per unit a month"));
+  assert.ok(menu([{ name: "read_about", first: "Read." }]).includes(`- price: ${price.line}`));
+});
+
+test("州里部门那句说明里的州，跟查证资料对得上", () => {
+  const text = deskTool({ type: "function", function: { name: "state_office", description: "", parameters: {} } }).function.description, listed = text.match(/\b[A-Z]{2}\b/g)!;
+  const code = (name: string) => stateCode(name)!;
+  const where = RECORD.where as Record<string, { none?: boolean }>;
+  const offices = OFFICE_STATES.map(code), unchecked = Object.keys(where).filter((s) => !where[s].none && !OFFICE_STATES.includes(s)).map(code);
+  assert.deepEqual([...listed].sort(), [...offices, ...unchecked].sort());
 });
