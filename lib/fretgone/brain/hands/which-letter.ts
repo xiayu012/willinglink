@@ -42,7 +42,7 @@ export function sending(past: ModelMessage[]) {
       }
       const was = String(args.old_words ?? ""), at = was ? one.text.indexOf(was) : -1;
       if (at < 0 || one.text.indexOf(was, at + 1) >= 0) return JSON.stringify({ error: at < 0 ? "those words are not in the letter" : "those words are in the letter more than once: copy more around them", letter: whole(one) });
-      const text = one.text.slice(0, at) + String(args.new_words ?? "") + one.text.slice(at + was.length);
+      const text = (one.text.slice(0, at) + String(args.new_words ?? "") + one.text.slice(at + was.length)).replace(/\n{3,}/g, "\n\n");
       if (text.length > MOST_LETTER) return JSON.stringify({ error: `not changed: the letter would be ${text.length} characters, the most is ${MOST_LETTER}` });
       const mine = now.includes(one) ? one : { id, to: one.to, subject: one.subject, text };
       mine.text = text;
