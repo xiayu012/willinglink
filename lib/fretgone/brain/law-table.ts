@@ -159,6 +159,6 @@ export async function tableFor(call: typeof gateway, state: string, question: st
     const got = line(code, TOPICS[id][0], (await TOPICS[id][1]()).default as Sweep);
     if (got) { lines.push(got); seen.add(`${code}:${id}`); }
   }
-  const text = lines.length ? `[From our own table of checked conclusions, not a passage. FOUND and NOT FOUND are about the one thing each line names; give it as recorded, no wider.]\n${lines.join("\n")}` : "";
+  const text = lines.length ? `[From our own table of checked conclusions, not a passage. FOUND and NOT FOUND are about the one thing each line names; give it as recorded, no wider. A section cited may govern only condos, or only HOAs, or take effect later.]\n${lines.join("\n")}` : "";
   return { text, usd: r.usd, topics };
 }
