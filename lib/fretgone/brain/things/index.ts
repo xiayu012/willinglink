@@ -48,8 +48,9 @@ export const aboutTool = {
 
 /** 目录：手上这几只手，讲过来龙去脉的用自己那一句，别的照旧用说明的头一句。 */
 export const menu = (hands: { name: string; first: string }[], things = THINGS) => {
-  const told = new Set(things.map((t) => t.hand));
-  return [...hands.filter((h) => h.name !== ABOUT && !told.has(h.name)).map((h) => `- ${h.first}`), ...(hands.some((h) => h.name === ABOUT) ? things.map((t) => (t.told ? `- ${t.line}` : `- ${t.id}: ${t.line}`)) : [])];
+  // 翻不了页的渠道，照旧用说明的头一句；手不在手上的那样不列。
+  const open = hands.some((h) => h.name === ABOUT), here = open ? things.filter((t) => !t.hand || hands.some((h) => h.name === t.hand)) : [], told = new Set(here.map((t) => t.hand));
+  return [...hands.filter((h) => h.name !== ABOUT && !told.has(h.name)).map((h) => `- ${h.first}`), ...here.map((t) => (t.told ? `- ${t.line}` : `- ${t.id}: ${t.line}`))];
 };
 
 export async function readAbout(which: unknown, key: string, things = THINGS): Promise<Record<string, unknown>> {

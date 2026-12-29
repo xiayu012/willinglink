@@ -59,6 +59,8 @@ test("信走到哪了", () => {
   assert.equal(letterSaid([], 0), "");
   assert.match(letterSaid([], 1), /may not have been sent/);
   assert.match(letterSaid([{ subject: "Roof", stage: "waiting", follow_due: "2027-01-10" }], 1), /"Roof": sent; we look for an answer until 2027-01-10/);
+});
+
 test("拍照存证：目录用自己那一句顶掉手的说明", () => {
   const list = menu([{ name: "photo_record", first: "Old line." }, { name: "read_about", first: "Read." }]);
   assert.ok(list.includes(`- photo_record: ${photoRecord.line}`));
