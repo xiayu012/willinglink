@@ -121,13 +121,13 @@ test("关掉：什么都不写，回话照旧", async () => {
 test("聊天那条路走一回合：每步都在，工具只记一次，后一步只写新递进去的", async () => {
   const db = fakeDb(), log = callLog({ sql: db.sql });
   let asked = 0;
-  const answers = [{ content: "Whether they may fine." }, calls("state_office", { state: "Texas", about: "fines" }), { content: "The state office takes these." }, { content: "Plan." }, { content: "Nothing." }, { content: "Write to the state office." }];
+  const answers = [{ content: '{"wants":"help with a fine","ours":true,"say":""}' }, { content: "Whether they may fine." }, calls("state_office", { state: "Texas", about: "fines" }), { content: "The state office takes these." }, { content: "Plan." }, { content: "Nothing." }, { content: "Write to the state office." }];
   const said = "My Texas HOA fined me without a hearing.";
   const turned = await withFetch(() => stream(answers[asked++]), () => log.run(() => chatTurn(talk, undefined, said, said, {}, undefined, undefined, { look: async () => [] })));
   assert.match(turned.reply?.text ?? "", /Write to the state office/);
   await log.save();
   const rows = db.rows(), main = rows.filter((r) => r.why === "settle");
-  assert.deepEqual(rows.map((r) => [r.kind, r.kind === "tool" ? r.name : r.why]), [["model", "point"], ["model", "settle"], ["tool", "state_office"], ["model", "settle"], ["model", "decide"], ["model", "do"], ["model", "tell"]]);
+  assert.deepEqual(rows.map((r) => [r.kind, r.kind === "tool" ? r.name : r.why]), [["model", "door"], ["model", "point"], ["model", "settle"], ["tool", "state_office"], ["model", "settle"], ["model", "decide"], ["model", "do"], ["model", "tell"]]);
   assert.ok(rows[0].input.includes(said));
   assert.ok(!main[1].input.includes(said));
   assert.match(main[1].input, /^tool: /);

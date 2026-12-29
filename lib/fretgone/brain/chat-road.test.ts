@@ -23,10 +23,13 @@ const QUESTIONS = { point: [ONE_POINT], settle: [SETTLE_IT], decide: [WHAT_NOW, 
 type Step = keyof typeof QUESTIONS;
 const stepOf = (messages: Asked["messages"]) => { const last = messages.findLast((m) => m.role === "user")?.content ?? "", hit = (Object.keys(QUESTIONS) as Step[]).find((k) => QUESTIONS[k].some((q) => last.endsWith(q))); assert.ok(hit, last.slice(-200)); return hit; };
 /** 每一步照自己的单子答，单子用完照平常的答。平常：查一样东西，定一个主意，什么都不做，说一句。 */
-const model = (script: Partial<Record<Step, (object | null)[]>> = {}) => {
+/** 门口（door.ts）那一问单独记，平常都放进去。doors：每一回门口怎么答。 */
+const model = (script: Partial<Record<Step, (object | null)[]>> = {}, doors: (string | null)[] = []) => {
   const usual: Record<Step, () => object> = { point: () => words("Whether siding needs approval at all."), settle: () => (at("settle").length === 1 && !script.settle ? calls(null, ["state_office", { state: "Wyoming", about: "siding" }]) : words("Only the listed things need approval.")), decide: () => words("Plan."), make: () => words("Nothing."), tell: () => words("Fine.") };
   const all: (Asked & { step: Step })[] = [], at = (step: Step) => all.filter((x) => x.step === step);
-  return { all, at, steps: () => all.map((x) => x.step), call: (async (a: Asked) => {
+  const door: string[] = [];
+  return { all, at, door, steps: () => all.map((x) => x.step), call: (async (a: Asked & { why?: string }) => {
+    if (a.why === "door") { door.push(a.messages[0].content!); const x = doors[door.length - 1]; return x === null ? null : words(x ?? '{"wants":"x","ours":true,"say":""}'); }
     const step = stepOf(a.messages);
     all.push(structuredClone({ step, system: a.system, messages: a.messages, tools: a.tools }));
     const n = at(step).length - 1, list = script[step] ?? [], got = n < list.length ? list[n] : usual[step]();
@@ -395,4 +398,26 @@ test("第三问前就知道手里有哪些手；手伸出去只差他的邮箱�
   const n = model({ make: [calls(null, ["photo_record", { about: "the wall", their_email: "" }]), calls(null, ["photo_record", { about: "the wall", their_email: "a@example.com" }]), words("Nothing.")] });
   await turn(undefined, POST, n, { hands: { photo_record: photo } });
   assert.ok(!n.at("tell")[0].messages.at(-1)!.content!.includes("Not started"));
+});
+
+const NO = JSON.stringify({ wants: "a job", ours: false, say: "You are looking for work. That is not something we do." });
+test("门口：不归我们办的，只回那一句，五步一步都不走；下一句说了事，照样从头进", async () => {
+  const shut = model({}, [NO]), first = await turn(undefined, "Are you hiring?", shut);
+  assert.equal(first.text, "You are looking for work. That is not something we do.");
+  assert.deepEqual(shut.steps(), []);
+  assert.ok(first.steps!.includes("step:door:no"));
+  const open = model(), second = await turn(first.state, POST, open), later = model({}, [NO]);
+  assert.ok(open.door[0].includes("Are you hiring?") && open.door[0].includes(POST), "门口看得到前面说过的");
+  assert.deepEqual(open.steps(), ["point", "settle", "settle", "decide", "make", "tell"]);
+  await turn(second.state, "Thanks", later);
+  assert.equal(later.door.length, 0, "进来过的不再过门口");
+  assert.deepEqual(later.steps(), ["decide", "make", "tell"]);
+});
+
+test("门口：没问成、答得读不懂、说放行，都放进去；传了文件的不问；家里正出事的不拦", async () => {
+  for (const x of [null, "Sorry?", '{"ours":false,"say":""}', '{"ours":true,"say":"Hi."}']) { const m = model({}, [x]); await turn(undefined, POST, m); assert.equal(m.steps()[0], "point", String(x)); }
+  const file = model({}, [NO]); await turn(undefined, POST, file, { attached: "bylaws" });
+  assert.equal(file.door.length, 0);
+  const now = model({ tell: [words("Shut the water off.")] }, [NO]);
+  assert.equal((await turn(undefined, "Water everywhere!", now, { happening: Promise.resolve(true) })).text, "Shut the water off.");
 });

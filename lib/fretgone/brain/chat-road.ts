@@ -1,4 +1,4 @@
-// 网页上的主路（jimmy 2026-12-28）：拆成几步，每步一个只干一件事的 AI，只问它一句话。头一回五问：关键点、查答案、该怎么办、动手做、跟他说；往后三问：这句要什么、动手做、回他。
+// 网页上的主路（jimmy 2026-12-28）：拆成几步，每步一个只干一件事的 AI，只问它一句话。头一回先过门口（door.ts：不归我们办的在那里回绝，不进来），再五问：关键点、查答案、该怎么办、动手做、跟他说；往后三问：这句要什么、动手做、回他。
 // 每一步看到的是整段来往写成的一份记录（chat-state.ts recordOf），不是一个越聊越长的 AI。以前那个什么都管的主 AI 留在下面当参考，不再走。
 // 它说的话、写的信原样给他（jimmy 2026-12-28：挑可疑、交回去改那一步整个拿掉）：后面没有别的步骤再看、再动它的字。
 // 信框、替他寄、存底稿照旧在 app/api/open/brain/route.ts。
@@ -11,6 +11,7 @@ import { noteTool } from "./call-log";
 import { chatModel } from "./chat-model";
 import { chatOf, cleanChat, isShown, recordOf, shownCall } from "./chat-state";
 import { deskTool, pageDesk } from "./desk";
+import { atDoor } from "./door";
 import { ENGINE_MODEL, plain } from "./engine";
 import { fit } from "./fit";
 import { gateway } from "./gateway";
@@ -158,7 +159,12 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const dayAndPlace = [today(began).trim(), ...(where ? [where] : [])].join("\n");
     /** 头一回：关键点、答案、该怎么办，是同一个 AI 接着答的三问，读过的法条还摊在眼前，不用再查一遍。 */
     let thread: ModelMessage[] = [];
-    if (first) {
+    // 门口：还没放进来过的才问。带了照片、文件的，家里此刻正出事的，直接进。
+    const seen = first && !point && !images.length && !options.attached ? await timed(ms, "door", atDoor(call, came, recordOf(past))) : { no: "", usd: 0 };
+    usd += seen.usd;
+    const closed = seen.no && !(await options.happening) ? seen.no : "";
+    if (seen.usd || seen.no) steps.push(`step:door:${closed ? "no" : "in"}`);
+    if (first && !closed) {
       const asked = `${quoted(own)}\n\n${ONE_POINT}`;
       const settle = async () => {
         const got = await step("point", WHOLE_MATTER, [], asked);
@@ -189,15 +195,15 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
      * 来历：挡土墙案，明明有拍照存证，它却叫他自己附上带日期的照片，因为定主意的时候没人告诉它我们会这个。
      */
     const can = `Things we can do for them:\n${Object.values(doing).map((t) => `- ${headline(t.description)}`).join("\n")}`;
-    plan = (thread.length ? await step("decide", WHOLE_MATTER, thread, [...aside, can, WHAT_NOW].join("\n\n"), reading) : await step("decide", WHOLE_MATTER, [], `${soFar()}\n\n${can}\n\n${first ? WHAT_NOW : WHAT_NEXT}`, reading)).text.slice(0, 4000);
-    const did = await step("do", WHOLE_MATTER, [], `${soFar()}\n\n${CARRY_OUT}`, doing);
+    if (!closed) plan = (thread.length ? await step("decide", WHOLE_MATTER, thread, [...aside, can, WHAT_NOW].join("\n\n"), reading) : await step("decide", WHOLE_MATTER, [], `${soFar()}\n\n${can}\n\n${first ? WHAT_NOW : WHAT_NEXT}`, reading)).text.slice(0, 4000);
+    const did = closed ? { text: "", made: [] } : await step("do", WHOLE_MATTER, [], `${soFar()}\n\n${CARRY_OUT}`, doing);
     const day = new Date(began);
     const letterNow = () => mail.drafts().map((x) => ({ ...x, text: dated(x.text, day), subject: dated(x.subject, day) }));
     const [formsLine, ...others] = hand.lines({ zh, letter: mail.drafts().length > 0, before: shown, channel: options.channel });
     const made = [formsLine, ...others, ...hand.got.papers.values(), ...letterNow().map((x) => `Letter to ${x.to}:\n${whole(x)}`), ...(hand.got.ready ? [hand.got.ready] : [])].filter(Boolean).join("\n\n");
-    options.onStep?.("look_again");
+    if (!closed) options.onStep?.("look_again");
     const goes = mail.asks();
-    const told = await step("tell", GOAL, [], `${soFar([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...waits.values(), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`);
+    const told = closed ? { text: closed } : await step("tell", GOAL, [], `${soFar([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...waits.values(), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`);
     const spoken = told.text;
     /* 参考代码，不再走（jimmy 2026-12-28）：一个主 AI 拿着全部工具，自己查、写、改、说、回头看。换成了上面一步一步的做法，缺什么再从这里拿。
     // 一个大循环：查、写、改、说、回头看，每一步工具都在手上。说完了把他会收到的整份摆给它看，它觉得没有要改的才算完。
@@ -246,7 +252,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     facts = resultsIn(back).map((x) => x.slice(0, 400));
     // 这几只手它自己都有：要不要用由它定，不再另找一个知道得更少的来推（2026-12-28：只说几位证人，却问每一户的门牌）。
     const holds = HANDS.every((h) => a.tools.some((t) => t.function.name === h.id));
-    const more = beyondOn() && !holds && !options.notice && !options.inbound ? await timed(ms, "beyond", beyondLetter({ point, facts, letter: mine.map(whole).join("\n\n"), zh, wrote: said, earlier: ownCameIn(file), byMail: options.channel === "email", had: hand.had(shown), canRemind: (!mine.length || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder") && !results.some((x) => x.toolName === "set_reminder"), today: new Date(began).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 };
+    const more = beyondOn() && !closed && !holds && !options.notice && !options.inbound ? await timed(ms, "beyond", beyondLetter({ point, facts, letter: mine.map(whole).join("\n\n"), zh, wrote: said, earlier: ownCameIn(file), byMail: options.channel === "email", had: hand.had(shown), canRemind: (!mine.length || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder") && !results.some((x) => x.toolName === "set_reminder"), today: new Date(began).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 };
     usd += more.usd;
     asks = more.asks ?? [];
     // 每轮说的话合在最后那一条里；被后写的顶掉的信不留：下一回它看到的就是他看到的。
