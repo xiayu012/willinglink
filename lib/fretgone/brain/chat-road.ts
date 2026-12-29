@@ -209,7 +209,9 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const made = [formsLine, ...others, ...hand.got.papers.values(), ...letterNow().map((x) => `Letter to ${x.to}:\n${whole(x)}`)].filter(Boolean).join("\n\n");
     if (!closed) options.onStep?.("look_again");
     const goes = mail.asks();
-    const told = closed ? { text: closed } : await step("tell", GOAL, [], `${soFar([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...waits.values(), ...pagesOpen(), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`);
+    // 说话的时候看出信或表里有一处不对，当场就能改；没有这两样时它只好叫他自己改（2026-12-29 北卡、佐治亚留底：“签之前把那一行改成……”）。
+    const touchUp: ToolSet = made ? Object.fromEntries(Object.entries(doing).filter(([name]) => name === "change_letter" || name === "change_form")) : {};
+    const told = closed ? { text: closed } : await step("tell", GOAL, [], `${soFar([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...waits.values(), ...pagesOpen(), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`, touchUp);
     const spoken = told.text;
     /* 参考代码，不再走（jimmy 2026-12-28）：一个主 AI 拿着全部工具，自己查、写、改、说、回头看。换成了上面一步一步的做法，缺什么再从这里拿。
     // 一个大循环：查、写、改、说、回头看，每一步工具都在手上。说完了把他会收到的整份摆给它看，它觉得没有要改的才算完。
