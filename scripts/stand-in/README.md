@@ -62,7 +62,8 @@ npx tsx scripts/stand-in/mother.ts --posts abc123 --tag 改了什么 --from deci
 
 - 电脑上加 `--answer cli`（claude 订阅），查线上法条再加 `--env D:\WillingLink\.env.local`；网关钥匙不会带下去。云端默认 mail：先 `node scripts/stand-in/law-db.mjs`，把上面那条命令放后台，它打印工作目录，再反复 `node scripts/stand-in/next.mjs <工作目录>` 派子代理回答，直到 DONE。
 - `--at-once 2` 同时跑几段（默认 2，8 GB 内存的电脑别调大）；`--times 3` 每个帖子跑几遍；`--turns 1` 只跑头几回合（默认接着说完）；`--against m4` 左边指定拿哪一版。
-- `--from decide|do|tell`：查关键点、查答案两步优先用材料里固定的照抄文件；`do`、`tell` 只有用这个工具跑出来的记录才照抄得了。凑不齐的帖子从头跑，会说一声。
+- 像积木一样拼：`--about 紧急维修,写信` 按用途挑（名单是材料里的 `groups.json`：`{"用途":{"use":[编号],"not":[编号]}}`，两样都跑，用不着它的会标出来）；`--part 2/7` 把挑中的按回合数摊匀分七份、只跑第二份（几处同时跑不重不漏）；`--page 标签` 不跑，只把 `runs/` 里这个标签的记录并成一页，左边默认各帖的上一次。
+- `--from point|settle|decide|do|tell`：从这一步起真跑（`point` 就是从头）。查关键点、查答案两步优先用材料里固定的照抄文件；`do`、`tell` 只有用这个工具跑出来的记录才照抄得了。凑不齐的帖子从头跑，会说一声。
 - 结果在材料文件夹的 `runs/`：每帖一个 JSON，加一份并排网页（左边以前、右边这次：回话、信、动了哪些手、几秒）。
 
 ## 排队：云端点菜，电脑自动做
