@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { ANSWER_THEM, DOOR_ASK, ONE_POINT, SETTLE_IT, WHAT_NOW } from "../lib/fretgone/brain/own-words";
 import { frozenAnswer, stepOf } from "./stand-in/run";
-import { against, choose, droppedTags, gather, part, freezeFor, loadMother, page, splitLetter } from "./stand-in/mother";
+import { against, choose, droppedTags, freeName, gather, part, freezeFor, loadMother, page, splitLetter } from "./stand-in/mother";
 
 const ask = (last: string, more: { role: string; content: string }[] = []) => ({ model: "m", messages: [{ role: "user", content: `earlier\n\n${last}` }, ...more] });
 
@@ -84,5 +84,24 @@ test("按用途挑、摊匀分份、同一标签并页", () => {
     assert.deepEqual(rows.map((r) => [r.id, r.before?.tag, r.now.tag]), [["aaa111#1", "old2", "base#1"], ["aaa111#2", "old2", "base#2"]]);
     assert.equal(gather(mother, "base", ["aaa111"], "old1")[0].before?.tag, "old1");
     assert.equal(freezeFor(mother, "aaa111", "settle").missing?.[0], "point");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("分份按最近一次的秒数，先跑完的写了记录也不变样；网页撞名加编号", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mother-"));
+  try {
+    const ids = ["aaa111", "bbb222", "ccc333", "ddd444"];
+    const run = (tag: string, seconds: number) => ({ tag, at: "2026-01-01 10:00 PT", turns: [{ said: "x", seconds }] });
+    writeFileSync(join(dir, "posts.json"), JSON.stringify(Object.fromEntries(ids.map((id) => [id, { says: ["x"] }]))));
+    writeFileSync(join(dir, "runs.json"), JSON.stringify({ aaa111: [run("old", 5), run("old2", 900)], bbb222: [run("old", 300)], ccc333: [run("old", 300)] }));
+    // ddd444 没记录：照平均每回合 500 秒估。900 一份；500、300 一份，800 还比 900 轻，最后的 300 也给它。
+    const before = [1, 2].map((k) => part(loadMother(dir), ids, `${k}/2`, Infinity, "now", undefined, dir));
+    assert.deepEqual(before, [["aaa111"], ["ddd444", "bbb222", "ccc333"]]);
+    mkdirSync(join(dir, "runs"));
+    // 这次标签自己的记录不算；别的标签中途写进来的，靠存下的分法挡住。
+    writeFileSync(join(dir, "runs", "a.json"), JSON.stringify({ post: "aaa111", ...run("now#1", 1), at: "2026-01-02 10:00 PT" }));
+    writeFileSync(join(dir, "runs", "b.json"), JSON.stringify({ post: "bbb222", ...run("other", 5000), at: "2026-01-02 10:00 PT" }));
+    assert.deepEqual([1, 2].map((k) => part(loadMother(dir), ids, `${k}/2`, Infinity, "now", undefined, dir)), before);
+    assert.deepEqual([freeName(dir, "page"), freeName(dir, "page")], ["page", "page-2"]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

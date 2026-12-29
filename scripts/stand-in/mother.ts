@@ -4,6 +4,7 @@
 //     [--about 用途,用途（材料里的 groups.json）] [--part 2/7]；--list 只列帖子和用途；--page 标签：不跑，把记录并成一页。
 // 材料（帖子、记录）放在仓库外面的文件夹里（--dir），仓库是公开的，里面的字一个都不许提交。用法见 README.md。
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -77,21 +78,66 @@ export function choose(mother: Mother, posts?: string, about?: string): { ids: s
   return { ids, unused };
 }
 
+/** 这帖跑一遍大约几秒：最近一次记录的实际秒数（同样从哪步起的优先），按回合折算。这次标签自己的记录不算。没记录返回 undefined。 */
+function secondsOf(mother: Mother, id: string, turns: number, tag?: string, from?: string): number | undefined {
+  const past = (mother.runs[id] ?? []).flatMap((r) => {
+    if (tag !== undefined && r.tag.replace(/#\d+$/, "") === tag) return [];
+    const timed = r.turns.slice(0, turns).filter((t) => t.seconds !== undefined && !t.errors?.length);
+    return timed.length ? [{ from: r.from, each: timed.reduce((n, t) => n + (t.seconds ?? 0), 0) / timed.length }] : [];
+  });
+  const last = past.filter((r) => r.from === from).at(-1) ?? past.at(-1);
+  return last && last.each * turns;
+}
+
 /**
- * 分成 n 份取第 k 份：按回合数摊匀（长的先分，给当时最轻的那份）。只看帖子本身，不看记录，
- * 这样几处各跑一份时分法一样，不重也不漏。
+ * 分成 n 份取第 k 份：按最近一次的实际秒数摊匀（长的先分，给当时最轻的那份），没记录的按回合数照平均秒数估。
+ * 这次标签自己的记录不看：先跑完的几份往 runs/ 写了东西，晚开跑的分出来还一样。
  */
-export function part(mother: Mother, ids: string[], spec: string, most = Infinity): string[] {
-  const [, k, n] = spec.match(/^(\d+)\/(\d+)$/)?.map(Number) ?? [];
-  if (!n || k < 1 || k > n) throw new Error("--part 写成 2/7 这样：分几份、要第几份");
-  const weight = (id: string) => Math.min(mother.posts[id].says.length, most);
+export function split(mother: Mother, ids: string[], n: number, most = Infinity, tag?: string, from?: string): string[][] {
+  const turns = (id: string) => Math.min(mother.posts[id].says.length, most);
+  const known = new Map(ids.map((id) => [id, secondsOf(mother, id, turns(id), tag, from)]));
+  const timed = ids.filter((id) => known.get(id) !== undefined);
+  const perTurn = timed.length ? timed.reduce((sum, id) => sum + (known.get(id) ?? 0), 0) / timed.reduce((sum, id) => sum + turns(id), 0) : 1;
+  const weight = (id: string) => known.get(id) ?? turns(id) * perTurn;
   const bins = Array.from({ length: n }, () => ({ load: 0, ids: [] as string[] }));
   for (const id of [...ids].sort((a, b) => weight(b) - weight(a) || a.localeCompare(b))) {
     const bin = bins.reduce((x, y) => (y.load < x.load || (y.load === x.load && y.ids.length < x.ids.length) ? y : x));
     bin.load += weight(id);
     bin.ids.push(id);
   }
-  return bins[k - 1].ids;
+  return bins.map((b) => b.ids);
+}
+
+/** 只在还没有这个文件时写（几处抢同一个名字，只有一处成）。 */
+function claim(file: string, data: string): boolean {
+  try { writeFileSync(file, data, { flag: "wx" }); return true; } catch (e) { if ((e as NodeJS.ErrnoException).code === "EEXIST") return false; throw e; }
+}
+
+/** 在 dir 里占一个没人用的 <base>.html，撞名就加编号。返回占到的名字（不带后缀）。 */
+export function freeName(dir: string, base: string): string {
+  let name = base;
+  for (let n = 2; !claim(join(dir, `${name}.html`), ""); n++) name = `${base}-${n}`;
+  return name;
+}
+
+/**
+ * --part 2/7。同一标签、同样几帖的分法，第一处算出来就存在 parts/ 里，后开跑的照用，
+ * 这样中间别的标签往 runs/ 写了新记录，也不重不漏。
+ */
+export function part(mother: Mother, ids: string[], spec: string, most = Infinity, tag?: string, from?: string, home?: string): string[] {
+  const [, k, n] = spec.match(/^(\d+)\/(\d+)$/)?.map(Number) ?? [];
+  if (!n || k < 1 || k > n) throw new Error("--part 写成 2/7 这样：分几份、要第几份");
+  const work = () => split(mother, ids, n, most, tag, from);
+  if (!home || tag === undefined) return work()[k - 1];
+  const key = createHash("sha1").update(JSON.stringify([tag, n, String(most), [...ids].sort()])).digest("hex").slice(0, 12);
+  const dir = join(home, "parts"), file = join(dir, `${key}.json`);
+  mkdirSync(dir, { recursive: true });
+  if (!existsSync(file)) claim(file, JSON.stringify(work()));
+  // 别处刚占到名字、还没写完：等一下再读。
+  for (let tries = 0; ; tries++) {
+    try { return (JSON.parse(readFileSync(file, "utf8")) as string[][])[k - 1]; }
+    catch (e) { if (tries >= 50) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100); }
+  }
 }
 
 /** --page：同一个标签的各份记录，每份配它的“上一次”（同一帖里比它早、不是这个标签、没放弃的最近一次；--against 可指定）。 */
@@ -192,14 +238,15 @@ async function main() {
   const wanted = arg("posts"), about = arg("about"), share = arg("part"), pageTag = arg("page"), tag = arg("tag"), from = arg("from"), answer = arg("answer") ?? "mail";
   const most = Number(arg("turns") ?? 0) || Infinity;
   const picked = choose(mother, wanted ?? (pageTag && !about ? "all" : undefined), about);
-  const ids = share ? part(mother, picked.ids, share, most) : picked.ids;
+  const ids = share ? part(mother, picked.ids, share, most, pageTag ?? tag, from, home) : picked.ids;
   const suffix = share ? `-p${share.replace("/", "of")}` : "";
   const stampNow = () => pacific(new Date()).replace(/[-:]/g, "").replace(" ", "-");
   if (pageTag !== undefined) {
     const rows = gather(mother, pageTag, ids, arg("against"));
     if (!rows.length) throw new Error(`runs/ 里没有标签是“${pageTag}”的记录`);
     mkdirSync(join(home, "runs"), { recursive: true });
-    const file = join(home, "runs", `${stampNow()}-${pageTag}${suffix}-page.html`);
+    const posted = new Set(rows.map((r) => r.id.split("#")[0])).size;
+    const file = join(home, "runs", `${freeName(join(home, "runs"), `${stampNow()}-${pageTag}${suffix}-${posted}posts-page`)}.html`);
     writeFileSync(file, page(pageTag, rows));
     console.log(`${rows.length} 份记录，并排 ${file}`);
     return;
@@ -219,8 +266,7 @@ async function main() {
   const saved = join(home, "runs");
   mkdirSync(saved, { recursive: true });
   const stamp = stampNow();
-  let name = `${stamp}-${tag}${suffix}`;
-  for (let n = 2; existsSync(join(saved, `${name}.html`)); n++) name = `${stamp}-${tag}${suffix}-${n}`;
+  const name = freeName(saved, `${stamp}-${tag}${suffix}-${ids.length}posts`);
   const work = resolve(arg("work") ?? join(tmpdir(), "stand-in-mother", `${name}-${process.pid}`));
   mkdirSync(work, { recursive: true });
   const code = String(spawnSync("git", ["describe", "--always", "--dirty"], { cwd: __dirname, encoding: "utf8" }).stdout ?? "").trim();
