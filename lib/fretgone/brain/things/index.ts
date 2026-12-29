@@ -4,6 +4,7 @@
 import { randomBytes } from "node:crypto";
 import { emergencyRepairs } from "./emergency-repairs";
 import { letters } from "./letters";
+import { photoRecord } from "./photo-record";
 
 export type Thing = {
   id: string;
@@ -23,7 +24,7 @@ export type Thing = {
 /** 他点发送那一刻才加上的：标题前后各加什么、抄送谁、记在哪本账上。 */
 export type SendAs = { before: string; after: string; cc: string; flow: string; ref: string };
 
-export const THINGS: Thing[] = [letters, emergencyRepairs];
+export const THINGS: Thing[] = [letters, photoRecord, emergencyRepairs];
 
 /** 写信那次调用说它是用来开哪一样的：换上链接，记下编号。没说的、说错的原样。 */
 export function startedBy(starts: unknown, text: string, ref = randomBytes(4).toString("hex"), things = THINGS): { text: string; starts?: string; ref?: string } {
