@@ -87,7 +87,7 @@ export const WHAT_NEXT = "What does what they just wrote call for? Look somethin
 /** 第三步：照着做。 */
 export const CARRY_OUT = "Make what was decided, with your tools, ready for this person to use. Start each thing that was decided, even when you still lack something from this person: leave that blank, and the tool says what to ask for. State as fact only what they told us and what was looked up. When all of it is made, say in one sentence what is still missing, or nothing.";
 /** 第四步：跟他说。 */
-export const TELL_THEM = "Of all the above, this person has seen only their own words. Reply to them.";
+export const TELL_THEM = "Of all the above, this person has seen only their own words. Reply to everything they wrote.";
 
 /** 往后的回合跟他说。 */
 export const ANSWER_THEM = "They still have what we told them before. Reply to what they just wrote.";
