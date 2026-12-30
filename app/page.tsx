@@ -142,7 +142,7 @@ export default function Home() {
               mediation-based alternative dispute resolution (ADR) for
               homeowners and HOA.
             </p>
-            <p className={styles.freeUseNote}>* One free case per homeowner.</p>
+            <p className={styles.freeUseNote}>* Your first use of each feature is free.</p>
             <BrainChat />
             {/* 2026-12-12 jimmy：不收进 More，全部铺开，像报纸那样分栏，用户愿意翻着找。按「我遇到什么事」分组。 */}
             <OldCatalog>
