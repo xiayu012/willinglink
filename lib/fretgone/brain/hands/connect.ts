@@ -7,7 +7,7 @@ import type { BrainReply } from "../brain";
 import { type Box, lettersIn } from "../letter-boxes";
 import { isPleading } from "../own-letter";
 import { toldBefore } from "../same-tongue";
-import { ABOUT, aboutTool, readAbout } from "../things";
+import { ABOUT, aboutTool, readAbout, THINGS } from "../things";
 import { stateName } from "../state-name";
 import { mentions, stateNamed } from "../states";
 import { type FillArgs, type Facts, changedFacts, factsIn, fillFormTool, run as fillForm, together } from "./fill-form";
@@ -43,13 +43,17 @@ export function sendAsk(args: Record<string, unknown>, said: string, key: string
 /** 这一轮能用的几只手。填好的表：网页在他浏览器里画，邮件渠道由收信程序填成附件（workers/gmail/hand-forms.mjs）。 */
 export function hands({ key, ip, team, court, facts = {}, read = "", guess, typed = "" }: Who): Record<string, Hand> {
   const ctx = (said: string) => ({ key, said, ip, team });
+  // 它常在一口气里又改一处又补一样：两次一起跑，后写完的拿改之前的那份盖回去，改过的又变回原样
+  // （2026-12-29 佐治亚：改对了的第八条被盖掉，AI 只好叫他自己改）。一次一次来。
+  let filling: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => { const mine = filling.then(work); filling = mine.catch(() => {}); return mine; };
   return {
     send_letter: { tool: SEND_TOOL, use: async (args, said) => sendAsk(args, `${said}\n${typed}`, key) },
-    [ABOUT]: { tool: aboutTool, use: (args) => readAbout(args.which, key) },
+    [ABOUT]: { tool: aboutTool, use: (args) => readAbout(args.which, key, THINGS, facts) },
     [photoName]: { tool: { type: "function", function: { name: photoName, description: photoWords, parameters: photoArgs } }, use: (args, said) => photoRecord(args, { ...ctx(said), court }) },
     [meetingName]: { tool: meetingTool, use: (args, said) => callMeeting(args, ctx(said)) },
     ...(phoneHandOn() ? { [phoneName]: { tool: phoneTool, use: (args: Record<string, unknown>, said: string) => phoneCall(args, ctx(said)) } } : {}),
-    fill_form: { tool: fillFormTool, use: async (args, said) => {
+    fill_form: { tool: fillFormTool, use: (args, said) => inTurn(async () => {
       court = courtBook(args.form, args.facts ?? {}, court);
       const form = String(args.form), maybe = guess?.(), change = args.change as { was: string; now: string } | undefined, fixed = change && changedFacts(facts[form], change.was, change.now), given = fixed ?? factsIn(args as FillArgs), earlier = change ? undefined : facts[form];
       if (change && !fixed) return { error: facts[form] ? "those words are not in the facts on that form" : "that form is not filled yet: use fill_form", ...(facts[form] ? { facts: facts[form] } : {}) };
@@ -58,7 +62,7 @@ export function hands({ key, ip, team, court, facts = {}, read = "", guess, type
       const out = await fillForm({ form, facts: state ? { ...given, state } : given }, { ...ctx(state ? `${said}\nIn the state of ${state}.` : said), earlier, read: `${read}\n${args.read ?? ""}` });
       facts[form] = fixed ?? together(earlier, given);
       return { ...out, given: facts[form], ...(state && state === maybe && !mentions(said, state) && !out.error ? { guessed: true } : {}) };
-    } },
+    }) },
     open_claim: { tool: claimTool, use: (args, said) => openClaim(args, ctx(said)) },
   };
 }
@@ -81,6 +85,9 @@ const OPEN = "\u2063\u2063\u2063";
 /** 放在信前面；没有信就放最后。 */
 export const beforeLetter = (text: string, add: string) => { const at = text.indexOf(OPEN); return at < 0 ? `${text.trimEnd()}\n\n${add}` : `${text.slice(0, at).trimEnd()}\n\n${add}\n\n${text.slice(at)}`; };
 const WANT = { en: "We can send this letter for you and watch for the answer.", zh: "这封信我们可以替您寄，并盯着对方回没回。" };
+
+/** 信头自己写着“挂号寄出”的。 */
+export const byPost = (body: string) => /^\W*(?:(?:sent|by|via)\s+)*(?:usps\s+)?certified mail\b/im.test(body.slice(0, 400));
 
 /** 落款那一格就是他自己的名字；下面已经写着名字的，空格那一行去掉。 */
 export function signedBy(body: string, name: string): string {
@@ -141,8 +148,8 @@ export async function sendFinal(reply: BrainReply, { key, ip, team, said, notice
     adds.push(add);
     steps.push(step);
   }
-  // 开某一样用的信只有他自己寄才算数，不说我们可以代寄。
-  if (!asks.length && !notice && !signing && !(boxes.length && boxes.every((x) => x.starts)) && !Object.values(WANT).some((w) => toldBefore(reply.state, w))) {
+  // 开某一样用的信只有他自己寄才算数；写明挂号寄的，我们只会发邮件：都不说我们可以代寄。
+  if (!asks.length && !notice && !signing && !(boxes.length && boxes.every((x) => x.starts || byPost(x.body))) && !Object.values(WANT).some((w) => toldBefore(reply.state, w))) {
     adds.push(zh ? `${WANT.zh}要的话说一声，附上收信人的邮箱；您的名字和邮箱还没说过，也一起告诉我们。您点头以后才寄。` : `${WANT.en} If you want that, say so, with the email address it goes to, and your name and email if you have not given them yet. It goes out only after you say yes.`);
   }
   if (!adds.length) return reply;

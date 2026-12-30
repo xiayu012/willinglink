@@ -6,6 +6,7 @@ import { chatRoadOn, chatTurn, inTime } from "./chat-road";
 import { chatOf, cleanChat, cleanKept, keepFinal, keptOf } from "./chat-state";
 import { fileOf, keepInFile } from "./case-file";
 import { BEYOND, HANDS } from "./beyond-letter";
+import { ABOUT, aboutTool, readAbout } from "./things";
 import { ANSWER_THEM, CARRY_OUT, GOAL, ONE_POINT, SETTLE_IT, TELL_THEM, WHAT_NEXT, WHAT_NOW, WHOLE_MATTER } from "./own-words";
 import { lettersIn } from "./letter-boxes";
 
@@ -90,7 +91,9 @@ test("步骤的先后、问话、手里的工具：头一回五步，往后三�
   assert.deepEqual(asks(two), [`0${WHAT_NEXT}`, `0${CARRY_OUT}`, `1${ANSWER_THEM}`]);
   for (const a of [...one.all, ...two.all]) {
     const has = toolsOf(a);
-    if (a.step === "point" || a.step === "tell") assert.deepEqual(has, [], a.step);
+    if (a.step === "point") assert.deepEqual(has, [], a.step);
+    // 说话的只有改信、改表这两样，没有别的手。
+    else if (a.step === "tell") assert.ok(has.every((n) => n === "change_letter" || n === "change_form"), a.step);
     else if (a.step === "make") assert.ok(["write_letter", "change_letter", "send_letter", "fill_form", "change_form"].every((x) => has.includes(x)) && !has.some((x) => LOOKS.includes(x)), has.join());
     else assert.ok(has.includes("read_law") && has.every((x) => LOOKS.includes(x)), has.join());
   }
@@ -177,6 +180,12 @@ test("边做边说的话不算回话，只给说话那一步的；一句“还�
   const m = model({ make: [calls("Writing the letter now.", write(CLEAN)), words("Their unit number is missing.")], tell: [words("Send this.")] }), got = await turn(undefined, POST, m);
   assert.ok(got.text.startsWith("Send this.\n\n\u2063") && !/Writing the letter|unit number|Plan\./.test(got.text), got.text);
   assert.ok(lastOf(m.at("tell")[0]).includes("Note from the one who made it: Their unit number is missing."));
+});
+
+test("说话那一步看出信里有一处不对，当场改掉，他收到的就是改过的", async () => {
+  const m = model({ make: [calls(null, write(CLEAN)), words("")], tell: [calls(null, ["change_letter", { letter: "Siding", old_words: CLEAN.split("\n")[0], new_words: "Dear Directors," }]), words("Send this.")] }), got = await turn(undefined, POST, m);
+  assert.ok(got.text.startsWith("Send this.") && got.text.includes("Dear Directors,") && !got.text.includes(CLEAN.split("\n")[0]), got.text);
+  assert.ok(JSON.stringify(got.state!.chat).includes("Dear Directors,"), "下一回看到的也是改过的");
 });
 
 test("别处的记录只给这一回看，不记进来往", async () => {
@@ -420,4 +429,16 @@ test("门口：没问成、答得读不懂、说放行，都放进去；传了�
   assert.equal(file.door.length, 0);
   const now = model({ tell: [words("Shut the water off.")] }, [NO]);
   assert.equal((await turn(undefined, "Water everywhere!", now, { happening: Promise.resolve(true) })).text, "Shut the water off.");
+});
+
+test("十三样表：没翻过那一样就填，先给那一页，这次不填；再叫一次才填", async () => {
+  let filled = 0;
+  const hands = { fill_form: { tool: { type: "function" as const, function: { name: "fill_form", description: "x", parameters: { type: "object", properties: {} } } }, use: async () => { filled++; return { ok: true }; } } };
+  const about = { tool: aboutTool, use: async (a: Record<string, unknown>) => readAbout(a.which, "k") };
+  const fill: [string, object] = ["fill_form", { form: "urgent_stop", facts: { state: "CA" } }];
+  const m = model({ make: [calls(null, fill), calls(null, fill), words("Nothing.")] });
+  await turn(undefined, POST, m, { hands: { ...hands, [ABOUT]: about } });
+  assert.equal(filled, 1);
+  assert.match(lastOf(m.at("make")[1]), /nothing filled yet: this is the page for urgent_stop/);
+  assert.match(lastOf(m.at("tell")[0]), /"about":"urgent_stop"/);
 });

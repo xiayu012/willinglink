@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { talk } from "../brain";
 import { FIND_POINT, caseTurn } from "../case-file";
 import { sealLetter } from "../own-letter";
-import { hands, type Hand, photoLine, sendAsk, sendFinal } from "./connect";
+import { byPost, hands, type Hand, photoLine, sendAsk, sendFinal } from "./connect";
 
 const said = "I am Ana Ruiz, ana@example.com. The board is board@example.com.";
 const letter = "Dear Members of the Board,\n\nPlease tell me in writing the date by which the lawn must be compliant, and what the association counts as compliant. I will send you photos as the work goes on.\n\nSincerely,\n[Your name and unit]";
@@ -17,6 +17,16 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   assert.equal((sendAsk({ to: ["board@example.com"], their_name: "Ana" }, "board@example.com", "email:ana@example.com").ready as { email: string }).email, "ana@example.com");
   // 网页和邮件同样三只手（邮件里表格由收信程序填成附件）。
   for (const key of ["web:x", "email:x"]) assert.deepEqual(Object.keys(hands({ key, ip: "", team: true })), ["send_letter", "read_about", "photo_record", "call_board_meeting", "fill_form", "open_claim"]);
+
+  // 信头写着挂号寄出的才算；信里只是提到挂号信的不算。
+  assert.ok(byPost("SENT BY CERTIFIED MAIL\n\nDecember 29, 2026") && byPost("December 29, 2026\nVia certified mail, return receipt") && !byPost("Dear Board,\n\nI got your certified mail on May 2."));
+  // 一口气里又改一处又补一样：改过的那处还在。
+  {
+    const told = "In Ohio. I got five demand letters. Their lawyer told me to call new lawyers. They say my mother owed $14,000.", h = hands({ key: "", ip: "", team: true }).fill_form;
+    await h.use({ form: "small_claims", facts: { state: "Ohio", events: ["I sent five demand letters."] } }, told);
+    const [, last] = (await Promise.all([h.use({ form: "small_claims", change: { was: "I sent five", now: "I got five" } }, told), h.use({ form: "small_claims", facts: { events: ["They say my mother owed $14,000."] } }, told)])) as { given: { events: string[] } }[];
+    assert.deepEqual(last.given.events, ["I got five demand letters.", "They say my mother owed $14,000."]);
+  }
 
   // 整条路：AI 在格子里写寄给谁 → 信用格子里的那一封 → 改定以后才起草。
   const slots = tool("put_in_file", { send_to: ["board@example.com"], their_name: "Ana Ruiz", their_email: "ana@example.com", who: "Ana, the owner; she signs", point: "P", facts: ["F"], letter: `Subject: Lawn\n\n${letter}` });

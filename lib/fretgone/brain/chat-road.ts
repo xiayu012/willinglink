@@ -20,12 +20,13 @@ import { dated } from "./letter-blanks";
 import type { SendAsk } from "./hands/connect";
 import { sending } from "./hands/which-letter";
 import { named, searchLaw, stateCode } from "./law-search";
+import { tableFor } from "./law-table";
 import { whole } from "./letter-boxes";
 import type { Guess } from "./levers/clues";
 import { sealLetter } from "./own-letter";
 import { ANSWER_THEM, ANSWERED, CARRY_OUT, GOAL, ONE_POINT, ownCameIn, SETTLE_IT, TELL_THEM, WHAT_NEXT, WHAT_NOW, WHOLE_MATTER } from "./own-words";
 import { pageParts } from "./page-parts";
-import { ABOUT, menu, THINGS } from "./things";
+import { ABOUT, insideFor, menu, THINGS } from "./things";
 import { heardFrom } from "./web-path";
 import { LOOK, photosFor } from "@/lib/fretgone/violation/photo-look";
 import { scrub } from "@/workers/gmail/brain.mjs";
@@ -39,7 +40,7 @@ const STEPS = 50;
 const LAID_MOST = 30;
 const WEB_END_MS = 28 * 60_000, MAIL_END_MS = 270_000, ONE_ASK_MS = 240_000;
 /** 查一样东西最多等这么久：数据库或网页卡住时照实说没查到，不让整个回合陪着等（2026-12-28 查法条卡过五分钟）。办事的不掐，免得办成了却以为没办。 */
-const LOOK_MOST_MS = 75_000;
+const LOOK_MOST_MS = Number(process.env.FRETGONE_LOOK_MOST_MS) || 75_000;
 
 type Options = NonNullable<Parameters<typeof talk>[2]> & { guess?: Guess; /** 此刻是不是在出事（urgent.ts）：是，就不等关键点那一问，马上开口。 */ happening?: Promise<boolean> };
 type Spec = { type: "function"; function: { name: string; description: string; parameters: unknown } };
@@ -105,10 +106,17 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       execute: (args, { toolCallId }) => noteTool(f.name, args, async () => {
         const missed = blank(f, args);
         // 真动了手的那样，说话那一步也要知道接下来谁做什么，不管它翻没翻开过。
-        if (!missed) for (const t of THINGS) if ((f.name === "write_letter" && args.starts ? args.starts === t.id : t.hand === f.name) && !opened.has(t.id)) opened.set(t.id, { about: t.id, how_it_goes: t.page });
+        if (!missed) for (const t of THINGS) if ((f.name === "write_letter" && args.starts ? args.starts === t.id : t.hand === f.name && !t.inside) && !opened.has(t.id)) opened.set(t.id, { about: t.id, how_it_goes: t.page });
         if (missed) { if (acts(f.name)) waiting(f, (JSON.parse(missed) as { needs: string[] }).needs); return missed; }
         if (f.name === "write_letter") { options.onStep?.("writing"); return mail.wrote(toolCallId, args); }
         if (f.name === "change_letter") { options.onStep?.("writing"); return mail.changed(toolCallId, args); }
+        // 里面那一层的哪一样还没翻开过就动手：要填哪几格在那一页上，先把那一页给它，它照着再叫一次（这一次什么都没填）。
+        const sheet = insideFor(f.name, args);
+        if (sheet && !opened.has(sheet.id)) {
+          const page = (await use(ABOUT, { which: sheet.id })) as Record<string, unknown>;
+          opened.set(sheet.id, page);
+          return JSON.stringify({ error: `nothing filled yet: this is the page for ${sheet.id}; call ${f.name} again with its cells`, ...page });
+        }
         const out = await timed(ms, `tool:${f.name}`, inTime(f.name, f.name === "open_page" ? openPage(args) : f.name === "change_form" ? use("fill_form", { form: args.form, change: { was: String(args.old_words), now: String(args.new_words ?? "") } }) : use(f.name, args))).catch(() => ({ error: "that did not work" }));
         if (acts(f.name)) waiting(f, (out as { missing?: unknown } | undefined)?.missing);
         if (f.name === ABOUT && !(out as { error?: unknown }).error) opened.set(String(args.which), out);
@@ -150,13 +158,20 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     // 法条原文直接摊在它面前，不经柜台那个小模型转述（2026-12-28 斧头案：要的那条就在交过去的 44 段里，小模型没看见，交回来“没写”）。
     // 同一段对话里摊过的不再摊第二遍，一次最多三十段：原文是最花钱的一样（一回几十万字）。
     let laid = new Set<string>();
+    const tabled = new Set<string>();
     const pagesOf: Use = async (name, args) => {
       options.onStep?.("read_law");
-      const got = await timed(ms, "tool:read_law", inTime(name, law(String(args.state ?? ""), [String(args.question ?? ""), String(args.legal_wording ?? "")]))).catch(() => ({ error: "the look-up failed, so this says nothing about the law" }));
-      if (!Array.isArray(got)) return JSON.stringify(got);
+      // 原文之外，各州核对过的结论表里对得上的也给它（law-table.ts）。放在原文前面：记进来往时长的从后面截。
+      const [got, table] = await Promise.all([
+        timed(ms, "tool:read_law", inTime(name, law(String(args.state ?? ""), [String(args.question ?? ""), String(args.legal_wording ?? "")]))).catch(() => ({ error: "the look-up failed, so this says nothing about the law" })),
+        timed(ms, "tool:law_table", tableFor(call, String(args.state ?? ""), String(args.question ?? ""), tabled)).catch(() => ({ text: "", usd: 0, topics: [] })),
+      ]);
+      usd += table.usd;
+      if (table.text) steps.push(`law-table:${table.topics.join(",")}`);
+      if (!Array.isArray(got)) return [table.text, JSON.stringify(got)].filter(Boolean).join("\n---\n");
       const all = got.slice(0, LAID_MOST).map((p) => named(p.url, p.text)), fresh = all.filter((x) => !laid.has(x));
       for (const x of fresh) laid.add(x);
-      return [...fresh, ...(got.notHeld?.length ? [`Our library does not hold ${got.notHeld.join(", ")}: that says nothing about whether it exists. The web may have it.`] : []), ...(fresh.length < all.length ? [`${all.length - fresh.length} more passages are ones you already have above.`] : [])].join("\n---\n") || "Nothing found in our library. The web may have it.";
+      return [...(table.text ? [table.text] : []), ...fresh, ...(got.notHeld?.length ? [`Our library does not hold ${got.notHeld.join(", ")}: that says nothing about whether it exists. The web may have it.`] : []), ...(fresh.length < all.length ? [`${all.length - fresh.length} more passages are ones you already have above.`] : [])].join("\n---\n") || "Nothing found in our library. The web may have it.";
     };
     // 照旧从 hand 那里过：是猜的州由代码说一句，读过的条号填表时认。
     const heard = hand.through(pagesOf), lawSpec = list.find((t) => t.function.name === "read_law")?.function;
@@ -209,7 +224,9 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const made = [formsLine, ...others, ...hand.got.papers.values(), ...letterNow().map((x) => `Letter to ${x.to}:\n${whole(x)}`)].filter(Boolean).join("\n\n");
     if (!closed) options.onStep?.("look_again");
     const goes = mail.asks();
-    const told = closed ? { text: closed } : await step("tell", GOAL, [], `${soFar([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...waits.values(), ...pagesOpen(), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`);
+    // 说话的时候看出信或表里有一处不对，当场就能改；没有这两样时它只好叫他自己改（2026-12-29 北卡、佐治亚留底：“签之前把那一行改成……”）。
+    const touchUp: ToolSet = made ? Object.fromEntries(Object.entries(doing).filter(([name]) => name === "change_letter" || name === "change_form")) : {};
+    const told = closed ? { text: closed } : await step("tell", GOAL, [], `${soFar([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...waits.values(), ...pagesOpen(), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`, touchUp);
     const spoken = told.text;
     /* 参考代码，不再走（jimmy 2026-12-28）：一个主 AI 拿着全部工具，自己查、写、改、说、回头看。换成了上面一步一步的做法，缺什么再从这里拿。
     // 一个大循环：查、写、改、说、回头看，每一步工具都在手上。说完了把他会收到的整份摆给它看，它觉得没有要改的才算完。

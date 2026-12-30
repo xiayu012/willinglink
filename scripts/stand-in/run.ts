@@ -134,6 +134,8 @@ async function main() {
     if (Number(left.balance ?? 0) < 0.2) throw new Error(`网关余额 ${left.balance}，低于 0.20，不跑`);
   }
   process.env.AI_GATEWAY_API_KEY = "stand-in";
+  // 分身上网查一趟常常过 75 秒（2026-12-29 留底，21 个帖子里 8 个白白超时）：替身给足时间，线上不变。
+  process.env.FRETGONE_LOOK_MOST_MS ||= "900000";
   if (arg("law")) process.env.STAND_IN_LAW = resolve(arg("law") as string);
   require_("./hooks.cjs");
   const paused = stoppedClock();

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import { askHomes } from "./ask-homes";
+import { waitingLine } from "./case-file";
 
 (async () => {
   const got: Record<string, unknown>[] = [];
@@ -7,7 +9,7 @@ import { askHomes } from "./ask-homes";
   const now = new Date("2026-12-26T18:00:00Z");
   const said = "I am Ana, unit 4, ana@example.com. Unit 5 is bob@example.com.";
   const ask = { who: "every_home", answer: "choose", title: "Should we repaint the fence?", choices: ["Yes", "No"], association: "Palm HOA", their_name: "Ana", their_email: "Ana@example.com", list: ["Unit 4, ana@example.com", "Unit 5, bob@example.com"] };
-  assert.deepEqual((await askHomes({ title: "x" }, said, start, now)).missing, ["choices", "association", "their_name", "their_email", "list"]);
+  assert.deepEqual((await askHomes({ title: "x" }, said, start, now)).missing, ["choices", "association", "their_name", "their_email", "their own unit or address (their home only, no neighbor's; they pass a link on)"]);
   // AI 编的邮箱一封都不发。
   assert.match(String((await askHomes({ ...ask, list: [...ask.list, "Unit 6, cy@example.com"] }, said, start, now)).error), /never gave this address: cy@example.com/);
   assert.match(String((await askHomes({ ...ask, their_email: "me@example.com" }, said, start, now)).error), /me@example.com/);
@@ -48,3 +50,15 @@ void (async () => {
   await askHomes({ ...write, answer: "choose", choices: ["a", "b"], statement_state: "California" }, said, keep);
   assert.equal(bodies[1].statement, undefined);
 })();
+
+test("只有他自己一户：收下，说清回 YES 之后拿链接，邻居自己加", async () => {
+  let body: Record<string, unknown> = {};
+  const out = await askHomes({ who: "every_home", answer: "sign", title: "t", what_they_read: "w", association: "A", their_name: "Ann", their_email: "a@x.com", list: ["101, Ann, a@x.com"] }, "a@x.com", async (b) => { body = b; return "ref"; });
+  assert.equal(body.owners, "101, Ann, a@x.com");
+  assert.equal(body.by, "owner");
+  assert.match(String(out.link), /pass on/);
+  const line = waitingLine([out], false, false);
+  assert.match(line, /link to pass on to your neighbors/);
+  assert.doesNotMatch(line, /goes to 1 home/);
+  assert.match(waitingLine([out], true, false), /给邻居的链接/);
+});

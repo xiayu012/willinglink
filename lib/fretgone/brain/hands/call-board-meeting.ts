@@ -4,6 +4,7 @@
 // 会议议程写死只办这一件事（lib/fretgone/board-meeting/compose.ts），别的事别用这只手。
 import { formatWhen, NOTICE_DAYS, validMeetingTime } from "@/lib/fretgone/board-meeting/rules";
 import { zonedToUtc } from "@/workers/gmail/board-meeting.mjs";
+import { noteBegan } from "../things/began";
 import type { Ctx } from "./photo-record";
 
 export const name = "call_board_meeting";
@@ -79,6 +80,8 @@ export const run = (args: Args, ctx: Ctx) =>
     create: async (body, ip) => {
       const { POST } = await import("@/app/api/fretgone/board-meeting/route");
       const res = await POST(new Request("https://fretgone.com/api/fretgone/board-meeting", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip }, body: JSON.stringify(body) }));
+      // 刚建的那一场就是这个邮箱名下最新的。
+      if (res.ok) await noteBegan(name, await (await import("@/lib/fretgone/board-meeting/store")).latestMeeting(body.emails.split(" ")[0]), ctx.key);
       return res.ok ? "" : String((await res.json().catch(() => null))?.error ?? "could not set it up just now");
     },
   });

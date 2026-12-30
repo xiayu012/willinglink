@@ -19,7 +19,7 @@ import { isFiling, run as filing } from "./filing";
 import { FORM_NAMES, type FormName, guideOf, insideKey, isForm, LISTS, namesOf, pageField } from "./form-guide";
 
 /** 这几句还会单独给别的步骤看（route.ts 的 can），怎么填写在 facts 那一格里。 */
-export const DESCRIPTION = "Fill in an official court or government form, or write the papers where there is none, from what this person already told you. One call gives them the form; what they have not said stays blank and marked. Use it when their next step is one of the forms listed. It does not replace a letter: write that with write_letter. Never for answering a lawsuit against them. They check, sign and file it themselves.";
+export const DESCRIPTION = "Fill in an official court or government form, or write the papers where there is none, from what this person already told you. One call gives them the form; what they have not said stays blank and marked. Use it when their next step is one of the court_forms. It does not replace a letter: write that with write_letter. Never for answering a lawsuit against them. They check, sign and file it themselves.";
 
 export const fillFormTool = {
   type: "function" as const,
@@ -29,8 +29,8 @@ export const fillFormTool = {
     parameters: {
       type: "object",
       properties: {
-        form: { type: "string", enum: FORM_NAMES, description: `When to use it. Its facts.\n${FORM_NAMES.map((f) => `${f}: ${guideOf(f).pick}. ${guideOf(f).facts}`).join("\n")}` },
-        facts: { type: "object", description: "All they already said that fits, in English, accounts written as I with their dates; leave out the rest. Several items: an array. Every form also takes state, name, home. other = the other side's name, hoaName = the association." },
+        form: { type: "string", enum: FORM_NAMES, description: "Read its page first with read_about: what it is for and which cells it takes." },
+        facts: { type: "object", description: "The cells on that form's page, filled with all they already said that fits, in English, accounts written as I with their dates; leave out the rest. Several items: an array. Every form also takes state, name, home. other = the other side's name, hoaName = the association." },
       },
       required: ["form", "facts"],
     },

@@ -2,6 +2,7 @@ import "server-only";
 
 import { formatWhen } from "@/lib/fretgone/board-meeting/rules";
 import { newMeetingLink } from "@/lib/fretgone/board-meeting/meeting-link";
+import { noteBegan } from "@/lib/fretgone/brain/things/began";
 import { recordStep } from "@/lib/fretgone/funnel";
 import { mailbox } from "@/lib/fretgone/settlement/store";
 import { human } from "@/workers/gmail/dates.mjs";
@@ -97,7 +98,8 @@ function readLoan(rate: unknown, years: unknown, spend: string) {
 }
 
 /** 董事在功能页点“开始”：只给他自己发一封信。 */
-export async function startAssessment(body: Body, ip: string, team: boolean) {
+/** key：从聊天里发起的，记下是哪个浏览器（web:…），以后查得到进度。 */
+export async function startAssessment(body: Body, ip: string, team: boolean, key = "") {
   const a = (body.answers && typeof body.answers === "object" ? body.answers : {}) as Body;
   const f = (k: string, max = 200) => text(a[k], max);
   const state = f("state");
@@ -184,6 +186,7 @@ export async function startAssessment(body: Body, ip: string, team: boolean) {
     throw new Refused("We could not send the email. Check your address and try again.");
   }
   await recordStep("special_assessment", "started", ref, state);
+  await noteBegan("hold_owner_vote", ref, key);
   return brief;
 }
 

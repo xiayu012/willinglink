@@ -61,7 +61,7 @@ export function priorFor({ subject }, prior, count = 1) {
 
 /** AI 自己写的信（网页上是单独的信框）：邮件里放在署名后面。写给董事会、经理的，主题带追踪编号并抄送我们，
  *  和功能信一样接得上 14 天跟进；写给小区以外的人，信里没有我们。 */
-export function ownBlock({ subject, body, watch, check = [], notes = [] }, zh = false, prior) {
+export function ownBlock({ subject, body, watch, check = [], notes = [], sendAs }, zh = false, prior) {
   // 同一条往来里重出的信沿用第一封的主题和案号，跟进不分成两头（2026-12-24 邮件实测：第二封主题是占位字、另开了案号）。
   // 这一封改写给小区以外的人了，就不是同一封，照新的算。
   const greeting = body.split('\n').find((l) => /^\s*(?:dear\b|to\b|hello\b|hi\b)/i.test(l)) ?? '';
@@ -70,6 +70,8 @@ export function ownBlock({ subject, body, watch, check = [], notes = [] }, zh = 
   const track = same ? Boolean(same.tag) : watch === true;
   const ask = check.length ? `${zh ? '寄出前请核对信里这几句。这些您没有跟我们说过，不对的请改掉或删掉：' : 'Before you send it, please check these lines. You did not tell us them, so change or delete any that are not true:'}\n${check.map((x) => `- ${x}`).join('\n')}\n\n` : '';
   const left = notes.length ? `${zh ? '这几句没有放进信里，要先有人确认。确认属实再自己加上：' : 'Left out of the letter until someone confirms it. Add it back yourself only if it is true:'}\n${notes.map((x) => `- ${x}`).join('\n')}\n\n` : '';
+  // 用来开某一样的信（紧急维修）：编号、标题、抄送照它自己的，收信程序认的是这个，不是跟进的案号。
+  if (sendAs) return `${ask}${left}----- Your letter -----\nSubject: ${sendAs.before}${subject}${sendAs.after}\nCc: ${sendAs.cc}\n\n${body}`;
   return `${ask}${left}----- Your letter -----\nSubject: ${same?.subject ?? subject}${track ? ` ${same?.tag ?? escalationTag(newEscalationRef())}\nCc: contact@fretgone.com` : ''}\n\n${body}`;
 }
 

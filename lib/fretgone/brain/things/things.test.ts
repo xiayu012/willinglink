@@ -1,11 +1,20 @@
 // 目录、翻开的那一页、眼下走到哪了；加新的一样也过这几条。
+import { inviteSaid, meetingSaid, surveySaid, voteSaid } from "./neighbors";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { PRICE } from "../brain";
+import { deskTool } from "../desk";
+import { stateCode } from "../law-search";
+import RECORD from "@/workers/gmail/law-sweeps/state-complaint-office.mjs";
+import { OFFICE_STATES } from "@/workers/gmail/state-office.mjs";
+import { price } from "./price";
 import { claimFile, type Row, said as claimSaid } from "./claim-file";
 import { said } from "./emergency-repairs";
 import { isPlanOpening } from "@/workers/gmail/emergency-repair.mjs";
 import { sending } from "../hands/which-letter";
-import { menu, readAbout, sendAs, startedBy, type Thing, THINGS } from "./index";
+import { FORM_NAMES } from "../hands/form-guide";
+import { courtForms } from "./court-forms";
+import { ABOUT, insideFor, menu, readAbout, sendAs, startedBy, type Thing, THINGS } from "./index";
 import { said as letterSaid } from "./letters";
 import { photoRecord, said as photos } from "./photo-record";
 
@@ -96,4 +105,49 @@ test("索赔案卷走到哪了", () => {
 test("索赔案卷那一页替掉手的那一句目录", () => {
   assert.equal(claimFile.hand, "open_claim");
   assert.deepEqual(menu([{ name: "open_claim", first: "Old." }, { name: "read_about", first: "Read." }], [claimFile]), [`- claim_file: ${claimFile.line}`]);
+});
+
+test("十三样表：目录一行，翻开十三句，再翻开那一样；交没交照实说不知道", async () => {
+  assert.deepEqual(menu([{ name: "fill_form", first: "Old." }, { name: "read_about", first: "Read." }]).filter((x) => x.startsWith("- court_forms")), [`- court_forms: ${courtForms.line}`]);
+  const list = await readAbout("court_forms", "web:a");
+  for (const form of FORM_NAMES) {
+    assert.ok((list.how_it_goes as string[]).some((x) => x.startsWith(`${form}: `)), form);
+    const one = await readAbout(form, "web:a");
+    assert.match((one.how_it_goes as string[]).at(-1)!, new RegExp(`form ${form}\\)`), form);
+    assert.match(String(one.where_it_stands), /we do not know/, form);
+  }
+  assert.match(String((await readAbout("urgent_stop", "web:a", THINGS, { urgent_stop: { act: "cut" } })).where_it_stands), /filled in this conversation \(act\)/);
+  assert.equal(insideFor("fill_form", { form: "tow_court" })?.id, "tow_court");
+  assert.equal(insideFor("fill_form", {}), undefined);
+  assert.equal(insideFor("write_letter", { form: "tow_court" }), undefined);
+});
+
+test("拉邻居一起：四只手各一页，进度照库里的几格说，别人的看不到", async () => {
+  const hands = ["ask_people", "hold_owner_vote", "call_board_meeting", "invite_person", ABOUT].map((name) => ({ name, first: "old." }));
+  const lines = menu(hands).join("\n");
+  for (const id of ["ask_people", "hold_owner_vote", "call_board_meeting", "invite_person"]) assert.match(lines, new RegExp(`- ${id}: `));
+  assert.ok(!lines.includes("old."));
+  assert.match(surveySaid([{ question: "Trees", stage: "open", close_at: "2027-01-12T20:00:00Z", how: "sign", homes: 3, answered: 2, yes: 2, enough: 10 }]), /2 of 3 homes on the page signed \(10 set as enough\)/);
+  assert.match(voteSaid({ stage: "voting", meeting: "2027-01-20T19:00:00Z", homes: 40, voted: 7 }), /meeting 2027-01-20; 7 of 40/);
+  assert.match(meetingSaid({ status: "pending", meeting_at: "2027-01-20", directors: 3, voted: 0 }), /no director contacted/);
+  assert.match(inviteSaid([{ name: "Bo", ref: "sent", said: 0, out: false }]), /no answer yet/);
+  for (const id of ["ask_people", "hold_owner_vote", "call_board_meeting", "invite_person"]) {
+    const got = await readAbout(id, "sms:1") as { how_it_goes: string[]; where_it_stands: string };
+    assert.ok(got.how_it_goes.length > 2);
+    assert.equal(got.where_it_stands, "not started");
+  }
+});
+
+test("收费：照网站现在说的", () => {
+  assert.match(price.page.join(" "), /\$1 per unit a month/);
+  assert.ok(PRICE.includes("$1 per unit a month"));
+  assert.ok(menu([{ name: "read_about", first: "Read." }]).includes(`- price: ${price.line}`));
+});
+
+test("州里部门那句说明里的州，跟查证资料对得上", () => {
+  const text = deskTool({ type: "function", function: { name: "state_office", description: "", parameters: {} } }).function.description, listed = text.match(/\b[A-Z]{2}\b/g)!;
+  const code = (name: string) => stateCode(name)!;
+  const where = RECORD.where as Record<string, { none?: boolean }>;
+  const offices = OFFICE_STATES.map(code), unchecked = Object.keys(where).filter((s) => !where[s].none && !OFFICE_STATES.includes(s)).map(code);
+  assert.deepEqual([...listed].sort(), [...offices, ...unchecked].sort());
 });

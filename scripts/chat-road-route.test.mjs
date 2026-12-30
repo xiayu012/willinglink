@@ -48,7 +48,8 @@ globalThis.fetch = fakeFetch({ real: (async () => new Response("", { status: 503
   const step = stepOf(q), begun = last.role !== "tool", firstTime = !JSON.stringify(q.messages).includes("They wrote on");
   const letter = (subject) => ({ tool_calls: [{ name: "write_letter", arguments: { to: "Board", asks_for: "x", subject, text: LETTER } }] });
   if (step === "look") return begun ? { tool_calls: [{ name: "state_office", arguments: { state: "Texas", about: "x" } }] } : { content: "FOUND" };
-  if (step === "make") return !begun ? { content: "Nothing." } : tells ? letter("Parking rule") : hand ? { tool_calls: [hand] } : firstTime ? letter("Siding") : { content: "Nothing." };
+  // 没翻过那张表的说明就填：先拿到那一页，照着再叫一次。
+  if (step === "make") return !begun && String(last.content).includes("nothing filled yet") ? { tool_calls: [hand] } : !begun ? { content: "Nothing." } : tells ? letter("Parking rule") : hand ? { tool_calls: [hand] } : firstTime ? letter("Siding") : { content: "Nothing." };
   if (step === "tell") return { content: tells ? "Send this to the board." : hand ? "Done." : firstTime ? "They have no say over siding." : "Told." };
   return { content: "Told." };
 } });
