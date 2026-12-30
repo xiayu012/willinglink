@@ -92,14 +92,14 @@ test("步骤的先后、问话、手里的工具：头一回五步，往后三�
   for (const a of [...one.all, ...two.all]) {
     const has = toolsOf(a);
     if (a.step === "point") assert.deepEqual(has, [], a.step);
-    // 说话的只有改信、改表这两样，没有别的手。
-    else if (a.step === "tell") assert.ok(has.every((n) => n === "change_letter" || n === "change_form"), a.step);
+    // 说话的只有改信、改表、上网搜，没有别的手。
+    else if (a.step === "tell") assert.ok(has.every((n) => ["change_letter", "change_form", "search_web", "open_page"].includes(n)), a.step);
     else if (a.step === "make") assert.ok(["write_letter", "change_letter", "send_letter", "fill_form", "change_form"].every((x) => has.includes(x)) && !has.some((x) => LOOKS.includes(x)), has.join());
     else assert.ok(has.includes("read_law") && has.every((x) => LOOKS.includes(x)), has.join());
   }
-  // 定主意的只看得到查出来的结论，不带法条原文；查答案和说话是小模型答，别的是主模型。
+  // 定主意的只看得到查出来的结论，不带法条原文；查答案是小模型答，别的是主模型。
   const decide = one.at("decide")[0].messages;
-  for (const [name, small] of [["point", false], ["settle", true], ["decide", false], ["make", false], ["tell", true]] as const) assert.equal(/haiku/.test(String(one.at(name)[0].model)), small, name);
+  for (const [name, small] of [["point", false], ["settle", true], ["decide", false], ["make", false], ["tell", false]] as const) assert.equal(/haiku/.test(String(one.at(name)[0].model)), small, name);
   assert.deepEqual(decide.map((m) => m.role), ["user", "assistant", "user", "assistant", "user"]);
   assert.ok(decide[0].content!.includes(POST) && decide[1].content === "Whether siding needs approval at all.");
   // 写信那一步看得到想好的三样。
