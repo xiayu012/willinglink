@@ -40,8 +40,8 @@ const STEPS = 50;
 const LAID_MOST = 30;
 const WEB_END_MS = 28 * 60_000, MAIL_END_MS = 270_000, ONE_ASK_MS = 240_000;
 /** 查一样东西最多等这么久：数据库或网页卡住时照实说没查到，不让整个回合陪着等（2026-12-28 查法条卡过五分钟）。办事的不掐，免得办成了却以为没办。 */
-/** 这两步小模型来答，单价是主模型的二十分之一（jimmy 2026-12-29）。找关键点、定主意不行：换过，关键点一泛，后面全跟着偏；定主意会照着目录挑工具；写信办事也换过，信偏软，jimmy 当天叫换回来。 */
-const BY_HELPER = new Set(["settle", "tell"]);
+/** 查答案这一步小模型来答，单价是主模型的二十分之一（jimmy 2026-12-29）。找关键点、定主意不行：换过，关键点一泛，后面全跟着偏；定主意会照着目录挑工具；写信办事也换过，信偏软，jimmy 当天叫换回来；跟他说也换过，不肯自己上网搜，还把“给我的法条原文”说漏嘴。 */
+const BY_HELPER = new Set(["settle"]);
 const LOOK_MOST_MS = Number(process.env.FRETGONE_LOOK_MOST_MS) || 75_000;
 
 type Options = NonNullable<Parameters<typeof talk>[2]> & { guess?: Guess; /** 此刻是不是在出事（urgent.ts）：是，就不等关键点那一问，马上开口。 */ happening?: Promise<boolean> };
@@ -227,8 +227,10 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     if (!closed) options.onStep?.("look_again");
     const goes = mail.asks();
     // 说话的时候看出信或表里有一处不对，当场就能改；没有这两样时它只好叫他自己改（2026-12-29 北卡、佐治亚留底：“签之前把那一行改成……”）。
+    // 它自己上网搜，跟平常聊天一样；法条原文不给，前面查过了，原文又最费钱。
+    const searching: ToolSet = Object.fromEntries(Object.entries(tools).filter(([name]) => name === "search_web" || name === "open_page"));
     const touchUp: ToolSet = made ? Object.fromEntries(Object.entries(doing).filter(([name]) => name === "change_letter" || name === "change_form")) : {};
-    const told = closed ? { text: closed } : await step("tell", GOAL, [], `${soFar([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...waits.values(), ...pagesOpen(), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`, touchUp);
+    const told = closed ? { text: closed } : await step("tell", GOAL, [], `${soFar([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...waits.values(), ...pagesOpen(), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`, { ...searching, ...touchUp });
     const spoken = told.text;
     /* 参考代码，不再走（jimmy 2026-12-28）：一个主 AI 拿着全部工具，自己查、写、改、说、回头看。换成了上面一步一步的做法，缺什么再从这里拿。
     // 一个大循环：查、写、改、说、回头看，每一步工具都在手上。说完了把他会收到的整份摆给它看，它觉得没有要改的才算完。
