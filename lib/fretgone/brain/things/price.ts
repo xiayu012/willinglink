@@ -5,7 +5,7 @@ import type { Thing } from "./index";
 
 export const price: Thing = {
   id: "price",
-  line: "What it costs them: the first use of each thing we do is free, and we never take payment from a homeowner.",
+  line: "What the things we do cost them, the first time and after that.",
   page: [
     "Their first use of each feature is free.",
     "After that it stays free while their HOA is on our plan: $1 per unit a month, paid by the HOA for all its units, with unlimited use for every homeowner there. We do not take individual payments. “Recommend to my HOA” on fretgone.com drafts that email to their board.",
