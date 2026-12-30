@@ -97,9 +97,9 @@ test("步骤的先后、问话、手里的工具：头一回五步，往后三�
     else if (a.step === "make") assert.ok(["write_letter", "change_letter", "send_letter", "fill_form", "change_form"].every((x) => has.includes(x)) && !has.some((x) => LOOKS.includes(x)), has.join());
     else assert.ok(has.includes("read_law") && has.every((x) => LOOKS.includes(x)), has.join());
   }
-  // 定主意的只看得到查出来的结论，不带法条原文；三步小模型答，找关键点和定主意是主模型。
+  // 定主意的只看得到查出来的结论，不带法条原文；查答案和说话是小模型答，别的是主模型。
   const decide = one.at("decide")[0].messages;
-  for (const [name, small] of [["point", false], ["settle", true], ["decide", false], ["make", true], ["tell", true]] as const) assert.equal(/haiku/.test(String(one.at(name)[0].model)), small, name);
+  for (const [name, small] of [["point", false], ["settle", true], ["decide", false], ["make", false], ["tell", true]] as const) assert.equal(/haiku/.test(String(one.at(name)[0].model)), small, name);
   assert.deepEqual(decide.map((m) => m.role), ["user", "assistant", "user", "assistant", "user"]);
   assert.ok(decide[0].content!.includes(POST) && decide[1].content === "Whether siding needs approval at all.");
   // 写信那一步看得到想好的三样。
