@@ -27,12 +27,12 @@ const stepOf = (messages: Asked["messages"]) => { const last = messages.findLast
 /** 门口（door.ts）那一问单独记，平常都放进去。doors：每一回门口怎么答。 */
 const model = (script: Partial<Record<Step, (object | null)[]>> = {}, doors: (string | null)[] = []) => {
   const usual: Record<Step, () => object> = { point: () => words("Whether siding needs approval at all."), settle: () => (at("settle").length === 1 && !script.settle ? calls(null, ["state_office", { state: "Wyoming", about: "siding" }]) : words("Only the listed things need approval.")), decide: () => words("Plan."), make: () => words("Nothing."), tell: () => words("Fine.") };
-  const all: (Asked & { step: Step })[] = [], at = (step: Step) => all.filter((x) => x.step === step);
+  const all: (Asked & { step: Step; model?: string })[] = [], at = (step: Step) => all.filter((x) => x.step === step);
   const door: string[] = [];
-  return { all, at, door, steps: () => all.map((x) => x.step), call: (async (a: Asked & { why?: string }) => {
+  return { all, at, door, steps: () => all.map((x) => x.step), call: (async (a: Asked & { why?: string; model?: string }) => {
     if (a.why === "door") { door.push(a.messages[0].content!); const x = doors[door.length - 1]; return x === null ? null : words(x ?? '{"wants":"x","ours":true,"say":""}'); }
     const step = stepOf(a.messages);
-    all.push(structuredClone({ step, system: a.system, messages: a.messages, tools: a.tools }));
+    all.push(structuredClone({ step, model: a.model, system: a.system, messages: a.messages, tools: a.tools }));
     const n = at(step).length - 1, list = script[step] ?? [], got = n < list.length ? list[n] : usual[step]();
     a.onText?.((got as { message?: { content?: string } } | null)?.message?.content ?? "");
     return got;
@@ -97,9 +97,10 @@ test("步骤的先后、问话、手里的工具：头一回五步，往后三�
     else if (a.step === "make") assert.ok(["write_letter", "change_letter", "send_letter", "fill_form", "change_form"].every((x) => has.includes(x)) && !has.some((x) => LOOKS.includes(x)), has.join());
     else assert.ok(has.includes("read_law") && has.every((x) => LOOKS.includes(x)), has.join());
   }
-  // 头三问是同一个 AI 接着答：查到的还摊在眼前。
+  // 定主意的只看得到查出来的结论，不带法条原文；三步小模型答，找关键点和定主意是主模型。
   const decide = one.at("decide")[0].messages;
-  assert.deepEqual(decide.map((m) => m.role), ["user", "assistant", "user", "assistant", "tool", "assistant", "user"]);
+  for (const [name, small] of [["point", false], ["settle", true], ["decide", false], ["make", true], ["tell", true]] as const) assert.equal(/haiku/.test(String(one.at(name)[0].model)), small, name);
+  assert.deepEqual(decide.map((m) => m.role), ["user", "assistant", "user", "assistant", "user"]);
   assert.ok(decide[0].content!.includes(POST) && decide[1].content === "Whether siding needs approval at all.");
   // 写信那一步看得到想好的三样。
   assert.match(lastOf(one.at("make")[0]), /What it turns on: Whether siding[\s\S]*What was looked up about it: Only the listed things[\s\S]*What was decided: Plan\./);

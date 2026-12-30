@@ -39,7 +39,8 @@ export const insideFor = (hand: string, args: Record<string, unknown>, things = 
 
 /** 写信那次调用说它是用来开哪一样的：换上链接，记下编号。没说的、说错的原样。 */
 export function startedBy(starts: unknown, text: string, ref = randomBytes(4).toString("hex"), things = THINGS): { text: string; starts?: string; ref?: string } {
-  const thing = things.find((t) => t.id === starts), by = thing?.letter;
+  // 信里写着那个链接的空，就是开它的信：忘了说是哪一样，也照样换上链接（2026-12-29 小模型写的那封就忘了）。
+  const thing = things.find((t) => t.id === starts && t.letter) ?? things.find((t) => t.letter && text.includes(t.letter.here)), by = thing?.letter;
   if (!thing || !by) return { text };
   const link = by.link(ref);
   return { text: text.includes(by.here) ? text.replaceAll(by.here, link) : `${text.trimEnd()}\n\n${link}`, starts: thing.id, ref };

@@ -138,6 +138,12 @@ test("拉邻居一起：四只手各一页，进度照库里的几格说，别�
   }
 });
 
+test("信里写着链接的空、忘了说是开哪一样的：照样换上链接", () => {
+  const got = startedBy(undefined, "Dear Directors,\n[board link]", "ab12cd34");
+  assert.ok(got.starts === "emergency_repairs" && got.text.includes("/board/plan/ab12cd34"));
+  assert.equal(startedBy(undefined, "Dear Board,").starts, undefined);
+});
+
 test("收费：照网站现在说的", () => {
   assert.match(price.page.join(" "), /\$1 per unit a month/);
   assert.ok(PRICE.includes("$1 per unit a month"));
