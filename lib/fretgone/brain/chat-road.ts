@@ -12,7 +12,7 @@ import { chatModel } from "./chat-model";
 import { chatOf, cleanChat, isShown, recordOf, shownCall } from "./chat-state";
 import { deskTool, pageDesk } from "./desk";
 import { atDoor } from "./door";
-import { ENGINE_MODEL, plain } from "./engine";
+import { ENGINE_MODEL, HELPER_MODEL, plain } from "./engine";
 import { fit } from "./fit";
 import { gateway } from "./gateway";
 import { LETTER_TOOL } from "./hand-in";
@@ -40,6 +40,8 @@ const STEPS = 50;
 const LAID_MOST = 30;
 const WEB_END_MS = 28 * 60_000, MAIL_END_MS = 270_000, ONE_ASK_MS = 240_000;
 /** 查一样东西最多等这么久：数据库或网页卡住时照实说没查到，不让整个回合陪着等（2026-12-28 查法条卡过五分钟）。办事的不掐，免得办成了却以为没办。 */
+/** 这三步小模型来答，单价是主模型的二十分之一（jimmy 2026-12-29）。找关键点、定主意不行：换过，关键点一泛，后面全跟着偏；定主意会照着目录挑工具。 */
+const BY_HELPER = new Set(["settle", "do", "tell"]);
 const LOOK_MOST_MS = Number(process.env.FRETGONE_LOOK_MOST_MS) || 75_000;
 
 type Options = NonNullable<Parameters<typeof talk>[2]> & { guess?: Guess; /** 此刻是不是在出事（urgent.ts）：是，就不等关键点那一问，马上开口。 */ happening?: Promise<boolean> };
@@ -146,7 +148,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const step = async (name: string, system: string, before: ModelMessage[], ask: string, kit: ToolSet = {}): Promise<{ text: string; made: ModelMessage[] }> => {
       // 查资料的给后面写信、说话的留出时间（邮件一共只有四分半）。
       const spare = kit === reading ? 100_000 : 0, mineNow: StepResult<ToolSet>[] = [];
-      const mind = chatModel({ call, why: name, images: name === "point" ? [] : images, spent: (x) => { usd += x; }, timeout: () => Math.min(ONE_ASK_MS, Math.max(15_000, left() - spare)), again: () => { if (left() < 60_000) return false; retried = true; return true; } });
+      const mind = chatModel({ call, model: BY_HELPER.has(name) ? HELPER_MODEL : ENGINE_MODEL, why: name, images: name === "point" ? [] : images, spent: (x) => { usd += x; }, timeout: () => Math.min(ONE_ASK_MS, Math.max(15_000, left() - spare)), again: () => { if (left() < 60_000) return false; retried = true; return true; } });
       await timed(ms, name, generateText({
         model: mind, ...(system ? { system } : {}), messages: [...before, { role: "user", content: ask }], tools: kit, maxRetries: 0, stopWhen: [stepCountIs(STEPS), () => left() - spare < 45_000],
         onStepFinish: (x) => { finished.push(x); mineNow.push(x); },
@@ -178,7 +180,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const reading: ToolSet = Object.fromEntries(Object.entries(tools).filter(([name]) => READS.has(name)).map(([name, t]) => [name, name !== "read_law" || !lawSpec ? t : tool({ description: t.description, inputSchema: t.inputSchema as ReturnType<typeof jsonSchema<Record<string, unknown>>>, execute: (args) => noteTool(name, args, async () => blank(lawSpec, args) || String(await heard(name, args))) })]));
     const doing: ToolSet = Object.fromEntries(Object.entries(tools).filter(([name]) => !READS.has(name) || name === ABOUT));
     const dayAndPlace = [today(began).trim(), ...(where ? [where] : [])].join("\n");
-    /** 头一回：关键点、答案、该怎么办，是同一个 AI 接着答的三问，读过的法条还摊在眼前，不用再查一遍。 */
+    /** 头一回：关键点、查到的答案、该怎么办，接着往下答。定主意的只拿到结论，不带原文：原文最费钱，它有疑问自己再翻（2026-12-29 三个帖子主意都不错）。 */
     let thread: ModelMessage[] = [];
     // 门口：还没放进来过的才问。带了照片、文件的，家里此刻正出事的，直接进。
     const seen = first && !point && !images.length && !options.attached ? await timed(ms, "door", atDoor(call, came, recordOf(past))) : { no: "", usd: 0 };
@@ -195,7 +197,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
         const found = await step("settle", WHOLE_MATTER, opened, lookUp, reading);
         // 一样都没查的不算查过：那是还没说出什么事。
         settled = found.made.some((m) => m.role === "tool") ? found.text.slice(0, 2000) : "";
-        if (settled) thread = [...opened, { role: "user", content: lookUp }, ...found.made];
+        if (settled) thread = [...opened, { role: "user", content: lookUp }, { role: "assistant", content: settled }];
       };
       const ask = settle();
       await (options.happening ? Promise.race([ask, options.happening.then((x) => (x ? undefined : ask))]) : ask);
