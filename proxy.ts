@@ -41,8 +41,6 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   if (
     pathname === "/open" ||
     pathname.startsWith("/open/") ||
-    // 固定答案页（app/answers），给人分享、给搜索引擎收。
-    pathname.startsWith("/answers/") ||
     pathname.startsWith("/api/open/") ||
     pathname === "/api/a2a" ||
     pathname === "/api/mcp" ||
