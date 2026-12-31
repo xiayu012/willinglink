@@ -78,6 +78,11 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     return NextResponse.next();
   }
 
+  // 转手给本人（app/for/[token]）：靠链接里的随机编号认，不建访客账号。
+  if (pathname.startsWith("/for/")) {
+    return NextResponse.next();
+  }
+
   // 董事点邮件里的链接填表（app/board/[token]），凭 token 认人，不建访客账号。
   if (pathname.startsWith("/board/")) {
     return NextResponse.next();

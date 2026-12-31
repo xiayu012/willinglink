@@ -4,6 +4,7 @@
 // 信框、替他寄、存底稿照旧在 app/api/open/brain/route.ts。
 // 网页和邮件都走这里，记录是同一种（chat-state.ts）。短信不走。FRETGONE_CHAT_ROAD=0：两样都退回卷宗那条老路，只留这一条退路；退回去、再回来都接得上。
 import { generateText, jsonSchema, type ModelMessage, stepCountIs, type StepResult, tool, type ToolSet } from "ai";
+import type { Asked } from "./asked";
 import type { BrainReply, BrainState, talk } from "./brain";
 import { beyondLetter, beyondOn, HANDS } from "./beyond-letter";
 import { type CaseTurn, fileOf, guessedFrom, hearHands, LETTER, LOOKUPS, type Ms, quoted, timed, today, withGuessBox } from "./case-file";
@@ -38,13 +39,15 @@ export const chatRoadOn = () => process.env.FRETGONE_CHAT_ROAD !== "0";
 const STEPS = 50;
 /** 查一次法条，最多摊这么多段原文。 */
 const LAID_MOST = 30;
+/** 摆给他看的法条最多这么多字。 */
+const SHOWN_LAW = 12_000;
 const WEB_END_MS = 28 * 60_000, MAIL_END_MS = 270_000, ONE_ASK_MS = 240_000;
 /** 查一样东西最多等这么久：数据库或网页卡住时照实说没查到，不让整个回合陪着等（2026-12-28 查法条卡过五分钟）。办事的不掐，免得办成了却以为没办。 */
 /** 查答案这一步小模型来答，单价是主模型的二十分之一（jimmy 2026-12-29）。找关键点、定主意不行：换过，关键点一泛，后面全跟着偏；定主意会照着目录挑工具；写信办事也换过，信偏软，jimmy 当天叫换回来；跟他说也换过，不肯自己上网搜，还把“给我的法条原文”说漏嘴。 */
 const BY_HELPER = new Set(["settle"]);
 const LOOK_MOST_MS = Number(process.env.FRETGONE_LOOK_MOST_MS) || 75_000;
 
-type Options = NonNullable<Parameters<typeof talk>[2]> & { guess?: Guess; /** 此刻是不是在出事（urgent.ts）：是，就不等关键点那一问，马上开口。 */ happening?: Promise<boolean> };
+type Options = NonNullable<Parameters<typeof talk>[2]> & { guess?: Guess; /** 此刻是不是在出事（urgent.ts）：是，就不等关键点那一问，马上开口。 */ happening?: Promise<boolean>; /** 搜过的存放处（asked.ts）。不给就不存不取。 */ asked?: Asked };
 type Spec = { type: "function"; function: { name: string; description: string; parameters: unknown } };
 type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 type Engine = { tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void };
@@ -80,6 +83,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
   const known = [...(file ? [file.point, ...file.entries.filter((e) => !e.startsWith(LETTER))] : []), ...resultsIn(past)];
   let usd = 0, asks: string[] = [], send: SendAsk | undefined, chat = past, facts: string[] = [], letters: string[] = [], retried = false, answered = false;
   let point = before?.point ?? file?.point ?? "", settled = "", plan = "", spokenNow = "";
+  let basis: CaseTurn["basis"];
   const engine = async (a: Engine) => {
     const use = hand.through(a.use);
     const images = await look(came).catch((): string[] => []);
@@ -160,7 +164,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     // 法条原文直接摊在它面前，不经柜台那个小模型转述（2026-12-28 斧头案：要的那条就在交过去的 44 段里，小模型没看见，交回来“没写”）。
     // 同一段对话里摊过的不再摊第二遍，一次最多三十段：原文是最花钱的一样（一回几十万字）。
     let laid = new Set<string>();
-    const tabled = new Set<string>();
+    const tabled = new Set<string>(), seenLaw: string[] = [];
     const pagesOf: Use = async (name, args) => {
       options.onStep?.("read_law");
       // 原文之外，各州核对过的结论表里对得上的也给它（law-table.ts）。放在原文前面：记进来往时长的从后面截。
@@ -173,6 +177,8 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       if (!Array.isArray(got)) return [table.text, JSON.stringify(got)].filter(Boolean).join("\n---\n");
       const all = got.slice(0, LAID_MOST).map((p) => named(p.url, p.text)), fresh = all.filter((x) => !laid.has(x));
       for (const x of fresh) laid.add(x);
+      // 给他看的那一份：只要结论表和法条原文；表头那句是说给 AI 听的，去掉。
+      seenLaw.push(...(table.text ? [table.text.replace(/^\[From our own table[^\]]*\]\n/, "")] : []), ...fresh);
       return [...(table.text ? [table.text] : []), ...fresh, ...(got.notHeld?.length ? [`Our library does not hold ${got.notHeld.join(", ")}: that says nothing about whether it exists. The web may have it.`] : []), ...(fresh.length < all.length ? [`${all.length - fresh.length} more passages are ones you already have above.`] : [])].join("\n---\n") || "Nothing found in our library. The web may have it.";
     };
     // 照旧从 hand 那里过：是猜的州由代码说一句，读过的条号填表时认。
@@ -183,7 +189,11 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     /** 头一回：关键点、查到的答案、该怎么办，接着往下答。定主意的只拿到结论，不带原文：原文最费钱，它有疑问自己再翻（2026-12-29 三个帖子主意都不错）。 */
     let thread: ModelMessage[] = [];
     // 门口：还没放进来过的才问。带了照片、文件的，家里此刻正出事的，直接进。
-    const seen = first && !point && !images.length && !options.attached ? await timed(ms, "door", atDoor(call, came, recordOf(past))) : { no: "", usd: 0 };
+    // 同一句话同一个州查过的，直接拿（asked.ts）。只认一段对话的头一回、没带照片文件、不在出事。
+    const store = first && !past.length && !file && !images.length && !options.attached && !options.notice && !options.inbound && options.channel !== "email" && !(await options.happening) ? options.asked : undefined;
+    const kept0 = store ? await timed(ms, "asked", store.get(own, where)) : undefined;
+    if (kept0) steps.push("asked:hit");
+    const seen = first && !point && !kept0 && !images.length && !options.attached ? await timed(ms, "door", atDoor(call, came, recordOf(past))) : { no: "", usd: 0 };
     usd += seen.usd;
     const closed = seen.no && !(await options.happening) ? seen.no : "";
     if (seen.usd || seen.no) steps.push(`step:door:${closed ? "no" : "in"}`);
@@ -199,8 +209,14 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
         settled = found.made.some((m) => m.role === "tool") ? found.text.slice(0, 2000) : "";
         if (settled) thread = [...opened, { role: "user", content: lookUp }, { role: "assistant", content: settled }];
       };
-      const ask = settle();
-      await (options.happening ? Promise.race([ask, options.happening.then((x) => (x ? undefined : ask))]) : ask);
+      if (kept0) {
+        ({ point, settled } = kept0);
+        thread = [{ role: "user", content: asked }, { role: "assistant", content: point }, { role: "user", content: [recordOf(past), dayAndPlace, SETTLE_IT].filter(Boolean).join("\n\n") }, { role: "assistant", content: settled }];
+      } else {
+        const ask = settle();
+        await (options.happening ? Promise.race([ask, options.happening.then((x) => (x ? undefined : ask))]) : ask);
+        if (settled) await store?.put(own, where, { point, settled, law: seenLaw.join("\n---\n").slice(0, SHOWN_LAW) });
+      }
     }
     // 这件事以外我们手里已有的（他在别处说过的、在办的事、邮件往来）：每回现给，只给这一回看，不记进来往，免得越滚越长。
     const aside = ([["From before, not part of this matter:", options.status], ["What we already had about them:", about]] as const).flatMap(([label, text]) => (text ? [`${label}\n${quoted(text)}`] : []));
@@ -302,6 +318,9 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     for (const x of mail.again()) { letters.push(whole(x)); sealed.push(sealLetter(whole(x))); }
 
     spokenNow = spoken;
+    // 头一回给结论和法条；往后只给这一回新查到的法条。
+    const shownLaw = [...(kept0?.law ? [kept0.law] : []), ...seenLaw].join("\n---\n").slice(0, SHOWN_LAW), shownFound = first && settled ? `${point}\n\n${settled}` : "";
+    if (shownFound || shownLaw) basis = { found: shownFound, law: shownLaw };
     const [formsSaid, ...lines] = hand.lines({ zh, letter: sealed.length > 0, before: shown, channel: options.channel });
     chat = [...mail.kept(), say([]), ...kept, ...(spoken ? [{ role: "assistant" as const, content: [{ type: "text" as const, text: spoken }] }] : [])];
     answered = true;
@@ -317,5 +336,5 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
   }
   const text = hand.withPapers(reply), { forms, papers } = hand.got;
   const court = hand.got.court;
-  return { usd, ...again, spoken: spokenNow, asIs: [...papers.values(), ...letters].join("\n\n"), final: true, reply: { ...reply, text, ...(send && letters.length ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", "chat-road", ...steps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...reply.state, point, matter: undefined, chat: cleanChat({ ...(court ? { court } : {}), messages: chat, seen: reply.state.messages.length }) } } };
+  return { usd, ...again, ...(basis ? { basis } : {}), spoken: spokenNow, asIs: [...papers.values(), ...letters].join("\n\n"), final: true, reply: { ...reply, text, ...(send && letters.length ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", "chat-road", ...steps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...reply.state, point, matter: undefined, chat: cleanChat({ ...(court ? { court } : {}), messages: chat, seen: reply.state.messages.length }) } } };
 }

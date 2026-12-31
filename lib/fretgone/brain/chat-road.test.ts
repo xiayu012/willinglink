@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cleanBrainState, talk, type BrainState } from "./brain";
+import { askedKey, type Asked as Asked2, type Looked } from "./asked";
 import { chatRoadOn, chatTurn, inTime } from "./chat-road";
 import { chatOf, cleanChat, cleanKept, keepFinal, keptOf } from "./chat-state";
 import { fileOf, keepInFile } from "./case-file";
@@ -442,4 +443,22 @@ test("十三样表：没翻过那一样就填，先给那一页，这次不填�
   assert.equal(filled, 1);
   assert.match(lastOf(m.at("make")[1]), /nothing filled yet: this is the page for urgent_stop/);
   assert.match(lastOf(m.at("tell")[0]), /"about":"urgent_stop"/);
+});
+
+test("搜过的直接拿出来：同一句话第二次不再走门口、关键点、查答案；换一句或接着聊都照走", async () => {
+  const held = new Map<string, Looked>(), asked: Asked2 = { get: async (w, p) => held.get(askedKey(w, p)), put: async (w, p, got) => { held.set(askedKey(w, p), got); } };
+  const one = model(), first = await turn(undefined, POST, one, { asked });
+  assert.equal(held.size, 1);
+  assert.match(first.t.basis!.found, /Only the listed things need approval/);
+  const two = model(), again = await turn(undefined, `  ${POST.toUpperCase()}  `, two, { asked });
+  assert.deepEqual(two.steps(), ["decide", "make", "tell"]);
+  assert.equal(two.door.length, 0);
+  assert.ok(again.steps!.includes("asked:hit"));
+  assert.equal(again.t.basis!.found, first.t.basis!.found);
+  const other = model();
+  await turn(undefined, "Can the board fine me for a fence?", other, { asked });
+  assert.equal(other.steps()[0], "point");
+  const next = model();
+  await turn(first.state, POST, next, { asked });
+  assert.equal(held.size, 2, "接着聊的不存");
 });
