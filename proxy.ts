@@ -81,6 +81,11 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     return NextResponse.next();
   }
 
+  // 别人分享的回答（app/s/[token]）：谁拿到链接都能看，不建访客账号。
+  if (pathname.startsWith("/s/")) {
+    return NextResponse.next();
+  }
+
   // 董事点邮件里的链接填表（app/board/[token]），凭 token 认人，不建访客账号。
   if (pathname.startsWith("/board/")) {
     return NextResponse.next();

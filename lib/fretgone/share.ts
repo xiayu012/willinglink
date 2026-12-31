@@ -1,0 +1,40 @@
+// 把一段回答分享给邻居（jimmy 2026-12-31：像 ChatGPT 的分享页；发之前先让他看一眼会露出什么）。
+// 分享出去的只有：一句标题、这段回答、查到的法条。他自己打的话和写的信不出去。
+// 邮箱、电话、门牌由代码抹掉；人名、协会名这些由小模型抄出原样的字，代码照着抹。抹完摆给他看、能删改。
+// 存在 funnel_event：flow='share'，ref 是链接里的串，step 是 made / open / asked，vid 是那个浏览器：一个链接带来多少人数得出来。
+import type { gateway } from "./brain/gateway";
+import { HELPER_MODEL } from "./brain/engine";
+
+export type Shared = { zh: boolean; title: string; text: string; law: string };
+export const GONE = "[…]";
+
+const clean = (v: unknown, most: number) => String(v ?? "").replace(/\r\n?/g, "\n").trim().slice(0, most);
+/** 邮箱、电话、门牌号加街名、协会链接：认得出样子的直接抹。页面在我们的网址上，也不替人挂外链。 */
+export const scrubShapes = (v: string) => v
+  .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, GONE)
+  .replace(/(?<!\d)(?:\+?1[\s.-]?)?(?:\(\d{3}\)\s?|\d{3}[\s.-])\d{3}[\s.-]?\d{4}(?!\d)/g, GONE)
+  .replace(/\b\d{1,6}\s+(?:[A-Z][\w'’.-]*\s+){1,4}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Dr|Drive|Ln|Lane|Ct|Court|Way|Pl|Place|Cir|Circle|Ter|Terrace|Pkwy|Trail)\b\.?/g, GONE);
+const noLinks = (v: string) => v.replace(/https?:\/\/\S+/g, "").replace(/\bwww\.\S+/g, "");
+
+export function cleanShared(raw: unknown): Shared | undefined {
+  const r = (raw ?? {}) as Partial<Shared>;
+  const text = noLinks(clean(r.text, 8000));
+  if (text.length < 40) return undefined;
+  return { zh: r.zh === true, title: noLinks(clean(r.title, 140).replace(/\n/g, " ")), text, law: noLinks(clean(r.law, 12_000)) };
+}
+
+const ASK = 'Someone wants to share the ANSWER below publicly. List every string in the QUESTION or ANSWER that could identify a person or their home: people\'s names, the association\'s or community\'s name, street addresses, unit or lot numbers, case or account numbers, license plates. Copy each exactly as written. Do not list states, laws, or general words. Then write a short title for the answer that names none of them, in the language of the answer. Reply as JSON: {"private":["..."],"title":"..."}';
+
+/** checked=false：没问成模型，只抹了认得出样子的那几样，页面要叫他自己仔细看。 */
+export async function redact(call: typeof gateway, question: string, answer: string): Promise<{ title: string; text: string; checked: boolean }> {
+  const content = `QUESTION:\n${clean(question, 4000)}\n\nANSWER:\n${clean(answer, 8000)}\n\n${ASK}`;
+  const r = await call({ model: HELPER_MODEL, why: "share", system: "", note: "", messages: [{ role: "user", content }], tools: [], json: true, effort: "low", timeout: 20_000, maxTokens: 1500 }).catch(() => null);
+  let title = "", found: string[] = [], checked = false;
+  try {
+    const raw = r?.message.content ?? "", got = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)) as { private?: unknown; title?: unknown };
+    if (Array.isArray(got.private)) { found = got.private.map(String).filter((x) => x.trim().length > 1); checked = true; title = String(got.title ?? ""); }
+  } catch {}
+  // 长的先抹，免得短的把长的切碎。
+  const hide = (v: string) => found.sort((a, b) => b.length - a.length).reduce((out, x) => out.split(x).join(GONE), scrubShapes(v));
+  return { title: noLinks(hide(clean(title, 140))), text: noLinks(hide(clean(answer, 8000))), checked };
+}
