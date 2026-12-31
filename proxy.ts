@@ -81,6 +81,11 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     return NextResponse.next();
   }
 
+  // 谷歌站长后台的验证文件（public/），不建访客账号；删了会失去验证。
+  if (/^\/google[0-9a-f]+\.html$/.test(pathname)) {
+    return NextResponse.next();
+  }
+
   // 别人分享的回答（app/s/[token]）：谁拿到链接都能看，不建访客账号。
   if (pathname.startsWith("/s/")) {
     return NextResponse.next();
