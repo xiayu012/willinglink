@@ -31,7 +31,7 @@ export default async function AnswerPage({ params }: Props) {
       "@type": "Question",
       name: a.question,
       answerCount: 1,
-      acceptedAnswer: { "@type": "Answer", text: `${a.paragraph} (${a.law})`, url: a.url },
+      acceptedAnswer: { "@type": "Answer", text: a.law ? `${a.paragraph} (${a.law})` : a.paragraph, url: a.url },
     },
   };
   return (
@@ -52,11 +52,11 @@ export default async function AnswerPage({ params }: Props) {
           <h1>{a.question}</h1>
           <p>{a.paragraph}</p>
           <p>
-            Law: {a.law}. General information, not legal advice.
+            {a.law && `Law: ${a.law}. `}General information, not legal advice.
             {a.condo && " This is the rule for HOAs (houses, townhomes); condos have their own."}
           </p>
           <p>
-            <a href={a.letter}>Got a fine? Get the free letter to contest it →</a>
+            <a href={a.letter}>{a.letterText} →</a>
           </p>
         </article>
       </main>
