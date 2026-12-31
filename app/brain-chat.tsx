@@ -54,7 +54,6 @@ const DOING: Record<string, [string, string]> = {
   check_letter: ["Checking your letter…", "正在核对您的信…"],
 };
 const EMPTY: Saved = { lines: [], drafts: [] };
-const EXAMPLES = ["I got a fine I do not think is fair", "The HOA will not fix a leak", "Our dues went up a lot", "Nobody answers my emails"];
 
 // 能传的文件。服务器一次请求最多收四兆多，手机照片先在浏览器里缩小。
 type Picked = { name: string; type: string; data: string };
@@ -420,7 +419,7 @@ export function BrainChat() {
     last.current = { key: lettersKey, lines: chat.lines.length };
   }, [busy, chat.lines.length, lettersKey]);
   return (
-    <div className={styles.askSearch}>
+    <div className={styles.askSearch} data-talking={chat.lines.length > 0 || busy ? "" : undefined}>
       <div role="log" aria-label="Conversation">
         {chat.lines.map((l, i) =>
           l.who === "ai" ? (
@@ -520,7 +519,7 @@ export function BrainChat() {
       )}
       <script dangerouslySetInnerHTML={{ __html: EARLY }} />
       <form
-        className={styles.askSearchBox}
+        className={`${styles.askSearchBox} ${styles.askCompose}`}
         data-guide=""
         style={{ borderRadius: 28 }}
         onSubmit={(e) => {
@@ -551,31 +550,21 @@ export function BrainChat() {
           style={{ flex: 1, minWidth: 0, width: "100%", border: 0, background: "transparent", font: "inherit", fontSize: 16, padding: "12px 4px", resize: "none", outline: "none", fieldSizing: "content", maxHeight: 180 } as React.CSSProperties}
         />
         {mic.can && (
-          <button type="button" aria-label={mic.listening ? "Stop listening" : "Talk instead of typing"} onClick={mic.toggle} disabled={busy} style={{ padding: 13, background: mic.listening ? "#b3261e" : "transparent", color: mic.listening ? "#fff" : "var(--teal)" }}>
+          <button type="button" data-mic="" aria-label={mic.listening ? "Stop listening" : "Talk instead of typing"} onClick={mic.toggle} disabled={busy} style={{ padding: 13, background: mic.listening ? "#b3261e" : "transparent", color: mic.listening ? "#fff" : "var(--teal)" }}>
             {mic.listening ? <Square size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
           </button>
         )}
         <button type="submit" aria-label="Send" disabled={(ready && !text.trim() && !files.length) || busy} style={{ flex: "none", whiteSpace: "nowrap", ...(ready ? {} : { opacity: 0.6 }) }}>
-          {busy ? "…" : <span className={styles.sendText}>{zh ? "发送" : "Send"}</span>} <ArrowRight size={20} aria-hidden="true" />
+          {busy ? "…" : <span className={styles.sendText}>{chat.lines.length ? (zh ? "发送" : "Send") : zh ? "搜索" : "Search"}</span>} <ArrowRight size={20} aria-hidden="true" />
         </button>
       </form>
-      {!chat.lines.length && !busy && (
-        <>
-          <p className={styles.askSearchHint}>Tell our AI assistant what happened. It listens, explains, and writes the letter for you. Or try one:</p>
-          <div className={styles.askChips}>
-            {EXAMPLES.map((x) => (
-              <button key={x} type="button" onClick={() => say(x)}>{x}</button>
-            ))}
-          </div>
-        </>
-      )}
       {chat.lines.length > 0 && !busy && (
         <div className={styles.askGuideLinks}>
           <button type="button" onClick={() => { keep(EMPTY); setFailed(false); }}>{zh ? "重新开始" : "Start over"}</button>
         </div>
       )}
       {chat.hotline && <p className={styles.askUrgent}>Happening right now? Call or text {chat.hotline}. We send the repair company if your community has set that up with us.</p>}
-      {failed && <p className={styles.askSearchHint}>Our AI assistant cannot answer right now. What you wrote is still here, so you can try again, or pick a tool from the list below.</p>}
+      {failed && <p className={styles.askSearchHint}>Our AI assistant cannot answer right now. What you wrote is still here, so you can try again.</p>}
     </div>
   );
 }

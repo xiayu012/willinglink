@@ -1746,3 +1746,86 @@ a.brand {
 .letterCard[open] > summary::after {
   transform: rotate(225deg);
 }
+
+/* 首页（jimmy 2026-12-30）：像搜索引擎一样只有一个框，框是发消息那种厚的。聊起来以后名字缩小、挪到上面。 */
+.searchHome {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+.searchHome .footer {
+  width: 100%;
+  margin: 0 auto;
+}
+.searchMain {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 32px 20px 14vh;
+}
+.searchHero {
+  text-align: center;
+}
+.searchHero .askSearch {
+  margin: 32px 0 0;
+  text-align: left;
+}
+.searchName {
+  margin: 0;
+  font-size: inherit;
+}
+.searchName .brand {
+  font-size: clamp(52px, 9vw, 76px);
+  letter-spacing: -0.045em;
+}
+.searchLine {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 19px;
+}
+.askCompose {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 4px 6px;
+  padding: 14px 12px 10px;
+}
+.askCompose textarea {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-height: 92px;
+  padding: 6px 10px !important;
+  font-size: 18px !important;
+  line-height: 1.5;
+}
+.askCompose button {
+  grid-row: 2;
+  grid-column: 1;
+}
+.askCompose button[data-mic] {
+  grid-column: 3;
+}
+.askCompose button[type="submit"] {
+  grid-column: 4;
+  padding: 12px 22px;
+  font-size: 16px;
+}
+.searchHome:has([data-talking]) .searchMain {
+  justify-content: flex-start;
+  padding-bottom: 40px;
+}
+.searchHome:has([data-talking]) .searchHero {
+  text-align: left;
+}
+.searchHome:has([data-talking]) .searchName .brand {
+  font-size: 30px;
+}
+.searchHome:has([data-talking]) .searchLine {
+  display: none;
+}
+.searchHome:has([data-talking]) .askCompose textarea {
+  min-height: 44px;
+}

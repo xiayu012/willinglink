@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { ManifestCards, ManifestSections } from "./manifest-home";
-import Image from "next/image";
 import { ArrowRight, ChevronDown, X } from "lucide-react";
 import styles from "./home.module.css";
 import { IdrIntakePreview } from "./idr-intake-preview";
@@ -44,13 +43,13 @@ function PowerEntries({ ids }: { ids: PowerId[] }) {
 const POWER_IDS: PowerId[] = ["reject-budget", "hoa-audit", "hold-meeting", "hold-election", "reverse-rule", "binding-order"];
 
 export const metadata: Metadata = {
-  title: "FretGone — HOA Support for Homeowners",
+  title: "FretGone — AI search engine for HOA",
   description:
-    "Free IDR and ADR support, HOA property damage claims, financial records requests, visual inspections, and ongoing mediation.",
+    "Ask anything about your HOA. Our AI assistant looks up the law, answers, and writes the letter for you.",
   openGraph: {
-    title: "FretGone — HOA Support for Homeowners",
+    title: "FretGone — AI search engine for HOA",
     description:
-      "Free IDR and ADR support, HOA property damage claims, financial records requests, visual inspections, and ongoing mediation.",
+      "Ask anything about your HOA. Our AI assistant looks up the law, answers, and writes the letter for you.",
     images: [
       {
         url: "/images/community-open-gate.webp",
@@ -80,70 +79,22 @@ const recommendToHoaHref = `mailto:?cc=contact@fretgone.com&subject=${encodeURIC
 
 export default function Home() {
   return (
-    <div className={styles.site}>
+    <div className={`${styles.site} ${styles.searchHome}`}>
       <a className={styles.skip} href="#main">
         Skip to content
       </a>
-      <header className={styles.header}>
-        <a className={styles.brand} href="/" aria-label="FretGone home">
-          FretGone<span>.</span>
-        </a>
-      </header>
-      <main id="main" className={styles.services} aria-label="Our services">
-        <section
-          id="resolution"
-          className={styles.freeService}
-          aria-labelledby="hero-title"
-        >
-          <div className={styles.freeServiceContent}>
-            <p className={styles.servicePrice}>Free</p>
-            <h1 id="hero-title" className={styles.titleForReaders}>IDR &amp; ADR.</h1>
-            <div className={styles.freeActions}>
-              <div className={styles.servicePath}>
-                <a className={styles.serviceButton} href="#idr-preview">
-                  Start My IDR <ArrowRight size={17} aria-hidden="true" />
-                </a>
-                <button
-                  className={styles.stepsTrigger}
-                  popoverTarget="idr-steps"
-                  type="button"
-                >
-                  IDR steps <ChevronDown size={13} aria-hidden="true" />
-                </button>
-              </div>
-              <div className={styles.servicePath}>
-                <a className={styles.serviceButton} href="#adr-preview">
-                  Start My ADR <ArrowRight size={17} aria-hidden="true" />
-                </a>
-                <button
-                  className={styles.stepsTrigger}
-                  popoverTarget="adr-steps"
-                  type="button"
-                >
-                  ADR steps <ChevronDown size={13} aria-hidden="true" />
-                </button>
-              </div>
-              {/* 2026-12-12 jimmy：Injunctive relief 放在 ADR 旁边。ADR 谈不拢时，请法院命令 HOA 履行；事项清单从前面继承。 */}
-              <div className={styles.servicePath}>
-                <a className={styles.serviceButton} href="#injunctive-relief-preview">
-                  Start My Injunctive Relief <ArrowRight size={17} aria-hidden="true" />
-                </a>
-                <button
-                  className={styles.stepsTrigger}
-                  popoverTarget="injunctive-steps"
-                  type="button"
-                >
-                  Injunctive relief steps <ChevronDown size={13} aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-            <p className={styles.serviceDescription}>
-              We provide free internal dispute resolution (IDR) and
-              mediation-based alternative dispute resolution (ADR) for
-              homeowners and HOA.
-            </p>
-            <p className={styles.freeUseNote}>* Your first use of each feature is free.</p>
-            <BrainChat />
+      {/* jimmy 2026-12-30：“作为搜索引擎越简洁越好。”只留名字、一句话、正中间一个发消息那样的厚框；价钱卡、三个按钮、照片都撤了。
+          下面那些弹层还在：寄出去的信和邮件里有 #xxx-preview 的链接。 */}
+      <main id="main" className={styles.searchMain}>
+        <section id="resolution" className={styles.searchHero} aria-labelledby="hero-title">
+          <h1 id="hero-title" className={styles.searchName}>
+            <a className={styles.brand} href="/">
+              FretGone<span>.</span>
+            </a>
+          </h1>
+          <p className={styles.searchLine}>AI search engine for HOA</p>
+          <BrainChat />
+        </section>
             {/* 2026-12-12 jimmy：不收进 More，全部铺开，像报纸那样分栏，用户愿意翻着找。按「我遇到什么事」分组。 */}
             <OldCatalog>
             <div className={styles.newsColumns}>
@@ -360,55 +311,6 @@ export default function Home() {
             </div>
             </div>
             </OldCatalog>
-          </div>
-        </section>
-        <section
-          id="ongoing"
-          className={styles.paidService}
-          aria-labelledby="ongoing-title"
-        >
-          <p className={styles.servicePrice}>
-            <strong>$1</strong>
-            <span> / unit / month</span>
-          </p>
-          <h2 id="ongoing-title" className={styles.titleForReaders}>
-            Ongoing HOA
-            <br />
-            mediation.
-          </h2>
-          <div className={styles.paidTop}>
-            <a className={styles.serviceButton} href={recommendToHoaHref}>
-              Recommend to my HOA <ArrowRight size={18} aria-hidden="true" />
-            </a>
-          </div>
-          <ul className={styles.serviceFeatures}>
-            <li>Unlimited IDR &amp; ADR cases</li>
-            <li>Unlimited HOA financial records requests</li>
-            <li>Unlimited HOA expense discussions</li>
-            <li>Unlimited visual inspections</li>
-            <li>Unlimited HOA property damage claims</li>
-            <li>Unlimited rule amendment campaigns</li>
-            <li className={styles.featureRequest}>
-              Anything else you need: suggest it any time and we build it, free.
-            </li>
-          </ul>
-          <div className={styles.paidServiceAction}>
-            <p>
-              Your HOA pays, based on its total unit count. Every homeowner
-              gets unlimited access.
-            </p>
-          </div>
-        </section>
-        <div className={styles.servicePhoto}>
-          <Image
-            className={styles.servicePhotoImage}
-            src="/images/community-open-gate.webp"
-            alt="A homeowner opens her garden gate onto a sunlit neighborhood."
-            fill
-            priority
-            sizes="(max-width: 760px) 100vw, (max-width: 1440px) 92vw, 1328px"
-          />
-        </div>
       </main>
       <AutoGrowDrafts />
       <ManifestSections />
@@ -748,6 +650,7 @@ export default function Home() {
           <span>© {new Date().getFullYear()} FretGone LLC</span>
         </div>
         <nav aria-label="Footer navigation">
+          <a href={recommendToHoaHref}>Recommend to my HOA</a>
           <a href="mailto:contact@fretgone.com">Contact</a>
           <a href="tel:+16506862424">Emergency repairs: (650) 686-2424</a>
           <a href="/privacy">Privacy</a>
