@@ -240,7 +240,8 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
      * 来历：挡土墙案，明明有拍照存证，它却叫他自己附上带日期的照片，因为定主意的时候没人告诉它我们会这个。
      */
     const can = `Things we can do for them:\n${menu(Object.entries(doing).map(([name, t]) => ({ name, first: headline(t.description) }))).join("\n")}`;
-    if (dish) plan = dish.plan;
+    // 备好的信直接摆上桌：说话那一步看得到，也能把他的日期、金额改进去。
+    if (dish) { plan = dish.plan; if (!closed) mail.wrote(`dish_${began.toString(36)}`, { asks_for: "confirm", ...dish.letter }); }
     else if (!closed) plan = (thread.length ? await step("decide", WHOLE_MATTER, thread, [...aside, can, WHAT_NOW].join("\n\n"), reading) : await step("decide", WHOLE_MATTER, [], `${soFar()}\n\n${can}\n\n${first ? WHAT_NOW : WHAT_NEXT}`, reading)).text.slice(0, 4000);
     const did = closed || dish ? { text: "", made: [] } : await step("do", WHOLE_MATTER, [], `${soFar(pagesOpen())}\n\n${CARRY_OUT}`, doing);
     const day = new Date(began);
