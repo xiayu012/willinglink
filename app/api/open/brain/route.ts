@@ -50,7 +50,7 @@ import { talkIn } from "@/workers/gmail/talk-language.mjs";
 import { MAX_FILES, readFiles } from "@/workers/gmail/read-files.mjs";
 
 // 唯一的 AI（lib/fretgone/brain）在网页上的入口。逐行 JSON 流回：{t:"text"} 一小段话，最后 {t:"done"} 带按钮、信和会话。
-// 会话还在浏览器里。防滥用：同一 IP 每小时 80 轮；每日花费上限和其它付费调用共用。
+// 会话还在浏览器里。防滥用：同一 IP 每小时 15 轮（2026-12-31 jimmy 同意从 80 降下来：一轮要花约两毛美元）；收信程序带签名递来的信不算，它们全从一个地址来。每日花费上限和其它付费调用共用。
 export const dynamic = "force-dynamic";
 /** 三十分钟：主 AI 想多久就多久（jimmy 2026-12-28）。 */
 export const maxDuration = 1800;
@@ -61,7 +61,7 @@ const HOUR = 3_600_000;
 function allowed(ip: string): boolean {
   const now = Date.now();
   const recent = (hits.get(ip) || []).filter((t) => now - t < HOUR);
-  if (recent.length >= 80) return false;
+  if (recent.length >= 15) return false;
   hits.set(ip, [...recent, now]);
   if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => now - t < HOUR)) hits.delete(k);
   return true;
@@ -123,13 +123,15 @@ const lastSaid = (state: Parameters<typeof chatOf>[0]) => { const m = chatOf(sta
 
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
   let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; reply?: unknown; test?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; caseFile?: unknown; old?: unknown; /** 页面说它接得住回话之后补的那一句。 */ more?: unknown; /** 团队测试开招的药房或书架，见 levers/connect.ts leversOn。 */ levers?: unknown; /** 收信程序带来的发件人名字。 */ fromName?: unknown };
   try {
     body = await request.json();
   } catch {
     return Response.json({ error: "Bad request" }, { status: 400 });
   }
+  // 收信程序的每一封都带着寄件人的签名（who.mjs），它们另有自己的每人每天上限（email-ai.mjs）。
+  const mailed = body.channel === "email" && typeof body.who === "string" && body.who !== "" && typeof body.whoSig === "string" && body.whoSig !== "" && body.whoSig === signWho(body.who);
+  if (!mailed && !allowed(ip)) return Response.json({ error: "That is the limit for this hour. Please try again later." }, { status: 429 });
   const text = typeof body.text === "string" ? body.text.trim() : "";
   // 网页传文件本身，在这里读；收信程序自己读好了传文字（它收到的图片常超过一次请求能收的大小）。
   const files = (Array.isArray(body.files) ? body.files : []).slice(0, MAX_FILES + 1) as { name?: string; type?: string; data?: string }[];
