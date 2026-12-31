@@ -1,10 +1,15 @@
 // 预制菜（jimmy 2026-12-30：“提前弄好，就好像预制菜一样，最后稍微根据不同人放多点盐少点盐”）。
 // 一道菜 = 一种情况 × 一个州：主料（关键点和法条，只用读过原文的）、两三个岔路口，每条路提前写好结论和该做什么。
 // 他打一段话：代码认州，小模型一次答出哪道菜、每个岔路口走哪条，代码取出那条路，直接交给“跟他说”（chat-road.ts）。
+// 先写“这个人想要什么”再认菜，跟门口一样（door.ts）：直接认的时候，主席私开账户那帖被认成查账、议题。
 // 他的名字、日期、金额不另抽：说话那一步本来就看得到他的原话。说不准走哪条就两条都给、问一句；菜单里没有就照旧走五步。
 // 一道菜一个文件放在 dishes/，写进下面这张单子。没有那个州的菜就一次模型都不多叫。
 import { quoted } from "./case-file";
+import { flHoaAgenda } from "./dishes/fl-hoa-agenda";
+import { flHoaArc } from "./dishes/fl-hoa-arc";
+import { flHoaDues } from "./dishes/fl-hoa-dues";
 import { flHoaFine } from "./dishes/fl-hoa-fine";
+import { flHoaRecords } from "./dishes/fl-hoa-records";
 import { HELPER_MODEL } from "./engine";
 import type { gateway } from "./gateway";
 import { stateCode } from "./law-search";
@@ -26,9 +31,9 @@ export type Dish = {
 };
 export type Served = { id: string; point: string; settled: string; plan: string; law: string; letter: Draft & { to: string }; /** 州是猜的。 */ guessed: boolean };
 
-export const DISHES: Dish[] = [flHoaFine];
+export const DISHES: Dish[] = [flHoaFine, flHoaArc, flHoaRecords, flHoaDues, flHoaAgenda];
 
-export const DISH_ASK = 'Which of these is their matter, and which way does each fork go for them? Say none if unsure. Answer as JSON: {"matter":"<id or none>","forks":{"<fork id>":"<branch id or none>"}}';
+export const DISH_ASK = 'Which of these is their matter, and which way does each fork go for them? Say none if unsure. Answer as JSON: {"wants":"<what they want done, one sentence>","matter":"<id or none>","forks":{"<fork id>":"<branch id or none>"}}';
 
 /** 他自己只点了一个州就照他的；没点才用猜的。点了两个以上分不清，不上菜。 */
 export function dishState(own: string, guess?: { state: string }): { code: string; guessed: boolean } {
