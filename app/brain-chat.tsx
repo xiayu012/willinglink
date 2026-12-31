@@ -5,6 +5,7 @@ import type { CourtForm } from "@/lib/fretgone/features/types";
 import { CourtForms } from "./court-forms";
 import { EARLY, takeEarly } from "./brain-early";
 import { HandOff } from "./hand-off";
+import { ShareAnswer } from "./share-answer";
 import { ArrowRight, Mic, Paperclip, Square, X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { BrainState, Draft } from "@/lib/fretgone/brain/brain";
@@ -132,6 +133,11 @@ function folded(l: Line, zh: boolean): string {
     const note = zh ? `（信${name ? `“${name}”` : ""}在下面的框里。）` : `(The letter ${name ? `“${name}” ` : ""}is in the box below.)`;
     return `${text.slice(0, from).replace(/(?:\s*^[ \t>]*-{3,}[ \t]*$)+\s*(?![\s\S])/m, "").trimEnd()}\n\n${note}\n\n${text.slice(to).replace(/^\s*(?:[ \t>]*-{3,}[ \t]*(?:\n|$)\s*)+/, "").trimStart()}`;
   }, l.text).trim();
+}
+
+/** 回话里去掉信（分享出去的不带信：信里有他的名字地址）。 */
+function unlettered(l: Line): string {
+  return [...(l.folds ?? (l.fold ? [l.fold] : []))].sort((a, b) => b[0] - a[0]).reduce((text, [from, to]) => `${text.slice(0, from).trimEnd()}\n\n${text.slice(to).trimStart()}`, l.text).replace(/\u2063/g, "").trim();
 }
 
 /** 查过的东西原样堆在横线下面，小字（jimmy 2026-12-31：可以很原始，不做任何处理）。长的在框里滑，不把信和按钮推远。 */
@@ -442,6 +448,7 @@ export function BrainChat() {
                 <p style={{ whiteSpace: "pre-line", minWidth: 0, overflowWrap: "anywhere" }}>{rich(folded(l, zh))}</p>
               </div>
               {l.basis && <Basis {...l.basis} zh={zh} />}
+              {!busy && i === chat.lines.length - 1 && <ShareAnswer key={chat.lines.length} zh={zh} question={saidBy(chat.lines)} text={unlettered(l)} law={basis?.law ?? ""} />}
             </Fragment>
           ) : (
             <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#445f50", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>

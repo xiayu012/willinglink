@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { cleanShared, redact, scrubShapes } from "./share";
+
+test("认得出样子的直接抹", () => {
+  const out = scrubShapes("Mail jo@x.com or call (650) 686-2424, I live at 123 Palm Tree Drive. Under 720.305(2) you have 14 days.");
+  assert.ok(!/jo@x|686-2424|Palm Tree Drive/.test(out));
+  assert.match(out, /720\.305\(2\) you have 14 days/);
+});
+
+test("人名、协会名照模型抄出来的抹；没问成就说没查全", async () => {
+  const call = (content: string | null) => (async () => (content === null ? null : { usd: 0, message: { role: "assistant", content } })) as never;
+  const got = await redact(call('{"private":["Sunny Oaks","Ann"],"title":"Fine at Sunny Oaks"}'), "I am Ann of Sunny Oaks.", "Ann, Sunny Oaks must give you notice first.\nSee https://evil.example now.");
+  assert.equal(got.checked, true);
+  assert.ok(!/Ann|Sunny Oaks|https/.test(got.text + got.title), got.text);
+  assert.equal((await redact(call(null), "", "Some long enough answer text for this test.")).checked, false);
+});
+
+test("太短的不收", () => {
+  assert.equal(cleanShared({ text: "hi" }), undefined);
+  assert.equal(cleanShared({ text: "x".repeat(50), title: "a\nb" })?.title, "a b");
+});
