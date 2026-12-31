@@ -12,6 +12,7 @@ import { noteTool } from "./call-log";
 import { chatModel } from "./chat-model";
 import { chatOf, cleanChat, isShown, recordOf, shownCall } from "./chat-state";
 import { deskTool, pageDesk } from "./desk";
+import { type Dish, serve } from "./dishes";
 import { atDoor } from "./door";
 import { ENGINE_MODEL, HELPER_MODEL, plain } from "./engine";
 import { fit } from "./fit";
@@ -52,7 +53,7 @@ type Spec = { type: "function"; function: { name: string; description: string; p
 type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 type Engine = { tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void };
 /** 换得掉的几处，考试时用。 */
-type Deps = { pages?: typeof pageParts; look?: typeof photosFor; law?: typeof searchLaw; now?: () => number };
+type Deps = { pages?: typeof pageParts; look?: typeof photosFor; law?: typeof searchLaw; now?: () => number; dishes?: Dish[] };
 
 /** 来往里查到过的东西。 */
 const resultsIn = (list: ModelMessage[]) => list.flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.output.type === "text" && !isShown(p.output.value) ? [p.output.value] : []));
@@ -71,7 +72,7 @@ export const inTime = <T>(name: string, work: Promise<T>, most = LOOK_MOST_MS): 
   return Promise.race([work, new Promise<{ error: string }>((go) => { timer = setTimeout(() => go({ error: "that took too long, nothing came back" }), most); })]).finally(() => clearTimeout(timer));
 };
 /** 网页或邮件的一回合：以前的来往加上这一句 → 回话（信标好头尾）和新的来往。没答成返回空回话，由外面照旧直接回答。 */
-export async function chatTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options, call: typeof gateway = gateway, about = options.background, { pages = pageParts, look = photosFor, law = searchLaw, now = Date.now }: Deps = {}): Promise<CaseTurn> {
+export async function chatTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options, call: typeof gateway = gateway, about = options.background, { pages = pageParts, look = photosFor, law = searchLaw, now = Date.now, dishes }: Deps = {}): Promise<CaseTurn> {
   const began = now(), ms: Ms = {}, steps: string[] = [];
   const file = fileOf(before), past = chatOf(before), own = [...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came])].join("\n\n");
   // 前三问每件事只问一次。以前没真查过的（只打了个招呼、正在漏水先救急），他再开口就从头问。
@@ -190,9 +191,14 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     let thread: ModelMessage[] = [];
     // 门口：还没放进来过的才问。带了照片、文件的，家里此刻正出事的，直接进。
     // 同一句话同一个州查过的，直接拿（asked.ts）。只认一段对话的头一回、没带照片文件、不在出事。
-    const store = first && !past.length && !file && !images.length && !options.attached && !options.notice && !options.inbound && options.channel !== "email" && !(await options.happening) ? options.asked : undefined;
-    const kept0 = store ? await timed(ms, "asked", store.get(own, where)) : undefined;
-    if (kept0) steps.push("asked:hit");
+    const fresh = first && !past.length && !file && !images.length && !options.attached && !options.notice && !options.inbound && options.channel !== "email" && !(await options.happening);
+    // 先看有没有备好的菜（dishes.ts）：有就连“该怎么办”“动手做”也不走，直接跟他说。
+    const pick = fresh ? await timed(ms, "dish", serve(call, own, options.guess, dishes)) : undefined, dish = pick?.served;
+    usd += pick?.usd ?? 0;
+    if (dish) { steps.push(`dish:${dish.id}`); if (dish.guessed) hand.got.byGuess = true; }
+    const store = fresh && !dish ? options.asked : undefined;
+    const kept0 = dish ?? (store ? await timed(ms, "asked", store.get(own, where)) : undefined);
+    if (kept0 && !dish) steps.push("asked:hit");
     const seen = first && !point && !kept0 && !images.length && !options.attached ? await timed(ms, "door", atDoor(call, came, recordOf(past))) : { no: "", usd: 0 };
     usd += seen.usd;
     const closed = seen.no && !(await options.happening) ? seen.no : "";
@@ -234,8 +240,9 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
      * 来历：挡土墙案，明明有拍照存证，它却叫他自己附上带日期的照片，因为定主意的时候没人告诉它我们会这个。
      */
     const can = `Things we can do for them:\n${menu(Object.entries(doing).map(([name, t]) => ({ name, first: headline(t.description) }))).join("\n")}`;
-    if (!closed) plan = (thread.length ? await step("decide", WHOLE_MATTER, thread, [...aside, can, WHAT_NOW].join("\n\n"), reading) : await step("decide", WHOLE_MATTER, [], `${soFar()}\n\n${can}\n\n${first ? WHAT_NOW : WHAT_NEXT}`, reading)).text.slice(0, 4000);
-    const did = closed ? { text: "", made: [] } : await step("do", WHOLE_MATTER, [], `${soFar(pagesOpen())}\n\n${CARRY_OUT}`, doing);
+    if (dish) plan = dish.plan;
+    else if (!closed) plan = (thread.length ? await step("decide", WHOLE_MATTER, thread, [...aside, can, WHAT_NOW].join("\n\n"), reading) : await step("decide", WHOLE_MATTER, [], `${soFar()}\n\n${can}\n\n${first ? WHAT_NOW : WHAT_NEXT}`, reading)).text.slice(0, 4000);
+    const did = closed || dish ? { text: "", made: [] } : await step("do", WHOLE_MATTER, [], `${soFar(pagesOpen())}\n\n${CARRY_OUT}`, doing);
     const day = new Date(began);
     const letterNow = () => mail.drafts().map((x) => ({ ...x, text: dated(x.text, day), subject: dated(x.subject, day) }));
     const [formsLine, ...others] = hand.lines({ zh, letter: mail.drafts().length > 0, before: shown, channel: options.channel });
