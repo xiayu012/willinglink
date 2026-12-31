@@ -1,5 +1,5 @@
 // 佛州 HOA（720 章）一条法一张卡（jimmy 2026-12-31 批的计划）。law 是从州参议院官网 2026 版原文里照抄的那几句；结论里每一句都要能在里面或紧邻原文指出来。
-// 只管独栋/联排的协会；condo（718 章）没做。由 D:/tmp/premade/gencards.py 生成过一次，以后直接改这里。
+// 独栋/联排用 720 章的卡，他明说是 condo 的用 718 章的卡（listen.ts）。由 D:/tmp/premade/gencards.py 生成过一次，以后直接改这里。
 import type { Card } from "../listen";
 
 export const FLORIDA: Card[] = [
@@ -473,5 +473,212 @@ export const FLORIDA: Card[] = [
   "cite": "Fla. Stat. 720.3033",
   "url": "https://www.flsenate.gov/Laws/Statutes/2026/720.3033",
   "law": "(5) The association shall maintain insurance or a fidelity bond for all persons who control or disburse funds of the association."
+ },
+ {
+  "id": "c-fine",
+  "about": "Condo fines",
+  "need": {},
+  "result": "A condominium association may levy reasonable fines for breaking the declaration, bylaws or reasonable rules; no more than $100 per violation or $1,000 in total, and a fine can never become a lien on the unit.",
+  "todo": "",
+  "cite": "Fla. Stat. 718.303",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/718.303",
+  "law": "The association may levy reasonable fines for the failure of the owner of the unit or its occupant, licensee, or invitee to comply with any provision of the declaration, the association bylaws, or reasonable rules of the association. A fine may not become a lien against a unit. A fine may be levied by the board on the basis of each day of a continuing violation, with a single notice and opportunity for hearing before a committee as provided in paragraph (b). However, the fine may not exceed $100 per violation, or $1,000 in the aggregate.",
+  "when": [
+   "about_fines"
+  ]
+ },
+ {
+  "id": "c-fine-hearing",
+  "about": "Condo fine hearing",
+  "need": {
+   "hearing_held": "no"
+  },
+  "result": "A condominium fine or suspension needs at least 14 days' written notice and a chance for a hearing before a committee of at least three people who are not officers, directors, employees or their close relatives; if the committee does not approve it, it cannot be imposed.",
+  "todo": "",
+  "cite": "Fla. Stat. 718.303",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/718.303",
+  "law": "(b) A fine or suspension levied by the board of administration may not be imposed unless the board first provides at least 14 days’ written notice to the unit owner and, if applicable, any tenant, licensee, or invitee of the unit owner sought to be fined or suspended, and an opportunity for a hearing before a committee of at least three members appointed by the board who are not officers, directors, or employees of the association, or the spouse, parent, child, brother, or sister of an officer, director, or employee. The role of the committee is limited to determining whether to confirm or reject the fine or suspension levied by the board. If the committee does not approve the proposed fine or suspension by majority vote, the fine or suspension may not be imposed.",
+  "when": [
+   "about_fines"
+  ],
+  "letter": "A fine may not be imposed unless the board first provides at least 14 days' written notice and an opportunity for a hearing before an independent committee (Florida Statutes 718.303(3)(b)). Please confirm no fine will be imposed without it."
+ },
+ {
+  "id": "c-fine-payment",
+  "about": "Condo fine payment date",
+  "need": {
+   "hearing_held": "yes"
+  },
+  "result": "A condominium fine approved by the committee is due 5 days after notice of the approved fine is given to the owner.",
+  "todo": "",
+  "cite": "Fla. Stat. 718.303",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/718.303",
+  "law": "If the proposed fine or suspension is approved by the committee, the fine payment is due 5 days after notice of the approved fine is provided to the unit owner",
+  "when": [
+   "about_fines"
+  ]
+ },
+ {
+  "id": "c-records",
+  "about": "Condo records",
+  "need": {},
+  "result": "Condominium records must be available to a unit owner within 10 working days after the board or its designee receives a written request.",
+  "todo": "",
+  "cite": "Fla. Stat. 718.111",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/718.111",
+  "law": "The records of the association shall be made available to a unit owner within 45 miles of the condominium property or within the county in which the condominium property is located within 10 working days after receipt of a written request by the board or its designee.",
+  "when": [
+   "wants_records"
+  ],
+  "letter": "Under Florida Statutes 718.111(12), I request to inspect and copy these official records: [which records, what period], within 10 working days."
+ },
+ {
+  "id": "c-records-penalty",
+  "about": "Condo records penalty",
+  "need": {},
+  "result": "The association may not require any purpose or reason. After 10 working days a denied owner may claim actual damages, or $50 a day for up to 10 days for willful failure.",
+  "todo": "",
+  "cite": "Fla. Stat. 718.111",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/718.111",
+  "law": "but may not require a member to demonstrate any purpose or state any reason for the inspection. The failure of an association to provide the records within 10 working days after receipt of a written request creates a rebuttable presumption that the association willfully failed to comply with this paragraph. A unit owner who is denied access to official records is entitled to the actual damages or minimum damages for the association’s willful failure to comply. Minimum damages are $50 per calendar day for up to 10 days, beginning on the 11th working day after receipt of the written request.",
+  "when": [
+   "wants_records"
+  ]
+ },
+ {
+  "id": "c-interest",
+  "about": "Condo late charges",
+  "need": {},
+  "result": "Unpaid condo assessments bear interest at the declaration rate (18 percent a year if none) from the due date until paid; a late fee only if the declaration or bylaws provide it, up to the greater of $25 or 5 percent. Payments go to interest, late fee, collection costs and fees, then the assessment.",
+  "todo": "",
+  "cite": "Fla. Stat. 718.116",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/718.116",
+  "law": "(3) Assessments and installments on assessments which are not paid when due bear interest at the rate provided in the declaration, from the due date until paid. The rate may not exceed the rate allowed by law, and, if no rate is provided in the declaration, interest accrues at the rate of 18 percent per year. If provided by the declaration or bylaws, the association may, in addition to such interest, charge an administrative late fee of up to the greater of $25 or 5 percent of each delinquent installment for which the payment is late. Any payment received by an association must be applied first to any interest accrued by the association, then to any administrative late fee, then to any costs and reasonable attorney fees incurred in collection, and then to the delinquent assessment.",
+  "when": [
+   "owes_money"
+  ]
+ },
+ {
+  "id": "c-foreclosure",
+  "about": "Condo foreclosure",
+  "need": {},
+  "result": "No condo foreclosure judgment may be entered until at least 45 days after written notice of intent to foreclose.",
+  "todo": "",
+  "cite": "Fla. Stat. 718.116",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/718.116",
+  "law": "No foreclosure judgment may be entered until at least 45 days after the association gives written notice to the unit owner of its intention to foreclose its lien to collect the unpaid assessments.",
+  "when": [
+   "owes_money"
+  ]
+ },
+ {
+  "id": "c-board-meetings",
+  "about": "Condo board meetings",
+  "need": {},
+  "result": "A residential condo board of more than 10 units must meet at least quarterly and take members' questions at least four times a year; meetings with a quorum are open to owners, who may record them; directors may not vote by e-mail.",
+  "todo": "",
+  "cite": "Fla. Stat. 718.112",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/718.112",
+  "law": "(c) Board of administration meetings. — In a residential condominium association of more than 10 units, the board of administration shall meet at least once each quarter. At least four times each year, the meeting agenda must include an opportunity for members to ask questions of the board. Meetings of the board of administration at which a quorum of the members is present are open to all unit owners. Members of the board of administration may use e-mail as a means of communication but may not cast a vote on an association matter via e-mail."
+ },
+ {
+  "id": "c-assessment-notice",
+  "about": "Condo assessment meeting",
+  "need": {},
+  "result": "Notice of a meeting that will consider regular or special assessments must say so and give the estimated cost and purpose.",
+  "todo": "",
+  "cite": "Fla. Stat. 718.112",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/718.112",
+  "law": "Notice of any meeting in which regular or special assessments against unit owners are to be considered must specifically state that assessments will be considered and provide the estimated cost and description of the purposes for such assessments."
+ },
+ {
+  "id": "c-budget",
+  "about": "Condo budget meeting",
+  "need": {},
+  "result": "Each owner must get notice of the budget meeting and a copy of the proposed budget at least 14 days before it.",
+  "todo": "",
+  "cite": "Fla. Stat. 718.112",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/718.112",
+  "law": "At least 14 days before such a meeting, the board shall hand deliver to each unit owner, mail to each unit owner at the address last furnished to the association by the unit owner, or electronically transmit to the location furnished by the unit owner for that purpose a notice of such meeting and a copy of the proposed annual budget."
+ },
+ {
+  "id": "c-recall",
+  "about": "Condo recall",
+  "need": {},
+  "result": "Any condo director can be removed with or without cause by a majority of all voting interests, by vote or written agreement; 10 percent can call the recall meeting.",
+  "todo": "",
+  "cite": "Fla. Stat. 718.112",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/718.112",
+  "law": "(l) Recall of board members. — Subject to s. 718.301 , any member of the board of administration may be recalled and removed from office with or without cause by the vote or agreement in writing by a majority of all the voting interests. A special meeting of the unit owners to recall a member or members of the board of administration may be called by 10 percent of the voting interests giving notice of the meeting as required for a meeting of unit owners, and the notice shall state the purpose of the meeting."
+ },
+ {
+  "id": "c-developer",
+  "about": "Condo turnover",
+  "need": {},
+  "result": "Once owners other than the developer hold 15 percent of units they elect at least a third of the condo board, and a majority at the latest three years after half, or three months after 90 percent, of units are sold.",
+  "todo": "",
+  "cite": "Fla. Stat. 718.301",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/718.301",
+  "law": "(1) If unit owners other than the developer own 15 percent or more of the units in a condominium that will be operated ultimately by an association, the unit owners other than the developer are entitled to elect at least one-third of the members of the board of administration of the association. Unit owners other than the developer are entitled to elect at least a majority of the members of the board of administration of an association, upon the first to occur of any of the following events: (a) Three years after 50 percent of the units that will be operated ultimately by the association have been conveyed to purchasers;"
+ },
+ {
+  "id": "c-alterations",
+  "about": "Condo common element changes",
+  "need": {},
+  "result": "Material alterations of common elements need the approval procedure in the declaration, or 75 percent of all voting interests if it has none.",
+  "todo": "",
+  "cite": "Fla. Stat. 718.113",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/718.113",
+  "law": "(2)(a) Except as otherwise provided in this section, there shall be no material alteration or substantial additions to the common elements or to real property which is association property, except in a manner provided in the declaration as originally recorded or as amended under the procedures provided therein. If the declaration as originally recorded or as amended under the procedures provided therein does not specify the procedure for approval of material alterations or substantial additions, 75 percent of the total voting interests of the association must approve the alterations or additions before the material alterations or substantial additions are commenced."
+ },
+ {
+  "id": "c-reserve-study",
+  "about": "Condo reserve study",
+  "need": {},
+  "result": "A residential condo needs a structural integrity reserve study at least every 10 years for each building three habitable stories or higher.",
+  "todo": "",
+  "cite": "Fla. Stat. 718.112",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/718.112",
+  "law": "1. A residential condominium association must have a structural integrity reserve study completed at least every 10 years after the condominium’s creation for each building on the condominium property that is three habitable stories or higher in height"
+ },
+ {
+  "id": "c-lawsuit",
+  "about": "Condo suits",
+  "need": {},
+  "result": "An owner may sue the association, another owner or a director who willfully and knowingly fails to comply with chapter 718, the declaration or bylaws; the prevailing party recovers reasonable attorney fees.",
+  "todo": "",
+  "cite": "Fla. Stat. 718.303",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/718.303",
+  "law": "(1) Each unit owner, tenant and other invitee, and association is governed by, and must comply with the provisions of, this chapter, the declaration, the documents creating the association, and the association bylaws which are expressly incorporated into any lease of a unit. Actions at law or in equity, or both, for failure to comply with these provisions may be brought by the association or by a unit owner against: (a) The association. (b) A unit owner. (c) Directors designated by the developer, for actions taken by them before control of the association is assumed by unit owners other than the developer. (d) Any director who willfully and knowingly fails to comply with these provisions. (e) Any tenant leasing a unit, and any other invitee occupying a unit. The prevailing party in any such action or in any action in which the purchaser claims a right of voidability based upon contractual provisions as required in s. 718.503 (1)(a) is entitled to recover reasonable attorney fees."
+ },
+ {
+  "id": "turnover",
+  "about": "HOA turnover",
+  "need": {},
+  "result": "In an HOA, owners elect a majority of the board at the earliest of: three months after 90 percent of parcels are sold, an event in the documents, the developer abandoning the community, a developer bankruptcy filing and other listed events.",
+  "todo": "",
+  "cite": "Fla. Stat. 720.307",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/720.307",
+  "law": "(1) Members other than the developer are entitled to elect at least a majority of the members of the board of directors of the homeowners’ association when the earlier of the following events occurs: (a) Three months after 90 percent of the parcels in all phases of the community that will ultimately be operated by the homeowners’ association have been conveyed to members other than the developer; (b) Such other percentage of the parcels has been conveyed to members, or such other date or event has occurred, as is set forth in the governing documents in order to comply with the requirements of any governmentally chartered entity with regard to the mortgage financing of parcels; (c) Upon the developer abandoning or deserting its responsibility to maintain and complete the amenities or infrastructure as disclosed in the governing documents. There is a rebuttable presumption that the developer has abandoned and deserted the property if the developer has unpaid assessments or guaranteed amounts under s. 720.308 for a period of more than 2 years; (d) Upon the developer filing a petition"
+ },
+ {
+  "id": "recall",
+  "about": "HOA recall",
+  "need": {},
+  "result": "Any HOA director can be removed with or without cause by a majority of all voting interests, whatever the documents say (subject to developer control rules).",
+  "todo": "",
+  "cite": "Fla. Stat. 720.303",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/720.303",
+  "law": "(10) RECALL OF DIRECTORS. — (a)1. Regardless of any provision to the contrary contained in the governing documents, subject to the provisions of s. 720.307 regarding transition of association control, any member of the board of directors may be recalled and removed from office with or without cause by a majority of the total voting interests."
+ },
+ {
+  "id": "budget-copy",
+  "about": "HOA budget",
+  "need": {},
+  "result": "An HOA must prepare an annual budget with estimated revenue, expenses and surplus or deficit, and give each member a copy or notice that one is free on request.",
+  "todo": "",
+  "cite": "Fla. Stat. 720.303",
+  "url": "https://www.flsenate.gov/Laws/Statutes/2026/720.303",
+  "law": "(6) BUDGETS. — (a) The association shall prepare an annual budget that sets out the annual operating expenses. The budget must reflect the estimated revenues and expenses for that year and the estimated surplus or deficit as of the end of the current year. The budget must set out separately all fees or charges paid for by the association for recreational amenities, whether owned by the association, the developer, or another person. The association shall provide each member with a copy of the annual budget or a written notice that a copy of the budget is available upon request at no charge to the member."
  }
 ];

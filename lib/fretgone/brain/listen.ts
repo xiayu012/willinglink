@@ -56,11 +56,11 @@ export type Used = { card: Card; /** 还不知道的条件：这张卡只能说�
 export type Assembled = { used: Used[]; uncovered: string[] };
 
 export function assemble(heard: Heard, cards: Card[]): Assembled {
-  // 卡都是 720 章的。他自己说了是 condo 的，一张也不用。
-  const condo = heard.facts.condo.value === "yes", used = new Map<string, Used>(), uncovered: string[] = [];
+  // 他明说是 condo 的用 718 章的卡，别的用 720 章的。
+  const chapter = heard.facts.condo.value === "yes" ? "718." : "720.", used = new Map<string, Used>(), uncovered: string[] = [];
   for (const { ask, topics } of heard.asks) {
     let answered = false;
-    for (const card of condo ? [] : cards.filter((c) => topics.includes(c.id))) {
+    for (const card of cards.filter((c) => c.cite.includes(chapter) && topics.includes(c.id))) {
       const need = Object.entries(card.need) as [Fact, "yes" | "no"][];
       if (card.when?.some((f) => heard.facts[f].value !== "yes")) continue;
       if (need.some(([f, v]) => heard.facts[f].value !== "not said" && heard.facts[f].value !== v)) continue;
