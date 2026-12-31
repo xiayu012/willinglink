@@ -43,13 +43,14 @@ function PowerEntries({ ids }: { ids: PowerId[] }) {
 const POWER_IDS: PowerId[] = ["reject-budget", "hoa-audit", "hold-meeting", "hold-election", "reverse-rule", "binding-order"];
 
 export const metadata: Metadata = {
-  title: "FretGone — AI search engine for HOA",
+  title: "FretGone — AI Search Engine for HOA",
   description:
-    "Ask anything about your HOA. Our AI assistant looks up the law, answers, and writes the letter for you.",
+    "AI Search Engine for HOA. Ask anything about your HOA: our AI assistant looks up the law, answers, and writes the letter for you.",
   openGraph: {
-    title: "FretGone — AI search engine for HOA",
+    siteName: "FretGone",
+    title: "FretGone — AI Search Engine for HOA",
     description:
-      "Ask anything about your HOA. Our AI assistant looks up the law, answers, and writes the letter for you.",
+      "AI Search Engine for HOA. Ask anything about your HOA: our AI assistant looks up the law, answers, and writes the letter for you.",
     images: [
       {
         url: "/images/community-open-gate.webp",
@@ -80,6 +81,11 @@ const recommendToHoaHref = `mailto:?cc=contact@fretgone.com&subject=${encodeURIC
 export default function Home() {
   return (
     <div className={`${styles.site} ${styles.searchHome}`}>
+      {/* 搜索结果左边显示的站名（jimmy 2026-12-31：搜名字要看到 FretGone 和这句说明）。 */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "WebSite", name: "FretGone", alternateName: "fretgone.com", url: "https://fretgone.com/", description: "AI Search Engine for HOA" }) }}
+      />
       <a className={styles.skip} href="#main">
         Skip to content
       </a>
