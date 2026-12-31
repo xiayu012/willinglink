@@ -391,7 +391,7 @@ export function withGuessBox<T extends { function: { name: string; parameters: u
 
 type Options = NonNullable<Parameters<typeof talk>[2]>;
 export type Step = "work" | "tell";
-export type CaseTurn = { reply?: BrainReply; usd: number; /** 失败过、重跑了的步骤。 */ retried?: Step[]; /** 重跑也没成的那一步；这一轮由外面直接回答。 */ failed?: Step; /** 没成时他说的话照样记进卷宗（keepInFile）。 */ kept?: CaseFile; /** 聊天那条路没成时，记进来往的样子。 */ keptChat?: Chat; /** 没成时仍要告诉他的那句（发给大家的那一份正等他点头）。 */ line?: string; /** 开口前核信的结果，出口接着用（settle-letter.ts）。 */ settled?: Settled; /** AI 自己说的话，和原样给他的材料：代码添的话跟着它的语言（same-tongue.ts）。 */ spoken?: string; asIs?: string; /** 聊天那条路答的：这就是定稿，出口不再看、不再动它的字。 */ final?: true };
+export type CaseTurn = { reply?: BrainReply; usd: number; /** 失败过、重跑了的步骤。 */ retried?: Step[]; /** 重跑也没成的那一步；这一轮由外面直接回答。 */ failed?: Step; /** 没成时他说的话照样记进卷宗（keepInFile）。 */ kept?: CaseFile; /** 聊天那条路没成时，记进来往的样子。 */ keptChat?: Chat; /** 没成时仍要告诉他的那句（发给大家的那一份正等他点头）。 */ line?: string; /** 开口前核信的结果，出口接着用（settle-letter.ts）。 */ settled?: Settled; /** AI 自己说的话，和原样给他的材料：代码添的话跟着它的语言（same-tongue.ts）。 */ spoken?: string; asIs?: string; /** 聊天那条路答的：这就是定稿，出口不再看、不再动它的字。 */ final?: true; /** 这一回查到的：结论和法条原文，页面摆在回话下面给他看。 */ basis?: { found: string; law: string } };
 const found = (facts: string[] = []) => (facts.length ? [`Found:\n${facts.map((x) => `- ${x}`).join("\n")}`] : []);
 
 /** 直接回答的那一轮：他的话（和查到的）照样进卷宗，回话里的信也记上，下一轮接得上。 */

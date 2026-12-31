@@ -5,6 +5,7 @@ import { chatRoadOn, chatTurn } from "@/lib/fretgone/brain/chat-road";
 import { chatOf, cleanChat, keepFinal, keptOf } from "@/lib/fretgone/brain/chat-state";
 import { ANSWERED, ownCameIn, personTurns } from "@/lib/fretgone/brain/own-words";
 import { keepAdded, secondOn, secondThought } from "@/lib/fretgone/brain/second-thought";
+import { asked } from "@/lib/fretgone/brain/asked";
 import { autodraft } from "@/lib/fretgone/brain/autodraft";
 import { smsCaseTurn } from "@/lib/fretgone/sms-case";
 import { wroteThemselves, newInMail, mailLetter, mailWatch, mailCame, mailRelated, mailThread, fixedReply, heardFrom, recentTalk, takesCaseFile } from "@/lib/fretgone/brain/web-path";
@@ -306,7 +307,7 @@ export async function POST(request: Request) {
       const seenAt = mayGuess && channel === "web" ? stateGuess(request.headers, told) : "";
       const guess: Guess | undefined = seenAt ? { state: seenAt, by: "connection" } : mayGuess && mail ? mailGuess(fresh, told) : undefined;
       guessed = guess;
-      const turned: CaseTurn = road ? await timed(ms, "case", (chatting ? chatTurn : caseTurn)(talk, start, said, came, { ...options, ...(chatting ? {} : { settle: settler(start, said, undefined, undefined, evidence[1] ?? "") }), onText: hear, ...(levers ? { levers } : {}), ...(guess ? { guess } : {}), ...(chatting && speaks ? { happening: now.then((x) => x.hotline) } : {}) }, undefined, about)) : { usd: 0 };
+      const turned: CaseTurn = road ? await timed(ms, "case", (chatting ? chatTurn : caseTurn)(talk, start, said, came, { ...options, ...(chatting ? {} : { settle: settler(start, said, undefined, undefined, evidence[1] ?? "") }), onText: hear, ...(levers ? { levers } : {}), ...(guess ? { guess } : {}), ...(chatting && speaks ? { happening: now.then((x) => x.hotline) } : {}), ...(chatting && channel === "web" ? { asked } : {}) }, undefined, about)) : { usd: 0 };
       for (const step of turned.retried ?? []) marks.push(["case_retry", step]);
       if (turned.failed) marks.push(["case_fallback", turned.failed]);
       // 话已经在屏幕上了，后面还在核对信：让页面接着显示“在写信”。
@@ -438,7 +439,7 @@ export async function POST(request: Request) {
         if (reply.timing) reply.timing.ms = { ...reply.timing.ms, ...ms };
         console.log("turn ms", JSON.stringify(reply.timing?.ms ?? ms));
       }
-      send(reply ? { t: "done", text: owns.length && mailTalk !== undefined ? mailTalk : reply.text, offer: reply.offer, offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, ...(reply.forms?.length ? { forms: reply.forms } : {}), build: channel === "email" ? reply.build : undefined, hotline: channel !== "web" ? undefined : happening.hotline ? HOTLINE : "", timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd } : {}), /* own 是最后一封：还开着旧页面的、还没重启的收信程序只认它。 */ ...(owns.length ? { own: owns.at(-1), owns } : {}) } : { t: "failed" });
+      send(reply ? { t: "done", text: owns.length && mailTalk !== undefined ? mailTalk : reply.text, offer: reply.offer, ...(channel === "web" && turned.basis ? { basis: turned.basis } : {}), offers: reply.offers, whole: reply.whole, drafts: channel === "email" ? reply.drafts.filter((d) => reply.steps.includes(`draft_letter:${d.id}`)) : reply.drafts, state: reply.state, ...(reply.forms?.length ? { forms: reply.forms } : {}), build: channel === "email" ? reply.build : undefined, hotline: channel !== "web" ? undefined : happening.hotline ? HOTLINE : "", timing: team ? reply.timing : undefined, ...(team && body.test === true ? { steps: reply.steps, usd: reply.usd } : {}), /* own 是最后一封：还开着旧页面的、还没重启的收信程序只认它。 */ ...(owns.length ? { own: owns.at(-1), owns } : {}) } : { t: "failed" });
       // 回话已经在他眼前了，再看一眼，有要紧的才补一句。只跟着他自己开口的轮次，别人来信引起的不走。
       if (reply && body.more === true && secondOn() && channel === "web" && !theirs && !letter && !claimed.words && !resumed && !turned.final && reply.steps.includes("case-file")) {
         const can = Object.values(options.hands ?? {}).map((h) => h.tool.function.description);

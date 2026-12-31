@@ -4,8 +4,9 @@ import { repairFacts } from "@/lib/fretgone/emergency/board-letter";
 import type { CourtForm } from "@/lib/fretgone/features/types";
 import { CourtForms } from "./court-forms";
 import { EARLY, takeEarly } from "./brain-early";
+import { HandOff } from "./hand-off";
 import { ArrowRight, Mic, Paperclip, Square, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { BrainState, Draft } from "@/lib/fretgone/brain/brain";
 import type { BuildRef } from "@/lib/fretgone/brain/builds";
 import { GuideLetters, OwnLetter } from "./guide-letters";
@@ -20,7 +21,7 @@ import { readAloud, useMic } from "./use-mic";
 
 // 唯一的 AI 在网页上的样子：一段看得见来回的对话，它推荐时亮出按钮，写好的信出现在对话下面。
 // 页面只管显示，说什么、推荐什么、问什么全由 AI 定（lib/fretgone/brain）。
-type Line = { who: "you" | "ai"; text: string; /** 这段话里信的起止位置：下面有信框，气泡里不再整封重复。 */ fold?: [number, number]; /** 一条里有几封信的。 */ folds?: [number, number][] };
+type Line = { who: "you" | "ai"; text: string; /** 这段话里信的起止位置：下面有信框，气泡里不再整封重复。 */ fold?: [number, number]; /** 一条里有几封信的。 */ folds?: [number, number][]; /** AI 这一回查到的，摆在回话下面（chat-road.ts basis）。 */ basis?: { found: string; law: string } };
 // 团队自己抽查用：?bare=1 带上测试标记。服务器只认团队 cookie，普通访客带了也无效。
 const trial = () => {
   if (typeof window === "undefined") return {};
@@ -131,6 +132,16 @@ function folded(l: Line, zh: boolean): string {
     const note = zh ? `（信${name ? `“${name}”` : ""}在下面的框里。）` : `(The letter ${name ? `“${name}” ` : ""}is in the box below.)`;
     return `${text.slice(0, from).replace(/(?:\s*^[ \t>]*-{3,}[ \t]*$)+\s*(?![\s\S])/m, "").trimEnd()}\n\n${note}\n\n${text.slice(to).replace(/^\s*(?:[ \t>]*-{3,}[ \t]*(?:\n|$)\s*)+/, "").trimStart()}`;
   }, l.text).trim();
+}
+
+/** 查过的东西原样堆在横线下面，小字（jimmy 2026-12-31：可以很原始，不做任何处理）。长的在框里滑，不把信和按钮推远。 */
+function Basis({ found, law, zh }: { found: string; law: string; zh: boolean }) {
+  return (
+    <section aria-label={zh ? "AI 查过的资料" : "What our AI looked up"} style={{ margin: "0 4px 18px", borderTop: "1px solid #b6c5b7", paddingTop: 8, fontSize: 12, lineHeight: 1.5, color: "#4a554f" }}>
+      <p style={{ margin: "0 0 4px", fontWeight: 700 }}>{zh ? "AI 查过的资料" : "What our AI looked up"}</p>
+      <div tabIndex={0} style={{ maxHeight: 160, overflowY: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{[found, law].filter(Boolean).join("\n\n---\n\n")}</div>
+    </section>
+  );
 }
 
 const beacon = (step: string, detail?: string) => {
@@ -258,7 +269,7 @@ export function BrainChat() {
             if (spokenAloud) readAloud(d.text || spoken);
             const now: Box[] = d.owns ?? (d.own ? [d.own] : []), folds = now.flatMap((x) => (x.at ? [x.at] : []));
             const gave = Boolean(now.length || d.offers?.length || JSON.stringify(d.drafts ?? []) !== JSON.stringify(before.drafts));
-            shown = { askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(folds.length ? { folds } : {}) }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, owns: addBoxes(boxesOf(before), now, late.current), edits: late.current, hotline: d.hotline ?? before.hotline, forms: d.forms ?? before.forms };
+            shown = { askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(folds.length ? { folds } : {}), ...(d.basis ? { basis: d.basis } : {}) }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, owns: addBoxes(boxesOf(before), now, late.current), edits: late.current, hotline: d.hotline ?? before.hotline, forms: d.forms ?? before.forms };
             keep(shown);
             setLive("");
             setBusy(false);
@@ -418,15 +429,20 @@ export function BrainChat() {
     setFresh(lettersKey !== last.current.key);
     last.current = { key: lettersKey, lines: chat.lines.length };
   }, [busy, chat.lines.length, lettersKey]);
+  // 能转给本人的那一封（最新的 AI 写的信，带上他在框里改过的字），和查到的经过、法条。
+  const handing = owns.at(-1), handEdit = handing ? chat.edits?.[boxKey(handing)] : undefined, basis = chat.lines.findLast((l) => l.basis?.found)?.basis;
   return (
     <div className={styles.askSearch} data-talking={chat.lines.length > 0 || busy ? "" : undefined}>
       <div role="log" aria-label="Conversation">
         {chat.lines.map((l, i) =>
           l.who === "ai" ? (
-            <div key={i} ref={i === chat.lines.length - 1 ? answer : undefined} className={styles.askGuide} style={{ scrollMarginTop: 12 }}>
-              <span className={styles.askGuideMark} aria-hidden="true">AI</span>
-              <p style={{ whiteSpace: "pre-line", minWidth: 0, overflowWrap: "anywhere" }}>{rich(folded(l, zh))}</p>
-            </div>
+            <Fragment key={i}>
+              <div ref={i === chat.lines.length - 1 ? answer : undefined} className={styles.askGuide} style={{ scrollMarginTop: 12 }}>
+                <span className={styles.askGuideMark} aria-hidden="true">AI</span>
+                <p style={{ whiteSpace: "pre-line", minWidth: 0, overflowWrap: "anywhere" }}>{rich(folded(l, zh))}</p>
+              </div>
+              {l.basis && <Basis {...l.basis} zh={zh} />}
+            </Fragment>
           ) : (
             <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#445f50", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>
           ),
@@ -462,6 +478,7 @@ export function BrainChat() {
           </details>
         )}
         <GuideLetters home={home} zh={zh} fresh={fresh && !written.length} items={others} onOpen={(id) => beacon("chat_letter", id)} />
+        {handing && !busy && <HandOff zh={zh} letter={{ subject: handEdit?.subject ?? handing.subject, body: handEdit?.text ?? handing.body, to: handEdit?.to ?? "" }} matter={basis?.found ?? chat.state?.point ?? ""} law={basis?.law ?? ""} />}
       </div>
       {/* AI 自己填好的法院表格：在他浏览器里生成，不经过我们。 */}
       {Boolean(chat.forms?.length) && !busy && <div style={{ marginBottom: 20 }}><CourtForms forms={chat.forms ?? []} blanks={[]} zh={zh} onRest={(page, from) => {
