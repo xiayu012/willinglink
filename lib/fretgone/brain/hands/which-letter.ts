@@ -9,7 +9,7 @@ const flat = (x: unknown) => String(x ?? "").replace(/\s+/g, " ").trim().toLower
 const named = (x: Letter) => (x.to ? `${x.subject} (to ${x.to})` : x.subject);
 
 /** 起草、改过以后都把整封给它看：还是草稿，他没看到（jimmy 2026-12-28：能在各样工具和思考之间来回走，别一次写死）。 */
-const onDesk = (x: Letter) => `Still your draft, not shown to them:\n\n${whole(x)}`;
+const onDesk = (x: Letter) => `Still your draft. They get it below your reply, not inside it:\n\n${whole(x)}`;
 const started = (x: Letter) => (x.starts && x.ref ? { starts: x.starts, ref: x.ref } : {});
 /** 改的时候又写了一遍放链接的地方：还是换成同一个链接。 */
 const again = (x: Letter, words: string) => { const by = x.ref && THINGS.find((t) => t.id === x.starts)?.letter; return by ? words.replaceAll(by.here, by.link(x.ref!)) : words; };

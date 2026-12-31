@@ -370,7 +370,7 @@ test("写信那一步改得了草稿；下一回看到的是改定的样子", as
   const change = (was: string, to: string): [string, object] => ["change_letter", { letter: "Siding", old_words: was, new_words: to }];
   const m = model({ make: [calls(null, write()), calls(null, change(" The board has told me I need approval before repairing my siding.", "")), words("Nothing.")], tell: [words("Send this letter by mail.")] });
   const got = await turn(undefined, POST, m);
-  assert.match(lastOf(m.at("make")[1]), /Still your draft, not shown to them/);
+  assert.match(lastOf(m.at("make")[1]), /Still your draft\. They get it below your reply/);
   assert.ok(got.text.startsWith("Send this letter by mail.") && got.text.includes(CLEAN) && !got.text.includes("has told me"));
   assert.ok(!lastOf(m.at("tell")[0]).includes("has told me"));
   const chat = JSON.stringify(got.state!.chat);
@@ -465,7 +465,7 @@ test("搜过的直接拿出来：同一句话第二次不再走门口、关键�
 });
 
 test("预制菜：认出来就只说一步；分不清的岔路两条都给；没认出、别的州照旧走五步", async () => {
-  const dishes: Dish[] = [{ id: "fine", state: "WY", matter: "The association is fining them.", point: "Whether notice came first.", settled: "Fines need notice.", todo: "Keep the letter.", law: "STATUTE TEXT", letter: { to: "Board", subject: "Fine", text: "GENERIC LETTER about [what it says]." }, forks: [{ id: "notice", ask: "Did you get a written notice?", branches: [{ id: "no", when: "no written notice yet", settled: "No fine can be imposed yet.", todo: "Ask for it in writing.", letter: { subject: "Notice", text: "NO NOTICE LETTER." } }, { id: "yes", when: "they got a notice", settled: "A hearing comes first.", todo: "Fix it before the hearing." }] }] }];
+  const dishes: Dish[] = [{ id: "fine", state: "WY", matter: "The association is fining them.", point: "Whether notice came first.", settled: "Fines need notice.", todo: "Keep the letter.", law: "STATUTE TEXT", forks: [{ id: "notice", ask: "Did you get a written notice?", branches: [{ id: "no", when: "no written notice yet", settled: "No fine can be imposed yet.", todo: "Ask for it in writing.", letter: { subject: "Notice", text: "NO NOTICE LETTER." } }, { id: "yes", when: "they got a notice", settled: "A hearing comes first.", todo: "Fix it before the hearing." }] }] }];
   const said = "In Wyoming, my HOA is fining me for my lawn.";
   const run = async (answer: string, words_ = said) => {
     const m = model(), asked: string[] = [], call = (async (a: Asked & { why?: string }) => (a.why === "dish" ? (asked.push(a.messages[0].content!), words(answer)) : (m.call as (x: unknown) => unknown)(a))) as never;
@@ -479,10 +479,10 @@ test("预制菜：认出来就只说一步；分不清的岔路两条都给；�
   assert.match(lastOf(hit.m.at("tell")[0]), /What it turns on: Whether notice[\s\S]*No fine can be imposed yet\.[\s\S]*What was decided: Keep the letter\.\nAsk for it in writing\./);
   assert.ok(!lastOf(hit.m.at("tell")[0]).includes("A hearing comes first."));
   assert.match(hit.t.basis!.law, /STATUTE TEXT/);
-  assert.ok(hit.t.reply!.text.includes("NO NOTICE LETTER.") && !hit.t.reply!.text.includes("GENERIC LETTER"));
+  assert.ok(hit.t.reply!.text.includes("NO NOTICE LETTER."));
   const both = await run('{"matter":"fine","forks":{"notice":"none"}}');
   assert.match(lastOf(both.m.at("tell")[0]), /No fine can be imposed yet\.[\s\S]*A hearing comes first\.[\s\S]*ask: Did you get a written notice\?/);
-  assert.ok(both.t.reply!.text.includes("GENERIC LETTER"));
+  assert.ok(!both.t.reply!.text.includes("NO NOTICE LETTER."), "分不清走哪条就不上信");
   assert.equal((await run('{"matter":"none"}')).m.steps()[0], "point");
   const elsewhere = await run('{"matter":"fine"}', "In Ohio, my HOA is fining me for my lawn.");
   assert.equal(elsewhere.asked.length, 0);
