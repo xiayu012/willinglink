@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { cleanBrainState, talk, type BrainState } from "./brain";
 import { askedKey, type Asked as Asked2, type Looked } from "./asked";
 import { chatRoadOn, chatTurn, inTime } from "./chat-road";
+import { DISH_ASK, type Dish } from "./dishes";
 import { chatOf, cleanChat, cleanKept, keepFinal, keptOf } from "./chat-state";
 import { fileOf, keepInFile } from "./case-file";
 import { BEYOND, HANDS } from "./beyond-letter";
@@ -461,4 +462,27 @@ test("搜过的直接拿出来：同一句话第二次不再走门口、关键�
   const next = model();
   await turn(first.state, POST, next, { asked });
   assert.equal(held.size, 2, "接着聊的不存");
+});
+
+test("预制菜：认出来就只说一步；分不清的岔路两条都给；没认出、别的州照旧走五步", async () => {
+  const dishes: Dish[] = [{ id: "fine", state: "WY", matter: "The association is fining them.", point: "Whether notice came first.", settled: "Fines need notice.", todo: "Keep the letter.", law: "STATUTE TEXT", forks: [{ id: "notice", ask: "Did you get a written notice?", branches: [{ id: "no", when: "no written notice yet", settled: "No fine can be imposed yet.", todo: "Ask for it in writing." }, { id: "yes", when: "they got a notice", settled: "A hearing comes first.", todo: "Fix it before the hearing." }] }] }];
+  const said = "In Wyoming, my HOA is fining me for my lawn.";
+  const run = async (answer: string, words_ = said) => {
+    const m = model(), asked: string[] = [], call = (async (a: Asked & { why?: string }) => (a.why === "dish" ? (asked.push(a.messages[0].content!), words(answer)) : (m.call as (x: unknown) => unknown)(a))) as never;
+    const t = await chatTurn(talk, undefined, words_, words_, { channel: "web" }, call, undefined, { dishes });
+    return { m, t, asked };
+  };
+  const hit = await run('{"matter":"fine","forks":{"notice":"no"}}');
+  assert.deepEqual(hit.m.steps(), ["tell"]);
+  assert.equal(hit.m.door.length, 0);
+  assert.ok(hit.asked[0].includes(said) && hit.asked[0].includes(DISH_ASK));
+  assert.match(lastOf(hit.m.at("tell")[0]), /What it turns on: Whether notice[\s\S]*No fine can be imposed yet\.[\s\S]*What was decided: Keep the letter\.\nAsk for it in writing\./);
+  assert.ok(!lastOf(hit.m.at("tell")[0]).includes("A hearing comes first."));
+  assert.match(hit.t.basis!.law, /STATUTE TEXT/);
+  const both = await run('{"matter":"fine","forks":{"notice":"none"}}');
+  assert.match(lastOf(both.m.at("tell")[0]), /No fine can be imposed yet\.[\s\S]*A hearing comes first\.[\s\S]*ask: Did you get a written notice\?/);
+  assert.equal((await run('{"matter":"none"}')).m.steps()[0], "point");
+  const elsewhere = await run('{"matter":"fine"}', "In Ohio, my HOA is fining me for my lawn.");
+  assert.equal(elsewhere.asked.length, 0);
+  assert.equal(elsewhere.m.steps()[0], "point");
 });
