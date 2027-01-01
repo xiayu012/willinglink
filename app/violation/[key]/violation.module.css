@@ -1,14 +1,14 @@
 .page {
-  --ink: #293d33;
-  --muted: #53645a;
-  --line: #c7d0c7;
-  --paper: #fbfaf7;
+  --ink: #0c3145;
+  --muted: #16597c;
+  --line: #bbd0dc;
+  --paper: #ffffff;
   box-sizing: border-box;
   min-height: 100dvh;
   max-width: 760px;
   margin: 0 auto;
   padding: 24px clamp(16px, 5vw, 40px) 64px;
-  background: #eff1eb;
+  background: #e9f0f3;
   color: var(--ink);
   color-scheme: light;
   line-height: 1.5;
@@ -58,7 +58,7 @@
   width: 100%;
   min-height: 44px;
   margin-top: 4px;
-  border: 1px solid #8e9c92;
+  border: 1px solid #739fb7;
   border-radius: 8px;
   background: #fff;
   padding: 10px 11px;
@@ -93,7 +93,7 @@
   justify-content: center;
   justify-self: start;
   min-height: 46px;
-  border: 1px solid #385144;
+  border: 1px solid #10425d;
   border-radius: 9px;
   padding: 9px 18px;
   font: inherit;
@@ -102,18 +102,18 @@
   cursor: pointer;
 }
 .primary {
-  background: #385144;
+  background: #10425d;
   color: #fff;
 }
 .primary:hover {
-  background: #263e32;
+  background: #0c3044;
 }
 .secondary {
   background: var(--paper);
   color: var(--ink);
 }
 .secondary:hover {
-  background: #e9eee7;
+  background: #e4ecf1;
 }
 .page button:disabled {
   opacity: 0.6;
@@ -139,7 +139,7 @@
 }
 .letter {
   border-radius: 10px;
-  background: #eef1eb;
+  background: #e9f0f3;
   padding: 14px;
 }
 .card details > summary {
@@ -166,7 +166,7 @@
   width: 100%;
   max-height: 420px;
   border-radius: 10px;
-  background: #e3e7e0;
+  background: #dbe6ec;
   object-fit: contain;
 }
 .hash {
@@ -192,7 +192,7 @@
   font-weight: 750;
 }
 .page :is(button, a, input, textarea, select, summary):focus-visible {
-  outline: 2px solid #385144;
+  outline: 2px solid #10425d;
   outline-offset: 3px;
 }
 @media print {

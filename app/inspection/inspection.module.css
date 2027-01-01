@@ -1,8 +1,8 @@
 .page {
-  --cream: #f5f4ef;
-  --teal: #455f52;
-  --ink: #2e3d35;
-  --muted: #566358;
+  --cream: #ffffff;
+  --teal: #144f70;
+  --ink: #0d3449;
+  --muted: #165a7e;
   min-height: 100dvh;
   max-width: 980px;
   margin: 0 auto;
@@ -53,7 +53,7 @@
 }
 
 .brand span {
-  color: #75826d;
+  color: #1d74a3;
 }
 
 .topLink {
@@ -106,9 +106,9 @@
   display: grid;
   gap: 10px;
   padding: 28px;
-  border: 1px solid #d9e0d4;
+  border: 1px solid #cedee6;
   border-radius: 12px;
-  background: #e8ede6;
+  background: #e3ecf0;
 }
 
 .unavailable h2 {
@@ -138,7 +138,7 @@
   min-height: 68px;
   resize: vertical;
   padding: 11px 13px;
-  border: 1px solid #cbd4ca;
+  border: 1px solid #c0d4de;
   border-radius: 8px;
   background: #fff;
   color: var(--ink);
@@ -164,7 +164,7 @@
   overflow: hidden;
   min-height: clamp(280px, 58vh, 560px);
   border-radius: 14px;
-  background: #172a21;
+  background: #081f2c;
   display: grid;
   place-items: center;
 }
@@ -174,7 +174,7 @@
   height: 100%;
   max-height: 68vh;
   object-fit: contain;
-  background: #172a21;
+  background: #081f2c;
 }
 
 .hiddenCanvas {
@@ -203,7 +203,7 @@
   transform: translateX(-50%);
   padding: 9px 16px;
   border-radius: 999px;
-  background: #172a21d9;
+  background: #081f2cd9;
   color: var(--cream);
   font-size: 14px;
   font-weight: 600;
@@ -239,7 +239,7 @@
 .liveBadge {
   padding: 8px 14px;
   border-radius: 999px;
-  background: #f5f4efcc;
+  background: #ffffffcc;
   color: var(--ink);
   font: inherit;
   font-size: 12px;
@@ -252,14 +252,14 @@
 }
 
 .liveBadge {
-  background: #455f52cc;
+  background: #144f70cc;
   color: var(--cream);
 }
 
 .review,
 .result {
   padding: 22px;
-  border: 1px solid #d9e0d4;
+  border: 1px solid #cedee6;
   border-radius: 12px;
   background: #fafbf8;
 }
@@ -270,7 +270,7 @@
   max-height: 460px;
   border-radius: 8px;
   object-fit: contain;
-  background: #e8ede6;
+  background: #e3ecf0;
 }
 
 .reviewActions {
@@ -306,7 +306,7 @@
 }
 
 .secondaryButton {
-  border: 1px solid #b6c5b7;
+  border: 1px solid #a9c4d2;
   background: #fff;
   color: var(--ink);
 }
@@ -364,7 +364,7 @@
 
 .disclaimer {
   padding-top: 14px;
-  border-top: 1px solid #d9e0d4;
+  border-top: 1px solid #cedee6;
   color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
@@ -375,7 +375,7 @@
   display: grid;
   gap: 20px;
   padding: clamp(20px, 4vw, 36px);
-  border: 1px solid #d9e0d4;
+  border: 1px solid #cedee6;
   border-radius: 14px;
   background: #fafbf8;
 }
@@ -394,7 +394,7 @@
   display: grid;
   gap: 8px;
   padding-top: 16px;
-  border-top: 1px solid #e2e7de;
+  border-top: 1px solid #d9e5ec;
 }
 
 .reportSection h2 {
@@ -442,7 +442,7 @@
   display: grid;
   gap: 10px;
   padding-top: 14px;
-  border-top: 1px solid #e2e7de;
+  border-top: 1px solid #d9e5ec;
   color: var(--muted);
   font-size: 12px;
 }

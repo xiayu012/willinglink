@@ -90,7 +90,7 @@ const linked = (text: string) => text.split(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)
   return out;
 }, []);
 const rich = (text: string) => text.split(/((?:^[ \t]*>.*(?:\n|$))+)/m).map((part, i) =>
-  i % 2 ? <span key={i} style={{ display: "block", margin: "4px 0", paddingLeft: 10, borderLeft: "3px solid #b6c5b7" }}>{linked(part.replace(/^[ \t]*>[ \t]?/gm, "").trimEnd())}</span> : <span key={i}>{linked(part)}</span>);
+  i % 2 ? <span key={i} style={{ display: "block", margin: "4px 0", paddingLeft: 10, borderLeft: "3px solid #a9c4d2" }}>{linked(part.replace(/^[ \t]*>[ \t]?/gm, "").trimEnd())}</span> : <span key={i}>{linked(part)}</span>);
 
 // 购物车的 Start 直接打开那件功能的页面（2026-12-26：原来是替他发一句话，AI 再答一遍、放回同一张卡，绕圈）。
 // 页面自己认的预填办法（use-prefill.ts）：存一份，页面已经挂着的再喊一声。
@@ -143,7 +143,7 @@ function unlettered(l: Line): string {
 /** 查过的东西原样堆在横线下面，小字（jimmy 2026-12-31：可以很原始，不做任何处理）。长的在框里滑，不把信和按钮推远。 */
 function Basis({ found, law, zh }: { found: string; law: string; zh: boolean }) {
   return (
-    <section aria-label={zh ? "AI 查过的资料" : "What our AI looked up"} style={{ margin: "0 4px 18px", borderTop: "1px solid #b6c5b7", paddingTop: 8, fontSize: 12, lineHeight: 1.5, color: "#4a554f" }}>
+    <section aria-label={zh ? "AI 查过的资料" : "What our AI looked up"} style={{ margin: "0 4px 18px", borderTop: "1px solid #a9c4d2", paddingTop: 8, fontSize: 12, lineHeight: 1.5, color: "#134d6c" }}>
       <p style={{ margin: "0 0 4px", fontWeight: 700 }}>{zh ? "AI 查过的资料" : "What our AI looked up"}</p>
       <div tabIndex={0} style={{ maxHeight: 160, overflowY: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{[found, law].filter(Boolean).join("\n\n---\n\n")}</div>
     </section>
@@ -451,7 +451,7 @@ export function BrainChat() {
               {!busy && i === chat.lines.length - 1 && <ShareAnswer key={chat.lines.length} zh={zh} question={saidBy(chat.lines)} text={unlettered(l)} law={basis?.law ?? ""} />}
             </Fragment>
           ) : (
-            <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#445f50", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>
+            <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#144f6f", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>
           ),
         )}
         {busy && slow && <div className={styles.askGuide}><span className={styles.askGuideMark} aria-hidden="true">AI</span><p role="status">{slow}</p></div>}
@@ -506,7 +506,7 @@ export function BrainChat() {
           <section aria-label={zh ? "购物车" : "Your cart"} style={{ margin: "0 0 20px", border: "2px solid var(--teal)", borderRadius: 16, background: "#fff", overflow: "hidden" }}>
             <header style={{ padding: "8px 14px", background: "var(--teal)", color: "#fff", fontSize: 14, fontWeight: 600 }}>🛒 {zh ? `购物车 · ${items.length} 样` : `Your cart · ${items.length}`}</header>
             {items.map((x, i) => (
-              <div key={x.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "8px 14px", borderTop: i ? "1px solid #e3e9e3" : 0 }}>
+              <div key={x.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "8px 14px", borderTop: i ? "1px solid #dee8ee" : 0 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <strong style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}>{(zh && x.zh?.title) || x.title}</strong>
                   {/* 手机上说明最多三行、14 号字、颜色加深（2026-12-23/24 手机界面检查：九行占半屏；两行又小又淡读不全）。 */}

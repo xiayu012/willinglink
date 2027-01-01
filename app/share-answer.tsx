@@ -5,7 +5,7 @@ import { browserId } from "./hand-off";
 
 // 回话下面的“分享”（lib/fretgone/share.ts）：先把要露出去的原样摆给他看、能删改，他点了才做链接。
 const button = { minHeight: 44, padding: "8px 16px", border: "2px solid var(--teal)", borderRadius: 999, background: "#fff", color: "var(--teal)", fontSize: 14, fontWeight: 600 } as const;
-const field = { display: "block", width: "100%", boxSizing: "border-box", margin: "4px 0 10px", padding: 10, border: "1px solid #b6c5b7", borderRadius: 10, font: "inherit", fontSize: 16 } as const;
+const field = { display: "block", width: "100%", boxSizing: "border-box", margin: "4px 0 10px", padding: 10, border: "1px solid #a9c4d2", borderRadius: 10, font: "inherit", fontSize: 16 } as const;
 
 export function ShareAnswer({ zh, question, text, law }: { zh: boolean; question: string; text: string; law: string }) {
   const [look, setLook] = useState<{ title: string; text: string; checked: boolean }>();
@@ -47,7 +47,7 @@ export function ShareAnswer({ zh, question, text, law }: { zh: boolean; question
     <div style={{ margin: "0 4px 16px", fontSize: 14, lineHeight: 1.45 }}>
       {!look && !link && <button type="button" style={button} disabled={busy} onClick={preview}>{busy ? t("Taking out private details…", "正在去掉私事…") : t("Share this answer", "分享这段回答")}</button>}
       {look && !link && (
-        <div style={{ border: "1px solid #b6c5b7", borderRadius: 14, padding: 14 }}>
+        <div style={{ border: "1px solid #a9c4d2", borderRadius: 14, padding: 14 }}>
           <p style={{ margin: "0 0 10px" }}>{t("This is all anyone with the link will see, plus the law our AI looked up. Your own message and the letter stay with you.", "拿到链接的人只看得到下面这些和查到的法条。您打的话和信不会给出去。")}{" "}<strong>{look.checked ? t("We took out names and addresses; please read it once.", "名字和地址已去掉，请再看一遍。") : t("We could not check for names. Please take them out yourself.", "没能检查人名，请自己删掉。")}</strong></p>
           <label>{t("Title", "标题")}<input style={field} value={look.title} onChange={(e) => setLook({ ...look, title: e.target.value })} /></label>
           <label>{t("Answer", "回答")}<textarea style={field} rows={10} value={look.text} onChange={(e) => setLook({ ...look, text: e.target.value })} /></label>

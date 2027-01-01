@@ -98,7 +98,7 @@ export default function Home() {
           下面那些弹层还在：寄出去的信和邮件里有 #xxx-preview 的链接。 */}
       <main id="main" className={styles.searchMain}>
         <section id="resolution" className={styles.searchHero} aria-labelledby="hero-title">
-          <Image className={styles.searchDove} src="/images/dove-globe.png" alt="A dove standing on a globe" width={309} height={420} priority />
+          <Image className={styles.searchDove} src="/images/dove-globe-white.png" alt="A dove standing on a globe" width={309} height={420} priority />
           <h1 id="hero-title" className={styles.searchName}>
             <a className={`${styles.brand} ${wordmark.className}`} href="/">
               FretGone

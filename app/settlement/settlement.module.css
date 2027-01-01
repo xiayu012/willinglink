@@ -1,14 +1,14 @@
 .page {
-  --ink: #293d33;
-  --muted: #53645a;
-  --line: #c7d0c7;
-  --paper: #fbfaf7;
+  --ink: #0c3145;
+  --muted: #16597c;
+  --line: #bbd0dc;
+  --paper: #ffffff;
   box-sizing: border-box;
   min-height: 100dvh;
   max-width: 850px;
   margin: 0 auto;
   padding: 22px clamp(16px, 5vw, 48px) 64px;
-  background: #eff1eb;
+  background: #e9f0f3;
   color: var(--ink);
   color-scheme: light;
   line-height: 1.5;
@@ -69,7 +69,7 @@
   display: block;
   width: 100%;
   margin-top: 5px;
-  border: 1px solid #8e9c92;
+  border: 1px solid #739fb7;
   border-radius: 8px;
   padding: 10px 11px;
   background: white;
@@ -107,7 +107,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  border: 1px solid #506456;
+  border: 1px solid #16577a;
   border-radius: 7px;
   padding: 7px 13px;
   font: inherit;
@@ -115,7 +115,7 @@
   cursor: pointer;
 }
 .primary {
-  background: #385144;
+  background: #10425d;
   color: white;
 }
 .secondary,
@@ -124,11 +124,11 @@
   color: var(--ink);
 }
 .primary:hover {
-  background: #263e32;
+  background: #0c3044;
 }
 .secondary:hover,
 .card .fileLabel:hover {
-  background: #e9eee7;
+  background: #e4ecf1;
 }
 .primary:disabled,
 .secondary:disabled {
@@ -137,7 +137,7 @@
 }
 .page :is(button, a, input, textarea, select):focus-visible,
 .fileLabel:focus-within {
-  outline: 2px solid #385144;
+  outline: 2px solid #10425d;
   outline-offset: 3px;
 }
 .muted {
@@ -180,7 +180,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-family: inherit;
-  background: #eef1eb;
+  background: #e9f0f3;
   border-radius: 8px;
   padding: 14px;
 }

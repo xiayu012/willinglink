@@ -22,7 +22,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
       {s.title && <h1 style={{ fontSize: 22, lineHeight: 1.3, letterSpacing: "normal" }}>{s.title}</h1>}
       <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", lineHeight: 1.55 }}>{s.text}</p>
       {s.law && (
-        <details style={{ borderTop: "1px solid #b6c5b7", paddingTop: 8, fontSize: 12, lineHeight: 1.5 }}>
+        <details style={{ borderTop: "1px solid #a9c4d2", paddingTop: 8, fontSize: 12, lineHeight: 1.5 }}>
           <summary style={{ minHeight: 44, cursor: "pointer", fontWeight: 700 }}>{t("What our AI looked up", "AI 查过的资料")}</summary>
           <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{s.law}</div>
         </details>
