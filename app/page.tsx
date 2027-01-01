@@ -66,21 +66,6 @@ export const metadata: Metadata = {
   },
 };
 
-const recommendToHoaSubject = "Recommendation: FretGone for our HOA";
-const recommendToHoaBody = [
-  "Hello Board,",
-  "",
-  "I'd like to recommend that our HOA sign up for FretGone's ongoing HOA mediation plan (https://fretgone.com).",
-  "",
-  "It costs $1 per unit per month, billed to the HOA. In return, every homeowner gets unlimited IDR & ADR cases, financial records requests, HOA expense discussions, visual inspections, property damage claims, and rule amendment campaigns.",
-  "",
-  "It would help us resolve disputes early and make community decisions together. You can reach FretGone at contact@fretgone.com.",
-  "",
-  "Thank you,",
-].join("\n");
-const recommendToHoaHref = `mailto:?cc=contact@fretgone.com&subject=${encodeURIComponent(
-  recommendToHoaSubject,
-)}&body=${encodeURIComponent(recommendToHoaBody)}`;
 
 export default function Home() {
   return (
@@ -631,7 +616,6 @@ export default function Home() {
       </div>
       <footer className={styles.footer}>
         <nav aria-label="Footer navigation">
-          <a href={recommendToHoaHref}>Recommend to my HOA</a>
           <a href="mailto:contact@fretgone.com">Contact</a>
           <a href="/privacy">Privacy</a>
           <a href="/terms">Terms</a>

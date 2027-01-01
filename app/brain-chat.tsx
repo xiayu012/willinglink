@@ -5,7 +5,7 @@ import { CourtForms } from "./court-forms";
 import { EARLY, takeEarly } from "./brain-early";
 import { HandOff } from "./hand-off";
 import { ShareChat } from "./share-answer";
-import { ArrowRight, Mic, Paperclip, Square, X } from "lucide-react";
+import { ArrowRight, Mic, Paperclip, Square, SquarePen, X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { BrainState, Draft } from "@/lib/fretgone/brain/brain";
 import type { BuildRef } from "@/lib/fretgone/brain/builds";
@@ -142,7 +142,7 @@ function Basis({ found, law, zh }: { found: string; law: string; zh: boolean }) 
   return (
     <section aria-label={zh ? "AI 查过的资料" : "What our AI looked up"} style={{ margin: "0 4px 18px", borderTop: "1px solid #a9c4d2", paddingTop: 8, fontSize: 12, lineHeight: 1.5, color: "#09364e" }}>
       <p style={{ margin: "0 0 4px", fontWeight: 700 }}>{zh ? "AI 查过的资料" : "What our AI looked up"}</p>
-      <div tabIndex={0} style={{ maxHeight: 160, overflowY: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{[found, law].filter(Boolean).join("\n\n---\n\n")}</div>
+      <div tabIndex={0} style={{ maxHeight: 160, overflowY: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{[found, law].filter(Boolean).join("\n\n")}</div>
     </section>
   );
 }
@@ -438,10 +438,9 @@ export function BrainChat() {
   const shareable = chat.lines.some((l) => l.who === "you") && chat.lines.some((l) => l.who === "ai");
   return (
     <div className={styles.askSearch} data-talking={chat.lines.length > 0 || busy ? "" : undefined}>
-      {/* 有了回答就能分享整段聊天。空出的这一条让右上角的悬浮方块不压住第一句。 */}
+      {/* 有了回答就能分享整段聊天。 */}
       {shareable && (
         <>
-          <div style={{ height: 72 }} aria-hidden="true" />
           {!busy && <ShareChat zh={zh} chat={chat.lines.map((l) => `${l.who === "you" ? (zh ? "问" : "Question") : "FretGone AI"}:\n${unlettered(l)}`).join("\n\n")} law={basis?.law ?? ""} />}
         </>
       )}
@@ -589,7 +588,7 @@ export function BrainChat() {
       </form>
       {chat.lines.length > 0 && !busy && (
         <div className={styles.askGuideLinks}>
-          <button type="button" onClick={() => { keep(EMPTY); setFailed(false); }}>{zh ? "重新开始" : "Start over"}</button>
+          <button type="button" onClick={() => { keep(EMPTY); setFailed(false); }}><SquarePen size={18} aria-hidden="true" />{zh ? "新对话" : "New chat"}</button>
         </div>
       )}
       {failed && <p className={styles.askSearchHint}>Our AI assistant cannot answer right now. What you wrote is still here, so you can try again.</p>}
