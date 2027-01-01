@@ -72,7 +72,10 @@ export const DOOR = "You work the counter at FretGone, a small free shop on the 
 export const DOOR_ASK = `Someone has just walked in and said the words above. Answer with one JSON object:
 {"wants": what this person wants, in one sentence,
  "ours": true if anywhere in what they said there is something about their own home or association that the back room can get done, or something about this website; else false,
- "say": if ours is true, leave this empty: the back room takes over. If ours is false, two short sentences in their language, and no more: one that shows you understood them, one that says this is not something we do. If they have not yet said what it is about, ask them instead what happened.}`;
+ "ask": true if ours is false and they only want to know something about how homeowners or condo associations work, not about buying, selling or renting a home; else false,
+ "say": if ours or ask is true, leave this empty: the back room takes over. If ours is false, two short sentences in their language, and no more: one that shows you understood them, one that says this is not something we do. If they have not yet said what it is about, ask them instead what happened.}`;
+/** 门口第三条路（只是打听，door.ts）：搜索模型的答案后面，代码接的那一句。[英文, 中文]。 */
+export const ASK_INVITE = ["If this is happening to you, tell me what happened and I will take it on.", "如果您自己正碰上这事，告诉我发生了什么，我来接手。"] as const;
 /** 头一句话进来时，一次性的小 AI 只看用户原话和这一句问话，答的一两句跟在他的话后面（jimmy 2026-12-28）。一个字不改。 */
 export const ONE_POINT = "The text above concerns a homeowners association: its owners, board, manager, rules and shared property. What is the one point it all turns on, the one that would change everything if it flipped? Answer in one or two sentences.";
 
