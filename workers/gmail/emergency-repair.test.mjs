@@ -52,7 +52,7 @@ assert.match(summary, /Harbor Plumbing, 410-555-0199/);
 assert.doesNotMatch(summary, /dispatch@harbor/);
 const notice = ownerNotice('ab12cd34', p, p.directors);
 assert.match(notice, /Fire, gas, injury: 911\./);
-assert.match(notice, /Call or text \(650\) 686-2424\ncontact@fretgone\.com/);
+assert.match(notice, /Email contact@fretgone\.com/);
 assert.doesNotMatch(notice, /Do not|Please/);
 assert.doesNotMatch(notice, /mailto:/);
 assert.doesNotMatch(notice, /pat@example\.com|dispatch@harbor/);

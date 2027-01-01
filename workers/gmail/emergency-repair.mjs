@@ -1,7 +1,7 @@
 // 紧急维修（起因是 Reddit 案例：自管公寓没人愿意 24 小时接紧急电话）。现在的流程（2026-12-13）：
 // 1. 业主给董事会发一封推荐信，里面有链接；一位董事在网页上填小区名、地址、修理公司并同意，就开通。
 //    董事只收邮件。修理公司回 YES 之后才会收到我们的 AI 电话和短信。
-// 2. 出事时业主直接打电话或发短信给 (650) 686-2424，或发邮件。修理公司的电话不对业主保密。
+// 2. 出事时业主发邮件给 contact@fretgone.com。修理公司的电话不对业主保密。
 // 3. 我们马上派给工种对得上的修理公司；对不上或没接，问名单上其它家。不找董事。
 // 4. 派工出发后，AI 问业主一句还缺什么（单元号、情况、怎么进门），答复转给修理公司。
 // 5. 修理公司回 DONE 结案，董事收一行记录。不问金额。
@@ -259,7 +259,7 @@ export const newFormToken = () => Array.from(crypto.getRandomValues(new Uint8Arr
 export function organizerAdoptedEmail(ref) {
   return {
     subject: planSubject(ref, 'Your board turned on emergency repairs'),
-    body: [`Call or text ${HOTLINE}`, 'contact@fretgone.com'].join('\n'),
+    body: `Email ${HOTLINE}`,
   };
 }
 
@@ -372,9 +372,8 @@ export const reportBodyTemplate = ({ photos = false } = {}) => ['What is happeni
 export function ownerNotice(ref, p, directors) {
   return [
     `${p.community || 'Our association'}: emergency repairs`,
-    `Call or text ${HOTLINE}`,
-    'contact@fretgone.com',
-    'What broke and where. From your number or email on file.',
+    `Email ${HOTLINE}`,
+    'What broke and where. From your email on file.',
     ...(p.definition && p.definition !== DEFAULT_DEFINITION ? [`Covers: ${p.definition}`] : []),
     'Fire, gas, injury: 911.',
   ].join('\n');
