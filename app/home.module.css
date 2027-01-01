@@ -1778,14 +1778,23 @@ a.brand {
   margin: 0;
   font-size: inherit;
 }
+.searchDove {
+  display: block;
+  width: auto;
+  height: clamp(110px, 21vh, 170px);
+  margin: 0 auto -12px;
+}
 .searchName .brand {
-  font-size: clamp(52px, 9vw, 76px);
-  letter-spacing: -0.045em;
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: #0d3850;
 }
 .searchLine {
-  margin: 14px 0 0;
+  margin: 2px 0 0;
   color: var(--muted);
-  font-size: 19px;
+  font-size: clamp(25px, 5.5vw, 34px);
+  line-height: 1.3;
 }
 .askCompose {
   display: grid;
@@ -1828,4 +1837,25 @@ a.brand {
 }
 .searchHome:has([data-talking]) .askCompose textarea {
   min-height: 44px;
+}
+.searchHome:has([data-talking]) .searchDove {
+  display: none;
+}
+.searchHome:has([data-talking]) .searchName .brand {
+  font-size: 24px;
+}
+/* 底下那一栏像常见首页那样小（jimmy 2026-12-31）。 */
+.searchHome .footer {
+  justify-content: center;
+  padding: 10px 20px;
+}
+.searchHome .footer nav {
+  justify-content: center;
+  gap: 4px 20px;
+  font-size: 12px;
+}
+.searchHome .footer nav a {
+  min-height: 32px;
+  font-size: 12px;
+  color: var(--muted);
 }
