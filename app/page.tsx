@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { ManifestCards, ManifestSections } from "./manifest-home";
 import { ArrowRight, ChevronDown, X } from "lucide-react";
+import { Outfit } from "next/font/google";
 import styles from "./home.module.css";
 import { IdrIntakePreview } from "./idr-intake-preview";
 import { BankAccessPreview } from "./bank-access-preview";
@@ -41,6 +43,9 @@ function PowerEntries({ ids }: { ids: PowerId[] }) {
 }
 
 const POWER_IDS: PowerId[] = ["reject-budget", "hoa-audit", "hold-meeting", "hold-election", "reverse-rule", "binding-order"];
+
+// 首页的名字用的字（jimmy 2026-12-31：原来的又大又丑，要像谷歌首页那样好看）。
+const wordmark = Outfit({ subsets: ["latin"], weight: ["500"] });
 
 export const metadata: Metadata = {
   title: "FretGone — AI Search Engine for HOA",
@@ -93,12 +98,13 @@ export default function Home() {
           下面那些弹层还在：寄出去的信和邮件里有 #xxx-preview 的链接。 */}
       <main id="main" className={styles.searchMain}>
         <section id="resolution" className={styles.searchHero} aria-labelledby="hero-title">
+          <Image className={styles.searchDove} src="/images/dove-globe.png" alt="A dove standing on a globe" width={309} height={420} priority />
           <h1 id="hero-title" className={styles.searchName}>
-            <a className={styles.brand} href="/">
-              FretGone<span>.</span>
+            <a className={`${styles.brand} ${wordmark.className}`} href="/">
+              FretGone
             </a>
           </h1>
-          <p className={styles.searchLine}>AI search engine for HOA</p>
+          <p className={`${styles.searchLine} ${wordmark.className}`}>AI Search Engine for HOA</p>
           <BrainChat />
         </section>
             {/* 2026-12-12 jimmy：不收进 More，全部铺开，像报纸那样分栏，用户愿意翻着找。按「我遇到什么事」分组。 */}
@@ -649,12 +655,6 @@ export default function Home() {
         </div>
       </div>
       <footer className={styles.footer}>
-        <div>
-          <a className={styles.brand} href="/">
-            FretGone<span>.</span>
-          </a>
-          <span>© {new Date().getFullYear()} FretGone LLC</span>
-        </div>
         <nav aria-label="Footer navigation">
           <a href={recommendToHoaHref}>Recommend to my HOA</a>
           <a href="mailto:contact@fretgone.com">Contact</a>

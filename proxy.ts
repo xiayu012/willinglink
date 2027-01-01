@@ -220,6 +220,11 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     return NextResponse.next();
   }
 
+  // 公开的图片和图标（首页的鸽子、分享预览图、手机图标）：没访客账号也要拿得到，图片优化器取图时不带 cookie。
+  if (pathname.startsWith("/images/") || pathname.startsWith("/icons/") || pathname === "/manifest.webmanifest") {
+    return NextResponse.next();
+  }
+
   // 静态服务首页与现有公开介绍/法律页无需建立访客账号。
   if (
     ["/", "/stream", "/verify", "/picture-terms", "/about", "/privacy", "/terms"].includes(
