@@ -438,18 +438,18 @@ export function BrainChat() {
   const shareable = chat.lines.some((l) => l.who === "you") && chat.lines.some((l) => l.who === "ai");
   return (
     <div className={styles.askSearch} data-talking={chat.lines.length > 0 || busy ? "" : undefined}>
-      {/* 有了回答就能分享整段聊天；又说了话，内容变了，链接重新做。空出的这一条让悬浮按钮不压住第一句。 */}
+      {/* 有了回答就能分享整段聊天。空出的这一条让右上角的悬浮方块不压住第一句。 */}
       {shareable && (
         <>
-          <div style={{ height: 60 }} aria-hidden="true" />
-          {!busy && <ShareChat key={chat.lines.length} zh={zh} chat={chat.lines.map((l) => `${l.who === "you" ? (zh ? "问" : "Question") : "FretGone AI"}:\n${unlettered(l)}`).join("\n\n")} law={basis?.law ?? ""} />}
+          <div style={{ height: 72 }} aria-hidden="true" />
+          {!busy && <ShareChat zh={zh} chat={chat.lines.map((l) => `${l.who === "you" ? (zh ? "问" : "Question") : "FretGone AI"}:\n${unlettered(l)}`).join("\n\n")} law={basis?.law ?? ""} />}
         </>
       )}
       <div role="log" aria-label="Conversation">
         {chat.lines.map((l, i) =>
           l.who === "ai" ? (
             <Fragment key={i}>
-              <div ref={i === chat.lines.length - 1 ? answer : undefined} className={styles.askGuide} style={{ scrollMarginTop: 76 }}>
+              <div ref={i === chat.lines.length - 1 ? answer : undefined} className={styles.askGuide} style={{ scrollMarginTop: 84 }}>
                 <span className={styles.askGuideMark} aria-hidden="true">AI</span>
                 <p style={{ whiteSpace: "pre-line", minWidth: 0, overflowWrap: "anywhere" }}>{rich(folded(l, zh))}</p>
               </div>
