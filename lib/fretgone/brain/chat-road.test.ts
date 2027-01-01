@@ -410,26 +410,14 @@ test("第三问前就知道手里有哪些手；手伸出去只差他的邮箱�
   assert.ok(!n.at("tell")[0].messages.at(-1)!.content!.includes("Not started"));
 });
 
-const NO = JSON.stringify({ wants: "a job", kind: "no", say: "You are looking for work. That is not something we do." });
-test("门口：不归我们办的，只回那一句，五步一步都不走；下一句说了事，照样从头进", async () => {
-  const shut = model({}, [NO]), first = await turn(undefined, "Are you hiring?", shut);
-  assert.equal(first.text, "You are looking for work. That is not something we do.");
-  assert.deepEqual(shut.steps(), []);
-  assert.ok(first.steps!.includes("step:door:no"));
-  const open = model(), second = await turn(first.state, POST, open), later = model({}, [NO]);
-  assert.ok(open.door[0].includes("Are you hiring?") && open.door[0].includes(POST), "门口看得到前面说过的");
-  assert.deepEqual(open.steps(), ["point", "settle", "settle", "decide", "make", "tell"]);
-  await turn(second.state, "Thanks", later);
-  assert.equal(later.door.length, 0, "进来过的不再过门口");
-  assert.deepEqual(later.steps(), ["decide", "make", "tell"]);
-});
-
-test("门口：没问成、答得读不懂、说放行，都放进去；传了文件的不问；家里正出事的不拦", async () => {
-  for (const x of [null, "Sorry?", '{"kind":"no","say":""}', '{"kind":"done","say":"Hi."}']) { const m = model({}, [x]); await turn(undefined, POST, m); assert.equal(m.steps()[0], "point", String(x)); }
-  const file = model({}, [NO]); await turn(undefined, POST, file, { attached: "bylaws" });
+const ANSWER = '{"wants":"x","kind":"answer"}';
+test("门口：没问成、答得读不懂、说要办事，都进五步；传了文件的不问；进来过的不再过门口", async () => {
+  for (const x of [null, "Sorry?", "{}", '{"wants":"x","kind":"done"}']) { const m = model({}, [x]); await turn(undefined, POST, m); assert.equal(m.steps()[0], "point", String(x)); }
+  const file = model({}, [ANSWER]); await turn(undefined, POST, file, { attached: "bylaws" });
   assert.equal(file.door.length, 0);
-  const now = model({ tell: [words("Shut the water off.")] }, [NO]);
-  assert.equal((await turn(undefined, "Water everywhere!", now, { happening: Promise.resolve(true) })).text, "Shut the water off.");
+  const first = await turn(undefined, POST, model()), later = model({}, [ANSWER]);
+  await turn(first.state, "Thanks", later);
+  assert.equal(later.door.length, 0, "进来过的不再过门口");
 });
 
 test("门口：只是打听的不走五步，短答带出处和一句邀请；下一句照头一件事走满五步，不再过门口", async () => {
