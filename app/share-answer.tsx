@@ -3,11 +3,14 @@
 import { useState } from "react";
 import { browserId } from "./hand-off";
 
-// 回话下面的“分享”（lib/fretgone/share.ts）：先把要露出去的原样摆给他看、能删改，他点了才做链接。
-const button = { minHeight: 44, padding: "8px 16px", border: "2px solid var(--teal)", borderRadius: 999, background: "#fff", color: "var(--teal)", fontSize: 14, fontWeight: 600 } as const;
-const field = { display: "block", width: "100%", boxSizing: "border-box", margin: "4px 0 10px", padding: 10, border: "1px solid #a9c4d2", borderRadius: 10, font: "inherit", fontSize: 16 } as const;
+// 分享这段聊天（lib/fretgone/share.ts）。jimmy 2026-12-31：发了消息就冒出很明显的悬浮窗，按钮直接写字；
+// 像 ChatGPT 那样写明白：点了才创建链接，链接是公开的，拿到的人都看得到。没点“创建”之前什么都不存、不公开。
+const button = { minHeight: 44, padding: "10px 18px", border: "2px solid #09364e", borderRadius: 999, background: "#fff", color: "#09364e", fontSize: 15, fontWeight: 700 } as const;
+const solid = { ...button, background: "#09364e", color: "#fff" } as const;
+const field = { display: "block", width: "100%", boxSizing: "border-box", margin: "4px 0 10px", padding: 10, border: "1px solid #a9c4d2", borderRadius: 10, font: "inherit", fontSize: 16, color: "#09364e", background: "#fff" } as const;
 
-export function ShareAnswer({ zh, question, text, law }: { zh: boolean; question: string; text: string; law: string }) {
+export function ShareChat({ zh, chat, law }: { zh: boolean; /** 要分享的来往（信不在里面）。 */ chat: string; law: string }) {
+  const [open, setOpen] = useState(false);
   const [look, setLook] = useState<{ title: string; text: string; checked: boolean }>();
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
@@ -21,9 +24,11 @@ export function ShareAnswer({ zh, question, text, law }: { zh: boolean; question
   };
   const failed = (error?: string) => setNote(error ?? t("That did not work. Please try again.", "没做成，请再试一次。"));
   const preview = async () => {
+    setOpen(true);
+    if (look || link) return;
     setBusy(true);
     setNote("");
-    const out = await post({ op: "preview", question, text });
+    const out = await post({ op: "preview", text: chat });
     if (out.ok) setLook({ title: out.title ?? "", text: out.text ?? "", checked: Boolean(out.checked) });
     else failed(out.error);
     setBusy(false);
@@ -44,18 +49,41 @@ export function ShareAnswer({ zh, question, text, law }: { zh: boolean; question
     setBusy(false);
   };
   return (
-    <div style={{ margin: "0 4px 16px", fontSize: 14, lineHeight: 1.45 }}>
-      {!look && !link && <button type="button" style={button} disabled={busy} onClick={preview}>{busy ? t("Taking out private details…", "正在去掉私事…") : t("Share this answer", "分享这段回答")}</button>}
-      {look && !link && (
-        <div style={{ border: "1px solid #a9c4d2", borderRadius: 14, padding: 14 }}>
-          <p style={{ margin: "0 0 10px" }}>{t("This is all anyone with the link will see, plus the law our AI looked up. Your own message and the letter stay with you.", "拿到链接的人只看得到下面这些和查到的法条。您打的话和信不会给出去。")}{" "}<strong>{look.checked ? t("We took out names and addresses; please read it once.", "名字和地址已去掉，请再看一遍。") : t("We could not check for names. Please take them out yourself.", "没能检查人名，请自己删掉。")}</strong></p>
-          <label>{t("Title", "标题")}<input style={field} value={look.title} onChange={(e) => setLook({ ...look, title: e.target.value })} /></label>
-          <label>{t("Answer", "回答")}<textarea style={field} rows={10} value={look.text} onChange={(e) => setLook({ ...look, text: e.target.value })} /></label>
-          <p style={{ display: "flex", gap: 8, margin: 0 }}><button type="button" style={{ ...button, background: "var(--teal)", color: "#fff" }} disabled={busy} onClick={make}>{t("Make the link", "生成链接")}</button><button type="button" style={button} onClick={() => setLook(undefined)}>{t("Cancel", "算了")}</button></p>
+    <>
+      {/* 悬浮在屏幕最上面：输入框和正在看的回答在下面，挡不着。占住的这一条高度由外面那个空位让出来。 */}
+      <div style={{ position: "fixed", top: "calc(8px + env(safe-area-inset-top))", left: 0, right: 0, zIndex: 50, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
+        <button type="button" style={{ ...solid, pointerEvents: "auto", border: "2px solid #fff", boxShadow: "0 6px 24px #09364e66", minHeight: 48, padding: "10px 24px", fontSize: 16 }} onClick={preview}>
+          {t("↗ Share this chat", "↗ 分享这段聊天")}
+        </button>
+      </div>
+      {open && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 200, display: "flex", alignItems: "flex-end", justifyContent: "center", background: "#09364e99" }} onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+          <div role="dialog" aria-modal="true" aria-label={t("Share a public link", "分享公开链接")} style={{ width: "100%", maxWidth: 560, maxHeight: "90dvh", overflowY: "auto", boxSizing: "border-box", padding: 18, borderRadius: "18px 18px 0 0", background: "#f5f5f7", color: "#09364e", fontSize: 15, lineHeight: 1.45 }}>
+            <h2 style={{ margin: "0 0 8px", fontSize: 19, letterSpacing: "normal" }}>{link ? t("Your public link", "您的公开链接") : t("Create a public link to this chat", "为这段聊天创建公开链接")}</h2>
+            <p style={{ margin: "0 0 10px", fontWeight: 700 }}>{link ? t("This link is public: anyone who has it can read this chat.", "这个链接是公开的：任何拿到它的人都能看到。") : t("The link will be public: anyone who has it can see everything below. No link exists until you tap “Create public link”.", "链接是公开的：任何拿到它的人都能看到下面的全部内容。您不点“创建公开链接”，就不会有链接。")}</p>
+            {link ? (
+              <>
+                <p style={{ overflowWrap: "anywhere" }}><a href={link} style={{ color: "#09364e", textDecoration: "underline" }}>{link}</a></p>
+                <p style={{ margin: "0 0 10px" }}>{t("Messages you send after this are not added to it.", "之后再聊的内容不会加进去。")}</p>
+              </>
+            ) : look ? (
+              <>
+                <p style={{ margin: "0 0 10px" }}>{look.checked ? t("We took out names and addresses. Please read it once and delete anything private. Letters are never included.", "名字和地址已去掉，请看一遍，把不想公开的删掉。信不会放进去。") : t("We could not check for names. Please delete names and other private details yourself. Letters are never included.", "没能检查人名，请自己删掉人名和私事。信不会放进去。")}</p>
+                <label>{t("Title", "标题")}<input style={field} value={look.title} onChange={(e) => setLook({ ...look, title: e.target.value })} /></label>
+                <label>{t("The chat", "聊天内容")}<textarea style={field} rows={9} value={look.text} onChange={(e) => setLook({ ...look, text: e.target.value })} /></label>
+                {law && <p style={{ margin: "0 0 10px", fontSize: 13 }}>{t("The law our AI looked up is included too.", "AI 查过的法条也会一起放进去。")}</p>}
+              </>
+            ) : busy ? <p role="status">{t("Taking out private details…", "正在去掉私事…")}</p> : null}
+            <p style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: 0 }}>
+              {link ? <button type="button" style={solid} onClick={() => send(link)}>{t("Send the link", "发出去")}</button>
+                : look ? <button type="button" style={solid} disabled={busy} onClick={make}>{t("Create public link", "创建公开链接")}</button>
+                : !busy ? <button type="button" style={solid} onClick={preview}>{t("Try again", "再试一次")}</button> : null}
+              <button type="button" style={button} onClick={() => setOpen(false)}>{link ? t("Done", "好了") : t("Cancel", "算了")}</button>
+            </p>
+            {note && <p role="status">{note}</p>}
+          </div>
         </div>
       )}
-      {link && <p style={{ margin: 0, overflowWrap: "anywhere" }}><a href={link} style={{ color: "var(--teal)" }}>{link}</a>{" "}<button type="button" style={button} onClick={() => send(link)}>{t("Send it", "发出去")}</button></p>}
-      {note && <p role="status">{note}</p>}
-    </div>
+    </>
   );
 }

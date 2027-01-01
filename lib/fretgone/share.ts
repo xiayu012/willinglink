@@ -1,5 +1,5 @@
-// 把一段回答分享给邻居（jimmy 2026-12-31：像 ChatGPT 的分享页；发之前先让他看一眼会露出什么）。
-// 分享出去的只有：一句标题、这段回答、查到的法条。他自己打的话和写的信不出去。
+// 把一段聊天分享给邻居（jimmy 2026-12-31：像 ChatGPT 的分享页；发之前先让他看一眼会露出什么）。
+// 分享出去的是：一句标题、到此为止的来往（jimmy 2026-12-31：像别的 AI 应用，聊到一半分享给人看）、查到的法条。写的信不出去。
 // 邮箱、电话、门牌由代码抹掉；人名、协会名这些由小模型抄出原样的字，代码照着抹。抹完摆给他看、能删改。
 // 存在 funnel_event：flow='share'，ref 是链接里的串，step 是 made / open / asked，vid 是那个浏览器：一个链接带来多少人数得出来。
 import type { gateway } from "./brain/gateway";
@@ -18,17 +18,17 @@ const noLinks = (v: string) => v.replace(/https?:\/\/\S+/g, "").replace(/\bwww\.
 
 export function cleanShared(raw: unknown): Shared | undefined {
   const r = (raw ?? {}) as Partial<Shared>;
-  const text = noLinks(clean(r.text, 8000));
+  const text = noLinks(clean(r.text, 24_000));
   if (text.length < 40) return undefined;
   return { zh: r.zh === true, title: noLinks(clean(r.title, 140).replace(/\n/g, " ")), text, law: noLinks(clean(r.law, 12_000)) };
 }
 
-const ASK = 'Someone wants to share the ANSWER below publicly. List every string in the QUESTION or ANSWER that could identify a person or their home: people\'s names, the association\'s or community\'s name, street addresses, unit or lot numbers, case or account numbers, license plates. Copy each exactly as written. Do not list states, laws, or general words. Then write a short title for the answer that names none of them, in the language of the answer. Reply as JSON: {"private":["..."],"title":"..."}';
+const ASK = 'Someone wants to share the CHAT below publicly. List every string in it that could identify a person or their home: people\'s names, the association\'s or community\'s name, street addresses, unit or lot numbers, case or account numbers, license plates. Copy each exactly as written. Do not list states, laws, or general words. Then write a short title for the chat that names none of them, in the language of the chat. Reply as JSON: {"private":["..."],"title":"..."}';
 
 /** checked=false：没问成模型，只抹了认得出样子的那几样，页面要叫他自己仔细看。 */
-export async function redact(call: typeof gateway, question: string, answer: string): Promise<{ title: string; text: string; checked: boolean }> {
-  const content = `QUESTION:\n${clean(question, 4000)}\n\nANSWER:\n${clean(answer, 8000)}\n\n${ASK}`;
-  const r = await call({ model: HELPER_MODEL, why: "share", system: "", note: "", messages: [{ role: "user", content }], tools: [], json: true, effort: "low", timeout: 20_000, maxTokens: 1500 }).catch(() => null);
+export async function redact(call: typeof gateway, chat: string): Promise<{ title: string; text: string; checked: boolean }> {
+  const content = `CHAT:\n${clean(chat, 24_000)}\n\n${ASK}`;
+  const r = await call({ model: HELPER_MODEL, why: "share", system: "", note: "", messages: [{ role: "user", content }], tools: [], json: true, effort: "low", timeout: 20_000, maxTokens: 3000 }).catch(() => null);
   let title = "", found: string[] = [], checked = false;
   try {
     const raw = r?.message.content ?? "", got = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)) as { private?: unknown; title?: unknown };
@@ -36,5 +36,5 @@ export async function redact(call: typeof gateway, question: string, answer: str
   } catch {}
   // 长的先抹，免得短的把长的切碎。
   const hide = (v: string) => found.sort((a, b) => b.length - a.length).reduce((out, x) => out.split(x).join(GONE), scrubShapes(v));
-  return { title: noLinks(hide(clean(title, 140))), text: noLinks(hide(clean(answer, 8000))), checked };
+  return { title: noLinks(hide(clean(title, 140))), text: noLinks(hide(clean(chat, 24_000))), checked };
 }

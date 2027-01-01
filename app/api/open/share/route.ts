@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const over = (kind: string) => withSql((sql) => overLimit(sql, `share-${kind}:${ip}`, team ? 100 : 10));
     if (op === "preview") {
       if (await over("preview")) return no(FULL, 429);
-      return Response.json(await redact(gateway, String(body.question ?? ""), String(body.text ?? "")));
+      return Response.json(await redact(gateway, String(body.text ?? "")));
     }
     if (op === "make") {
       const shared = cleanShared(body.shared);
