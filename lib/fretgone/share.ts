@@ -14,7 +14,11 @@ export const scrubShapes = (v: string) => v
   .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, GONE)
   .replace(/(?<!\d)(?:\+?1[\s.-]?)?(?:\(\d{3}\)\s?|\d{3}[\s.-])\d{3}[\s.-]?\d{4}(?!\d)/g, GONE)
   .replace(/\b\d{1,6}\s+(?:[A-Z][\w'’.-]*\s+){1,4}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Dr|Drive|Ln|Lane|Ct|Court|Way|Pl|Place|Cir|Circle|Ter|Terrace|Pkwy|Trail)\b\.?/g, GONE);
-const noLinks = (v: string) => v.replace(/https?:\/\/\S+/g, "").replace(/\bwww\.\S+/g, "");
+// 出处那几行（[1] https://…）和政府网站的链接照留，分享页上能点开（页面不进搜索引擎）；别处夹的链接只留站名。
+const noLinks = (v: string) => v.replace(/https?:\/\/\S+/g, (url, at: number) => {
+  if (url.startsWith("https://") && /(?:^|\n)\[\d{1,2}\] $/.test(v.slice(0, at))) return url;
+  try { const u = new URL(url); return u.protocol === "https:" && u.hostname.endsWith(".gov") ? url : u.hostname.replace(/^www\./, ""); } catch { return ""; }
+}).replace(/(?<!\/)\bwww\.\S+/g, "");
 
 export function cleanShared(raw: unknown): Shared | undefined {
   const r = (raw ?? {}) as Partial<Shared>;

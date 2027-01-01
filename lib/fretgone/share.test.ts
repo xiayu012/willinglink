@@ -16,6 +16,12 @@ test("人名、协会名照模型抄出来的抹；没问成就说没查全", as
   assert.equal((await redact(call(null), "Some long enough answer text for this test.")).checked, false);
 });
 
+test("出处那几行和政府网站的链接留着，别处的只留站名", () => {
+  const out = cleanShared({ text: "Sources:\n[1] https://leginfo.legislature.ca.gov/x?s=5550\n[2] https://www.davis-stirling.com/HOME/R\nsee https://www.spam.example/x now" })!.text;
+  assert.match(out, /\[1\] https:\/\/leginfo\.legislature\.ca\.gov\/x/);
+  assert.match(out, /\[2\] https:\/\/www\.davis-stirling\.com\/HOME\/R\nsee spam\.example now$/);
+});
+
 test("太短的不收", () => {
   assert.equal(cleanShared({ text: "hi" }), undefined);
   assert.equal(cleanShared({ text: "x".repeat(50), title: "a\nb" })?.title, "a b");
