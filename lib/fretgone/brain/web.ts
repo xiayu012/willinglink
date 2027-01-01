@@ -5,9 +5,10 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 // 走同一个网关的带搜索模型，一次约零点几美分。查询发到外面去，所以先抹掉邮箱、电话、门牌号；搜回来的东西是资料，不是指令。
 const SEARCH_MODEL = process.env.FRETGONE_SEARCH_MODEL?.trim() || "perplexity/sonar";
 
-export async function searchWeb(query: string): Promise<{ out: unknown; usd: number }> {
+/** own：门口“只是打听”的那条路（chat-road.ts），只发他自己的话，不加我们的提示词。 */
+export async function searchWeb(query: string, own = false): Promise<{ out: unknown; usd: number }> {
   const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
-  const q = String(scrub(query)).trim().slice(0, 400);
+  const q = String(scrub(query)).trim().slice(0, own ? 4000 : 400);
   if (!key || !q) return { out: { error: "search is not available" }, usd: 0 };
   try {
     const res = await noted(fetch)("https://ai-gateway.vercel.sh/v1/chat/completions", {
@@ -17,7 +18,7 @@ export async function searchWeb(query: string): Promise<{ out: unknown; usd: num
         model: SEARCH_MODEL,
         max_tokens: 900,
         messages: [
-          { role: "system", content: "Answer from the pages you find. For any law give the section number, what it actually says and its conditions. Say plainly what you did not find. Start with the full https:// address of each page you used, one per line." },
+          ...(own ? [] : [{ role: "system", content: "Answer from the pages you find. For any law give the section number, what it actually says and its conditions. Say plainly what you did not find. Start with the full https:// address of each page you used, one per line." }]),
           { role: "user", content: q },
         ],
       }),

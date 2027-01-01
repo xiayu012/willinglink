@@ -13,8 +13,8 @@ import { ANSWERED, CAME, isNotice } from "./own-words";
 import { wroteThemselves } from "./web-path";
 import { LOOK } from "@/lib/fretgone/violation/photo-look";
 
-/** seen：state.messages 里前多少条已经在来往里。后来补的话、固定回话、邮件里的回合，下一轮按它补进来。court：这件事走哪种法院证据册（hands/photo-record.ts）。 */
-export type Chat = { messages: ModelMessage[]; seen: number; court?: Court };
+/** asked：上一句只是打听，走了门口的短答（chat-road.ts），下一句直接进五步，不再过门口。seen：state.messages 里前多少条已经在来往里。后来补的话、固定回话、邮件里的回合，下一轮按它补进来。court：这件事走哪种法院证据册（hands/photo-record.ts）。 */
+export type Chat = { messages: ModelMessage[]; seen: number; court?: Court; asked?: true };
 /** 存一段往来要存的那几样。没有来往的（老路走出来的）存卷宗。 */
 export type Kept = Partial<Pick<BrainState, "chat" | "matter" | "point" | "cid" | "turns" | "cost" | "told">>;
 type Call = { type: "tool-call"; toolCallId: string; toolName: string; input: Record<string, unknown> };
@@ -89,7 +89,7 @@ export function cleanChat(raw: unknown): Chat | undefined {
   const all = withEdits(tidy(raw.messages.slice(0, 1000)), raw.edits), from = all.findIndex((m) => m.role === "user");
   if (from < 0) return undefined;
   const court = cleanCaseFile({ point: "x", entries: [], court: raw.court })?.court;
-  return { ...(court ? { court } : {}), messages: shorter(all.slice(from)), seen: Number.isInteger(raw.seen) && Number(raw.seen) > 0 ? Number(raw.seen) : 0 };
+  return { ...(court ? { court } : {}), ...(raw.asked === true ? { asked: true as const } : {}), messages: shorter(all.slice(from)), seen: Number.isInteger(raw.seen) && Number(raw.seen) > 0 ? Number(raw.seen) : 0 };
 }
 
 /** 信照着它写信时的样子放：以后“把那封寄出去”、核信、算卷宗都从 write_letter 里找信，只认这一种样子。 */

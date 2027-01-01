@@ -432,6 +432,31 @@ test("门口：没问成、答得读不懂、说放行，都放进去；传了�
   assert.equal((await turn(undefined, "Water everywhere!", now, { happening: Promise.resolve(true) })).text, "Shut the water off.");
 });
 
+test("门口：只是打听的不走五步，短答带出处和一句邀请；下一句照头一件事走满五步，不再过门口", async () => {
+  const ASKING = '{"wants":"x","ours":false,"ask":true,"say":""}', sent: unknown[][] = [];
+  const web = async (...a: unknown[]) => { sent.push(a); return { usd: 0.005, out: { found: "Dues pay for shared things.[1]", sources: ["https://example.org/dues"] } }; };
+  const m = model({}, [ASKING]), t = await chatTurn(talk, undefined, "What do HOA dues pay for?", "What do HOA dues pay for?", { channel: "web" }, m.call, undefined, { web });
+  const first = keepFinal(t.reply!);
+  assert.deepEqual(m.steps(), []);
+  assert.deepEqual(sent, [["What do HOA dues pay for?", true]]);
+  assert.equal(first.text, "Dues pay for shared things.[1]\n\nSources:\n[1] https://example.org/dues\n\nIf this is happening to you, tell me what happened and I will take it on.");
+  assert.ok(first.steps.includes("step:door:ask"));
+  assert.ok(Math.abs(first.usd - 0.015) < 1e-9, String(first.usd));
+  const next = model(), second = await turn(cleanBrainState(JSON.parse(JSON.stringify(first.state))), POST, next);
+  assert.equal(next.door.length, 0);
+  assert.deepEqual(next.steps(), ["point", "settle", "settle", "decide", "make", "tell"]);
+  assert.ok(lastOf(next.at("settle")[0]).includes("Dues pay for shared things"), "前面的问答当背景");
+  assert.ok(lastOf(next.at("tell")[0]).endsWith(TELL_THEM), "照头一回说");
+  assert.ok(!second.state!.chat!.asked);
+  // 搜不成、正在出事：照常走五步。
+  for (const [more, search] of [[{}, async () => ({ usd: 0, out: { error: "no" } })], [{ happening: Promise.resolve(true) }, web]] as const) {
+    const five = model({}, [ASKING]);
+    await chatTurn(talk, undefined, POST, POST, { channel: "web", ...more }, five.call, undefined, { web: search });
+    assert.ok(five.steps().includes("tell"));
+  }
+  assert.equal(sent.length, 1);
+});
+
 test("十三样表：没翻过那一样就填，先给那一页，这次不填；再叫一次才填", async () => {
   let filled = 0;
   const hands = { fill_form: { tool: { type: "function" as const, function: { name: "fill_form", description: "x", parameters: { type: "object", properties: {} } } }, use: async () => { filled++; return { ok: true }; } } };
