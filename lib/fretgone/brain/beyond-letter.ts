@@ -1,4 +1,6 @@
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
+import type { CartItem } from "./brain";
+import { handCard } from "./hand-cards";
 import { ENGINE_MODEL, plain } from "./engine";
 import { stateCode } from "./law-search";
 import { gateway } from "./gateway";
@@ -12,8 +14,6 @@ import { WHOLE_MATTER } from "./own-words";
 // 给它读的指挥话只有 BEYOND 这一句。FRETGONE_BEYOND_LETTER=0 可关。
 export const BEYOND = "Which of these, if any, does something for this matter that the letter cannot?";
 export const beyondOn = () => process.env.FRETGONE_BEYOND_LETTER !== "0";
-/** 一次最多留两样。 */
-const MOST = 1;
 /** 带法院文件的几样，也算能办事的。 */
 const COURT_PAPERS = new Set(["harassment-order", "urgent-stop", "tow-notice"]);
 /** 几只手已经能办的旧页面：不再摆到 AI 眼前（jimmy 2026-12-27）。页面和里面的案子都还在。 */
@@ -84,19 +84,20 @@ export function need(id: keyof typeof NEEDS, has: ReturnType<typeof given>, zh: 
 }
 
 type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
-type Ask = { point: string; facts: string[]; letter: string; zh: boolean; /** 以前递过的，不再递。 */ had: string[]; canRemind: boolean; today: string; use: Use; call?: typeof gateway; /** 他这一轮自己的话。 */ wrote?: string; /** 他以前几轮说的。 */ earlier?: string[]; /** 邮件来的：邮箱不用再问。 */ byMail?: boolean };
+type Ask = { point: string; facts: string[]; letter: string; zh: boolean; /** 以前递过的，不再递。 */ had: string[]; canRemind: boolean; today: string; use: Use; call?: typeof gateway; /** 他这一轮自己的话。 */ wrote?: string; /** 他以前几轮说的。 */ earlier?: string[]; /** 邮件来的：邮箱不用再问。 */ byMail?: boolean; /** 有购物车的地方（网页）：几只手摆成卡，话里不再接那一句。 */ cart?: boolean };
 const oneLine = (x: unknown) => plain(String(x ?? "")).replace(/\s+/g, " ").trim().slice(0, 300);
 /** 太长的一句不拦腰截断：退到最后一个说完的句子，一句都没说完就不递（2026-12-27 草坪案：“failed to satisfy a To start it”）。 */
 export const wholeLine = (x: unknown) => { const t = plain(String(x ?? "")).replace(/\s+/g, " ").trim(); return t.length <= 300 ? t : (/^.*[.!?。！？]/.exec(t.slice(0, 300))?.[0] ?? ""); };
 
 /** 挑好、放好、提醒设好，返回要接在回话后面的几句。什么都没挑就是空的；出错也当没挑，不影响回话。 */
-export async function beyondLetter({ point, facts, letter, zh, had, canRemind, today, use, call = gateway, wrote = "", earlier = [], byMail }: Ask): Promise<{ lines: string[]; /** 其中还要他开口的几句（提醒是已经设好的，不算）。 */ asks?: string[]; usd: number }> {
+export async function beyondLetter({ point, facts, letter, zh, had, canRemind, today, use, call = gateway, wrote = "", earlier = [], byMail, cart }: Ask): Promise<{ lines: string[]; cards?: CartItem[]; /** 其中还要他开口的几句（提醒是已经设好的，不算）。 */ asks?: string[]; usd: number }> {
   const left = DOING.filter((f) => !had.includes(f.id)), free = HANDS.filter((h) => !had.includes(h.id));
+  if (!left.length && !free.length && !canRemind) return { lines: [], usd: 0 };
   // 栏位名就是全部说明：每样一句话，用他的语言。叫 to_them 时，它把要问邻居的话写给了他（2026-12-27 亚利桑那物业经理帖）。
   const why = zh ? "one_sentence_to_this_person_in_chinese" : "one_sentence_to_this_person";
   const text = { type: "string", maxLength: 240 };
   const line = { ...text, description: "Said to the person who wrote to us, as \"you\": what this would do for them here. Not the message others would get." };
-  const tool = { type: "function" as const, function: { name: "answer", description: "", parameters: { type: "object", properties: { features: { type: "array", maxItems: MOST, items: { type: "object", properties: { id: { type: "string", enum: [...free, ...left].map((f) => f.id).concat(free.length || left.length ? [] : ["none"]) }, [why]: line }, required: ["id", why] } }, ...(canRemind ? { reminder: { type: "object", properties: { on: { type: "string", format: "date" }, about: text, [why]: text }, required: ["on", "about", why] } } : {}) }, required: ["features"] } } };
+  const tool = { type: "function" as const, function: { name: "answer", description: "", parameters: { type: "object", properties: { features: { type: "array", items: { type: "object", properties: { id: { type: "string", enum: [...free, ...left].map((f) => f.id).concat(free.length || left.length ? [] : ["none"]) }, [why]: line }, required: ["id", why] } }, ...(canRemind ? { reminder: { type: "object", properties: { on: { type: "string", format: "date" }, about: text, [why]: text }, required: ["on", "about", why] } } : {}) }, required: ["features"] } } };
   const list = [...free.map((h) => `- ${h.id}: ${h.what}`), ...left.map((f) => `- ${f.id}: ${f.title}. ${f.what}`), ...(canRemind ? [`- reminder: On that day we write to them here or by email. Today is ${today}.`] : [])].join("\n");
   const done = [...facts.map((x) => `- ${x}`), ...(letter ? [`\n${letter}`] : [])].join("\n");
   const theirs = wrote.trim().slice(0, 8000);
@@ -105,11 +106,11 @@ export async function beyondLetter({ point, facts, letter, zh, had, canRemind, t
   if (!asked) return { lines: [], usd };
   let got: { features?: Record<string, unknown>[]; reminder?: Record<string, unknown> } = {};
   try { got = JSON.parse(asked.function.arguments || "{}"); } catch { return { lines: [], usd }; }
-  const lines: string[] = [], taken = new Set<string>();
-  for (const f of (Array.isArray(got.features) ? got.features : []).slice(0, MOST)) {
+  const lines: string[] = [], cards: CartItem[] = [], taken = new Set<string>();
+  for (const f of (Array.isArray(got.features) ? got.features : [])) {
     const id = String(f?.id ?? ""), line = wholeLine(f?.[why]);
     const hand = free.find((h) => h.id === id);
-    if (hand && line && !taken.has(id)) { taken.add(id); lines.push(`${line} ${need(hand.id, given([...earlier, wrote].join("\n"), byMail), zh)}`); continue; }
+    if (hand && line && !taken.has(id)) { taken.add(id); if (cart) cards.push(handCard(id, zh, line)); else lines.push(`${line} ${need(hand.id, given([...earlier, wrote].join("\n"), byMail), zh)}`); continue; }
     if (!line || taken.has(id) || !left.some((x) => x.id === id)) continue;
     // 州不对、身份不对的，那边会挡下来，这句话也就不说。
     const put = (await use("offer_feature", { id }).catch(() => null)) as { shown?: boolean } | null;
@@ -122,5 +123,5 @@ export async function beyondLetter({ point, facts, letter, zh, had, canRemind, t
     // 真存下了才说。日子由代码写，免得话和存的对不上。
     if (set?.set) lines.push(zh ? `提醒已经设好，${on} 会来找您：${oneLine(got.reminder?.[why])}` : `Your reminder is set for ${on}: ${oneLine(got.reminder?.[why])}`);
   }
-  return { lines, asks, usd };
+  return { lines, asks, ...(cards.length ? { cards } : {}), usd };
 }

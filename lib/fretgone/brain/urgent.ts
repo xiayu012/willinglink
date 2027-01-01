@@ -69,7 +69,7 @@ export function urgentHandoff<R extends Reply>(reply: R, on: boolean): R {
     return f ? [{ id, ...cardText(id, f.title, f.what) }] : [];
   });
   const first = [repair].filter((f) => !written.has(f.id)).map((f) => ({ id: f.id, ...cardText(f.id, f.title, f.what) }));
-  const offers = [...first, ...kept.filter((x) => !first.some((f) => f.id === x.id))].slice(0, 3);
+  const offers = [...first, ...kept.filter((x) => !first.some((f) => f.id === x.id))];
   reply.state.shown = offers.map((o) => o.id);
   return { ...reply, offers, steps: [...reply.steps, "urgent-repair"] };
 }

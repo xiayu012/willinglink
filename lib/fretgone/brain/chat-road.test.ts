@@ -332,20 +332,23 @@ test("没走成、直接回答的那句也存进往来：邮件下一封看得�
   assert.match(JSON.stringify(chatOf({ messages: [], drafts: [], ...kept })), /Call 911/);
 });
 
-test("几只手它自己都有：不再另问一个 AI 推哪一样；缺了手才问", async () => {
+test("网页的车：挑功能那一步照问，挑中的手摆成卡，话里不添句子；邮件缺了手才问", async () => {
   process.env.FRETGONE_BEYOND_LETTER = "1";
   try {
     const spec = (name: string) => ({ tool: { type: "function" as const, function: { name, description: "x", parameters: { type: "object", properties: {} } } }, use: async () => ({}) });
     const run = async (more: object) => {
       let pushed = 0;
       const m = model(), call = (async (a: Asked) => { if (a.messages[0].content?.includes(BEYOND)) { pushed++; return calls(null, ["answer", { features: [{ id: "photo_record", one_sentence_to_this_person: "Photos show it." }] }]); } return (m.call as (a: Asked) => unknown)(a); }) as never;
-      return { text: (await turn(undefined, POST, { ...m, call }, more)).text, pushed: () => pushed };
+      const reply = await turn(undefined, POST, { ...m, call }, more);
+      return { text: reply.text, offers: (reply.t.reply?.offers ?? []).map((o) => o.id), pushed: () => pushed };
     };
     const hands = Object.fromEntries(HANDS.filter((h) => h.id !== "ask_people").map((h) => [h.id, spec(h.id)])), askEvery = async () => ({});
     const all = await run({ hands, askEvery });
-    assert.deepEqual([all.pushed(), all.text], [0, "Fine."]);
+    assert.deepEqual([all.pushed(), all.text, all.offers], [1, "Fine.", ["photo_record"]]);
+    const mailed = await run({ hands, askEvery, channel: "email" });
+    assert.equal(mailed.pushed(), 0);
     for (const some of [{}, { hands }]) {
-      const got = await run(some);
+      const got = await run({ ...some, channel: "email" });
       assert.equal(got.pushed(), 1);
       assert.match(got.text, /^Fine\.\n\nPhotos show it\./);
     }

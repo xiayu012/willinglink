@@ -35,6 +35,7 @@ import { petAllowedWhenBought } from "@/workers/gmail/pet-bought.mjs";
 import { directorAsManager } from "@/workers/gmail/conflict-notice.mjs";
 import { keepAsks, withAlsoAsk } from "./also-ask";
 import { cardText } from "./card-text";
+import { HAND_IDS } from "./hand-cards";
 import { ALL_FEATURES, manifestById } from "@/lib/fretgone/features/registry";
 import { clean, formById, missing, stating, type Values } from "@/lib/fretgone/open/form-chat";
 import { formOf, sane } from "@/lib/fretgone/features/page-forms";
@@ -121,7 +122,7 @@ export type LawPassage = { url: string; text: string };
 /** 返回原文的工具。search_web 给的是模型摘要，recall_moves、search_project 是笔记，其余多半回显 AI 自己填的话。 */
 const ORIGINAL_TOOLS = /^(read_law|open_page|read_feature|offer_feature|draft_letter|fill_form|open_file|read_sample_documents)$/;
 
-export type BrainReply = { text: string; /** 接在话里的别的提议，说到替他寄信时收起来。 */ asks?: string[]; /** 他要我们寄这一轮的信（hands/connect.ts）。 */ send?: SendAsk; /** 替他填好的法院表格，在他浏览器里画。 */ forms?: CourtForm[]; offer?: string; /** 这一轮放进购物车的功能。 */ offers?: CartItem[]; /** true：offers 就是整个购物车（每轮按最新情况重算，撤掉的不再显示）。 */ whole?: boolean; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; /** 这一轮读到的材料，给信出口把关核金额用；不发给网页。 */ law?: string; /** 其中是原文的部分，信里引的条文要在这里面；不发给网页。 */ lawOriginal?: string; build?: Build; timing?: Timing; /** 这一轮 read_law 取到的条文原文，一段一项（库里的原样，最长 1800 字；有些段是转载站的说明文字）。要逐段引用、核对原句从这里取。 */ lawPassages?: LawPassage[]; /** 这一轮法条闸打回重答过：成品里可能有提“上一版”的话，出口判断据此多问一句。 */ redone?: boolean; };
+export type BrainReply = { /** 这一轮办起来的几只手：车里那张卡撤掉。 */ used?: string[]; text: string; /** 接在话里的别的提议，说到替他寄信时收起来。 */ asks?: string[]; /** 他要我们寄这一轮的信（hands/connect.ts）。 */ send?: SendAsk; /** 替他填好的法院表格，在他浏览器里画。 */ forms?: CourtForm[]; offer?: string; /** 这一轮放进购物车的功能。 */ offers?: CartItem[]; /** true：offers 就是整个购物车（每轮按最新情况重算，撤掉的不再显示）。 */ whole?: boolean; drafts: Draft[]; state: BrainState; steps: string[]; usd: number; /** 这一轮读到的材料，给信出口把关核金额用；不发给网页。 */ law?: string; /** 其中是原文的部分，信里引的条文要在这里面；不发给网页。 */ lawOriginal?: string; build?: Build; timing?: Timing; /** 这一轮 read_law 取到的条文原文，一段一项（库里的原样，最长 1800 字；有些段是转载站的说明文字）。要逐段引用、核对原句从这里取。 */ lawPassages?: LawPassage[]; /** 这一轮法条闸打回重答过：成品里可能有提“上一版”的话，出口判断据此多问一句。 */ redone?: boolean; };
 
 const MAX_STEPS = 24;
 const NUDGE = "[Notice from our system, not typed by the person: nothing has reached them yet. What you think is not shown to them. Write your whole reply to them now, in their language.]";
@@ -1099,7 +1100,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
         if (!no) { offer = id; }
         const item = no ? undefined : listed.find((f) => f.id === id);
         if (item && !offers.some((o) => o.id === id)) offers.push({ id, ...cardText(id, item.title, item.what) });
-        if (item) state.cart = [...(state.cart ?? []).filter((x) => x !== id), id].slice(-6);
+        if (item) state.cart = [...(state.cart ?? []).filter((x) => x !== id), id];
         const closest = no === "no such feature" ? near(id) : [];
         out = no ? { error: no, ...(closest.length ? { closest } : {}) } : { shown: true };
       } else if (name === "read_letter") out = readLetter(state, id);
@@ -1183,9 +1184,8 @@ export async function talk(before: BrainState | undefined, text: string, { chann
     const sign = channel === "web" && asksSignLink(text) && !gateFor(state, "petition") && !notForDirector("petition", theirWords(state)) && !offers.some((o) => o.id === "petition") ? listed.find((f) => f.id === "petition") : undefined;
     if (sign) {
       offers.unshift({ id: sign.id, ...cardText(sign.id, sign.title, sign.what) });
-      offers.splice(3);
       offer = sign.id;
-      state.shown = [sign.id, ...(state.shown ?? []).filter((x) => x !== sign.id)].slice(0, 3);
+      state.shown = [sign.id, ...(state.shown ?? []).filter((x) => x !== sign.id)];
       steps.push("sign-link");
     }
     // 它说“放进购物车了”却没真放：替它放上，让这句话是真的（2026-12-25 线上 15 帖有 5 帖这样，以前把整句删掉，剩下没头的半截话，功能也没递出去）。
@@ -1196,7 +1196,7 @@ export async function talk(before: BrainState | undefined, text: string, { chann
       if (item) {
         offers.push({ id: item.id, ...cardText(item.id, item.title, item.what) });
         offer = item.id;
-        state.cart = [...(state.cart ?? []).filter((x) => x !== item.id), item.id].slice(-6);
+        state.cart = [...(state.cart ?? []).filter((x) => x !== item.id), item.id];
         steps.push(`cart-true:${item.id}`);
       }
       if (offers.length) carted.add(s.trim());
@@ -1482,5 +1482,5 @@ export function cleanBrainState(raw: unknown): BrainState | undefined {
   const kept = recentOnly(r.messages);
   if (!kept) return undefined;
   const drafts = cleanDrafts(r.drafts);
-  return { messages: kept.messages, ...(typeof r.point === "string" && r.point ? { point: r.point.slice(0, 1500) } : {}), ...((chat) => { const matter = chat ? undefined : cleanCaseFile(r.matter); return { ...(chat ? { chat: { ...chat, seen: Math.max(Math.min(chat.seen, 1), chat.seen - kept.gone) } } : {}), ...(matter ? { matter } : {}) }; })(cleanChat(r.chat)), builds: (Array.isArray(r.builds) ? r.builds : []).filter(signedBuild).slice(-6), drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, ...(Array.isArray(r.cart) ? { cart: r.cart.filter((x) => listed.some((f) => f.id === x)).slice(-6) } : {}), ...(Array.isArray(r.shown) ? { shown: r.shown.filter((x) => listed.some((f) => f.id === x)).slice(0, 3) } : {}), cost: Number(r.cost) || 0, ...(r.urgent === true ? { urgent: true } : {}), ...((told) => (told ? { told } : {}))(cleanTold(r.told)) };
+  return { messages: kept.messages, ...(typeof r.point === "string" && r.point ? { point: r.point.slice(0, 1500) } : {}), ...((chat) => { const matter = chat ? undefined : cleanCaseFile(r.matter); return { ...(chat ? { chat: { ...chat, seen: Math.max(Math.min(chat.seen, 1), chat.seen - kept.gone) } } : {}), ...(matter ? { matter } : {}) }; })(cleanChat(r.chat)), builds: (Array.isArray(r.builds) ? r.builds : []).filter(signedBuild).slice(-6), drafts, cid: typeof r.cid === "string" && /^[a-f0-9]{12}$/.test(r.cid) ? r.cid : undefined, turns: Number(r.turns) || 0, ...(Array.isArray(r.cart) ? { cart: r.cart.filter((x) => HAND_IDS.includes(x) || listed.some((f) => f.id === x)) } : {}), ...(Array.isArray(r.shown) ? { shown: r.shown.filter((x) => listed.some((f) => f.id === x)) } : {}), cost: Number(r.cost) || 0, ...(r.urgent === true ? { urgent: true } : {}), ...((told) => (told ? { told } : {}))(cleanTold(r.told)) };
 }

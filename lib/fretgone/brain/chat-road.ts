@@ -4,8 +4,9 @@
 // 信框、替他寄、存底稿照旧在 app/api/open/brain/route.ts。
 // 网页和邮件都走这里，记录是同一种（chat-state.ts）。短信不走。FRETGONE_CHAT_ROAD=0：两样都退回卷宗那条老路，只留这一条退路；退回去、再回来都接得上。
 import { generateText, jsonSchema, type ModelMessage, stepCountIs, type StepResult, tool, type ToolSet } from "ai";
-import type { BrainReply, BrainState, talk } from "./brain";
+import type { BrainReply, BrainState, CartItem, talk } from "./brain";
 import { beyondLetter, beyondOn, HANDS } from "./beyond-letter";
+import { addCards, HAND_IDS, handCard } from "./hand-cards";
 import { type CaseTurn, fileOf, guessedFrom, hearHands, LETTER, LOOKUPS, type Ms, quoted, timed, today, withGuessBox } from "./case-file";
 import { noteTool } from "./call-log";
 import { chatModel } from "./chat-model";
@@ -81,7 +82,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
   const shown: BrainState = { ...(before ?? { drafts: [] }), messages: past.flatMap((m) => (m.role === "tool" || m.role === "system" ? [] : [{ role: m.role, content: typeof m.content === "string" ? m.content : m.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n") }])) };
   // 以前查到的、卷宗。以前写的信不算。
   const known = [...(file ? [file.point, ...file.entries.filter((e) => !e.startsWith(LETTER))] : []), ...resultsIn(past)];
-  let usd = 0, asks: string[] = [], send: SendAsk | undefined, chat = past, facts: string[] = [], letters: string[] = [], retried = false, answered = false, asked = false;
+  let usd = 0, asks: string[] = [], send: SendAsk | undefined, chat = past, facts: string[] = [], letters: string[] = [], retried = false, answered = false, asked = false, cards: CartItem[] = [];
   let point = before?.point ?? file?.point ?? "", settled = "", plan = "", spokenNow = "";
   let basis: CaseTurn["basis"];
   const engine = async (a: Engine) => {
@@ -300,9 +301,12 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     facts = resultsIn(back).map((x) => x.slice(0, 400));
     // 这几只手它自己都有：要不要用由它定，不再另找一个知道得更少的来推（2026-12-28：只说几位证人，却问每一户的门牌）。
     const holds = HANDS.every((h) => a.tools.some((t) => t.function.name === h.id));
-    const more = beyondOn() && !holds && !options.notice && !options.inbound ? await timed(ms, "beyond", beyondLetter({ point, facts, letter: mine.map(whole).join("\n\n"), zh, wrote: said, earlier: ownCameIn(file), byMail: options.channel === "email", had: hand.had(shown), canRemind: (!mine.length || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder") && !results.some((x) => x.toolName === "set_reminder"), today: new Date(began).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 };
+    const cart = (options.channel ?? "web") === "web", tried = cart ? hand.reached([...waits.keys()].filter((id) => HAND_IDS.includes(id))).tried : [];
+    const more = beyondOn() && (cart || !holds) && !options.notice && !options.inbound ? await timed(ms, "beyond", beyondLetter({ point, facts, letter: mine.map(whole).join("\n\n"), zh, wrote: said, earlier: ownCameIn(file), byMail: options.channel === "email", cart, had: [...hand.had(shown), ...tried], canRemind: !holds && (!mine.length || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder") && !results.some((x) => x.toolName === "set_reminder"), today: new Date(began).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 };
     usd += more.usd;
-    asks = more.asks ?? [];
+    // 它自己拿着全部的手时，挑功能那一步只往车里摆卡，不往话里添句子，也不另设提醒。
+    asks = holds ? [] : more.asks ?? [];
+    cards = [...tried.map((id) => handCard(id, zh)), ...(("cards" in more ? more.cards : undefined) ?? [])];
     // 每轮说的话合在最后那一条里；被后写的顶掉的信不留：下一回它看到的就是他看到的。
     const kept = back.flatMap((m): ModelMessage[] => {
       const inPlay = (x: { toolName: string }) => /^(?:write_letter|change_letter|change_form)$/.test(x.toolName);
@@ -329,7 +333,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const [formsSaid, ...lines] = hand.lines({ zh, letter: sealed.length > 0, before: shown, channel: options.channel });
     chat = [...mail.kept(), say([]), ...kept, ...(spoken ? [{ role: "assistant" as const, content: [{ type: "text" as const, text: spoken }] }] : [])];
     answered = true;
-    return { text: [formsSaid, spoken, ...lines, ...more.lines, ...sealed].filter(Boolean).join("\n\n"), usd: 0, timing: { tools: [] } };
+    return { text: [formsSaid, spoken, ...lines, ...(holds ? [] : more.lines), ...sealed].filter(Boolean).join("\n\n"), usd: 0, timing: { tools: [] } };
   };
   // 没答成也交一个字，免得 talk 再走一遍它的老循环。
   const safe = (a: Engine) => engine(a).catch((e) => { console.warn("chat road failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return { text: "-", usd: 0, timing: { tools: [] } }; });
@@ -340,6 +344,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     return { usd, ...again, failed: "work", keptChat: { ...(hand.got.court ? { court: hand.got.court } : {}), ...(before?.chat?.asked ? { asked: true as const } : {}), messages: [...past, { role: "user", content: came }], seen: (before?.messages.length ?? 0) + 1 }, ...(waited ? { line: waited } : {}) };
   }
   const text = hand.withPapers(reply), { forms, papers } = hand.got;
+  const carted = addCards(reply, cards, hand.reached().used);
   const court = hand.got.court;
-  return { usd, ...again, ...(basis ? { basis } : {}), spoken: spokenNow, asIs: [...papers.values(), ...letters].join("\n\n"), final: true, reply: { ...reply, text, ...(send && letters.length ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", "chat-road", ...steps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...reply.state, point, matter: undefined, chat: cleanChat({ ...(court ? { court } : {}), ...(asked ? { asked } : {}), messages: chat, seen: reply.state.messages.length }) } } };
+  return { usd, ...again, ...(basis ? { basis } : {}), spoken: spokenNow, asIs: [...papers.values(), ...letters].join("\n\n"), final: true, reply: { ...carted, text, ...(send && letters.length ? { send } : {}), ...(forms.length ? { forms } : {}), ...(asks.length ? { asks } : {}), usd: reply.usd + usd, steps: [...reply.steps, "case-file", "chat-road", ...steps, ...(papers.size ? ["papers"] : [])], timing: { ...reply.timing, tools: reply.timing?.tools ?? [], ms }, state: { ...carted.state, point, matter: undefined, chat: cleanChat({ ...(court ? { court } : {}), ...(asked ? { asked } : {}), messages: chat, seen: reply.state.messages.length }) } } };
 }
