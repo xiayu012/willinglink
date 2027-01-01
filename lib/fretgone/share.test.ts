@@ -22,6 +22,12 @@ test("出处那几行和政府网站的链接留着，别处的只留站名", ()
   assert.match(out, /\[2\] https:\/\/www\.davis-stirling\.com\/HOME\/R\n\(\[Reserves\]\(https:\/\/www\.davis-stirling\.com\/r\)\)\nsee spam\.example now$/);
 });
 
+test("协会名带后缀抄出来的，单写的名字也抹", async () => {
+  const call = (async () => ({ usd: 0, message: { role: "assistant", content: '{"private":["Sunny Oaks HOA"],"title":"A fine"}' } })) as never;
+  const got = await redact(call, "I live in Sunny Oaks HOA. Sunny Oaks must give you notice first.");
+  assert.equal(got.text, "I live in […]. […] must give you notice first.");
+});
+
 test("太短的不收", () => {
   assert.equal(cleanShared({ text: "hi" }), undefined);
   assert.equal(cleanShared({ text: "x".repeat(50), title: "a\nb" })?.title, "a b");
