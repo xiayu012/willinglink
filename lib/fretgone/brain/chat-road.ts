@@ -192,7 +192,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     // 上一句短答过的，这一句照头一件正事走五步。
     const seen = first && !point && !images.length && !options.attached && !before?.chat?.asked ? await timed(ms, "door", atDoor(call, came, recordOf(past))) : { no: "", ask: false, usd: 0 };
     usd += seen.usd;
-    // 只是打听协会的事：他的原话给带搜索的模型，答案带出处，后面代码接一句。搜不成就照常走五步。
+    // 只要个答案的：他的原话给带搜索的模型，答案带出处，后面代码接一句。搜不成就照常走五步。
     if (seen.ask && !past.length && !options.notice && !options.inbound && !came.startsWith(ANSWERED) && !(await options.happening)) {
       options.onStep?.("search_web");
       const got = await timed(ms, "ask", web(came, true));
