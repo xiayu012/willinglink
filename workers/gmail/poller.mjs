@@ -255,6 +255,10 @@ const meetingBase = () => (process.env.AMENDMENT_BASE_URL || 'https://fretgone.c
 const sendPlain = (recipient, mail, attachments) => sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mailDates(mail.subject), body: mailDates(mail.body), senderName: mail.senderName, html: mail.html, attachments, cc: mail.cc, alsoTo: mail.alsoTo, reply: mail.reply }, { accessToken, request: fetch });
 // 发件表寄出的跟进：之前有同一件事的邮件就接在那一串里。找不到或读不了照新信寄。
 const sendFollowUp = async (to, mail) => sendPlain(to, { ...mail, ...(await earlierMail(api, to, mail.subject).catch(() => null)) });
+// 对方是个手机号（没有邮箱）：同样的通知改成短信（标题 + 正文前几行）。
+const sendAny = (to, mail) => String(to).startsWith('+')
+  ? sendOwnerText(to, [mail.subject.replace(/\s*\[FG-[^\]]+\]/g, ''), ...mail.body.split('\n').filter(l => l.trim() && !/^(FretGone|Reply here)/.test(l))].join('\n').slice(0, 320))
+  : sendPlain(to, mail, mail.attachments);
 const pendingCertify = [];
 
 async function meetingMembers(db, id) {
