@@ -10,7 +10,6 @@ import { handleSpecialMeetingMail, specialMeetingClock, specialMeetingReference 
 import { handleInjunctiveMail, injunctiveReference } from './injunctive-relief.mjs';
 import { bindingReference, handleBindingMail } from './binding-order.mjs';
 import { accountDisputeClock, accountDisputeReference, handleAccountDisputeMail } from './account-dispute.mjs';
-import { alertClock, consentReference, handleConsentReply  } from './ai-call.mjs';
 import { evClock, evReference, handleEvMail } from './ev-charger.mjs';
 import { handleRepairMail, repairClock, repairReference } from './repair.mjs';
 import { dropoffClock } from './dropoff.mjs';
@@ -38,8 +37,6 @@ import { handleWhoMail, whoClock, whoReference } from './who-handles.mjs';
 import { answerIfSilent, automated } from './unanswered-mail.mjs';
 import { fineReplyBack, heardEmail, heardFrom, replyBack } from './reply-back.mjs';
 import { followUpCallResultClock, followUpClock, followUpReference, handleFollowUpMail, placeFollowUpCall } from './follow-up.mjs';
-import { consentReminderClock, consentToOwnerClock, emergencyClock, phoneOutcomeClock, handleEmergencyPlanMail, processBoardForms, handleEmergencyReportMail, planReference, reportReference, openReport, askOthers, forwardToVendor, forwardToOwner, sendVerify, photosOn, loadPhotos } from './emergency-repair.mjs';
-import { confirmVerify, emergencyMail, processEmergencyInbox, stripSignature, takeEmergency } from './emergency-intake.mjs';
 import { sendOwnerText } from './ai-call.mjs';
 import { emailAiClock, releaseEmailAi } from './email-ai.mjs';
 import { formAttachments } from './hand-forms.mjs';
@@ -258,7 +255,7 @@ const meetingBase = () => (process.env.AMENDMENT_BASE_URL || 'https://fretgone.c
 const sendPlain = (recipient, mail, attachments) => sendFinancialReportViaGmailApi({ mailbox, recipient, subject: mailDates(mail.subject), body: mailDates(mail.body), senderName: mail.senderName, html: mail.html, attachments, cc: mail.cc, alsoTo: mail.alsoTo, reply: mail.reply }, { accessToken, request: fetch });
 // 发件表寄出的跟进：之前有同一件事的邮件就接在那一串里。找不到或读不了照新信寄。
 const sendFollowUp = async (to, mail) => sendPlain(to, { ...mail, ...(await earlierMail(api, to, mail.subject).catch(() => null)) });
-// 紧急维修：打电话 / 发短信来的业主没有邮箱，同样的通知改成短信（标题 + 正文前几行）。
+// 对方是个手机号（没有邮箱）：同样的通知改成短信（标题 + 正文前几行）。
 const sendAny = (to, mail) => String(to).startsWith('+')
   ? sendOwnerText(to, [mail.subject.replace(/\s*\[FG-[^\]]+\]/g, ''), ...mail.body.split('\n').filter(l => l.trim() && !/^(FretGone|Reply here)/.test(l))].join('\n').slice(0, 320))
   : sendPlain(to, mail, mail.attachments);
@@ -413,29 +410,10 @@ async function escalationClockTick() {
   await whoClock({ db: sql, send: sendPlain, step: askDueStep }).catch(e => console.error('Who handles clock failed:', e.message));
 }
 
-/** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次，紧急报修每分钟看一次。 */
-// 不让主循环等它（模型可能要一分钟，紧急报修不能排在后面）。
-let lastCaseClock = 0, lastEmergencyClock = 0;
+/** 2026-12-10 三项新流程的时钟：请愿和账户每 10 分钟看一次。 */
+// 不让主循环等它（模型可能要一分钟，别的事不能排在后面）。
+let lastCaseClock = 0;
 async function redditFeatureClocks() {
-  if (Date.now() - lastEmergencyClock >= 60_000) {
-    lastEmergencyClock = Date.now();
-    await emergencyClock({ sql, sendPlain: sendAny }).catch(e => console.error('Emergency clock failed:', e.message));
-    await consentReminderClock({ sql, sendPlain }).catch(e => console.error('Consent reminder clock failed:', e.message));
-    await consentToOwnerClock({ sql, sendPlain }).catch(e => console.error('Consent copy clock failed:', e.message));
-  }
-  // 电话里接下的单：每轮都查（15 秒一轮），业主越早知道越好。
-  await phoneOutcomeClock({ sql, sendPlain: sendAny }).catch(e => console.error('Phone outcome clock failed:', e.message));
-  await processEmergencyInbox({
-    sql,
-    open: (ref, r, sender, opts) => openReport(ref, r, sender, { db: sql, sendPlain: sendAny, ...opts }),
-    toOwner: (ref, text) => forwardToOwner(ref, text, { db: sql, sendPlain: sendAny }),
-    verify: (id) => sendVerify(id, { db: sql, sendPlain: sendAny }),
-    askOthers: (ref, n) => askOthers(ref, n, { db: sql, sendPlain: sendAny }),
-    forward: (sender, text) => forwardToVendor(sender, text, { db: sql, sendPlain: sendAny }),
-    tellTeam: (m) => sendPlain(mailbox, { subject: `Emergency we could not match (${m.channel})`, body: `From: ${m.sender}\n\n${m.text}` }),
-  }).catch(e => console.error('Emergency inbox failed:', e.message));
-  // 短信发出两分钟没回：打电话。
-  await alertClock({ sql }).catch(e => console.error('Alert clock failed:', e.message));
   await phoneCallClock({ sql, send: sendPlain, step: (due) => void askDueStep(due).catch(e => console.error('Phone result step not run:', due.id, e.message)) }).catch(e => console.error('Phone call clock failed:', e.message));
   await followUpCallResultClock({ sql, sendPlain, today: fineToday(), step: (due) => void askDueStep(due).catch(e => console.error('Call result step not run:', due.id, e.message)) }).catch(e => console.error('Follow-up result clock failed:', e.message));
   // 总收件口：邮件抄进来 → 紧急的立刻告诉我们 → 每天大模型通读一遍。
@@ -636,15 +614,8 @@ async function saveMessage(db, id, enableReply = false) {
     }
     return null;
   }
-  // 2026-12-10 从 Reddit 案例来的三项：业主联名请愿开特别会议 [FG-SM]、纠正 HOA 账户 [FG-AC]、
-  // 自管董事会紧急维修值班 [FG-EP] 方案 / [FG-EM] 报修。只在这封信第一次入库时处理。
-  // 同意被紧急电话 / 短信联系：回 YES 的那封信就是证据（2026-12-10 jimmy：用邮件回复，不用网页链接）。
-  const ccRef = consentReference(h.get('subject'));
-  if (ccRef) {
-    if (!enableReply || !inserted.length) return null;
-    await handleConsentReply({ token: ccRef, body, sender: parseMailboxAddress(h.get('from')), messageId: h.get('message-id') || '', receivedAt: new Date() }, { db, sendPlain, replyText }).catch(e => console.error('Consent reply failed:', e.message));
-    return null;
-  }
+  // 2026-12-10 从 Reddit 案例来的两项：业主联名请愿开特别会议 [FG-SM]、纠正 HOA 账户 [FG-AC]、
+  // 只在这封信第一次入库时处理。
   // 需求单的回信 [FG-FR-编号]：不归任何固定流程，回信的 AI 读得到往来，由它接（intake → email-ai）。
   if (featureRequestReference(h.get('subject'))) return null;
   // 把维修办下来 [FG-RP]：业主写给董事会、抄送我们；之后只认业主的 DONE。
@@ -763,9 +734,7 @@ async function saveMessage(db, id, enableReply = false) {
   }
   const smRef = specialMeetingReference(h.get('subject'));
   const acRef = !smRef && accountDisputeReference(h.get('subject'));
-  const epRef = !smRef && !acRef && planReference(h.get('subject'));
-  const emRef = !smRef && !acRef && !epRef && reportReference(h.get('subject'));
-  if (smRef || acRef || epRef || emRef) {
+  if (smRef || acRef) {
     if (!enableReply || !inserted.length) return null;
     const recipients = String([to, cc].filter(Boolean).join(',')).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)?.map(x => x.toLowerCase()) || [];
     const mail = { subject: h.get('subject'), body, sender: parseMailboxAddress(h.get('from')), recipients };
@@ -777,40 +746,7 @@ async function saveMessage(db, id, enableReply = false) {
       signedFiles: () => loadSignedForms(collectAttachmentParts(m.payload), async (id) => (await api(`/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(id)}`)).data),
     });
     else if (acRef) await handleAccountDisputeMail({ ...mail, ref: acRef }, { ...deps, signed: signedBySender(m, mail.sender) && !autoReplyHeader(h), relay: relayFrom(h), step: (due) => pendingSteps.push(due) });
-    else if (epRef) await handleEmergencyPlanMail({ ...mail, ref: epRef }, deps);
-    else {
-      // 报修照片（需求 #6）：只有开了开关的小区才下载、转发邮件里的图片附件。
-      const photos = (await photosOn(db, emRef.ref))
-        ? await loadPhotos(collectAttachmentParts(m.payload), async (id) => (await api(`/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(id)}`)).data)
-          .catch(e => { console.error('Emergency photos failed:', emRef.ref, e.message); return []; })
-        : [];
-      await handleEmergencyReportMail({ ...mail, ref: emRef.ref, number: emRef.number, photos }, { ...deps, sendPlain: sendAny, signed: signedBySender(m, mail.sender), step: (due) => pendingSteps.push(due) });
-    }
     return null;
-  }
-  // 该单元的人回信确认一张报修（[FG-VR-…]）。在事务里，只能用 db。
-  if (enableReply && inserted.length && /\[FG-VR-\d+\]/i.test(h.get('subject') || '')) {
-    const sender = parseMailboxAddress(h.get('from'));
-    if (sender && sender !== mailbox) {
-      const ok = await confirmVerify(db, sender, replyText(body)).catch(e => { console.error('Verify reply failed:', e.message); return null; });
-      if (ok) await sendPlain(sender, { subject: `Re: ${h.get('subject')}`, body: `${ok.reply}\n\nFretGone` }).catch(() => {});
-    }
-    return null;
-  }
-  // 业主直接发邮件报紧急维修（没有任何编号）：认得出小区、或标题写了 emergency 才接。
-  if (enableReply && inserted.length && !/\[FG-/i.test(h.get('subject') || '')) {
-    const sender = parseMailboxAddress(h.get('from'));
-    const subject = h.get('subject') || '';
-    if (sender && sender !== mailbox && !/^\s*(re|fwd?):/i.test(subject) && emergencyMail(subject, replyText(body))) {
-      // 这里在事务里（连接池只有 1 条）：只能用 db。用 sql 会互相等，整个收信程序卡到数据库超时（2026-12-13 实测 5 分钟）。
-      const took = await takeEmergency(db, { channel: 'email', sender, subject, text: stripSignature(replyText(body) || '').slice(0, 800), onlyIfKnown: !/\bemergency\b/i.test(subject) })
-        .catch(e => { console.error('Emergency email intake failed:', e.message); return null; });
-      if (took) {
-        // 认出小区的不回这封：15 秒内就有带派工结果的回执。
-        if (!took.reference) await sendPlain(sender, { subject: `Re: ${subject}`, body: `${took.reply}\n\nFretGone` }).catch(e => console.error('Emergency email reply failed:', e.message));
-        return null;
-      }
-    }
   }
   let meetingRef = meetingReference(h.get('subject'));
   const shortRef = meetingRef && meetingRef.length === 8;
@@ -1156,8 +1092,6 @@ let readingBusy = false;
 let memoryBusy = false;
 let notesBusy = false, notesAt = 0;
 while (!stopping) {
-  // 董事在网页上交的表单，和收信一样每轮看一次。
-  await processBoardForms({ db: sql, sendPlain }).catch(e => console.error('Board form failed:', e.message));
   try { await tick(); failures = 0; } catch (e) { failures++; console.error('Gmail polling failed:', e.message); }
   await watchdog().catch(e => console.error('Watchdog failed:', e.message));
   await meetingClock().catch(e => console.error('Meeting clock failed:', e.message));

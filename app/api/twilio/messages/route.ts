@@ -10,7 +10,6 @@ import { runShadowTurn, shadowEnabled } from "@/lib/chat/coliving/shadow";
 import { runColivingTurn } from "@/lib/chat/coliving/turn";
 import { emptyTwiml, sendSms, verifyTwilioSignature } from "@/lib/chat/twilio";
 import { isColivingPhone, smsAi } from "@/lib/fretgone/sms-ai";
-import { handleEmergencySms } from "@/lib/fretgone/emergency/sms";
 import { logIntake } from "@/lib/fretgone/intake";
 
 // 与 /api/xhs/messages 同理：AI 那段跑在 after() 里，仍算在这个预算内。
@@ -67,15 +66,15 @@ export async function POST(request: Request) {
     signature: request.headers.get("x-twilio-signature"),
   });
   // 2026-12-10 实测：Twilio 现在打到 willinglink.com，而 TWILIO_WEBHOOK_URL 写的是 www，按它验必然失败。
-  // 合租房这条照旧（不改它的行为，等老板决定）；用实际地址验过的，只让 FretGone 紧急维修的短信回复通过。
-  let emergencyOnly = false;
+  // 合租房这条照旧（不改它的行为，等老板决定）；用实际地址验过的，只让合租房以外的号码通过。
+  let requestUrlOnly = false;
   if (!verified.ok) {
     const viaRequestUrl = verifyTwilioSignature({ request, params, signature: request.headers.get("x-twilio-signature"), useRequestUrl: true });
     if (!viaRequestUrl.ok) {
       console.log("[twilio] 验签失败：", verified.reason);
       return new Response("signature verification failed", { status: 403 });
     }
-    emergencyOnly = true;
+    requestUrlOnly = true;
   }
 
   const from = (params.From ?? "").trim();
@@ -85,7 +84,7 @@ export async function POST(request: Request) {
   // 彩信里的照片和文件（FretGone 渠道；合租房的处理不变）。只有图没有字的，以前整条丢掉。
   const media = Array.from({ length: Math.min(Number(params.NumMedia) || 0, 4) }, (_, i) => ({ url: params[`MediaUrl${i}`] ?? "", type: params[`MediaContentType${i}`] ?? "" })).filter((m) => m.url.startsWith("https://api.twilio.com/"));
   if (from && !body && media.length && !(await isColivingPhone(from)) && (process.env.TWILIO_BRAIN ?? "coliving").trim() === "coliving") {
-    after(() => smsAi(from, "", null, media));
+    after(() => smsAi(from, "", media));
     return emptyTwiml();
   }
 
@@ -97,27 +96,15 @@ export async function POST(request: Request) {
   // 总收件口：每条进来的短信都留一份（2026-12-12）。
   after(() => logIntake({ channel: "sms", sender: from, text: body, sourceRef: messageSid || null }));
 
-  // FretGone 紧急维修：供应商 / 董事回我们发的派工短信（YES / NO）。只认领 24 小时内收过
-  // 未结紧急维修短信的号码；其它短信照旧交给下面的合租房 / 租房大脑。
-  const coliving = await isColivingPhone(from);
-  const emergencyReply = await handleEmergencySms(from, body).catch((e: Error) => {
-    console.error("[twilio] emergency sms failed:", e.message);
-    return null;
-  });
-  // 合租房以外的号码：固定代码做它的动作，渠道上的 AI 另外看这条话和往来。
-  const fretgone = !coliving && (process.env.TWILIO_BRAIN ?? "coliving").trim() === "coliving";
-  if (fretgone) after(() => smsAi(from, body, emergencyReply, media));
-  if (!emergencyReply && fretgone) return emptyTwiml();
-  if (!emergencyReply && emergencyOnly) {
-    console.log("[twilio] 验签失败（按 TWILIO_WEBHOOK_URL），且不是紧急维修短信回复");
-    return new Response("signature verification failed", { status: 403 });
+  // 合租房以外的号码：交给渠道上的 AI。
+  const fretgone = !(await isColivingPhone(from)) && (process.env.TWILIO_BRAIN ?? "coliving").trim() === "coliving";
+  if (fretgone) {
+    after(() => smsAi(from, body, media));
+    return emptyTwiml();
   }
-  if (emergencyReply) {
-    const esc = emergencyReply.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c]!);
-    return new Response(`<?xml version="1.0" encoding="UTF-8"?><Response><Message>${esc}</Message></Response>`, {
-      status: 200,
-      headers: { "Content-Type": "text/xml; charset=utf-8" },
-    });
+  if (requestUrlOnly) {
+    console.log("[twilio] 验签失败（按 TWILIO_WEBHOOK_URL）");
+    return new Response("signature verification failed", { status: 403 });
   }
 
   const brain = (process.env.TWILIO_BRAIN ?? "coliving").trim();

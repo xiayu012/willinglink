@@ -121,7 +121,6 @@ export const WHEN: Record<string, readonly CardWhen[]> = {
   "presuit-offer": any([L], { direction: WANT }),
   "urgent-stop": [{ who: BOTH, matter: [A, M], direction: WANT, clock: ["danger_now"] }],
   "report-hazard": [{ who: LIVES_THERE, matter: [M, N], clock: ["danger_now"] }],
-  "emergency": own([M], { clock: ["danger_now"] }),
   "water-start": own([M], { direction: ["i_want_to_know"], stage: ["nothing_sent"] }),
   "harassment-order": [{ who: BOTH, matter: [N, B], clock: ["danger_now"] }],
   "expense-discussion": own([S, M], { direction: ASK, decides: ["board"], stage: ["nothing_sent"] }),

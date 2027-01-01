@@ -9,7 +9,6 @@ import { BankAccessPreview } from "./bank-access-preview";
 import { CourtRecordsPreview } from "./court-records-preview";
 import { SpecialMeetingPreview } from "./special-meeting-preview";
 import { ProfilePrefill } from "./profile-prefill";
-import { EmergencyPlanPreview } from "./emergency-plan-preview";
 import { NeighborLeakPreview } from "./neighbor-leak-preview";
 import { WaterStartPreview } from "./water-start-preview";
 import { NeighborRulesPreview } from "./neighbor-rules-preview";
@@ -165,18 +164,6 @@ export default function Home() {
                   href="#neighbor-leak-preview"
                 >
                   Water from your neighbor&apos;s unit <ArrowRight size={17} aria-hidden="true" />
-                </a>
-              </div>
-              <div className={styles.recordsEntry}>
-                <div>
-                  <h2>Emergency repairs without a manager</h2>
-                  <p>No manager means an emergency waits until a volunteer answers the phone. Ask your board to approve repair companies ahead of time, so a leak at 2 a.m. goes straight to the repair company and our AI calls them in minutes.</p>
-                </div>
-                <a
-                  className={`${styles.serviceButton} ${styles.recordsStart}`}
-                  href="#emergency-plan-preview"
-                >
-                  Emergency repairs without a manager <ArrowRight size={17} aria-hidden="true" />
                 </a>
               </div>
                 <div className={styles.recordsEntry}>
@@ -422,18 +409,6 @@ export default function Home() {
         </a>
         <div className={styles.idrPanel}>
           <GroupActionPreview />
-        </div>
-      </section>
-      <section
-        id="emergency-plan-preview"
-        className={styles.idrPreview}
-        aria-label="Emergency repair plan"
-      >
-        <a href="#resolution" className={styles.idrClose} aria-label="Close Emergency repair plan">
-          <X size={36} aria-hidden="true" />
-        </a>
-        <div className={styles.idrPanel}>
-          <EmergencyPlanPreview />
         </div>
       </section>
       <section

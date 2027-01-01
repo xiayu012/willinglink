@@ -1,10 +1,9 @@
-// 我们能替人办的事：平时只摆一张目录，用得上哪样才翻开哪一页（jimmy 2026-12-29 同意先拿紧急维修一样试）。
+// 我们能替人办的事：平时只摆一张目录，用得上哪样才翻开哪一页（jimmy 2026-12-29）。
 // 我们的手不是按一下就完的工具，是一件要办好几天、中间几步在别人手里的事；用户也不知道有这东西。所以每样讲来龙去脉，不写“工具说明”。
 // 五步的代码（chat-road.ts）只认下面这个样子，不认得任何一样的名字。加一样：写一个文件，在 THINGS 里加它。
 import { randomBytes } from "node:crypto";
 import { claimFile } from "./claim-file";
 import { courtForms } from "./court-forms";
-import { emergencyRepairs } from "./emergency-repairs";
 import { letters } from "./letters";
 import { askPeople, boardMeetingThing, inviteThing, ownerVoteThing } from "./neighbors";
 import { photoRecord } from "./photo-record";
@@ -31,7 +30,7 @@ export type Thing = {
 /** 他点发送那一刻才加上的：标题前后各加什么、抄送谁、记在哪本账上。 */
 export type SendAs = { before: string; after: string; cc: string; flow: string; ref: string };
 
-export const THINGS: Thing[] = [letters, photoRecord, claimFile, emergencyRepairs, courtForms, askPeople, ownerVoteThing, boardMeetingThing, inviteThing, price];
+export const THINGS: Thing[] = [letters, photoRecord, claimFile, courtForms, askPeople, ownerVoteThing, boardMeetingThing, inviteThing, price];
 /** 连里面那一层一起。 */
 const every = (things: Thing[]): Thing[] => things.flatMap((t) => [t, ...(t.inside ?? [])]);
 /** 这只手这一次动的是里面哪一样。 */

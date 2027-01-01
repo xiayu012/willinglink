@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { handleViolationMail } from './violation-case.mjs';
-import { handleEmergencyReportMail } from './emergency-repair.mjs';
 import { noteDirectorTap } from './violation-step.mjs';
 
 /** 假库：funnel_event 和 binding 真的记，别的表给定行。 */
@@ -79,27 +78,4 @@ await noteDirectorTap(g.db, 'abcdefghij', 'v-dir', 'd1');
 await owner(g, { sender: 'dee@x.test' });
 assert.deepEqual(g.binds, [['email:dee@x.test', 'web:v-dir']]);
 
-// 修理公司接单：核验过才接回批方案那位董事的对话，同一封不接两遍，下一张单照接。
-const e = fake();
-await noteDirectorTap(e.db, 'ab12cd34', 'v-dir');
-const plan = { reference: 'ab12cd34', status: 'active', community: 'Oak', vendors: ['Harbor | plumbing | | dispatch@harbor.test'] };
-const report = { number: 1, status: 'dispatched', reporter_email: 'ow@x.test', what: 'leak', location: '3B', phone: '', vendor_email: 'dispatch@harbor.test', vendor_name: 'Harbor' };
-const edb = async (s, ...v) => {
-  const q = s.join('?');
-  if (/from fretgone\.emergency_plan_director/.test(q)) return [];
-  if (/from fretgone\.emergency_plan\b/.test(q)) return [plan];
-  if (/from fretgone\.emergency_report/.test(q)) return [report];
-  if (/update fretgone\.emergency_report/.test(q)) return [{ number: 1 }];
-  return e.db(s, ...v);
-};
-const steps = [];
-const vendor = (number, signed) => handleEmergencyReportMail({ ref: 'ab12cd34', number, subject: `Re: Emergency [FG-EM-ab12cd34-${number}]`, body: 'Confirmed, 40 minutes', sender: 'dispatch@harbor.test' },
-  { db: edb, sendPlain: async () => {}, replyText: (x) => x, mailbox: 'contact@fretgone.com', signed, step: (d) => steps.push(d) });
-await vendor(1, false);
-assert.equal(steps.length, 0);
-await vendor(1, true);
-await vendor(1, true);
-assert.equal(steps.length, 1);
-await vendor(2, true);
-assert.equal(steps.length, 2);
 console.log('ok: violation-step');

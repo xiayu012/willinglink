@@ -8,7 +8,6 @@ import { guardReply, onlyCommand, spendDay } from './brain.mjs';
 import { handLetterOwner } from './hand-letter.mjs';
 import { factsFor, findingsFor, profileLink } from './memory.mjs';
 import { communityFor } from './intake.mjs';
-import { HOTLINE } from './emergency-intake.mjs';
 import { collectAttachmentParts } from './mail-parts.mjs';
 import { MAX_FILE_BYTES, MAX_FILES, readFiles } from './read-files.mjs';
 import { buildsFor, requestBuild } from './feature-pipeline.mjs';
@@ -19,8 +18,8 @@ const DAILY_PER_PERSON = 6; // 也防两个机器人对聊
 const UNLIMITED = new Set(['fg-owner1@agentmail.to', 'fg-vendor1@agentmail.to']);
 // 到上限不能一声不吭（2026-12-24）：当天第一次超限回这一封固定的话，不调模型。
 const OVER_LIMIT = {
-  en: `We have already answered six of your emails today, so we will not answer this one. Please write to us again tomorrow. If anyone is in danger or water, fire or gas is damaging a home right now, call 911, or email us at ${HOTLINE}.`,
-  zh: `今天我们已经回复过您六封邮件，这一封不再回复，请您明天再写信给我们。如果现在有人有危险，或者水、火、燃气正在损坏房屋，请拨 911，或者发邮件到 ${HOTLINE}。`,
+  en: `We have already answered six of your emails today, so we will not answer this one. Please write to us again tomorrow. If anyone is in danger or water, fire or gas is damaging a home right now, call 911.`,
+  zh: `今天我们已经回复过您六封邮件，这一封不再回复，请您明天再写信给我们。如果现在有人有危险，或者水、火、燃气正在损坏房屋，请拨 911。`,
 };
 export const NOT_A_PERSON = /no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?@|@fretgone\.com$/i;
 
@@ -70,7 +69,7 @@ export function ownBlock({ subject, body, watch, check = [], notes = [], sendAs 
   const track = same ? Boolean(same.tag) : watch === true;
   const ask = check.length ? `${zh ? '寄出前请核对信里这几句。这些您没有跟我们说过，不对的请改掉或删掉：' : 'Before you send it, please check these lines. You did not tell us them, so change or delete any that are not true:'}\n${check.map((x) => `- ${x}`).join('\n')}\n\n` : '';
   const left = notes.length ? `${zh ? '这几句没有放进信里，要先有人确认。确认属实再自己加上：' : 'Left out of the letter until someone confirms it. Add it back yourself only if it is true:'}\n${notes.map((x) => `- ${x}`).join('\n')}\n\n` : '';
-  // 用来开某一样的信（紧急维修）：编号、标题、抄送照它自己的，收信程序认的是这个，不是跟进的案号。
+  // 用来开某一样的信：编号、标题、抄送照它自己的，收信程序认的是这个，不是跟进的案号。
   if (sendAs) return `${ask}${left}----- Your letter -----\nSubject: ${sendAs.before}${subject}${sendAs.after}\nCc: ${sendAs.cc}\n\n${body}`;
   return `${ask}${left}----- Your letter -----\nSubject: ${same?.subject ?? subject}${track ? ` ${same?.tag ?? escalationTag(newEscalationRef())}\nCc: contact@fretgone.com` : ''}\n\n${body}`;
 }
@@ -192,26 +191,23 @@ async function answerOne(row, { msg, h, email, message, hasFiles }, deps) {
     await sql`insert into fretgone.funnel_event (flow, step, ref) values ('ai_email', 'over_limit', ${email})`;
     return 'daily limit: told them';
   }
-  // 修理公司是小区以外的人：对外不报 FretGone 名字。
-  const [vendor] = await sql`select 1 from fretgone.emergency_plan where lower(array_to_string(vendors, ' ')) like ${'%' + email + '%'} limit 1`;
   const attached = hasFiles ? await attachmentsOf(msg, row.source_ref, deps).catch(e => { console.error('attachments not read:', e.message); return ''; }) : '';
   const { history, prior } = await historyWith(email, row.source_ref, msg.threadId, deps);
-  const context = vendor ? 'They are a repair company an HOA board uses, outside the association.'
-      : [await factsFor(sql, email), await findingsFor(sql, email).then(f => f && `What our own look into their community turned up (not told to them yet; mention only what helps): ${f}`), await profileLink(sql, email).then(l => l && `Their page, with their state already chosen: ${l}`)].filter(Boolean).join('\n');
-  const running = vendor ? '' : await runningCases(sql, email).catch(e => { console.error('running cases not read:', e.message); return ''; });
+  const context = [await factsFor(sql, email), await findingsFor(sql, email).then(f => f && `What our own look into their community turned up (not told to them yet; mention only what helps): ${f}`), await profileLink(sql, email).then(l => l && `Their page, with their state already chosen: ${l}`)].filter(Boolean).join('\n');
+  const running = await runningCases(sql, email).catch(e => { console.error('running cases not read:', e.message); return ''; });
   // 认得出小区的人才给“交去开发”这个动作；正在做的也告诉 AI，免得同一件事建两张单子。
-  const community = vendor ? null : await communityFor(sql, email).catch(() => null);
+  const community = await communityFor(sql, email).catch(() => null);
   const builds = community ? await buildsFor(sql, community).catch(() => '') : '';
-  const asked = await askTheBrain({ waits: deps.waits, who: email, fromName: displayName(h.get('from')), reply: h.has('in-reply-to') || h.has('references'), prior, mayBuild: !!community, attached, outsider: !!vendor, text: message, background: `${builds ? `Already being built or built for their community:\n${builds}\n\n` : ''}${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
+  const asked = await askTheBrain({ waits: deps.waits, who: email, fromName: displayName(h.get('from')), reply: h.has('in-reply-to') || h.has('references'), prior, mayBuild: !!community, attached, text: message, background: `${builds ? `Already being built or built for their community:\n${builds}\n\n` : ''}${running ? `Running now for them:\n${running}\n\n` : ''}${context ? `What we know about them:\n${context}\n\n` : ''}${history ? `Our emails with them, oldest first:\n${history}` : ''}`, request });
   if (!asked) return 'no answer';
   if (community && asked.build?.request) await requestBuild(sql, { community, requester: email, ...asked.build });
-  const reply = guardReply(asked.reply, { said: message, history, outsider: !!vendor }) || (asked.letters.length ? 'Your letter is below.' : asked.forms?.length ? 'Your forms are below.' : '');
+  const reply = guardReply(asked.reply, { said: message, history }) || (asked.letters.length ? 'Your letter is below.' : asked.forms?.length ? 'Your forms are below.' : '');
   if (!reply) return 'nothing to add';
   // 写好的回答先存下：寄出之前重启了、寄失败了，下一轮照这份寄，不再问一次。
   await sql`insert into fretgone.funnel_event (flow, step, ref, detail) values (${ANSWER}, 'ready', ${String(row.id)}, ${JSON.stringify({
     to: email, subject: `Re: ${String(h.get('subject') || 'your message').replace(/^re:\s*/i, '')}`,
     // 署名放在信的前面：跟在信后面会被当成信的落款一起抄给董事会（2026-12-19 真实往来里看到）。
-    head: `${reply}\n\n${vendor ? 'Automated assistant' : 'FretGone AI assistant'}`, letters: asked.letters, forms: asked.forms,
+    head: `${reply}\n\nFretGone AI assistant`, letters: asked.letters, forms: asked.forms,
   })})`;
   await finishRun(sql, row.id);
   await deliver(row.id, deps);
