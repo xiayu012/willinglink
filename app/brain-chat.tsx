@@ -30,7 +30,7 @@ const trial = () => {
   return q.get("bare") === "1" ? { test: true, bare: true } : {};
 };
 
-type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; href?: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写的信，每封一个框，从旧到新；edits 是他在框里改的（letter-boxes.ts）。own 是以前存下的样子，只有一封。 */ owns?: Box[]; own?: Box; edits?: Record<string, Edit>; /** 替他填好的法院表格。 */ forms?: CourtForm[]; /** 这一轮给了信或递了功能、他话里又认不出州：回话下面摆选州框。 */ askState?: boolean };
+type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; href?: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写的信，每封一个框，从旧到新；edits 是他在框里改的（letter-boxes.ts）。own 是以前存下的样子，只有一封。 */ owns?: Box[]; own?: Box; edits?: Record<string, Edit>; /** 替他填好的法院表格。 */ forms?: CourtForm[]; /** 这一轮给了信或递了功能、他话里又认不出州：回话下面摆选州框。 */ askState?: boolean; /** 发出去还没拿到回话的那一句：页面切走、重装后凭 id 去取。 */ pending?: { id: string; q: string; at: number } };
 const KEY = "fg-brain";
 // 等的时候告诉人它在干什么（2026-12-21 实测：难题要查二三十秒，屏幕上只有三个点）。只写它真的正在做的事。
 const DOING: Record<string, [string, string]> = {
@@ -56,6 +56,25 @@ const DOING: Record<string, [string, string]> = {
   check_letter: ["Checking your letter…", "正在核对您的信…"],
 };
 const EMPTY: Saved = { lines: [], drafts: [] };
+
+// 手机切走页面会被掐线、收掉（jimmy 2026-12-31：回来整段没了）。服务器照样答完，这里去取。
+type Kept = { status: "done"; done: Reply; more?: Reply };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Reply = Record<string, any>;
+const newTurnId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+/** 服务器一轮最多三十分钟（api/open/brain maxDuration）。 */
+const GIVE_UP = 31 * 60_000;
+async function fetchTurn(id: string, at: number, stillWanted: () => boolean): Promise<Kept | undefined> {
+  for (let missing = 0; stillWanted(); ) {
+    const res = await fetch(`/api/open/brain-turn?id=${id}`, { cache: "no-store" }).catch(() => null);
+    const got = res?.ok ? await res.json().catch(() => null) : null;
+    if (got?.status === "done") return got as Kept;
+    // 刚发出去就断的，服务器可能还没记上：连着几回都没有才算没收到。
+    missing = got?.status === "none" ? missing + 1 : 0;
+    if (missing >= 4 || Date.now() - at > GIVE_UP) return;
+    await new Promise((done) => setTimeout(done, 3000));
+  }
+}
 
 // 能传的文件。服务器一次请求最多收四兆多，手机照片先在浏览器里缩小。
 type Picked = { name: string; type: string; data: string };
@@ -193,6 +212,7 @@ export function BrainChat() {
       // 本机也存一份：他发完信过几天带着回音回来，接着出下一招（开发中的东西也靠它接上）。
       const s = JSON.parse(sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? "null") as Saved | null;
       if (s?.lines) setChat(s);
+      if (s?.pending) resume(s);
     } catch {}
     const early = takeEarly(input.current);
     if (early.text) setText(early.text);
@@ -211,6 +231,35 @@ export function BrainChat() {
     return next;
   };
   const keep = (next: Saved) => setChat(store(next));
+  /** 服务器回话的最后一行，变成页面上要显示、要存的样子。 */
+  const replied = (d: Reply, before: Saved, lines: Line[], spoken = ""): Saved => {
+    const now: Box[] = d.owns ?? (d.own ? [d.own] : []), folds = now.flatMap((x) => (x.at ? [x.at] : []));
+    const gave = Boolean(now.length || d.offers?.length || JSON.stringify(d.drafts ?? []) !== JSON.stringify(before.drafts));
+    return { askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(folds.length ? { folds } : {}), ...(d.basis ? { basis: d.basis } : {}) }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, owns: addBoxes(boxesOf(before), now, late.current), edits: late.current, forms: d.forms ?? before.forms };
+  };
+  /** 回话之后补的那一句。他这会儿又说了话、或清掉了对话，就不往上接了。 */
+  const addMore = (d: Reply, was: Saved) => setChat((now) => (now.state === was.state && now.lines.length === was.lines.length ? store({ ...now, state: d.state, lines: [...now.lines, { who: "ai", text: d.text }] }) : now));
+  /** 页面重装时还有一句没拿到回话：接着等；服务器根本没收到的，字放回输入框。 */
+  const resume = async (saved: Saved) => {
+    const { pending, ...was } = saved;
+    if (!pending) return;
+    const turn = ++turns.current;
+    follow.current = true;
+    setBusy(true);
+    const got = await fetchTurn(pending.id, pending.at, () => turns.current === turn);
+    if (turns.current !== turn) return;
+    if (got) {
+      const shown = replied(got.done, { ...was, edits: late.current }, saved.lines);
+      keep(shown);
+      if (got.more?.text) addMore(got.more, shown);
+    } else {
+      follow.current = false;
+      keep({ ...was, lines: was.lines.slice(0, -1) });
+      setText((typed) => typed || pending.q);
+      setFailed(true);
+    }
+    setBusy(false);
+  };
   const say = async (words: string, spokenAloud = false, ready?: BuildRef) => {
     const q = words.trim();
     // 开发好了的那一轮不是他说的话：不带他正在打的字和文件。
@@ -234,17 +283,30 @@ export function BrainChat() {
     setLive("");
     setSlow("");
     setDoing("");
-    setChat({ ...before, lines, offer: undefined });
+    // 发出去的这一刻就存下：页面被手机收掉再打开，他的话还在。
+    const id = ready ? "" : newTurnId(), at = Date.now();
+    const asked: Saved = { ...before, lines, offer: undefined, pending: id ? { id, q, at } : undefined };
+    setChat(id ? store(asked) : asked);
+    // 服务器明说没答成（拒收、出错），不用再去取。
+    let refused = false;
+    let shown: Saved | undefined;
+    // 切走再回来，线可能死了却不报错：网页每十五秒该来一行，四十秒没动静就掐掉改去取。
+    const line = new AbortController();
+    let heard = at;
+    const watch = id ? setInterval(() => { if (!document.hidden && Date.now() - heard > 40_000) line.abort(); }, 5000) : undefined;
     try {
-      const res = await fetch("/api/open/brain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: withBoxEdits(before.state, before.edits), files: sending, ready, more: true, ...trial() }) });
-      if (!res.ok || !res.body) throw new Error(String(res.status));
+      const res = await fetch("/api/open/brain", { method: "POST", signal: line.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, state: withBoxEdits(before.state, before.edits), files: sending, ready, more: true, ...(id ? { turn: id } : {}), ...trial() }) });
+      if (!res.ok || !res.body) {
+        refused = res.status < 500;
+        throw new Error(String(res.status));
+      }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let rest = "";
       let spoken = "";
-      let shown: Saved | undefined;
       for (;;) {
         const { done, value } = await reader.read();
+        heard = Date.now();
         rest += done ? decoder.decode() : decoder.decode(value, { stream: true });
         const rows = rest.split("\n");
         rest = rows.pop() ?? "";
@@ -262,16 +324,14 @@ export function BrainChat() {
           } else if (d.t === "done") {
             finished = true;
             if (spokenAloud) readAloud(d.text || spoken);
-            const now: Box[] = d.owns ?? (d.own ? [d.own] : []), folds = now.flatMap((x) => (x.at ? [x.at] : []));
-            const gave = Boolean(now.length || d.offers?.length || JSON.stringify(d.drafts ?? []) !== JSON.stringify(before.drafts));
-            shown = { askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(folds.length ? { folds } : {}), ...(d.basis ? { basis: d.basis } : {}) }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, owns: addBoxes(boxesOf(before), now, late.current), edits: late.current, forms: d.forms ?? before.forms };
+            shown = replied(d, before, lines, spoken);
             keep(shown);
             setLive("");
             setBusy(false);
           } else if (d.t === "more" && d.text && shown && turns.current === turn) {
-            const was: Saved = shown;
-            // 他这会儿又说了话、或清掉了对话，就不往上接了。
-            setChat((now) => (now.state === was.state && now.lines.length === was.lines.length ? store({ ...now, state: d.state, lines: [...now.lines, { who: "ai", text: d.text }] }) : now));
+            addMore(d, shown);
+          } else if (d.t === "failed") {
+            refused = true;
           }
         }
         if (done) break;
@@ -280,15 +340,29 @@ export function BrainChat() {
     } catch {
       // 回话已经到手、后面那一段断了，不算没答成。
       if (finished) return;
+      // 线断了（多半是他切走了）：服务器还在答，去把这一句取回来。
+      if (id && !refused) {
+        setLive("");
+        const got = await fetchTurn(id, at, () => turns.current === turn);
+        if (turns.current !== turn) return;
+        if (got) {
+          const back = replied(got.done, before, lines);
+          keep(back);
+          if (spokenAloud) readAloud(String(got.done.text ?? ""));
+          if (got.more?.text) addMore(got.more, back);
+          return;
+        }
+      }
       // 没答成：原来的对话不动，他的话放回输入框，再按一次就行。
       follow.current = false;
-      setChat({ ...before, edits: late.current });
+      keep({ ...before, edits: late.current });
       if (!ready) {
-        setText(q);
+        setText((typed) => typed || q);
         setFiles(sending);
         setFailed(true);
       }
     } finally {
+      clearInterval(watch);
       // 他已经开始下一轮了，就别动下一轮的样子。
       if (turns.current === turn) {
         setLive("");
