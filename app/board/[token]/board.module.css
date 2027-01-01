@@ -14,7 +14,7 @@
   width: 100%;
   max-width: 480px;
   background: #ffffff;
-  color: #071c27;
+  color: #09364e;
   border-radius: 12px;
   padding: 28px 22px 24px;
   display: grid;
@@ -26,11 +26,11 @@
 .group { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
 .group legend { font-weight: 650; font-size: 14px; margin-bottom: 6px; }
 .group input { font: inherit; font-size: 16px; padding: 11px 12px; border: 1px solid #b9cfdb; border-radius: 6px; background: #ffffff; color: inherit; width: 100%; }
-.primary { font: inherit; font-weight: 650; padding: 13px; border-radius: 6px; border: 1px solid #092635; background: #092635; color: #ffffff; cursor: pointer; }
-.secondary { font: inherit; background: none; border: 0; color: #185f85; cursor: pointer; padding: 4px; }
+.primary { font: inherit; font-weight: 650; padding: 13px; border-radius: 6px; border: 1px solid #09364e; background: #09364e; color: #ffffff; cursor: pointer; }
+.secondary { font: inherit; background: none; border: 0; color: #09364e; cursor: pointer; padding: 4px; }
 .error { color: #a4231c; }
 .drop { border: 2px dashed #8cb0c3; border-radius: 8px; padding: 14px; display: grid; gap: 10px; }
-.dropOver { border-color: #092635; background: rgba(9, 38, 53, 0.08); }
+.dropOver { border-color: #09364e; background: rgba(9, 54, 78, 0.08); }
 .drop textarea { font: inherit; font-size: 16px; width: 100%; padding: 10px; border: 1px solid #b9cfdb; border-radius: 6px; background: transparent; color: inherit; }
 .dropActions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .file { cursor: pointer; font-size: 14px; font-weight: 600; text-decoration: underline; }

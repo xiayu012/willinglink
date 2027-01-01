@@ -1,8 +1,8 @@
 .page {
-  --ink: #0c3145;
-  --muted: #16597c;
+  --ink: #09364e;
+  --muted: #09364e;
   --line: #bbd0dc;
-  --paper: #ffffff;
+  --paper: #f5f5f7;
   box-sizing: border-box;
   min-height: 100dvh;
   max-width: 850px;
@@ -107,7 +107,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  border: 1px solid #16577a;
+  border: 1px solid #09364e;
   border-radius: 7px;
   padding: 7px 13px;
   font: inherit;
@@ -115,7 +115,7 @@
   cursor: pointer;
 }
 .primary {
-  background: #10425d;
+  background: #09364e;
   color: white;
 }
 .secondary,
@@ -124,7 +124,7 @@
   color: var(--ink);
 }
 .primary:hover {
-  background: #0c3044;
+  background: #09364e;
 }
 .secondary:hover,
 .card .fileLabel:hover {
@@ -137,7 +137,7 @@
 }
 .page :is(button, a, input, textarea, select):focus-visible,
 .fileLabel:focus-within {
-  outline: 2px solid #10425d;
+  outline: 2px solid #09364e;
   outline-offset: 3px;
 }
 .muted {

@@ -143,7 +143,7 @@ function unlettered(l: Line): string {
 /** 查过的东西原样堆在横线下面，小字（jimmy 2026-12-31：可以很原始，不做任何处理）。长的在框里滑，不把信和按钮推远。 */
 function Basis({ found, law, zh }: { found: string; law: string; zh: boolean }) {
   return (
-    <section aria-label={zh ? "AI 查过的资料" : "What our AI looked up"} style={{ margin: "0 4px 18px", borderTop: "1px solid #a9c4d2", paddingTop: 8, fontSize: 12, lineHeight: 1.5, color: "#134d6c" }}>
+    <section aria-label={zh ? "AI 查过的资料" : "What our AI looked up"} style={{ margin: "0 4px 18px", borderTop: "1px solid #a9c4d2", paddingTop: 8, fontSize: 12, lineHeight: 1.5, color: "#09364e" }}>
       <p style={{ margin: "0 0 4px", fontWeight: 700 }}>{zh ? "AI 查过的资料" : "What our AI looked up"}</p>
       <div tabIndex={0} style={{ maxHeight: 160, overflowY: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{[found, law].filter(Boolean).join("\n\n---\n\n")}</div>
     </section>
@@ -451,7 +451,7 @@ export function BrainChat() {
               {!busy && i === chat.lines.length - 1 && <ShareAnswer key={chat.lines.length} zh={zh} question={saidBy(chat.lines)} text={unlettered(l)} law={basis?.law ?? ""} />}
             </Fragment>
           ) : (
-            <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#144f6f", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>
+            <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#09364e", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>
           ),
         )}
         {busy && slow && <div className={styles.askGuide}><span className={styles.askGuideMark} aria-hidden="true">AI</span><p role="status">{slow}</p></div>}

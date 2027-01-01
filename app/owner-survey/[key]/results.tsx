@@ -12,7 +12,7 @@ export function Results({ r, choices }: { r: BoardView["result"]; choices: Board
         <div key={x.n}>
           {pic && <img src={pic} alt={`Picture of “${x.text}”`} className={styles.surveyPic} style={{ maxHeight: 160 }} />}
           <div style={{ display: "flex", justifyContent: "space-between", gap: 16 }}><span>{x.text}</span><strong style={{ fontVariantNumeric: "tabular-nums", whiteSpace: r.many ? "nowrap" : undefined }}>{x.count}{r.many && x.n > 0 && (x.count === 1 ? " home accepts it" : " homes accept it")}</strong></div>
-          <div aria-hidden="true" style={{ height: 8, marginTop: 4, borderRadius: 4, background: "#dbe6ec", overflow: "hidden" }}><div style={{ height: "100%", width: `${r.answered ? (x.count / r.answered) * 100 : 0}%`, background: "#10425d" }} /></div>
+          <div aria-hidden="true" style={{ height: 8, marginTop: 4, borderRadius: 4, background: "#dbe6ec", overflow: "hidden" }}><div style={{ height: "100%", width: `${r.answered ? (x.count / r.answered) * 100 : 0}%`, background: "#09364e" }} /></div>
         </div>
         );
       })}

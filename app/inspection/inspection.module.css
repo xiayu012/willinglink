@@ -1,8 +1,8 @@
 .page {
-  --cream: #ffffff;
-  --teal: #144f70;
-  --ink: #0d3449;
-  --muted: #165a7e;
+  --cream: #f5f5f7;
+  --teal: #09364e;
+  --ink: #09364e;
+  --muted: #09364e;
   min-height: 100dvh;
   max-width: 980px;
   margin: 0 auto;
@@ -53,7 +53,7 @@
 }
 
 .brand span {
-  color: #1d74a3;
+  color: #09364e;
 }
 
 .topLink {
@@ -164,7 +164,7 @@
   overflow: hidden;
   min-height: clamp(280px, 58vh, 560px);
   border-radius: 14px;
-  background: #081f2c;
+  background: #09364e;
   display: grid;
   place-items: center;
 }
@@ -174,7 +174,7 @@
   height: 100%;
   max-height: 68vh;
   object-fit: contain;
-  background: #081f2c;
+  background: #09364e;
 }
 
 .hiddenCanvas {
@@ -203,7 +203,7 @@
   transform: translateX(-50%);
   padding: 9px 16px;
   border-radius: 999px;
-  background: #081f2cd9;
+  background: #09364ed9;
   color: var(--cream);
   font-size: 14px;
   font-weight: 600;
@@ -239,7 +239,7 @@
 .liveBadge {
   padding: 8px 14px;
   border-radius: 999px;
-  background: #ffffffcc;
+  background: #f5f5f7cc;
   color: var(--ink);
   font: inherit;
   font-size: 12px;
@@ -252,7 +252,7 @@
 }
 
 .liveBadge {
-  background: #144f70cc;
+  background: #09364ecc;
   color: var(--cream);
 }
 
