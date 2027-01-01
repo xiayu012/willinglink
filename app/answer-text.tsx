@@ -8,14 +8,14 @@ import styles from "./answer-text.module.css";
 const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } };
 const link = (key: number, href: string, label: string) => <a key={key} href={href} target="_blank" rel="noopener noreferrer">{label}</a>;
 
-/** 一行里的：**粗**、[字](https://…)、裸网址、[1] 出处号。只认 https。 */
+/** 一行里的：**粗**、[字](https://…)、裸网址。只认 https。[1] 这种出处号不画（jimmy 2026-12-31 同意去掉）。 */
 function inline(text: string): ReactNode[] {
-  return text.split(/(\*\*[^*\n]+\*\*|\[[^\]\n]+\]\(https:\/\/[^\s)]+\)|https:\/\/[^\s<>"'）]+[^\s<>"'）.,;:。，；]|(?:\[\d{1,2}\])+)/g).map((part, i) => {
+  return text.replace(/[ \t]*(?:\[\d{1,2}\])+/g, "").split(/(\*\*[^*\n]+\*\*|\[[^\]\n]+\]\(https:\/\/[^\s)]+\)|https:\/\/[^\s<>"'）]+[^\s<>"'）.,;:。，；])/g).map((part, i) => {
     if (i % 2 === 0) return part.replace(/\*\*/g, "");
     if (part.startsWith("**")) return <strong key={i}>{inline(part.slice(2, -2))}</strong>;
     if (part.startsWith("http")) return link(i, part, host(part));
     const md = /^\[([^\]]+)\]\((.+)\)$/.exec(part);
-    return md ? link(i, md[2], md[1]) : <sup key={i}>{part.replace(/\]\[/g, ",").slice(1, -1)}</sup>;
+    return md ? link(i, md[2], md[1]) : part;
   });
 }
 
@@ -26,7 +26,7 @@ export function AnswerText({ text }: { text: string }) {
         if (b.kind === "h") return <h3 key={i}>{inline(b.items[0].text)}</h3>;
         if (b.kind === "p") return <p key={i}>{inline(b.items.map((x) => x.text).join("\n"))}</p>;
         if (b.kind === "quote") return <blockquote key={i}>{inline(b.items.map((x) => x.text).join("\n"))}</blockquote>;
-        if (b.kind === "cite") return <ul key={i} className={styles.cites}>{b.items.map((x, j) => <li key={j}><span>{x.n}</span>{inline(x.text)}</li>)}</ul>;
+        if (b.kind === "cite") return <ul key={i} className={styles.cites}>{b.items.map((x, j) => <li key={j}>{inline(x.text)}</li>)}</ul>;
         const List = b.kind;
         return <List key={i}>{b.items.map((x, j) => <li key={j} value={x.n}>{inline(x.text)}</li>)}</List>;
       })}

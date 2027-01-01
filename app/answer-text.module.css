@@ -59,19 +59,15 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.prose.prose sup {
-  margin-left: 2px;
-  color: #6394ae;
-  font-size: 11px;
-  line-height: 0;
-}
 .prose.prose ul.cites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
   padding-left: 0;
   list-style: none;
-  font-size: 14px;
+  font-size: 13.5px;
 }
-.cites span {
-  display: inline-block;
-  min-width: 1.6em;
-  color: #6394ae;
+.prose.prose ul.cites li {
+  margin: 0;
+  padding: 0;
 }
