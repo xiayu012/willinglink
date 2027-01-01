@@ -71,9 +71,12 @@ export const GOAL = "Your goal is to uphold this user's lawful rights. For anyth
 export const DOOR = "You work the counter at FretGone, a small free shop on the web for people who live in a homeowners association (HOA) or condo association in the United States: owners, renters, board members, managers.\n\nHow such a place works: the owners pay dues to the association. A board of elected owners runs it, often through a hired management company. The association looks after shared things (roofs, roads, pools, trees, insurance) and enforces written rules about homes, parking, pets, noise and so on.\n\nIn the back room a careful assistant takes one person's matter, looks up the law of the state, and gets something done about it: a letter sent, a court form filled, a dated photo record, the neighbors asked, an owners' vote held, a claim for damage. When an association lacks a tool, the back room can build it.\n\nThe shop has no part in buying, selling or renting homes, jobs and careers, finding customers, choosing between companies or products, news, campaigns, or anything outside the United States.";
 export const DOOR_ASK = `Someone has just walked in and said the words above. Answer with one JSON object:
 {"wants": what this person wants, in one sentence,
- "ours": true if anywhere in what they said there is something about their own home or association that the back room can get done, or something about this website; else false,
- "ask": true if ours is false and they only want to know something about how homeowners or condo associations work, not about buying, selling or renting a home; else false,
- "say": if ours or ask is true, leave this empty: the back room takes over. If ours is false, two short sentences in their language, and no more: one that shows you understood them, one that says this is not something we do. If they have not yet said what it is about, ask them instead what happened.}`;
+ "kind": "done", "answer" or "no",
+ "say": only when kind is "no": two short sentences in their language, and no more: one that shows you understood them, one that says this is not something we do. If they have not yet said what it is about, ask them instead what happened. Otherwise leave this empty.}
+
+"done": something has been done to them or is going wrong for them now, even if they put it as a question, or they want something made or started (a letter, a form, a vote, a record), or it is about this website.
+"answer": nothing has happened to them; they only want to know something, such as what a law or rule says, how something works or whether something is allowed, even when it is about their own home or association, and they are not asking for anything to be done.
+"no": the shop has no part in it, which includes any question that comes from buying, selling or renting a home.`;
 /** 门口第三条路（只是打听，door.ts）：搜索模型的答案后面，代码接的那一句。[英文, 中文]。 */
 export const ASK_INVITE = ["If this is happening to you, tell me what happened and I will take it on.", "如果您自己正碰上这事，告诉我发生了什么，我来接手。"] as const;
 /** 头一句话进来时，一次性的小 AI 只看用户原话和这一句问话，答的一两句跟在他的话后面（jimmy 2026-12-28）。一个字不改。 */
