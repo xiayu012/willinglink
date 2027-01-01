@@ -1,10 +1,11 @@
-import { isToken, newToken, withSql } from "@/lib/fretgone/handoff";
+import { isToken, withSql } from "@/lib/fretgone/handoff";
 import { gateway } from "@/lib/fretgone/brain/gateway";
 import { cleanShared, redact } from "@/lib/fretgone/share";
 import { overLimit } from "@/lib/fretgone/violation/store";
 import { readTeam, readVid } from "@/lib/fretgone/visit";
 
-// 分享一段回答（lib/fretgone/share.ts）：preview 抹掉私事给他看，make 做出链接，open / asked 记带来了谁。
+// 分享一段回答（lib/fretgone/share.ts）：make 抹掉私事、做出链接，open / asked 记带来了谁。
+// 链接的串是浏览器先定好的（他点了就能复制），这里先记一笔 making，抹完再记 made；抹不成记 failed，那一页打不开。
 export const dynamic = "force-dynamic";
 
 const no = (error: string, status = 400) => Response.json({ error }, { status });
@@ -17,16 +18,23 @@ export async function POST(request: Request) {
   const op = String(body.op ?? "");
   try {
     const over = (kind: string) => withSql((sql) => overLimit(sql, `share-${kind}:${ip}`, team ? 100 : 10));
-    if (op === "preview") {
-      if (await over("preview")) return no(FULL, 429);
-      return Response.json(await redact(gateway, String(body.text ?? "")));
-    }
     if (op === "make") {
-      const shared = cleanShared(body.shared);
+      const token = body.token, shared = cleanShared(body.shared);
+      if (!isToken(token)) return no("Bad request");
       if (!shared) return no("There is nothing to share.");
       if (await over("make")) return no(FULL, 429);
-      const token = newToken();
-      await withSql((sql) => sql`insert into fretgone.funnel_event (flow, step, ref, detail, vid) values ('share', 'made', ${token}, ${JSON.stringify(shared)}, ${vid})`);
+      const note = (step: "making" | "made" | "failed", detail: string | null) => withSql((sql) => sql`insert into fretgone.funnel_event (flow, step, ref, detail, vid) values ('share', ${step}, ${token}, ${detail}, ${vid})`);
+      // 这个串用过就不再收：别人的链接改不了。
+      const taken = await withSql((sql) => sql`select 1 from fretgone.funnel_event where flow = 'share' and ref = ${token} limit 1`);
+      if (taken.length) return no("Bad request");
+      await note("making", null);
+      let seen = await redact(gateway, shared.text);
+      if (!seen.checked) seen = await redact(gateway, shared.text);
+      if (!seen.checked) {
+        await note("failed", null);
+        return no("That link did not work. Please share again.", 502);
+      }
+      await note("made", JSON.stringify({ ...shared, title: seen.title, text: seen.text }));
       return Response.json({ token });
     }
     if ((op === "open" || op === "asked") && isToken(body.token)) {

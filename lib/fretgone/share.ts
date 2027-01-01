@@ -1,7 +1,7 @@
-// 把一段聊天分享给邻居（jimmy 2026-12-31：像 ChatGPT 的分享页；发之前先让他看一眼会露出什么）。
+// 把一段聊天分享给邻居（jimmy 2026-12-31：像 ChatGPT 的分享页；链接一点就能复制，抹名字在后面做）。
 // 分享出去的是：一句标题、到此为止的来往（jimmy 2026-12-31：像别的 AI 应用，聊到一半分享给人看）、查到的法条。写的信不出去。
-// 邮箱、电话、门牌由代码抹掉；人名、协会名这些由小模型抄出原样的字，代码照着抹。抹完摆给他看、能删改。
-// 存在 funnel_event：flow='share'，ref 是链接里的串，step 是 made / open / asked，vid 是那个浏览器：一个链接带来多少人数得出来。
+// 邮箱、电话、门牌由代码抹掉；人名、协会名这些由小模型抄出原样的字，代码照着抹。抹完才发得出去。
+// 存在 funnel_event：flow='share'，ref 是链接里的串，step 是 making / made / failed / open / asked，vid 是那个浏览器：一个链接带来多少人数得出来。
 import type { gateway } from "./brain/gateway";
 import { HELPER_MODEL } from "./brain/engine";
 
@@ -29,7 +29,7 @@ export function cleanShared(raw: unknown): Shared | undefined {
 
 const ASK = 'Someone wants to share the CHAT below publicly. List every string in it that could identify a person or their home: people\'s names, the association\'s or community\'s name, street addresses, unit or lot numbers, case or account numbers, license plates. Copy each exactly as written. Do not list states, laws, or general words. Then write a short title for the chat that names none of them, in the language of the chat. Reply as JSON: {"private":["..."],"title":"..."}';
 
-/** checked=false：没问成模型，只抹了认得出样子的那几样，页面要叫他自己仔细看。 */
+/** checked=false：没问成模型，只抹了认得出样子的那几样，不能拿去公开。 */
 export async function redact(call: typeof gateway, chat: string): Promise<{ title: string; text: string; checked: boolean }> {
   const content = `CHAT:\n${clean(chat, 24_000)}\n\n${ASK}`;
   const r = await call({ model: HELPER_MODEL, why: "share", system: "", note: "", messages: [{ role: "user", content }], tools: [], json: true, effort: "low", timeout: 20_000, maxTokens: 3000 }).catch(() => null);

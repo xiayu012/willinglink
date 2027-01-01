@@ -17,8 +17,9 @@ export const metadata: Metadata = { title: "A shared chat about an HOA question 
 export default async function Page({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (!isToken(token)) notFound();
-  const [row] = await withSql((sql) => sql<{ detail: string }[]>`select detail from fretgone.funnel_event where flow = 'share' and step = 'made' and ref = ${token} limit 1`);
-  if (!row) notFound();
+  const row = await shared(token);
+  if (row === "none") notFound();
+  if (row === "making") return <main className={`${styles.site} ${page.page}`}><p className={page.fine}>This chat is still being prepared. Reload the page in a moment.</p></main>;
   const s = JSON.parse(row.detail) as Shared;
   const t = (en: string, cn: string) => (s.zh ? cn : en);
   const turns = splitTurns(s.text);
@@ -51,6 +52,18 @@ export default async function Page({ params }: { params: Promise<{ token: string
       </div>
     </main>
   );
+}
+
+/** 链接可能在抹名字那一步做完之前就被点开（分享面板一出来就会去读）：在做的等一会儿；查无此串的只多等两三秒。 */
+async function shared(token: string): Promise<{ detail: string } | "making" | "none"> {
+  for (let i = 0; ; i++) {
+    const rows = await withSql((sql) => sql<{ step: string; detail: string }[]>`select step, detail from fretgone.funnel_event where flow = 'share' and ref = ${token} and step in ('making', 'made', 'failed')`);
+    const made = rows.find((r) => r.step === "made");
+    if (made) return made;
+    if (rows.some((r) => r.step === "failed") || (!rows.length && i >= 3)) return "none";
+    if (i >= 20) return "making";
+    await new Promise((r) => setTimeout(r, 1000));
+  }
 }
 
 /** 分享出来的是一整段字，每一回以“Question:”“FretGone AI:”单独一行开头（brain-chat.tsx）；认不出的整段当回话。 */
