@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 
-// 说话代替打字：浏览器自带的语音识别（Chrome / Edge / Safari 有，没有的浏览器 can 为 false，不显示麦克风）。
-// 声音不会自己开口：只有用户按过麦克风说的那一句，回答才读出来，而且只读开头一两句。
+// 说话代替打字，和手机键盘上的听写一样：说的话写进输入框光标处（选中了一段就换掉那一段），
+// 框里原有的字和附件都不动，按了发送才发（jimmy 2026-12-31：贴了一段字再说话，原来只发出去说的那句）。
+// 浏览器自带的语音识别（Chrome / Edge / Safari 有，没有的浏览器 can 为 false，不显示麦克风）。
+// 声音不会自己开口：只有发出去的话里有他用麦克风说的，回答才读出来，而且只读开头一两句。
 type Recognition = {
   lang: string;
   interimResults: boolean;
@@ -20,40 +22,72 @@ const find = (): Ctor | undefined => {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 };
 
-export function useMic(onWords: (words: string) => void, onDone: (words: string) => void) {
+/** 两边都是用空格分词的字时补一个空格；中文之间不补。 */
+const gap = (left: string, right: string) => (/[^\s\u3000-\u9fff\uff00-\uffef([{"']$/.test(left) && /^[^\s\u3000-\u9fff\uff00-\uffef.,;:!?)\]}]/.test(right) ? " " : "");
+
+/** 把听到的话放进 value 的 [start, end) 处；cursor 停在刚放进去的话后面。 */
+export function dictate(value: string, start: number, end: number, heard: string) {
+  const before = value.slice(0, start), after = value.slice(end), words = heard.trim();
+  if (!words) return { text: value, cursor: end };
+  const head = before + gap(before, words) + words;
+  return { text: head + gap(words, after) + after, cursor: head.length };
+}
+
+export function useMic(box: RefObject<HTMLTextAreaElement | null>, setText: (text: string) => void) {
   const [can, setCan] = useState(false);
   const [listening, setListening] = useState(false);
   const rec = useRef<Recognition | null>(null);
+  const spoke = useRef(false);
+  /** 停下，晚到的识别结果也不要了：他自己动手打字、贴字或按了发送之后，框里的字归他。 */
+  const stop = () => {
+    const r = rec.current;
+    if (!r) return;
+    r.onresult = r.onend = r.onerror = null;
+    rec.current = null;
+    r.stop();
+    setListening(false);
+  };
   useEffect(() => {
     setCan(!!find());
     return () => rec.current?.stop();
   }, []);
   const toggle = () => {
+    // 按方块只是不听了，最后半句识别出来还要写进框里。
     if (listening) return rec.current?.stop();
     const Make = find();
-    if (!Make) return;
+    const el = box.current;
+    if (!Make || !el) return;
     if ("speechSynthesis" in window) speechSynthesis.cancel();
     const r = new Make();
     r.lang = navigator.language || "en-US";
     r.interimResults = true;
     r.continuous = false;
-    let heard = "";
+    const { value, selectionStart, selectionEnd } = el;
     r.onresult = (e) => {
-      heard = Array.from(e.results)
+      const heard = Array.from(e.results)
         .map((x) => x[0].transcript)
         .join(" ");
-      onWords(heard);
+      const next = dictate(value, selectionStart, selectionEnd, heard);
+      spoke.current ||= Boolean(heard.trim());
+      // 先直接写进框里再记状态：光标当场就停在刚说的话后面，不会跳到末尾。
+      el.value = next.text;
+      el.setSelectionRange(next.cursor, next.cursor);
+      setText(next.text);
     };
-    r.onend = () => {
-      setListening(false);
-      if (heard.trim()) onDone(heard);
-    };
+    r.onend = () => setListening(false);
     r.onerror = () => setListening(false);
     rec.current = r;
     setListening(true);
     r.start();
   };
-  return { can, listening, toggle };
+  /** 发送时调：停下听写，回答这次发的话里有没有说出来的。 */
+  const take = () => {
+    stop();
+    const said = spoke.current;
+    spoke.current = false;
+    return said;
+  };
+  return { can, listening, toggle, stop, take };
 }
 
 /** 读开头两句。 */
