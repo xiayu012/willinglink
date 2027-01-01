@@ -381,7 +381,8 @@ export function BrainChat() {
       document.removeEventListener("visibilitychange", look);
     };
   }, [talked, busy]);
-  const mic = useMic(setText, (words) => say(words, true));
+  const mic = useMic(input, setText);
+  const send = () => say(text, mic.take());
   // 界面语言按用户第一句话定，整场不变（2026-12-24 手机界面检查：中文对话到后几轮按钮突然变英文）。只传了文件没打字的不算一句。
   const first = chat.lines.find((l) => l.who === "you" && l.text.replace(/^Attached: .*$/gm, "").trim());
   const zh = /[\u4e00-\u9fff]/.test(first?.text ?? "");
@@ -545,7 +546,7 @@ export function BrainChat() {
         style={{ borderRadius: 28 }}
         onSubmit={(e) => {
           e.preventDefault();
-          say(text);
+          send();
         }}
       >
         <input ref={picker} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { addFiles(e.target.files).finally(() => { e.target.value = ""; }); }} />
@@ -557,11 +558,11 @@ export function BrainChat() {
           onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); addFiles(e.clipboardData.files); } }}
           rows={1}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => { mic.stop(); setText(e.target.value); }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              say(text);
+              send();
             }
           }}
           placeholder={mic.listening ? (zh ? "正在听…" : "Listening…") : chat.lines.length ? (zh ? "写消息" : "Message") : "What is going on with your HOA?"}
