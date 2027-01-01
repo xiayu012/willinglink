@@ -5,7 +5,7 @@ import { browserId } from "./hand-off";
 
 // 分享这段聊天（lib/fretgone/share.ts）。jimmy 2026-12-31：发了消息就冒出很明显的悬浮窗，按钮直接写字；
 // 当天看了线上改定：顶上的横幅没人看得懂，要像苹果手机的悬浮圆点，一个靠右边的小方块，能拖、松手贴边。
-// 弹窗越少越好（他看了照 ChatGPT 的简洁版又说标题没必要）：只剩一句公开说明和一个按钮。
+// 弹窗越少越好（他看了照 ChatGPT 的简洁版又说标题没必要）：只剩一句说明（谁拿到链接谁能看；他嫌“任何有链接的人”像网站把它公开摆着）和一个按钮。
 // 点了按钮才创建链接；名字地址照旧由服务器抹掉，没抹成就不给创建。
 const solid = { display: "block", width: "100%", minHeight: 50, border: 0, borderRadius: 999, background: "#09364e", color: "#fff", fontSize: 16, fontWeight: 700 } as const;
 
@@ -87,7 +87,7 @@ export function ShareChat({ zh, chat, law }: { zh: boolean; /** 要分享的来�
         <div style={{ position: "fixed", inset: 0, zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "#09364e99" }} onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
           <div role="dialog" aria-modal="true" aria-label={t("Share chat", "分享对话")} style={{ position: "relative", width: "100%", maxWidth: 400, maxHeight: "90dvh", overflowY: "auto", boxSizing: "border-box", padding: "40px 20px 20px", borderRadius: 24, background: "#f5f5f7", color: "#09364e", textAlign: "center", fontSize: 15, lineHeight: 1.45 }}>
             <button type="button" aria-label={t("Close", "关闭")} onClick={() => setOpen(false)} style={{ position: "absolute", top: 8, right: 8, width: 44, height: 44, border: 0, background: "none", color: "#09364e", fontSize: 24, lineHeight: 1 }}>×</button>
-            <p style={{ margin: "0 36px 18px", fontSize: 16, textWrap: "balance" }}>{t("Anyone with the link can see the messages so far.", "任何拿到链接的人都能看到之前的消息。")}</p>
+            <p style={{ margin: "0 36px 18px", fontSize: 16, textWrap: "balance" }}>{t("Anyone you share the link with can see the messages so far.", "您把链接发给谁，谁就能看到之前的消息。")}</p>
             <button type="button" style={{ ...solid, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={look || link ? make : preview}>
               {busy ? t("One moment…", "稍等…") : !look && !link ? t("Try again", "再试一次") : phone() ? t("Share link", "分享链接") : note && link ? note : t("Copy link", "复制链接")}
             </button>
