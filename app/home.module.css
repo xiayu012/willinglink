@@ -1491,21 +1491,21 @@
 }
 
 /* 搜索框导购（2026-12-18）：一句问、一句答，下面是购物车——每个功能装了什么、装好没有，一键开始。 */
+/* 回话不再套灰底框：整行铺开，像读一篇字（正文样式在 answer-text.module.css）。 */
 .askGuide {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin: 0 0 12px;
-  padding: 14px 16px;
-  border-radius: 18px 18px 18px 4px;
-  background: #e5edf2;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin: 20px 4px 18px;
 }
 .askGuideMark {
   display: grid;
   flex: none;
+  align-self: flex-start;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: var(--teal);
   color: var(--cream);
@@ -1529,9 +1529,9 @@
 }
 .askGuide p {
   margin: 0;
-  color: #09364e;
-  font-size: 15px;
-  line-height: 1.45;
+  color: #1f2d38;
+  font-size: 16px;
+  line-height: 1.65;
 }
 .askGuideLinks {
   display: flex;

@@ -14,7 +14,10 @@ export const scrubShapes = (v: string) => v
   .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, GONE)
   .replace(/(?<!\d)(?:\+?1[\s.-]?)?(?:\(\d{3}\)\s?|\d{3}[\s.-])\d{3}[\s.-]?\d{4}(?!\d)/g, GONE)
   .replace(/\b\d{1,6}\s+(?:[A-Z][\w'’.-]*\s+){1,4}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Dr|Drive|Ln|Lane|Ct|Court|Way|Pl|Place|Cir|Circle|Ter|Terrace|Pkwy|Trail)\b\.?/g, GONE);
-const noLinks = (v: string) => v.replace(/https?:\/\/\S+/g, "").replace(/\bwww\.\S+/g, "");
+// 政府网站的出处链接照留；别的链接只留站名（出处看得出是谁，页面在我们网址上也不替人挂外链）。
+const noLinks = (v: string) => v.replace(/https?:\/\/\S+/g, (url) => {
+  try { const u = new URL(url); return u.protocol === "https:" && u.hostname.endsWith(".gov") ? url : u.hostname.replace(/^www\./, ""); } catch { return ""; }
+}).replace(/\bwww\.\S+/g, "");
 
 export function cleanShared(raw: unknown): Shared | undefined {
   const r = (raw ?? {}) as Partial<Shared>;

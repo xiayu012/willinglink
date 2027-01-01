@@ -1,6 +1,7 @@
 "use client";
 
 import type { CourtForm } from "@/lib/fretgone/features/types";
+import { AnswerText } from "./answer-text";
 import { CourtForms } from "./court-forms";
 import { EARLY, takeEarly } from "./brain-early";
 import { HandOff } from "./hand-off";
@@ -81,15 +82,6 @@ async function shrink(file: File): Promise<Picked> {
 }
 
 const saidBy = (lines: Line[]) => lines.filter((l) => l.who === "you").map((l) => l.text).join("\n");
-
-// 回话里的 “> ” 引用和 [文字](https://…) 链接照样子显示（2026-12-26 手机走查：屏幕上原样露着尖括号和网址）。只认 https。
-const linked = (text: string) => text.split(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g).reduce<React.ReactNode[]>((out, part, i, all) => {
-  if (i % 3 === 0) out.push(part);
-  else if (i % 3 === 1) out.push(<a key={i} href={all[i + 1]} target="_blank" rel="noopener noreferrer" style={{ color: "var(--teal)", textDecoration: "underline", overflowWrap: "anywhere" }}>{part}</a>);
-  return out;
-}, []);
-const rich = (text: string) => text.split(/((?:^[ \t]*>.*(?:\n|$))+)/m).map((part, i) =>
-  i % 2 ? <span key={i} style={{ display: "block", margin: "4px 0", paddingLeft: 10, borderLeft: "3px solid #a9c4d2" }}>{linked(part.replace(/^[ \t]*>[ \t]?/gm, "").trimEnd())}</span> : <span key={i}>{linked(part)}</span>);
 
 // 购物车的 Start 直接打开那件功能的页面（2026-12-26：原来是替他发一句话，AI 再答一遍、放回同一张卡，绕圈）。
 // 页面自己认的预填办法（use-prefill.ts）：存一份，页面已经挂着的再喊一声。
@@ -450,22 +442,22 @@ export function BrainChat() {
             <Fragment key={i}>
               <div ref={i === chat.lines.length - 1 ? answer : undefined} className={styles.askGuide} style={{ scrollMarginTop: 84 }}>
                 <span className={styles.askGuideMark} aria-hidden="true">AI</span>
-                <p style={{ whiteSpace: "pre-line", minWidth: 0, overflowWrap: "anywhere" }}>{rich(folded(l, zh))}</p>
+                <AnswerText text={folded(l, zh)} />
               </div>
               {l.basis && <Basis {...l.basis} zh={zh} />}
             </Fragment>
           ) : (
-            <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#09364e", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>
+            <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "11px 16px", borderRadius: "20px 20px 6px 20px", background: "#e2ebf1", color: "#1f2d38", fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", Helvetica, Arial, sans-serif', fontSize: 16, lineHeight: 1.6, overflowWrap: "anywhere" }}>{l.text}</p>
           ),
         )}
         {busy && slow && <div className={styles.askGuide}><span className={styles.askGuideMark} aria-hidden="true">AI</span><p role="status">{slow}</p></div>}
         {busy && (
           <div className={styles.askGuide}>
             <span className={styles.askGuideMark} data-busy="" aria-hidden="true">AI</span>
-            <p style={{ whiteSpace: "pre-line" }}>
-              {rich(live)}
+            <div>
+              {live && <AnswerText text={live} />}
               {(doing || !live) && <span ref={thinking} role="status" style={{ display: "block", marginTop: live ? 10 : 0, opacity: 0.7 }}>{(DOING[doing] ?? DOING.think)[zh ? 1 : 0]}</span>}
-            </p>
+            </div>
           </div>
         )}
       </div>
