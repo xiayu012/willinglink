@@ -38,6 +38,7 @@ import { device, recall, remember, lettersBefore } from "@/lib/fretgone/brain/pl
 import { hashIp, signWho } from "@/workers/gmail/who.mjs";
 import { buildNote, buildStatuses, signedBuild, startBuild } from "@/lib/fretgone/brain/builds";
 import { logOpen } from "@/app/open/log";
+import { turnKeeper } from "@/lib/fretgone/brain/web-turn";
 import { recordFork, recordStep } from "@/lib/fretgone/funnel";
 import { sendGmailMessage } from "@/lib/fretgone/gmail-send";
 import { scrub } from "@/workers/gmail/brain.mjs";
@@ -123,7 +124,7 @@ const lastSaid = (state: Parameters<typeof chatOf>[0]) => { const m = chatOf(sta
 
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; reply?: unknown; test?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; caseFile?: unknown; old?: unknown; /** 页面说它接得住回话之后补的那一句。 */ more?: unknown; /** 团队测试开招的药房或书架，见 levers/connect.ts leversOn。 */ levers?: unknown; /** 收信程序带来的发件人名字。 */ fromName?: unknown };
+  let body: { text?: unknown; state?: unknown; channel?: unknown; background?: unknown; outsider?: unknown; mayBuild?: unknown; reply?: unknown; test?: unknown; model?: unknown; autodraft?: unknown; bare?: unknown; natural?: unknown; effort?: unknown; files?: unknown; attached?: unknown; ready?: unknown; due?: unknown; who?: unknown; whoSig?: unknown; caseFile?: unknown; old?: unknown; /** 页面说它接得住回话之后补的那一句。 */ more?: unknown; /** 页面给这一轮起的编号，断了凭它来取（web-turn.ts）。 */ turn?: unknown; /** 团队测试开招的药房或书架，见 levers/connect.ts leversOn。 */ levers?: unknown; /** 收信程序带来的发件人名字。 */ fromName?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -160,7 +161,13 @@ export async function POST(request: Request) {
   let note: (() => Promise<unknown>) | undefined;
   // 卷宗那一轮失败过几次（flow='brain'）：case_retry 重跑了一步，case_fallback 重跑也没成、直接回答。detail 是哪一步。
   const marks: [string, string][] = [];
+  // 页面切走、连接断了也照样答完、记账，答案留给它回来取。
+  const kept = turnKeeper(channel === "web" ? body.turn : undefined);
+  let settle = () => {};
+  const ran = new Promise<void>((resolve) => { settle = resolve; });
   after(async () => {
+    await ran;
+    await kept.settled();
     if (usd > 0) await recordPaid("brain", usd);
     if (down) await alertDown();
     await note?.();
@@ -168,12 +175,13 @@ export async function POST(request: Request) {
   });
   // 这一回合每次叫模型、叫工具都记一笔，回话发完再存（call-log.ts）。
   const calls = callLog({ test: team });
-  after(() => calls.save());
+  after(() => ran.then(() => calls.save()));
   const stream = new ReadableStream({
     start: (controller) => calls.run(async () => {
       let quiet = () => {};
       const send = (x: { t: string; [k: string]: unknown }) => {
         if (x.t === "done" || x.t === "failed") quiet();
+        kept.line(x);
         try {
           controller.enqueue(encoder.encode(`${JSON.stringify(x)}\n`));
         } catch {}
@@ -460,7 +468,10 @@ export async function POST(request: Request) {
       try {
         controller.close();
       } catch {}
-    }),
+    }).catch((e) => {
+      kept.fail();
+      throw e;
+    }).finally(settle),
   });
   return new Response(stream, { headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" } });
 }
