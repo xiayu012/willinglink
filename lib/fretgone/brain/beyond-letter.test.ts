@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { BEYOND, beyondLetter, DOING, given, need, NEEDS, wholeLine } from "./beyond-letter";
+import { addCards, HAND_IDS, startedHand } from "./hand-cards";
+import { BEYOND, beyondLetter, DOING, given, HANDS, need, NEEDS, wholeLine } from "./beyond-letter";
 import { talk } from "./brain";
 import { caseTurn } from "./case-file";
 
@@ -34,6 +35,15 @@ const base = { point: "Is the extension real?", facts: ["Fines need a hearing."]
   used.length = 0;
   const hand = await beyondLetter({ ...base, zh: false, use, call: call({ features: [{ id: "photo_record", [en]: "Photos show progress." }] }) });
   assert.deepEqual([hand.lines, used], [[`Photos show progress. ${need("photo_record", given(""), false)}`], []]);
+  // 不设上限：挑中几样摆几样；有购物车的地方是卡，话里不接句子。
+  const two = { features: [{ id: "photo_record", [en]: "Photos show progress." }, { id: "ask_people", [en]: "Neighbors can sign." }] };
+  assert.equal((await beyondLetter({ ...base, zh: false, use, call: call(two) })).lines.length, 2);
+  const inCart = await beyondLetter({ ...base, zh: false, cart: true, use, call: call(two) });
+  assert.deepEqual([inCart.lines, inCart.cards?.map((c) => [c.id, c.what])], [[], [["photo_record", "Photos show progress."], ["ask_people", "Neighbors can sign."]]]);
+  assert.deepEqual(HAND_IDS.sort(), HANDS.map((h) => h.id).sort());
+  const carted = addCards({ text: "", drafts: [], steps: [], usd: 0, state: { messages: [], drafts: [], cart: ["open_claim"] } }, inCart.cards ?? [], ["ask_people"]);
+  assert.deepEqual([carted.offers?.map((o) => o.id), carted.used, carted.state.cart], [["photo_record"], ["ask_people"], ["open_claim", "photo_record", "ask_people"]]);
+  assert.ok(startedHand({ sent: false, waiting_for: "draft" }) && !startedHand({ sent: false, missing: ["their_email"] }));
   // 这一步看得到他这一轮写的话，放在笔记前面，最多八千字。
   const wrote = `[IL] They asked my state again. ${"x".repeat(9000)}`;
   const told = await beyondLetter({ ...base, zh: false, use, wrote, earlier: ["I am me@example.com"], call: call({ features: [{ id: "photo_record", [en]: "Photos show progress." }] }) });
@@ -56,7 +66,8 @@ const base = { point: "Is the extension real?", facts: ["Fines need a hearing."]
   const slots = { message: { role: "assistant", content: null, tool_calls: [{ id: "s", type: "function", function: { name: "put_in_file", arguments: JSON.stringify({ point: "P", facts: ["F"], letter: "Subject: Lawn\n\nDear Members of the Board,\n\nPlease tell me in writing the date by which the lawn must be compliant, and what the association counts as compliant. I will send you photos as the work goes on.\n\nSincerely,\n[Your name]" }) } }] }, usd: 0.01 };
   const model = (async (a: Asked) => { const names = a.tools.map((t) => t.function.name); return names.includes("put_in_file") ? slots : names.includes("answer") ? answer({ features: [{ id: "photo_record", [en]: "Dated photos show progress." }] }) : { message: { role: "assistant", content: "It turns on the date." }, usd: 0.01 }; }) as never;
   const turn = (await caseTurn(talk, undefined, post, post, { channel: "web", pick: async () => [], fill: async () => ({}) } as never, model)).reply!;
-  assert.match(turn.text, /^It turns on the date\.\n\nDated photos show progress\. [^\n]+\n{2,}\u2063{3}\nSubject: Lawn/);
+  assert.match(turn.text, /^It turns on the date\.\n{2,}\u2063{3}\nSubject: Lawn/);
+  assert.deepEqual([turn.offers?.map((o) => [o.id, o.what]), turn.state.cart], [[["photo_record", "Dated photos show progress."]], ["photo_record"]]);
   // 太长的推荐句不拦腰截断。
 assert.equal(wholeLine(`Keep a dated record. ${"x".repeat(400)}`), "Keep a dated record.");
 assert.equal(wholeLine("y".repeat(400)), "");

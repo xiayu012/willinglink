@@ -100,6 +100,11 @@ async function shrink(file: File): Promise<Picked> {
   return { name: file.name.replace(/\.[^.]+$/, ".jpg"), type: "image/jpeg", data: await toBase64(blob) };
 }
 
+/** 车里的东西一轮一轮攒着，不设上限；同一样只占一行，办起来的撤掉。whole：服务器给的就是整车。 */
+const cartAfter = (had: Saved["cart"], d: { offers?: Saved["cart"]; whole?: boolean; used?: string[] }): Saved["cart"] => {
+  const now = d.offers ?? [], old = d.whole ? [] : had ?? [];
+  return [...old.map((x) => now.find((y) => y.id === x.id) ?? x), ...now.filter((x) => !old.some((y) => y.id === x.id))].filter((x) => !d.used?.includes(x.id));
+};
 const saidBy = (lines: Line[]) => lines.filter((l) => l.who === "you").map((l) => l.text).join("\n");
 
 // 购物车的 Start 直接打开那件功能的页面（2026-12-26：原来是替他发一句话，AI 再答一遍、放回同一张卡，绕圈）。
@@ -235,7 +240,7 @@ export function BrainChat() {
   const replied = (d: Reply, before: Saved, lines: Line[], spoken = ""): Saved => {
     const now: Box[] = d.owns ?? (d.own ? [d.own] : []), folds = now.flatMap((x) => (x.at ? [x.at] : []));
     const gave = Boolean(now.length || d.offers?.length || JSON.stringify(d.drafts ?? []) !== JSON.stringify(before.drafts));
-    return { askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(folds.length ? { folds } : {}), ...(d.basis ? { basis: d.basis } : {}) }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, owns: addBoxes(boxesOf(before), now, late.current), edits: late.current, forms: d.forms ?? before.forms };
+    return { askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(folds.length ? { folds } : {}), ...(d.basis ? { basis: d.basis } : {}) }], state: d.state, offer: d.offer, cart: cartAfter(before.cart, d), drafts: d.drafts, owns: addBoxes(boxesOf(before), now, late.current), edits: late.current, forms: d.forms ?? before.forms };
   };
   /** 回话之后补的那一句。他这会儿又说了话、或清掉了对话，就不往上接了。 */
   const addMore = (d: Reply, was: Saved) => setChat((now) => (now.state === was.state && now.lines.length === was.lines.length ? store({ ...now, state: d.state, lines: [...now.lines, { who: "ai", text: d.text }] }) : now));
