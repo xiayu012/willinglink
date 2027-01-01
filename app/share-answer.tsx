@@ -1,13 +1,40 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { browserId } from "./hand-off";
 
 // 分享这段聊天（lib/fretgone/share.ts）。jimmy 2026-12-31：发了消息就冒出很明显的悬浮窗，按钮直接写字；
+// 当天看了线上改定：顶上的横幅没人看得懂，要像苹果手机的悬浮圆点，一个靠右边的小方块，能拖、松手贴边。
 // 像 ChatGPT 那样写明白：点了才创建链接，链接是公开的，拿到的人都看得到。没点“创建”之前什么都不存、不公开。
 const button = { minHeight: 44, padding: "10px 18px", border: "2px solid #09364e", borderRadius: 999, background: "#fff", color: "#09364e", fontSize: 15, fontWeight: 700 } as const;
 const solid = { ...button, background: "#09364e", color: "#fff" } as const;
 const field = { display: "block", width: "100%", boxSizing: "border-box", margin: "4px 0 10px", padding: 10, border: "1px solid #a9c4d2", borderRadius: 10, font: "inherit", fontSize: 16, color: "#09364e", background: "#fff" } as const;
+
+const SIZE = 64, GAP = 8;
+/** 他拖到哪儿就记到哪儿（又说了话、按钮重新出来时还在原处）。 */
+let kept = { left: false, y: 12 };
+
+function Dot({ label, onTap }: { label: string; onTap: () => void }) {
+  const [spot, setSpot] = useState(kept);
+  const [drag, setDrag] = useState<{ x: number; y: number }>();
+  const from = useRef({ x: 0, y: 0, dx: 0, dy: 0, moved: false });
+  const clamp = (y: number) => Math.max(GAP, Math.min(y, window.innerHeight - SIZE - GAP));
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); from.current = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); }}
+      onPointerMove={(e) => { if (!e.currentTarget.hasPointerCapture(e.pointerId)) return; const f = from.current; if (!f.moved && Math.hypot(e.clientX - f.x, e.clientY - f.y) < 8) return; f.moved = true; setDrag({ x: e.clientX - f.dx, y: clamp(e.clientY - f.dy) }); }}
+      onPointerUp={(e) => { if (!from.current.moved) return; kept = { left: e.clientX < window.innerWidth / 2, y: clamp(e.clientY - from.current.dy) }; setSpot(kept); setDrag(undefined); }}
+      onPointerCancel={() => setDrag(undefined)}
+      onClick={() => { if (!from.current.moved) onTap(); from.current.moved = false; }}
+      style={{ position: "fixed", zIndex: 50, width: SIZE, height: SIZE, boxSizing: "border-box", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, padding: 0, borderRadius: 18, border: "2px solid #fff", background: "#09364e", color: "#fff", boxShadow: "0 6px 24px #09364e66", touchAction: "none", userSelect: "none", cursor: drag ? "grabbing" : "pointer", ...(drag ? { left: drag.x, top: drag.y } : { top: spot.y, [spot.left ? "left" : "right"]: GAP }) }}
+    >
+      <span aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>↗</span>
+      <span style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.1 }}>{label}</span>
+    </button>
+  );
+}
 
 export function ShareChat({ zh, chat, law }: { zh: boolean; /** 要分享的来往（信不在里面）。 */ chat: string; law: string }) {
   const [open, setOpen] = useState(false);
@@ -16,6 +43,8 @@ export function ShareChat({ zh, chat, law }: { zh: boolean; /** 要分享的来�
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const t = (en: string, cn: string) => (zh ? cn : en);
+  // 又说了话，内容变了：预览和链接重新做。
+  useEffect(() => { setLook(undefined); setLink(""); setNote(""); }, [chat]);
   const post = async (body: object) => {
     browserId();
     const res = await fetch("/api/open/share", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
@@ -50,12 +79,7 @@ export function ShareChat({ zh, chat, law }: { zh: boolean; /** 要分享的来�
   };
   return (
     <>
-      {/* 悬浮在屏幕最上面：输入框和正在看的回答在下面，挡不着。占住的这一条高度由外面那个空位让出来。 */}
-      <div style={{ position: "fixed", top: "calc(8px + env(safe-area-inset-top))", left: 0, right: 0, zIndex: 50, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
-        <button type="button" style={{ ...solid, pointerEvents: "auto", border: "2px solid #fff", boxShadow: "0 6px 24px #09364e66", minHeight: 48, padding: "10px 24px", fontSize: 16 }} onClick={preview}>
-          {t("↗ Share this chat", "↗ 分享这段聊天")}
-        </button>
-      </div>
+      <Dot label={t("Share", "分享")} onTap={preview} />
       {open && (
         <div style={{ position: "fixed", inset: 0, zIndex: 200, display: "flex", alignItems: "flex-end", justifyContent: "center", background: "#09364e99" }} onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
           <div role="dialog" aria-modal="true" aria-label={t("Share a public link", "分享公开链接")} style={{ width: "100%", maxWidth: 560, maxHeight: "90dvh", overflowY: "auto", boxSizing: "border-box", padding: 18, borderRadius: "18px 18px 0 0", background: "#f5f5f7", color: "#09364e", fontSize: 15, lineHeight: 1.45 }}>
