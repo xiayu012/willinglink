@@ -12,7 +12,7 @@ const wordmark = Outfit({ subsets: ["latin"], weight: ["500"] });
 
 // 别人分享的一段回答（lib/fretgone/share.ts）。不进搜索引擎。
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "A shared chat about an HOA question · FretGone", description: "Someone shared this chat from FretGone, AI search for everything HOA.", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "A shared chat about an HOA question · FretGone", description: "Someone shared this chat from FretGone, HOA AI Search Engine.", robots: { index: false, follow: false } };
 
 export default async function Page({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
