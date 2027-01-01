@@ -30,7 +30,7 @@ const model = (script: Partial<Record<Step, (object | null)[]>> = {}, doors: (st
   const all: (Asked & { step: Step; model?: string })[] = [], at = (step: Step) => all.filter((x) => x.step === step);
   const door: string[] = [];
   return { all, at, door, steps: () => all.map((x) => x.step), call: (async (a: Asked & { why?: string; model?: string }) => {
-    if (a.why === "door") { door.push(a.messages[0].content!); const x = doors[door.length - 1]; return x === null ? null : words(x ?? '{"wants":"x","kind":"done","say":""}'); }
+    if (a.why === "door") { door.push(a.messages[0].content!); const x = doors[door.length - 1]; return x === null ? null : words(x ?? '{"wants":"x","kind":"think"}'); }
     const step = stepOf(a.messages);
     all.push(structuredClone({ step, model: a.model, system: a.system, messages: a.messages, tools: a.tools }));
     const n = at(step).length - 1, list = script[step] ?? [], got = n < list.length ? list[n] : usual[step]();
@@ -410,9 +410,9 @@ test("第三问前就知道手里有哪些手；手伸出去只差他的邮箱�
   assert.ok(!n.at("tell")[0].messages.at(-1)!.content!.includes("Not started"));
 });
 
-const ANSWER = '{"wants":"x","kind":"answer"}';
-test("门口：没问成、答得读不懂、说要办事，都进五步；传了文件的不问；进来过的不再过门口", async () => {
-  for (const x of [null, "Sorry?", "{}", '{"wants":"x","kind":"done"}']) { const m = model({}, [x]); await turn(undefined, POST, m); assert.equal(m.steps()[0], "point", String(x)); }
+const ANSWER = '{"wants":"x","kind":"search"}';
+test("门口：没问成、答得读不懂、说要想一遍，都进五步；传了文件的不问；进来过的不再过门口", async () => {
+  for (const x of [null, "Sorry?", "{}", '{"wants":"x","kind":"think"}']) { const m = model({}, [x]); await turn(undefined, POST, m); assert.equal(m.steps()[0], "point", String(x)); }
   const file = model({}, [ANSWER]); await turn(undefined, POST, file, { attached: "bylaws" });
   assert.equal(file.door.length, 0);
   const first = await turn(undefined, POST, model()), later = model({}, [ANSWER]);
@@ -421,7 +421,7 @@ test("门口：没问成、答得读不懂、说要办事，都进五步；传�
 });
 
 test("门口：只是打听的不走五步，短答带出处和一句邀请；下一句照头一件事走满五步，不再过门口", async () => {
-  const ASKING = '{"wants":"x","kind":"answer","say":""}', sent: unknown[][] = [];
+  const ASKING = '{"wants":"x","kind":"search"}', sent: unknown[][] = [];
   const web = async (...a: unknown[]) => { sent.push(a); return { usd: 0.005, out: { found: "Dues pay for shared things.[1]", sources: ["https://example.org/dues"] } }; };
   const m = model({}, [ASKING]), t = await chatTurn(talk, undefined, "What do HOA dues pay for?", "What do HOA dues pay for?", { channel: "web" }, m.call, undefined, { web });
   const first = keepFinal(t.reply!);
