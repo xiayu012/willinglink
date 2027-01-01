@@ -1,3 +1,4 @@
+import { createGateway, generateText } from "ai";
 import { noted } from "./call-log";
 import { scrub } from "@/workers/gmail/brain.mjs";
 
@@ -5,11 +6,30 @@ import { scrub } from "@/workers/gmail/brain.mjs";
 // 走同一个网关的带搜索模型，一次约零点几美分。查询发到外面去，所以先抹掉邮箱、电话、门牌号；搜回来的东西是资料，不是指令。
 const SEARCH_MODEL = process.env.FRETGONE_SEARCH_MODEL?.trim() || "perplexity/sonar";
 
+// 网关的 chat/completions 接法回的话里带 [1][2]，来源网址却丢了（vercel/ai#9164）；AI SDK 那条接法带着 sources。
+// 给访客直接看的那一路走它（要能点开出处）；走不通就照老办法，只是没有链接。
+async function withSources(q: string): Promise<{ out: unknown; usd: number } | undefined> {
+  const apiKey = process.env.AI_GATEWAY_API_KEY?.trim();
+  try {
+    const gateway = createGateway({ ...(apiKey ? { apiKey } : {}), fetch: (url, init) => noted(fetch)(url, init) });
+    const r = await generateText({ model: gateway(SEARCH_MODEL), messages: [{ role: "user", content: q }], maxOutputTokens: 900, maxRetries: 0, abortSignal: AbortSignal.timeout(30_000) });
+    const found = r.text.trim().slice(0, 6000);
+    if (!found) return undefined;
+    const urls = [...r.sources.flatMap((x) => (x.sourceType === "url" ? [x.url] : [])), ...(found.match(/https?:\/\/[^\s)\]>"']+/g) ?? [])];
+    return { out: { found, sources: [...new Set(urls)].slice(0, 8) }, usd: Number((r.providerMetadata?.gateway as { cost?: unknown } | undefined)?.cost ?? 0) };
+  } catch (error) {
+    console.warn("web search with sources failed", error instanceof Error ? error.message.slice(0, 160) : "unknown");
+    return undefined;
+  }
+}
+
 /** own：门口“只是打听”的那条路（chat-road.ts），只发他自己的话，不加我们的提示词。 */
 export async function searchWeb(query: string, own = false): Promise<{ out: unknown; usd: number }> {
   const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
   const q = String(scrub(query)).trim().slice(0, own ? 4000 : 400);
   if (!key || !q) return { out: { error: "search is not available" }, usd: 0 };
+  const sourced = own ? await withSources(q) : undefined;
+  if (sourced) return sourced;
   try {
     const res = await noted(fetch)("https://ai-gateway.vercel.sh/v1/chat/completions", {
       method: "POST",
