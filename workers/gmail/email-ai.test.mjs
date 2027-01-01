@@ -88,7 +88,7 @@ const run = async (ids, content, site = null, known = false, { n = 0, told = fal
   assert.equal(first.siteAsked.length, 0);
   assert.equal(first.sent.length, 1);
   assert.equal(first.sent[0].subject, 'Re: Question');
-  assert.match(first.sent[0].body, /^We have already answered six .*\(650\) 686-2424\.$/);
+  assert.match(first.sent[0].body, /^We have already answered six .*contact@fretgone\.com\.$/);
   assert.equal((await run(['in1'], '', { text: 'x' }, false, { n: 6, told: true })).sent.length, 0);
   boxes.zh = mail('Li <li@x.com>', 'contact@fretgone.com', '请问', '怎么收费？');
   assert.match((await run(['zh'], '', { text: 'x' }, false, { n: 6 })).sent[0].body, /^今天我们已经回复过您六封邮件/);

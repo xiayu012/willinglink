@@ -48,8 +48,8 @@ export async function happeningNow(fresh: string, open: boolean, ask: typeof jud
 
 /** 真出事时的头一句，由代码先说，不等 AI。 */
 export const FIRST_WORDS = {
-  en: `If anyone is in danger, call 911 first. To reach us about an emergency repair, call or text ${HOTLINE}.`,
-  zh: `有人有危险，先打 911。要紧急维修，打电话或发短信到 ${HOTLINE} 找我们。`,
+  en: `If anyone is in danger, call 911 first. To reach us about an emergency repair, email ${HOTLINE}.`,
+  zh: `有人有危险，先打 911。要紧急维修，发邮件到 ${HOTLINE} 找我们。`,
 };
 /** 刚出事的那一回合，头一句也留在定稿最前面。 */
 export function withFirstWords<R extends { text: string; state: BrainState }>(reply: R, words: string): R {

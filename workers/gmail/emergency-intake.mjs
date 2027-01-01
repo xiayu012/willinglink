@@ -3,7 +3,8 @@
 // 收信程序 15 秒内派给修理公司。认不出小区绝不乱派：只问小区名或地址，问不出来就告诉我们的人。
 // 全部确定性规则，不调模型。
 
-export const HOTLINE = '(650) 686-2424';
+/** 紧急维修只走邮件（jimmy 2026-12-31：电话号码彻底撤掉）。 */
+export const HOTLINE = 'contact@fretgone.com';
 
 const DANGER = /\b(fire|flames?|smoke|on fire|smell(s|ing)? (of |like )?gas|gas (smell|leak)|hurt|injur\w*|bleeding|unconscious)\b/i;
 /** 正在发生的故障（不含 "emergency" 这个词本身：问"紧急维修怎么用"不算报修）。 */

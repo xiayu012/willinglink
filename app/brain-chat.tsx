@@ -587,7 +587,7 @@ export function BrainChat() {
           <button type="button" onClick={() => { keep(EMPTY); setFailed(false); }}>{zh ? "重新开始" : "Start over"}</button>
         </div>
       )}
-      {chat.hotline && <p className={styles.askUrgent}>Happening right now? Call or text {chat.hotline}. We send the repair company if your community has set that up with us.</p>}
+      {chat.hotline && <p className={styles.askUrgent}>Happening right now? Email contact@fretgone.com. We send the repair company if your community has set that up with us.</p>}
       {failed && <p className={styles.askSearchHint}>Our AI assistant cannot answer right now. What you wrote is still here, so you can try again.</p>}
     </div>
   );
