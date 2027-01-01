@@ -9,7 +9,7 @@ import styles from "../../home.module.css";
 
 type Got = { status: "open" | "claimed" | "sent" | "revoked"; mine: boolean; taken: boolean; from: string; zh: boolean; handed?: Data };
 const button = { display: "block", width: "100%", minHeight: 48, marginTop: 14, border: "2px solid var(--teal)", borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 16, fontWeight: 600 } as const;
-const small = { fontSize: 12, lineHeight: 1.5, color: "#134d6c", whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
+const small = { fontSize: 12, lineHeight: 1.5, color: "#09364e", whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
 
 export function Handed({ token }: { token: string }) {
   const [got, setGot] = useState<Got | null>(null);

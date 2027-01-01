@@ -5,7 +5,7 @@ import { type CSSProperties, useState } from "react";
 import { BrainChat } from "../brain-chat";
 
 // 信件页右下角的聊天框：和首页是同一个 AI、同一段对话（2026-12-19 jimmy：只留一个 AI），在首页说过的这里接着说。
-const COLORS = { "--cream": "#ffffff", "--teal": "#144f70", "--ink": "#0d3449" } as CSSProperties;
+const COLORS = { "--cream": "#f5f5f7", "--teal": "#09364e", "--ink": "#09364e" } as CSSProperties;
 
 export function ChatWidget() {
   const [open, setOpen] = useState(false);
