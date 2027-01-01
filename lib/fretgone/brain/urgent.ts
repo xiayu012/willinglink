@@ -1,10 +1,9 @@
-// 正在漏水这类处境，由代码把现成的紧急维修递上（2026-12-24 电脑串派活；新路轻测：屋顶正在漏，车里什么都没有）。
+// 正在漏水这类处境，由代码把催维修那封信递上（2026-12-24 电脑串派活；新路轻测：屋顶正在漏，车里什么都没有）。
 // 词只是头一道便宜的筛子，从不单独作数（2026-12-28：“We have no power over the board”被当成停电）：筛中了，再拿他最新这一句问判断模型一句。
-// 只管热线那行、车里摆什么、头一句话快不快；走哪条路不由它定，它也从不打电话、发短信。
-import { emergency } from "@/lib/fretgone/features/defs/emergency";
+// 只管车里摆什么、要不要先说 911；走哪条路不由它定，它也从不打电话、发短信。
 import { repair } from "@/lib/fretgone/features/defs/repair";
 import { manifestById } from "@/lib/fretgone/features/registry";
-import { HOTLINE, isHappening } from "@/workers/gmail/emergency-intake.mjs";
+import { isHappening } from "@/workers/gmail/emergency-intake.mjs";
 import type { BrainState, CartItem } from "./brain";
 import { cardText } from "./card-text";
 import { judge } from "./judge";
@@ -33,7 +32,7 @@ export const mayBeUrgent = (t: string) => activeNow([t]) || isHappening(t) || WI
 export const NOW_Q = "This message says that something is putting the person's home or building, or someone in it, in danger or damaging it right now, such as water coming in, fire, smoke, a gas smell, no heat, water or power, or someone trapped in a lift. It does not count if it is over or fixed, if it happened before, or if the words mean something else.";
 export const OVER_Q = "This message says that the danger or damage at the person's home is over or fixed.";
 
-/** on：此刻在出事。hotline：给热线（没问成也给）。 */
+/** on：此刻在出事。hotline：头一句先说 911（没问成也先说）。 */
 export type Happening = { on: boolean; hotline: boolean; usd: number };
 const QUIET: Happening = { on: false, hotline: false, usd: 0 };
 
@@ -48,8 +47,8 @@ export async function happeningNow(fresh: string, open: boolean, ask: typeof jud
 
 /** 真出事时的头一句，由代码先说，不等 AI。 */
 export const FIRST_WORDS = {
-  en: `If anyone is in danger, call 911 first. To reach us about an emergency repair, email ${HOTLINE}.`,
-  zh: `有人有危险，先打 911。要紧急维修，发邮件到 ${HOTLINE} 找我们。`,
+  en: "If anyone is in danger, call 911 first.",
+  zh: "有人有危险，先打 911。",
 };
 /** 刚出事的那一回合，头一句也留在定稿最前面。 */
 export function withFirstWords<R extends { text: string; state: BrainState }>(reply: R, words: string): R {
@@ -60,7 +59,7 @@ export function withFirstWords<R extends { text: string; state: BrainState }>(re
 
 type Reply = { offers?: CartItem[]; drafts: { id: string }[]; steps: string[]; state: BrainState };
 
-/** 此刻在出事：催维修和紧急维修排到车的最前面；这一轮没重摆车的，上一轮那几样照旧跟在后面。 */
+/** 此刻在出事：催维修排到车的最前面；这一轮没重摆车的，上一轮那几样照旧跟在后面。 */
 export function urgentHandoff<R extends Reply>(reply: R, on: boolean): R {
   reply.state.urgent = on || undefined;
   if (!on) return reply;
@@ -69,7 +68,7 @@ export function urgentHandoff<R extends Reply>(reply: R, on: boolean): R {
     const f = manifestById(id);
     return f ? [{ id, ...cardText(id, f.title, f.what) }] : [];
   });
-  const first = [repair, emergency].filter((f) => !written.has(f.id)).map((f) => ({ id: f.id, ...cardText(f.id, f.title, f.what) }));
+  const first = [repair].filter((f) => !written.has(f.id)).map((f) => ({ id: f.id, ...cardText(f.id, f.title, f.what) }));
   const offers = [...first, ...kept.filter((x) => !first.some((f) => f.id === x.id))].slice(0, 3);
   reply.state.shown = offers.map((o) => o.id);
   return { ...reply, offers, steps: [...reply.steps, "urgent-repair"] };

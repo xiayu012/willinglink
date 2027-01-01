@@ -1,6 +1,5 @@
 "use client";
 
-import { repairFacts } from "@/lib/fretgone/emergency/board-letter";
 import type { CourtForm } from "@/lib/fretgone/features/types";
 import { CourtForms } from "./court-forms";
 import { EARLY, takeEarly } from "./brain-early";
@@ -30,7 +29,7 @@ const trial = () => {
   return q.get("bare") === "1" ? { test: true, bare: true } : {};
 };
 
-type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; href?: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写的信，每封一个框，从旧到新；edits 是他在框里改的（letter-boxes.ts）。own 是以前存下的样子，只有一封。 */ owns?: Box[]; own?: Box; edits?: Record<string, Edit>; hotline?: string; /** 替他填好的法院表格。 */ forms?: CourtForm[]; /** 这一轮给了信或递了功能、他话里又认不出州：回话下面摆选州框。 */ askState?: boolean };
+type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; href?: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写的信，每封一个框，从旧到新；edits 是他在框里改的（letter-boxes.ts）。own 是以前存下的样子，只有一封。 */ owns?: Box[]; own?: Box; edits?: Record<string, Edit>; /** 替他填好的法院表格。 */ forms?: CourtForm[]; /** 这一轮给了信或递了功能、他话里又认不出州：回话下面摆选州框。 */ askState?: boolean };
 const KEY = "fg-brain";
 // 等的时候告诉人它在干什么（2026-12-21 实测：难题要查二三十秒，屏幕上只有三个点）。只写它真的正在做的事。
 const DOING: Record<string, [string, string]> = {
@@ -103,8 +102,6 @@ function openFeature(href: string, drafts: Draft[], said: string, home?: string)
     for (const [k, at] of [["name", "fg.name"], ["home", "fg.unit"]]) { const v = localStorage.getItem(at); if (v && !known[k]) known[k] = v; }
   } catch {}
   if (home && !known.state) known.state = home;
-  // 紧急维修页的小区名、修理公司、上限从他说过的话里认（2026-12-27）。
-  if (slug === "emergency-plan") { const { community, ...rest } = repairFacts(said); Object.assign(known, rest, community && !known.hoaName ? { hoaName: community } : {}); }
   if (!Object.keys(known).length) return;
   try {
     const old = JSON.parse(sessionStorage.getItem(`fg-prefill:${slug}`) ?? "{}");
@@ -275,7 +272,7 @@ export function BrainChat() {
             if (spokenAloud) readAloud(d.text || spoken);
             const now: Box[] = d.owns ?? (d.own ? [d.own] : []), folds = now.flatMap((x) => (x.at ? [x.at] : []));
             const gave = Boolean(now.length || d.offers?.length || JSON.stringify(d.drafts ?? []) !== JSON.stringify(before.drafts));
-            shown = { askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(folds.length ? { folds } : {}), ...(d.basis ? { basis: d.basis } : {}) }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, owns: addBoxes(boxesOf(before), now, late.current), edits: late.current, hotline: d.hotline ?? before.hotline, forms: d.forms ?? before.forms };
+            shown = { askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(folds.length ? { folds } : {}), ...(d.basis ? { basis: d.basis } : {}) }], state: d.state, offer: d.offer, cart: d.whole || d.offers?.length ? (d.offers ?? []) : before.cart, drafts: d.drafts, owns: addBoxes(boxesOf(before), now, late.current), edits: late.current, forms: d.forms ?? before.forms };
             keep(shown);
             setLive("");
             setBusy(false);
@@ -587,7 +584,6 @@ export function BrainChat() {
           <button type="button" onClick={() => { keep(EMPTY); setFailed(false); }}>{zh ? "重新开始" : "Start over"}</button>
         </div>
       )}
-      {chat.hotline && <p className={styles.askUrgent}>Happening right now? Email contact@fretgone.com. We send the repair company if your community has set that up with us.</p>}
       {failed && <p className={styles.askSearchHint}>Our AI assistant cannot answer right now. What you wrote is still here, so you can try again.</p>}
     </div>
   );

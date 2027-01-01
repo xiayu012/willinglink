@@ -8,7 +8,7 @@ import * as W from "./own-words";
 import { THINGS, type Thing } from "./things";
 
 /** 跑过斧头案、看过比以前好，才把新指纹写在这里，verdict 写一句好在哪。 */
-const SEAL = { print: "1715026aceba9f1a", axe: "2026-12-29", verdict: "先说斧头和警察不来，接住了怕被反诉；比只写“回他”好，比原来那一大串短。" };
+const SEAL = { print: "1dd7e34ab2962fb8", axe: "2026-12-31", verdict: "下掉紧急维修后四回合照旧：先说斧头和警察不来、给禁止令陈述，不比上一版差。" };
 
 test("提示词变了，要先跑斧头案", () => {
   const page = (t: Thing): unknown => [t.id, t.line, t.page, (t.inside ?? []).map(page)];

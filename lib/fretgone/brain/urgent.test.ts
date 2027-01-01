@@ -54,7 +54,7 @@ test("出着事：只问过去了没有；没说过去就还算", async () => {
 test("车", () => {
   const turn = (): Parameters<typeof urgentHandoff>[0] => ({ drafts: [], steps: [], state: { messages: [], drafts: [], shown: ["records", "repair"] } });
   const got = urgentHandoff(turn(), true);
-  assert.deepEqual([got.offers?.map((o) => o.id), got.state.shown, got.state.urgent], [["repair", "emergency", "records"], ["repair", "emergency", "records"], true]);
+  assert.deepEqual([got.offers?.map((o) => o.id), got.state.shown, got.state.urgent], [["repair", "records"], ["repair", "records"], true]);
   const none = urgentHandoff({ ...turn(), state: { ...turn().state, urgent: true } }, false);
   assert.deepEqual([none.offers, none.state.urgent], [undefined, undefined]);
 });

@@ -4,7 +4,6 @@
 //
 //   opened_not_drafted  在首页浮层里选了州 / 情况，1 天内没点「打开邮件草稿」
 //   drafted_not_sent    点了草稿按钮，1 天内我们没收到带这个编号的邮件（多半没发出去）
-//   plan_stalled        紧急维修方案发给董事会 14 天还没通过
 //   corrected_twice     对我们的复述连着改了两次以上（理解一直不对）
 //   left_mid_request    需求单发出复述后对方回过话、之后 7 天没下文
 //
@@ -23,8 +22,6 @@ export async function dropoffClock({ sql }) {
       and length(e.ref) between 6 and 40
       and not exists (select 1 from fretgone.gmail_inbound_email g where g.subject ilike '%' || e.ref || '%' and g.received_at > e.created_at - interval '1 hour')
       and not exists (select 1 from fretgone.visit v join fretgone.team_key t on (t.kind = 'ip' and v.ip = t.value) or (t.kind = 'vid' and v.vid = t.value) where v.vid = e.vid)`);
-  await alert('plan_stalled', await sql`select reference as ref, null as detail from fretgone.emergency_plan
-    where status = 'proposed' and created_at < now() - interval '14 days' and created_at > now() - interval '60 days'`);
   await alert('corrected_twice', await sql`select ref, null as detail from fretgone.funnel_event
     where flow = 'feature_request' and step = 'corrected' and created_at > now() - interval '14 days' group by ref having count(*) >= 2`);
   await alert('left_mid_request', await sql`select r.id::text as ref, r.status as detail from fretgone.feature_request r

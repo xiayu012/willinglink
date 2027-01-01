@@ -32,7 +32,7 @@ export function verifyTwilioSignature(args: {
   request: Request;
   params: Record<string, string>;
   signature: string | null;
-  /** 用实际收到请求的地址验（不看 TWILIO_WEBHOOK_URL）。只给 FretGone 紧急维修短信回复用，见 messages/route.ts。 */
+  /** 用实际收到请求的地址验（不看 TWILIO_WEBHOOK_URL）。只给 FretGone 短信用，见 messages/route.ts。 */
   useRequestUrl?: boolean;
 }): VerifyResult {
   const authToken = process.env.TWILIO_AUTH_TOKEN?.trim();
