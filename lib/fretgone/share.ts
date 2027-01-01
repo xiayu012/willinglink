@@ -38,6 +38,8 @@ export async function redact(call: typeof gateway, chat: string): Promise<{ titl
     const raw = r?.message.content ?? "", got = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)) as { private?: unknown; title?: unknown };
     if (Array.isArray(got.private)) { found = got.private.map(String).filter((x) => x.trim().length > 1); checked = true; title = String(got.title ?? ""); }
   } catch {}
+  // “Sunny Oaks HOA” 抄出来了，别处单写 “Sunny Oaks” 的也要抹（2026-12-31 线上试出来的漏）。
+  found = [...new Set(found.flatMap((x) => [x, x.replace(/\s+(?:HOA|Homeowners?'? Association|(?:Condo(?:minium)? )?Association|Community)\.?$/i, "")]))].filter((x) => x.trim().length > 1);
   // 长的先抹，免得短的把长的切碎。
   const hide = (v: string) => found.sort((a, b) => b.length - a.length).reduce((out, x) => out.split(x).join(GONE), scrubShapes(v));
   return { title: noLinks(hide(clean(title, 140))), text: noLinks(hide(clean(chat, 24_000))), checked };
