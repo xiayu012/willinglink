@@ -20,7 +20,7 @@ export function DuesFields({ value, onChange }: { value: DuesContent; onChange: 
   return (
     <>
       {value.tiers.map((c, i) => (
-        <div key={c.id} className={styles.form} role="group" aria-label={`Amount ${i + 1}`} style={{ borderTop: i ? "1px solid #c7d0c7" : undefined, paddingTop: i ? 16 : 0 }}>
+        <div key={c.id} className={styles.form} role="group" aria-label={`Amount ${i + 1}`} style={{ borderTop: i ? "1px solid #bbd0dc" : undefined, paddingTop: i ? 16 : 0 }}>
           <label>Amount {i + 1}: dollars per home, each month<input inputMode="decimal" required maxLength={20} value={c.cost} onChange={(e) => change(c.id, { cost: e.target.value })} placeholder={SHOW[i]?.[0]} /></label>
           <label>What it pays for<textarea rows={2} required maxLength={400} value={c.does} onChange={(e) => change(c.id, { does: e.target.value })} placeholder={SHOW[i]?.[1]} /></label>
           <label>What it leaves undone (optional)<textarea rows={2} maxLength={400} value={c.leaves} onChange={(e) => change(c.id, { leaves: e.target.value })} placeholder={SHOW[i]?.[2]} /></label>

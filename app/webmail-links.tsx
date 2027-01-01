@@ -66,7 +66,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   const subject = watch ? `${subjectIn} ${watch === "group" ? groupTag(ref) : escalationTag(ref)}` : subjectIn;
   const note = watch ? (
     <details style={{ margin: "6px 0 0", fontSize: 14 }}>
-      <summary style={{ cursor: "pointer", color: "#3f4a43", minHeight: 44, display: "flex", alignItems: "center", fontSize: 15 }}>{zh ? "为什么抄送 contact@fretgone.com" : "Why this copies contact@fretgone.com"}</summary>
+      <summary style={{ cursor: "pointer", color: "#10425d", minHeight: 44, display: "flex", alignItems: "center", fontSize: 15 }}>{zh ? "为什么抄送 contact@fretgone.com" : "Why this copies contact@fretgone.com"}</summary>
       <p style={{ margin: "6px 0 0" }}>
       {watch === "group"
         ? zh ? "信会抄送 contact@fretgone.com。请邻居点“回复全部”，7 天后我们把回复数发给您。不想要就删掉抄送。" : "Your email copies contact@fretgone.com. Ask neighbors to Reply all and we email you the totals in 7 days. Remove the copy if you do not want that."

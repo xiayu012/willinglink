@@ -14,7 +14,7 @@ export function AskYours({ token, zh }: { token: string; zh: boolean }) {
   return (
     <form style={{ marginTop: 20 }} onSubmit={async (e) => { e.preventDefault(); if (!text.trim()) return; try { sessionStorage.setItem(TYPED, JSON.stringify({ text, send: true })); } catch {} await mark("asked", token); window.location.href = "/"; }}>
       <label style={{ display: "block", fontWeight: 700 }}>{t("Ask about your own situation", "问问您自己的事")}
-        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 8, padding: 10, border: "1px solid #b6c5b7", borderRadius: 12, fontSize: 16, fontWeight: 400 }} />
+        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 8, padding: 10, border: "1px solid #a9c4d2", borderRadius: 12, fontSize: 16, fontWeight: 400 }} />
       </label>
       <button type="submit" style={{ width: "100%", minHeight: 48, marginTop: 10, border: "2px solid var(--teal)", borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 16, fontWeight: 600 }}>{t("Ask", "问")}</button>
     </form>

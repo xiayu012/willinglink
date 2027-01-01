@@ -3,8 +3,8 @@
   inset: 0;
   display: grid;
   grid-template-rows: auto 1fr auto;
-  background: #101512;
-  color: #f7f6f1;
+  background: #041219;
+  color: #ffffff;
 }
 .camera header {
   padding: 14px 16px 10px;
@@ -19,7 +19,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   font-size: 0.95rem;
-  color: #d3dad4;
+  color: #cadae3;
 }
 .view {
   position: relative;
@@ -43,7 +43,7 @@
 .over {
   position: relative;
   border-radius: 12px;
-  background: rgb(16 21 18 / 85%);
+  background: rgb(4 18 25 / 85%);
   padding: 14px 18px;
   text-align: center;
 }
@@ -57,19 +57,19 @@
   max-width: 60ch;
   font-size: 0.8rem;
   line-height: 1.4;
-  color: #c3ccc5;
+  color: #b6cdd9;
 }
 .shutter {
   width: 74px;
   height: 74px;
-  border: 5px solid #101512;
+  border: 5px solid #041219;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 0 0 4px #fff;
   cursor: pointer;
 }
 .shutter:active {
-  background: #cfd8d1;
+  background: #c6d8e1;
 }
 .shutter:disabled {
   opacity: 0.4;
@@ -86,7 +86,7 @@
   border-radius: 999px;
   background: #fff;
   padding: 16px 28px;
-  color: #17211b;
+  color: #071b26;
   font-size: 1.1rem;
   font-weight: 700;
 }
@@ -118,11 +118,11 @@
   display: block;
   width: 100%;
   margin-top: 4px;
-  border: 1px solid #8e9c92;
+  border: 1px solid #739fb7;
   border-radius: 8px;
   background: #fff;
   padding: 10px 11px;
-  color: #293d33;
+  color: #0c3145;
   font: inherit;
   font-size: 16px;
 }
@@ -133,11 +133,11 @@
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  border: 1px solid #385144;
+  border: 1px solid #10425d;
   border-radius: 8px;
   background: #fff;
   padding: 8px 16px;
-  color: #22342a;
+  color: #0a2a3a;
   font-weight: 650;
 }
 .done {
@@ -146,9 +146,9 @@
   align-content: center;
   justify-items: center;
   gap: 10px;
-  background: #eff1eb;
+  background: #e9f0f3;
   padding: 24px;
-  color: #293d33;
+  color: #0c3145;
   text-align: center;
 }
 .done h1 {
@@ -167,6 +167,6 @@
 .big:focus-within,
 .file:focus-within,
 .done :is(button, a, textarea):focus-visible {
-  outline: 3px solid #9fd0b0;
+  outline: 3px solid #9fbfd0;
   outline-offset: 3px;
 }

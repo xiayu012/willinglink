@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 const KEY = "fg-handoff";
 type Made = { token: string; subject: string };
 const button = { minHeight: 44, padding: "8px 16px", border: "2px solid var(--teal)", borderRadius: 999, background: "#fff", color: "var(--teal)", fontSize: 14, fontWeight: 600 } as const;
-const field = { display: "block", width: "100%", boxSizing: "border-box", margin: "4px 0 10px", padding: 10, border: "1px solid #b6c5b7", borderRadius: 10, font: "inherit", fontSize: 16 } as const;
+const field = { display: "block", width: "100%", boxSizing: "border-box", margin: "4px 0 10px", padding: 10, border: "1px solid #a9c4d2", borderRadius: 10, font: "inherit", fontSize: 16 } as const;
 
 /** 做链接、认领都要认浏览器号；它是页面另一段代码种的，没种上就在这里补。 */
 export function browserId() {
@@ -70,7 +70,7 @@ export function HandOff({ zh, letter, matter, law }: { zh: boolean; letter: { su
     <div style={{ margin: "0 0 20px" }}>
       {!open && !made && <button type="button" style={button} onClick={() => setOpen(true)}>{t("Is this for someone else? Send it to them", "是替别人问的？发给本人")}</button>}
       {open && !made && (
-        <div style={{ border: "1px solid #b6c5b7", borderRadius: 14, padding: 14, fontSize: 15, lineHeight: 1.45 }}>
+        <div style={{ border: "1px solid #a9c4d2", borderRadius: 14, padding: 14, fontSize: 15, lineHeight: 1.45 }}>
           <p style={{ margin: "0 0 10px" }}>{t("They get the letter, the lines below and the law our AI looked up. They do not see your chat. Nothing is sent until they say so.", "对方看到的是这封信、下面这段经过和查到的法条，看不到您的对话。他点头之前什么都不寄。")}</p>
           <label>{t("Your name, so they know who it is from", "您的名字（让对方知道是谁发的）")}<input style={field} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
           <label>{t("What it is about (take out anything they should not see)", "事情经过（不该给对方看的请删掉）")}<textarea style={field} rows={5} value={about} onChange={(e) => setAbout(e.target.value)} /></label>

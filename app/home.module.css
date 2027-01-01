@@ -1,9 +1,9 @@
 .site {
-  --cream: #f5f4ef;
-  --teal: #455f52;
-  --ink: #2e3d35;
-  --muted: #566358;
-  --gold: #8b947d;
+  --cream: #ffffff;
+  --teal: #144f70;
+  --ink: #0d3449;
+  --muted: #165a7e;
+  --gold: #6394ae;
   background: var(--cream);
   color: var(--ink);
   font-family: Arial, Helvetica, sans-serif;
@@ -19,7 +19,7 @@
   text-decoration: none;
 }
 .site a:focus-visible {
-  outline: 3px solid #6d8064;
+  outline: 3px solid #1b6e9b;
   outline-offset: 5px;
 }
 .site svg {
@@ -52,7 +52,7 @@
   line-height: 1;
 }
 .brand span {
-  color: #75826d;
+  color: #1d74a3;
 }
 .header nav {
   display: flex;
@@ -62,13 +62,13 @@
 }
 .header nav a:hover,
 .footer a:hover {
-  color: #586e59;
+  color: #186087;
 }
 .headerCta {
   display: inline-flex;
   gap: 18px;
   align-items: center;
-  border: 1px solid #d0d7cb;
+  border: 1px solid #c2d5e0;
   padding: 10px 17px;
   border-radius: 30px;
   font-size: 12px;
@@ -89,14 +89,14 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  color: #395b42;
+  color: #124865;
   font-size: 12px;
 }
 .freeTag > span {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #6b8b46;
+  background: #19658e;
 }
 .site h1,
 .site h2,
@@ -139,7 +139,7 @@
   font-size: 14px;
 }
 .button:hover {
-  background: #374f42;
+  background: #10415b;
 }
 .heroNote {
   margin-top: 12px !important;
@@ -151,7 +151,7 @@
   min-height: 460px;
   border-radius: 8px 80px 8px 8px;
   overflow: hidden;
-  background: #d6dcc8;
+  background: #c4d6e0;
 }
 .heroImage {
   object-fit: cover;
@@ -181,7 +181,7 @@
   margin-top: 38px;
 }
 .resolutionGrid article {
-  border-top: 1px solid #c8d0be;
+  border-top: 1px solid #b5ccd9;
   padding-top: 22px;
 }
 .serviceLabel {
@@ -197,7 +197,7 @@
   font-weight: 500;
   letter-spacing: 0;
   padding: 2px 12px;
-  border: 1px solid #b6c6aa;
+  border: 1px solid #a1bfcf;
   border-radius: 20px;
 }
 .resolutionGrid h3 {
@@ -214,7 +214,7 @@
   max-width: 500px;
 }
 .startLine {
-  border-top: 1px solid #d7ddcf;
+  border-top: 1px solid #c9dae3;
   margin-top: 35px;
   padding-top: 22px;
   display: flex;
@@ -237,7 +237,7 @@
   max-width: 1328px;
   margin: 0 auto;
   padding: 35px 38px;
-  background: #eaf0e4;
+  background: #e3ecf1;
   border-radius: 8px;
   display: flex;
   align-items: center;
@@ -270,12 +270,12 @@
 }
 .ongoing li::before {
   content: "—";
-  color: #6d865b;
+  color: #1b6d99;
   margin-right: 7px;
 }
 .ongoingPrice {
   flex: 0 0 290px;
-  border-left: 1px solid #bbc9b4;
+  border-left: 1px solid #aac5d3;
   padding-left: 34px;
 }
 .ongoingPrice strong {
@@ -307,7 +307,7 @@
   max-width: 1440px;
   padding: 30px 56px;
   margin: auto;
-  border-top: 1px solid #dde1d8;
+  border-top: 1px solid #d1e0e8;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -493,7 +493,7 @@
     flex-basis: auto;
     padding: 21px 0 0;
     border-left: 0;
-    border-top: 1px solid #bbc9b4;
+    border-top: 1px solid #aac5d3;
   }
   .ongoingPrice strong {
     font-size: 40px;
@@ -562,9 +562,9 @@
   min-width: 0;
 }
 .freeService {
-  background: #e8ede6;
+  background: #e3ecf0;
   color: var(--ink);
-  border: 1px solid #d9e0d4;
+  border: 1px solid #cedee6;
   display: flex;
   flex-direction: column;
 }
@@ -578,7 +578,7 @@
   letter-spacing: -1.2px;
 }
 .freeService .servicePrice {
-  color: #455f52;
+  color: #144f70;
 }
 .freeService h1 {
   font-size: clamp(52px, 5.1vw, 76px);
@@ -592,7 +592,7 @@
 }
 .freeService .serviceDescription {
   max-width: 510px;
-  color: #4f6053;
+  color: #155577;
 }
 .serviceButton {
   display: inline-flex;
@@ -627,8 +627,8 @@
   object-position: 70% 28%;
 }
 .paidService {
-  background: #e8ede6;
-  border: 1px solid #d9e0d4;
+  background: #e3ecf0;
+  border: 1px solid #cedee6;
   padding: 32px 20px 34px 32px;
   display: flex;
   flex-direction: column;
@@ -780,7 +780,7 @@
   gap: 12px;
 }
 .servicePath + .servicePath {
-  border-left: 1px solid #ccd5c6;
+  border-left: 1px solid #bed2dd;
   padding-left: 24px;
 }
 .servicePath .serviceButton {
@@ -803,7 +803,7 @@
   max-width: 570px;
   margin-top: 26px;
   padding-top: 19px;
-  border-top: 1px solid #ccd5c6;
+  border-top: 1px solid #bed2dd;
 }
 .recordsEntry h2 {
   font-size: 16px;
@@ -844,7 +844,7 @@
   text-underline-offset: 4px;
 }
 .site button:focus-visible {
-  outline: 3px solid #6d8064;
+  outline: 3px solid #1b6e9b;
   outline-offset: 5px;
 }
 /* Small top-layer dropdown, anchored to its own steps button. */
@@ -860,11 +860,11 @@
   box-sizing: border-box;
   padding: 0;
   margin: 8px 0 0;
-  border: 1px solid #d2dbcd;
+  border: 1px solid #c6d8e2;
   border-radius: 10px;
   background: #fafbf8;
   color: var(--ink);
-  box-shadow: 0 10px 32px #293e3526;
+  box-shadow: 0 10px 32px #0c324626;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -883,7 +883,7 @@
   gap: 12px;
   padding: 13px 18px;
   background: #fafbf8;
-  border-bottom: 1px solid #e2e7de;
+  border-bottom: 1px solid #d9e5ec;
 }
 .popoverHeader h2 {
   font-size: 16px;
@@ -904,7 +904,7 @@
   cursor: pointer;
 }
 .closePopover:hover {
-  background: #e8ede6;
+  background: #e3ecf0;
 }
 .popoverBody {
   padding: 15px 18px 18px;
@@ -932,8 +932,8 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #6b9b81;
-  box-shadow: 0 0 0 3px #6b9b8117;
+  background: #5b8fab;
+  box-shadow: 0 0 0 3px #5b8fab17;
   z-index: 1;
 }
 .processList > li:nth-child(2)::before {
@@ -955,7 +955,7 @@
   top: 20px;
   bottom: 0;
   width: 1px;
-  background: #dce3d6;
+  background: #d1e0e8;
 }
 .processList h3 {
   font-size: 13px;
@@ -969,7 +969,7 @@
   color: var(--muted);
 }
 .processNote {
-  border-top: 1px solid #e0e6db;
+  border-top: 1px solid #d7e3ea;
   padding-top: 12px;
 }
 .processNote strong {
@@ -1008,7 +1008,7 @@
 }
 
 .processMore {
-  border-top: 1px solid #e0e6db;
+  border-top: 1px solid #d7e3ea;
   padding-top: 10px;
 }
 .processMore summary {
@@ -1063,7 +1063,7 @@
   inset: 0;
   z-index: 100;
   padding: clamp(12px, 4vw, 52px);
-  background: #172a2166;
+  background: #081f2c66;
 }
 .idrPanel {
   position: relative;
@@ -1076,7 +1076,7 @@
   border-radius: 16px;
   background: #fafbf8;
   color: var(--ink);
-  box-shadow: 0 20px 80px #172a2138;
+  box-shadow: 0 20px 80px #081f2c38;
 }
 .idrClose {
   position: absolute;
@@ -1091,10 +1091,10 @@
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: #e8ede6;
+  background: #e3ecf0;
 }
 .idrClose:hover {
-  background: #d9e0d4;
+  background: #cedee6;
 }
 .idrProgress {
   display: grid;
@@ -1119,7 +1119,7 @@
   height: 14px;
   transform: translateX(-50%);
   border-radius: 50%;
-  background: #aebdad;
+  background: #9dbccd;
 }
 .idrProgress li:not(:last-child)::after {
   content: "";
@@ -1128,14 +1128,14 @@
   left: 50%;
   width: 100%;
   height: 2px;
-  background: #c5d1c2;
+  background: #b8cfdb;
 }
 .idrProgress li[aria-current="step"] {
   font-weight: 650;
 }
 .idrProgress li[aria-current="step"]::before {
   background: var(--teal);
-  box-shadow: 0 0 0 4px #dce7db;
+  box-shadow: 0 0 0 4px #d7e4eb;
 }
 .idrProgress li:not([aria-current="step"]) span {
   display: none;
@@ -1154,7 +1154,7 @@
 .idrDraft {
   width: 100%;
   min-height: 46px;
-  border: 1px solid #b6c5b7;
+  border: 1px solid #a9c4d2;
   border-radius: 8px;
   padding: 10px 12px;
   background: #fff;
@@ -1244,7 +1244,7 @@
   width: 100%;
   min-height: 140px;
   margin-top: 4px;
-  border: 1px solid #b6c5b7;
+  border: 1px solid #a9c4d2;
   border-radius: 8px;
   padding: 10px 12px;
   background: #fff;
@@ -1468,7 +1468,7 @@
 }
 .askSearchHint {
   margin: 12px 4px 8px;
-  color: #4f6053;
+  color: #155577;
   font-size: 14px;
 }
 .askChips {
@@ -1478,7 +1478,7 @@
 }
 .askChips button {
   padding: 8px 14px;
-  border: 1px solid #b6c5b7;
+  border: 1px solid #a9c4d2;
   border-radius: 999px;
   background: #fff;
   color: var(--ink);
@@ -1498,7 +1498,7 @@
   margin: 0 0 12px;
   padding: 14px 16px;
   border-radius: 18px 18px 18px 4px;
-  background: #e7f0e9;
+  background: #e5edf2;
 }
 .askGuideMark {
   display: grid;
@@ -1529,7 +1529,7 @@
 }
 .askGuide p {
   margin: 0;
-  color: #4f6053;
+  color: #155577;
   font-size: 15px;
   line-height: 1.45;
 }
@@ -1542,7 +1542,7 @@
   padding: 4px 0;
   border: 0;
   background: none;
-  color: #4f6053;
+  color: #155577;
   font-size: 14px;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -1603,7 +1603,7 @@
 .freeNext {
   margin: 14px 0 6px;
   padding: 14px 16px;
-  border: 1px solid #b6c5b7;
+  border: 1px solid #a9c4d2;
   border-radius: 14px;
   background: #f6faf6;
 }
@@ -1618,7 +1618,7 @@
 .freeNext p,
 .freeNext li {
   margin: 4px 0;
-  color: #34463a;
+  color: #0f3b53;
   font-size: 15px;
   line-height: 1.45;
 }
@@ -1691,7 +1691,7 @@ a.brand {
   min-height: 44px;
   margin-bottom: 8px;
   padding: 8px 12px;
-  border: 1px solid #b6c5b7;
+  border: 1px solid #a9c4d2;
   border-radius: 8px;
   background: #fff;
   color: var(--ink);
@@ -1699,7 +1699,7 @@ a.brand {
   font-family: inherit;
 }
 .idrTo::placeholder {
-  color: #5d6b60;
+  color: #186188;
 }
 .idrDraftWrap {
   padding: 0 2px;
@@ -1709,7 +1709,7 @@ a.brand {
 .letterCard {
   margin: 0 0 10px;
   padding: 0 12px;
-  border: 1px solid #cfdcd8;
+  border: 1px solid #c8d9e3;
   border-radius: 12px;
   background: #fff;
 }
@@ -1731,7 +1731,7 @@ a.brand {
   padding-top: 20px;
 }
 .letterCard input::placeholder {
-  color: #5d6b60;
+  color: #186188;
 }
 .letterCard > summary::after {
   content: "";
@@ -1788,7 +1788,7 @@ a.brand {
   font-size: 30px;
   font-weight: 500;
   letter-spacing: 0.01em;
-  color: #0d3850;
+  color: var(--teal);
 }
 .searchLine {
   margin: 2px 0 0;
