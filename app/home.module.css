@@ -1535,21 +1535,24 @@
 }
 .askGuideLinks {
   display: flex;
-  gap: 18px;
-  margin: 10px 6px 0;
+  justify-content: center;
+  margin: 14px 6px 0;
 }
 .askGuideLinks button {
-  padding: 4px 0;
-  border: 0;
-  background: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 22px;
+  border: 1.5px solid #a9c4d2;
+  border-radius: 999px;
+  background: #fff;
   color: #09364e;
-  font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-size: 16px;
+  font-weight: 600;
   cursor: pointer;
 }
 .askGuideLinks button:hover {
-  color: var(--teal);
+  border-color: var(--teal);
 }
 /* 开始之后：一条细的步骤条贴在屏幕最上面（盖在功能弹层 z-index 100 之上），弹层自己往下让出位置，互不遮挡。 */
 /* 手机窄屏：输入框占满一行，按钮在下面占满一行；购物车和步骤条收紧。 */
@@ -1671,8 +1674,7 @@
 }
 
 .askGuideLinks button {
-  min-height: 44px;
-  padding: 0 4px;
+  min-height: 46px;
 }
 a.brand {
   display: inline-flex;
@@ -1750,6 +1752,11 @@ a.brand {
 .searchHome .footer {
   width: 100%;
   margin: 0 auto;
+}
+/* 页脚只剩三个链接：居中，手机上也是。 */
+.searchHome .footer {
+  align-items: center;
+  justify-content: center;
 }
 .searchMain {
   flex: 1;

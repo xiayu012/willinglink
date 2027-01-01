@@ -8,7 +8,7 @@ export const price: Thing = {
   line: "What the things we do cost them, the first time and after that.",
   page: [
     "Their first use of each feature is free.",
-    "After that it stays free while their HOA is on our plan: $1 per unit a month, paid by the HOA for all its units, with unlimited use for every homeowner there. We do not take individual payments. “Recommend to my HOA” on fretgone.com drafts that email to their board.",
+    "After that it stays free while their HOA is on our plan: $1 per unit a month, paid by the HOA for all its units, with unlimited use for every homeowner there. We do not take individual payments.",
     `Certified mail: if they mail a letter themselves, they pay the post office about $10. Us mailing it for them, about ${MAIL_PRICE}, is not open yet.`,
   ],
 };
