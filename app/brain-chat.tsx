@@ -4,7 +4,7 @@ import type { CourtForm } from "@/lib/fretgone/features/types";
 import { CourtForms } from "./court-forms";
 import { EARLY, takeEarly } from "./brain-early";
 import { HandOff } from "./hand-off";
-import { ShareAnswer } from "./share-answer";
+import { ShareChat } from "./share-answer";
 import { ArrowRight, Mic, Paperclip, Square, X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { BrainState, Draft } from "@/lib/fretgone/brain/brain";
@@ -435,18 +435,25 @@ export function BrainChat() {
   }, [busy, chat.lines.length, lettersKey]);
   // 能转给本人的那一封（最新的 AI 写的信，带上他在框里改过的字），和查到的经过、法条。
   const handing = owns.at(-1), handEdit = handing ? chat.edits?.[boxKey(handing)] : undefined, basis = chat.lines.findLast((l) => l.basis?.found)?.basis;
+  const shareable = chat.lines.some((l) => l.who === "you") && chat.lines.some((l) => l.who === "ai");
   return (
     <div className={styles.askSearch} data-talking={chat.lines.length > 0 || busy ? "" : undefined}>
+      {/* 有了回答就能分享整段聊天；又说了话，内容变了，链接重新做。空出的这一条让悬浮按钮不压住第一句。 */}
+      {shareable && (
+        <>
+          <div style={{ height: 60 }} aria-hidden="true" />
+          {!busy && <ShareChat key={chat.lines.length} zh={zh} chat={chat.lines.map((l) => `${l.who === "you" ? (zh ? "问" : "Question") : "FretGone AI"}:\n${unlettered(l)}`).join("\n\n")} law={basis?.law ?? ""} />}
+        </>
+      )}
       <div role="log" aria-label="Conversation">
         {chat.lines.map((l, i) =>
           l.who === "ai" ? (
             <Fragment key={i}>
-              <div ref={i === chat.lines.length - 1 ? answer : undefined} className={styles.askGuide} style={{ scrollMarginTop: 12 }}>
+              <div ref={i === chat.lines.length - 1 ? answer : undefined} className={styles.askGuide} style={{ scrollMarginTop: 76 }}>
                 <span className={styles.askGuideMark} aria-hidden="true">AI</span>
                 <p style={{ whiteSpace: "pre-line", minWidth: 0, overflowWrap: "anywhere" }}>{rich(folded(l, zh))}</p>
               </div>
               {l.basis && <Basis {...l.basis} zh={zh} />}
-              {!busy && i === chat.lines.length - 1 && <ShareAnswer key={chat.lines.length} zh={zh} question={saidBy(chat.lines)} text={unlettered(l)} law={basis?.law ?? ""} />}
             </Fragment>
           ) : (
             <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "10px 14px", borderRadius: "18px 18px 4px 18px", background: "#09364e", color: "#fff", fontSize: 15, lineHeight: 1.45 }}>{l.text}</p>
