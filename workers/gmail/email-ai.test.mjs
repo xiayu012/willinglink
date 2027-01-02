@@ -87,7 +87,7 @@ const run = async (ids, content, site = null, known = false, { n = 0, told = fal
   assert.equal(first.siteAsked.length, 0);
   assert.equal(first.sent.length, 1);
   assert.equal(first.sent[0].subject, 'Re: Question');
-  assert.match(first.sent[0].body, /^We have already answered six .*call 911\.$/);
+  assert.match(first.sent[0].body, /^We have already answered six .*write to us again tomorrow\.$/);
   assert.equal((await run(['in1'], '', { text: 'x' }, false, { n: 6, told: true })).sent.length, 0);
   boxes.zh = mail('Li <li@x.com>', 'contact@fretgone.com', '请问', '怎么收费？');
   assert.match((await run(['zh'], '', { text: 'x' }, false, { n: 6 })).sent[0].body, /^今天我们已经回复过您六封邮件/);
@@ -148,7 +148,7 @@ assert.equal((await run(['promo'], '', { text: 'x' })).siteAsked.length, 0);
   assert.match(one.body, /^Your forms are below\.\n\nFretGone AI assistant\n\nAttached are the official forms with what you told us written in, done on our server[\s\S]*- FW-001\.pdf \(FW-001\): Blank\.$/);
   assert.deepEqual(one.files.map((f) => [f.filename, f.contentType, f.bytes.subarray(0, 5).toString()]), [['FW-001.pdf', 'application/pdf', '%PDF-']]);
 }
-// 它觉得不用回就不回；有人危险先写 911
+// 它觉得不用回就不回
 assert.equal((await run(['in1'], '', { text: 'NOTHING' })).sent.length, 0);
 console.log('email ai tests passed');
 

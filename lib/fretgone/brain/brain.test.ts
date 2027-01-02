@@ -244,19 +244,6 @@ const call = (name: string, args: object) => ({ id: `c-${name}`, type: "function
   await talk(undefined, "hi", { channel: "sms", call: async ({ tools }) => { given = (tools as { function: { name: string } }[]).map((t) => t.function.name); return { usd: 0, message: { role: "assistant", content: "Hi." } }; } });
   assert.deepEqual(given, ["read_feature", "search_project", "open_file", "read_law", "read_sample_documents", "search_web"]);
 
-  // 修理公司：看不到产品资料和我们的名字，只能把话带给另一方
-  let seen = { system: "", tools: [] as string[] };
-  const carried: string[] = [];
-  const ask = script({ tool_calls: [call("pass_on", { words: "Is the water shut off?" })] }, { content: "I asked the owner." });
-  const v = await talk(undefined, "is the water shut off?", {
-    channel: "sms", outsider: true, passOn: (w) => void carried.push(w),
-    call: async (x) => { seen = { system: x.system, tools: (x.tools as { function: { name: string } }[]).map((t) => t.function.name) }; return ask(x); },
-  });
-  assert.doesNotMatch(seen.system, /FretGone/i);
-  assert.deepEqual(seen.tools, ["pass_on"]);
-  assert.deepEqual(carried, ["Is the water shut off?"]);
-  assert.equal(v?.text, "I asked the owner.");
-
   // 写好的信不让模型再读一遍；它要读时有 read_letter，用户自己的长段话填进去时才直接给它看
   const back = async (facts: object) => {
     const r = await talk(undefined, "yes", { call: script({ tool_calls: [call("draft_letter", { id: "repair", facts })] }, { tool_calls: [call("read_letter", { id: "repair" })] }, { content: "Below." }) });

@@ -3,7 +3,6 @@
 // 能把发现的毛病和主意报给公司。它只会说和查；派人、打电话、发信给别人仍走带检查的代码。
 // 只用 fetch，网站和收信程序都能用。每天花费到上限就返回 null，调用方退回原来的固定做法。
 
-import { isDanger } from './emergency-intake.mjs';
 
 const GATEWAY = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 export const BRAIN_MODEL = 'openai/gpt-4.1-mini';
@@ -96,7 +95,7 @@ const TOOLS = {
 };
 
 // 规矩尽量由代码保证（2026-12-13 jimmy："你应该依赖代码做到，AI 负责的事情太多了"）：
-// 看不到别人的数据（调用方只给本人可见的）、搜索去掉个人信息、危险补 911、指令词不叫模型、外部公司不出现品牌名、
+// 看不到别人的数据（调用方只给本人可见的）、搜索去掉个人信息、指令词不叫模型、外部公司不出现品牌名、
 // 上报只算一次、长度截断。提示词只剩它是谁和要判断的事。
 export const BRAIN_RULES = [
   'You are the assistant of FretGone, which helps US homeowners and boards with HOA and condo matters. Be brief and human.',
@@ -272,8 +271,7 @@ export function wholeSentences(text, max) {
 /** 不管哪个模型写的，发出去前都过这一道。 */
 export function guardReply(text, { said = '', history = '', line = '', outsider = false } = {}) {
   let reply = String(text || '').trim();
-  // 外面的公司不报品牌名；危险的话一定带 911。
+  // 外面的公司不报品牌名。
   if (outsider) reply = reply.replace(/FretGone('s)?/g, (m, s) => (s ? "the board's" : 'the board'));
-  if (reply && isDanger(said) && !/911/.test(reply)) reply = `Call 911 first if anyone is in danger. ${reply}`;
   return noFalseEta(reply, `${history}\n${line}`);
 }

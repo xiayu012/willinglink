@@ -92,14 +92,13 @@ console.log('brain tests passed');
   console.log('product notes tests passed');
 }
 
-// 规矩由代码保证：指令词不叫模型，搜索去个人信息，危险补 911，外面的公司看不到品牌名
+// 规矩由代码保证：指令词不叫模型，搜索去个人信息，外面的公司看不到品牌名
 {
   const { scrub } = await import('./brain.mjs');
   assert.equal(scrub('leak at unit 3B, call 415-555-0101 or ana@x.com'), 'leak at , call or');
   assert.equal(scrub('Colorado HOA receiver statute 38-33.3'), 'Colorado HOA receiver statute 38-33.3');
   assert.equal(onlyCommand('YES'), true);
   assert.equal(onlyCommand('Yes, but who pays for the drywall?'), false);
-  assert.equal(guardReply('FretGone noted it.', { said: 'I smell gas in the hall' }), 'Call 911 first if anyone is in danger. FretGone noted it.');
   assert.equal(guardReply('FretGone noted it.', { said: 'who is this?', outsider: true }), 'the board noted it.');
   console.log('code guard tests passed');
 }
