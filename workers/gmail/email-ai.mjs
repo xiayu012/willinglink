@@ -18,8 +18,8 @@ const DAILY_PER_PERSON = 6; // 也防两个机器人对聊
 const UNLIMITED = new Set(['fg-owner1@agentmail.to', 'fg-vendor1@agentmail.to']);
 // 到上限不能一声不吭（2026-12-24）：当天第一次超限回这一封固定的话，不调模型。
 const OVER_LIMIT = {
-  en: `We have already answered six of your emails today, so we will not answer this one. Please write to us again tomorrow. If anyone is in danger or water, fire or gas is damaging a home right now, call 911.`,
-  zh: `今天我们已经回复过您六封邮件，这一封不再回复，请您明天再写信给我们。如果现在有人有危险，或者水、火、燃气正在损坏房屋，请拨 911。`,
+  en: `We have already answered six of your emails today, so we will not answer this one. Please write to us again tomorrow.`,
+  zh: `今天我们已经回复过您六封邮件，这一封不再回复，请您明天再写信给我们。`,
 };
 export const NOT_A_PERSON = /no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?@|@fretgone\.com$/i;
 
