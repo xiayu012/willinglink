@@ -105,7 +105,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     /** 翻开过的那几页（things/）：定主意时看过的，动手、说话那两步也看得到，免得说话的人不知道接下来谁做什么。 */
     const opened = new Map<string, unknown>(), pagesOpen = () => (opened.size ? [`How the things we can do really go:\n${quoted([...opened.values()].map((x) => JSON.stringify(x)).join("\n"))}`] : []);
     const waiting = (f: Spec["function"], needs: unknown) => {
-      if (LOOKUPS.test(f.name) || !Array.isArray(needs) || !needs.length) { waits.delete(f.name); return; }
+      if (!acts(f.name) || !Array.isArray(needs) || !needs.length) { waits.delete(f.name); return; }
       waits.set(f.name, `Not started: ${headline(f.description)} We can start it once they give us: ${needs.map((x) => String(x).replaceAll("_", " ")).join(", ")}.`);
     };
     const tools: ToolSet = Object.fromEntries(list.map(({ function: f }) => [f.name, tool({
@@ -306,7 +306,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     usd += more.usd;
     // 它自己拿着全部的手时，挑功能那一步只往车里摆卡，不往话里添句子，也不另设提醒。
     asks = holds ? [] : more.asks ?? [];
-    cards = [...tried.map((id) => handCard(id, zh)), ...(("cards" in more ? more.cards : undefined) ?? [])];
+    cards = [...tried.map((id) => handCard(id)), ...(("cards" in more ? more.cards : undefined) ?? [])];
     // 每轮说的话合在最后那一条里；被后写的顶掉的信不留：下一回它看到的就是他看到的。
     const kept = back.flatMap((m): ModelMessage[] => {
       const inPlay = (x: { toolName: string }) => /^(?:write_letter|change_letter|change_form)$/.test(x.toolName);

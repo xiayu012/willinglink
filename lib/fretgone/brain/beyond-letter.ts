@@ -110,7 +110,7 @@ export async function beyondLetter({ point, facts, letter, zh, had, canRemind, t
   for (const f of (Array.isArray(got.features) ? got.features : [])) {
     const id = String(f?.id ?? ""), line = wholeLine(f?.[why]);
     const hand = free.find((h) => h.id === id);
-    if (hand && line && !taken.has(id)) { taken.add(id); if (cart) cards.push(handCard(id, zh, line)); else lines.push(`${line} ${need(hand.id, given([...earlier, wrote].join("\n"), byMail), zh)}`); continue; }
+    if (hand && line && !taken.has(id)) { taken.add(id); if (cart) cards.push(handCard(id)); else lines.push(`${line} ${need(hand.id, given([...earlier, wrote].join("\n"), byMail), zh)}`); continue; }
     if (!line || taken.has(id) || !left.some((x) => x.id === id)) continue;
     // 州不对、身份不对的，那边会挡下来，这句话也就不说。
     const put = (await use("offer_feature", { id }).catch(() => null)) as { shown?: boolean } | null;

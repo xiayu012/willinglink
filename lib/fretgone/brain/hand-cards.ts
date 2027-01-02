@@ -22,10 +22,10 @@ const CARDS: Record<string, { en: [string, string]; zh: [string, string] }> = {
 };
 export const HAND_IDS = Object.keys(CARDS);
 
-/** line：挑功能那一步对他说的那一句（他的话是什么语言就是什么语言）；没有就用卡上固定的字。 */
-export function handCard(id: string, zh: boolean, line = ""): CartItem {
+/** 卡上只用固定的字：挑功能那一步现写的那句会说出手做不到的事（2027-01-01 自测：自己的拍照记录被说成“邻居也能补充”）。 */
+export function handCard(id: string): CartItem {
   const { en: [title, what], zh: [cn, cnWhat] } = CARDS[id];
-  return { id, title, what: (!zh && line) || what, zh: { title: cn, what: (zh && line) || cnWhat } };
+  return { id, title, what, zh: { title: cn, what: cnWhat } };
 }
 
 /** 手真办起来了（链接寄出、草稿等他点头、早就开着）。差东西、被挡下的不算。 */

@@ -482,7 +482,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       // 校过、改了：用改过的那封，出口照常再核一遍（exitCheck 认得出信变了）。
       if (proof.letter !== letter) { leverSteps.push("letter-fixed"); letter = proof.letter; }
       asks = more.asks ?? [];
-      cards = [...((options.channel ?? "web") === "web" ? hand.reached().tried.map((id) => handCard(id, zh)) : []), ...(("cards" in more ? more.cards : undefined) ?? [])];
+      cards = [...((options.channel ?? "web") === "web" ? hand.reached().tried.map((id) => handCard(id)) : []), ...(("cards" in more ? more.cards : undefined) ?? [])];
       told = t.said && [...parts(t.said), ...more.lines, cut].filter(Boolean).join("\n\n");
       if (told) work = got.work;
     }
