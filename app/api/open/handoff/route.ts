@@ -1,10 +1,10 @@
-import { cleanHanded, isToken, look, newToken, withSql } from "@/lib/fretgone/handoff";
+import { isToken, look, withSql } from "@/lib/fretgone/handoff";
 import { notSent, signedBy } from "@/lib/fretgone/brain/hands/connect";
 import { run as sendLetter } from "@/lib/fretgone/brain/hands/send-letter";
 import { overLimit } from "@/lib/fretgone/violation/store";
 import { readTeam, readVid } from "@/lib/fretgone/visit";
 
-// 转手给本人的链接（lib/fretgone/handoff.ts）：做一个、认领、收回、查走到哪了、替本人寄（发确认信，回 YES 才寄出）。
+// 以前发出去的“转手给本人”链接（lib/fretgone/handoff.ts；不再新做）：认领、收回、查走到哪了、替本人寄（发确认信，回 YES 才寄出）。
 export const dynamic = "force-dynamic";
 
 const no = (error: string, status = 400) => Response.json({ error }, { status });
@@ -25,17 +25,6 @@ export async function POST(request: Request) {
   if (!body || !vid) return no("Bad request");
   const op = String(body.op ?? "");
   try {
-    if (op === "make") {
-      const handed = cleanHanded(body.handed);
-      if (!handed) return no("There is no letter to send.");
-      const token = newToken();
-      const full = await withSql(async (sql) => {
-        if (await overLimit(sql, `handoff:${ip}`, team ? 100 : 10)) return true;
-        await sql`insert into fretgone.funnel_event (flow, step, ref, detail, vid) values ('handoff', 'made', ${token}, ${JSON.stringify(handed)}, ${vid})`;
-        return false;
-      });
-      return full ? no("That is the limit for today. Please try again tomorrow.", 429) : Response.json({ token });
-    }
     const token = body.token;
     if (!isToken(token)) return no("Bad request");
     if (op === "claim" || op === "revoke" || op === "sent") {

@@ -4,7 +4,6 @@ import type { CourtForm } from "@/lib/fretgone/features/types";
 import { AnswerText } from "./answer-text";
 import { CourtForms } from "./court-forms";
 import { EARLY, takeEarly } from "./brain-early";
-import { HandOff } from "./hand-off";
 import { Sources } from "./sources";
 import { type Click, draftedSentence, NextSteps, startedStep, type Step } from "./next-step";
 import next from "./next-step.module.css";
@@ -491,6 +490,7 @@ export function BrainChat() {
   });
   const others = letters.filter((d) => !MANIFESTS.some((x) => x.id === d.id));
   const owns = boxesOf(chat);
+  const sources = chat.lines.flatMap((l) => l.basis?.sources ?? []);
   const letterKey = JSON.stringify([written, owns.map((x) => [boxKey(x), x.body])]);
   const [opened, setOpened] = useState("");
   const last = useRef({ key: lettersKey, lines: chat.lines.length });
@@ -516,7 +516,6 @@ export function BrainChat() {
   ];
   const solo = drafted.length === 1;
   // 能转给本人的那一封（最新的 AI 写的信，带上他在框里改过的字），和这段对话引过的出处。
-  const handing = owns.at(-1), handEdit = handing ? chat.edits?.[boxKey(handing)] : undefined, sources = chat.lines.flatMap((l) => l.basis?.sources ?? []);
   const shareable = chat.lines.some((l) => l.who === "you") && chat.lines.some((l) => l.who === "ai");
   return (
     <div className={styles.askSearch} data-talking={chat.lines.length > 0 || busy ? "" : undefined}>
@@ -571,7 +570,6 @@ export function BrainChat() {
           </details>
         )}
         <GuideLetters home={home} zh={zh} fresh={fresh && !written.length} items={others} onOpen={acted} />
-        {handing && !busy && <HandOff zh={zh} letter={{ subject: handEdit?.subject ?? handing.subject, body: handEdit?.text ?? handing.body, to: handEdit?.to ?? "" }} sources={sources} />}
       </div>
       {/* AI 自己填好的法院表格：在他浏览器里生成，不经过我们。 */}
       {Boolean(chat.forms?.length) && !busy && <div style={{ marginBottom: 20 }}><CourtForms forms={chat.forms ?? []} blanks={[]} zh={zh} onRest={(page, from) => {
