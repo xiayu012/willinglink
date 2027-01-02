@@ -7,7 +7,7 @@ import { chatOf, cleanChat, cleanKept, keepFinal, keptOf } from "./chat-state";
 import { fileOf, keepInFile } from "./case-file";
 import { BEYOND, HANDS } from "./beyond-letter";
 import { ABOUT, aboutTool, readAbout } from "./things";
-import { ANSWER_THEM, CARRY_OUT, GOAL, ONE_POINT, SETTLE_IT, TELL_THEM, WHAT_NEXT, WHAT_NOW, WHOLE_MATTER } from "./own-words";
+import { ANSWER_THEM, CARRY_OUT, GOAL, ONE_POINT, SETTLE_IT, BELOW_WORDS, WHAT_NEXT, WHAT_NOW, WHOLE_MATTER } from "./own-words";
 import { lettersIn } from "./letter-boxes";
 
 process.env.AI_GATEWAY_API_KEY = "test";
@@ -20,9 +20,9 @@ const calls = (content: string | null, ...list: [string, object][]) => ({ usd: 0
 const words = (content: string) => ({ usd: 0.01, message: { role: "assistant", content } });
 const write = (text = LETTER, subject = "Siding"): [string, object] => ["write_letter", { to: "Board", asks_for: "confirm", subject, text }];
 /** 走到哪一步：看最后那条用户消息收尾的问话。 */
-const QUESTIONS = { point: [ONE_POINT], settle: [SETTLE_IT], decide: [WHAT_NOW, WHAT_NEXT], make: [CARRY_OUT], tell: [TELL_THEM, ANSWER_THEM] };
+const QUESTIONS = { point: [ONE_POINT], settle: [SETTLE_IT], decide: [WHAT_NOW, WHAT_NEXT], make: [CARRY_OUT], tell: [ANSWER_THEM] };
 type Step = keyof typeof QUESTIONS;
-const stepOf = (messages: Asked["messages"]) => { const last = messages.findLast((m) => m.role === "user")?.content ?? "", hit = (Object.keys(QUESTIONS) as Step[]).find((k) => QUESTIONS[k].some((q) => last.endsWith(q))); assert.ok(hit, last.slice(-200)); return hit; };
+const stepOf = (messages: Asked["messages"]) => { const last = messages.findLast((m) => m.role === "user")?.content ?? "", hit = (Object.keys(QUESTIONS) as Step[]).find((k) => QUESTIONS[k].some((q) => last.endsWith(q))) ?? (last.includes(BELOW_WORDS) ? "tell" : undefined); assert.ok(hit, last.slice(-200)); return hit; };
 /** 每一步照自己的单子答，单子用完照平常的答。平常：查一样东西，定一个主意，什么都不做，说一句。 */
 /** 门口（door.ts）那一问单独记，平常都放进去。doors：每一回门口怎么答。 */
 const model = (script: Partial<Record<Step, (object | null)[]>> = {}, doors: (string | null)[] = []) => {
@@ -86,8 +86,8 @@ test("步骤的先后、问话、手里的工具：头一回五步，往后三�
   await turn(first.state, "And now?", two, { hands });
   assert.deepEqual(one.steps(), ["point", "settle", "settle", "decide", "make", "make", "tell"]);
   assert.deepEqual(two.steps(), ["decide", "make", "tell"]);
-  const asks = (m: typeof one) => m.all.filter((a) => a.messages.at(-1)!.role === "user").map((a) => [WHOLE_MATTER, GOAL].indexOf(a.system) + [ONE_POINT, SETTLE_IT, WHAT_NOW, WHAT_NEXT, CARRY_OUT, TELL_THEM, ANSWER_THEM].filter((q) => lastOf(a).endsWith(q)).join());
-  assert.deepEqual(asks(one), [`0${ONE_POINT}`, `0${SETTLE_IT}`, `0${WHAT_NOW}`, `0${CARRY_OUT}`, `1${TELL_THEM}`]);
+  const asks = (m: typeof one) => m.all.filter((a) => a.messages.at(-1)!.role === "user").map((a) => [WHOLE_MATTER, GOAL].indexOf(a.system) + [ONE_POINT, SETTLE_IT, WHAT_NOW, WHAT_NEXT, CARRY_OUT, BELOW_WORDS, ANSWER_THEM].filter((q) => (q === BELOW_WORDS ? a.system === GOAL && !lastOf(a).endsWith(ANSWER_THEM) && lastOf(a).includes(q) : lastOf(a).endsWith(q))).join());
+  assert.deepEqual(asks(one), [`0${ONE_POINT}`, `0${SETTLE_IT}`, `0${WHAT_NOW}`, `0${CARRY_OUT}`, `1${BELOW_WORDS}`]);
   assert.deepEqual(asks(two), [`0${WHAT_NEXT}`, `0${CARRY_OUT}`, `1${ANSWER_THEM}`]);
   for (const a of [...one.all, ...two.all]) {
     const has = toolsOf(a);
@@ -427,7 +427,7 @@ test("门口：只是打听的不走五步，短答带出处和一句邀请；�
   assert.equal(next.door.length, 0);
   assert.deepEqual(next.steps(), ["point", "settle", "settle", "decide", "make", "tell"]);
   assert.ok(lastOf(next.at("settle")[0]).includes("Dues pay for shared things"), "前面的问答当背景");
-  assert.ok(lastOf(next.at("tell")[0]).endsWith(TELL_THEM), "照头一回说");
+  assert.ok(lastOf(next.at("tell")[0]).includes(BELOW_WORDS) && !lastOf(next.at("tell")[0]).endsWith(ANSWER_THEM), "照头一回说");
   assert.ok(!second.state!.chat!.asked);
   // 搜不成、正在出事：照常走五步。
   for (const [more, search] of [[{}, async () => ({ usd: 0, out: { error: "no" } })]] as const) {

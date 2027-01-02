@@ -1,6 +1,6 @@
 // 用真的网站代码跑一回合，问模型那一下不花网关的钱。用法见 README.md。
 //   npx tsx scripts/stand-in/run.ts --text-file case.txt --out /tmp/run1 [--answer mail|cli] [--state prev/state.json] [--region IA] [--levers true] [--law law.json] [--freeze steps.json]
-import { ANSWER_THEM, CARRY_OUT, DOOR_ASK, ONE_POINT, SETTLE_IT, TELL_THEM, WHAT_NEXT, WHAT_NOW } from "../../lib/fretgone/brain/own-words";
+import { ANSWER_THEM, CARRY_OUT, BELOW_WORDS, DOOR_ASK, ONE_POINT, SETTLE_IT, WHAT_NEXT, WHAT_NOW } from "../../lib/fretgone/brain/own-words";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -74,11 +74,13 @@ export function fakeFetch({ real, answer, key, log }: { real: typeof fetch; answ
 /** 谁来答。STAND_IN_HAIKU=1：本该 Sonnet 答的也换 Haiku，只有看关键点那一问仍用 Sonnet。 */
 export const answeredBy = (model: string, env: NodeJS.ProcessEnv = process.env, messages?: unknown) => { const as = standIn(model); return as === "sonnet" && env.STAND_IN_HAIKU === "1" && !JSON.stringify(messages ?? "").includes("the one point it all turns on") ? "haiku" : as; };
 
-/** 聊天那条路上的几步：看它这一问末尾那句话认。往后的回合问法不同（WHAT_NEXT、ANSWER_THEM），算同一步。 */
-const STEP_ASKS = [["point", ONE_POINT], ["settle", SETTLE_IT], ["decide", WHAT_NOW], ["decide", WHAT_NEXT], ["do", CARRY_OUT], ["tell", TELL_THEM], ["tell", ANSWER_THEM]] as const;
+/** 聊天那条路上的几步：看它这一问末尾那句话认；头一回的说话那一步没有问句，看记录里那个标题认。往后的回合问法不同（WHAT_NEXT、ANSWER_THEM），算同一步。 */
+const STEP_ASKS = [["point", ONE_POINT], ["settle", SETTLE_IT], ["decide", WHAT_NOW], ["decide", WHAT_NEXT], ["do", CARRY_OUT], ["tell", ANSWER_THEM]] as const;
 export function stepOf(messages: Asked["messages"]): string {
   const last = messages.findLast((m) => m.role === "user")?.content;
-  return typeof last === "string" || Array.isArray(last) ? (STEP_ASKS.find(([, ask]) => (typeof last === "string" ? last : last.map((p) => String((p as { text?: unknown }).text ?? "")).join("")).endsWith(ask))?.[0] ?? "") : "";
+  if (typeof last !== "string" && !Array.isArray(last)) return "";
+  const text = typeof last === "string" ? last : last.map((p) => String((p as { text?: unknown }).text ?? "")).join("");
+  return STEP_ASKS.find(([, ask]) => text.endsWith(ask))?.[0] ?? (text.includes(BELOW_WORDS) ? "tell" : "");
 }
 
 /** 照抄：写在里面的那几步不问模型，按它这一步已经答过几次给第几份。照抄任何一步都顺带放过门口（它排在最前面）。 */

@@ -9,7 +9,7 @@ import { hands, notSent, sendAsk, sendFinal } from "./hands/connect";
 import { replaces, run as sendLetter, type Deps, type Draft } from "./hands/send-letter";
 import { addBoxes, type Box, boxesOf, boxKey, lettersIn, lettersWritten, withBoxEdits } from "./letter-boxes";
 import { letterWatch, MOST_LETTER, ownLetter, ownLetters, sealLetter } from "./own-letter";
-import { ANSWER_THEM, CARRY_OUT, TELL_THEM } from "./own-words";
+import { ANSWER_THEM, CARRY_OUT, BELOW_WORDS } from "./own-words";
 import { exitCheck, settler } from "./settle-letter";
 import { talkMatchesLetter } from "./talk-letter";
 import { mailLetter, mailWatch } from "./web-path";
@@ -33,7 +33,7 @@ async function turn(raw: unknown, said: string, answers: object[], mail: Partial
   const before = raw ? cleanBrainState(JSON.parse(JSON.stringify(raw))) : undefined, seen: { messages: { role: string; content: string | null; tool_calls?: unknown }[] }[] = [], drafts: Draft[] = [], making = answers.filter((x) => "tool_calls" in (x as ReturnType<typeof words>).message);
   const call = (async (a: { messages: { role: string; content: string | null }[]; tools: { function: { name: string } }[] }) => {
     const asked = a.messages.findLast((m) => m.role === "user")?.content ?? "";
-    if ([TELL_THEM, ANSWER_THEM].some((q) => asked.endsWith(q))) return words(answers.map((x) => (x as ReturnType<typeof words>).message.content).filter(Boolean).at(-1) ?? "Here.");
+    if (asked.includes(BELOW_WORDS) || asked.endsWith(ANSWER_THEM)) return words(answers.map((x) => (x as ReturnType<typeof words>).message.content).filter(Boolean).at(-1) ?? "Here.");
     if (a.tools.some((t) => t.function.name === "correct_letter")) return words("NOTHING");
     if (!asked.endsWith(CARRY_OUT)) return words("The gate.");
     seen.push(structuredClone({ messages: a.messages }));

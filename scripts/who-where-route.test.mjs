@@ -16,8 +16,8 @@ need("./stand-in/db.cjs"); need.cache[need.resolve("./stand-in/db.cjs")].exports
 need("./stand-in/next-server.cjs").after = () => {};
 // 走到哪一步：看最后那条用户消息收尾的问话。
 const Q = need("../lib/fretgone/brain/own-words");
-const STEPS = { point: [Q.ONE_POINT], look: [Q.SETTLE_IT, Q.WHAT_NOW, Q.WHAT_NEXT], make: [Q.CARRY_OUT], tell: [Q.TELL_THEM, Q.ANSWER_THEM] };
-const stepOf = (q) => { const last = String(q.messages.findLast((m) => m.role === "user")?.content ?? ""); return Object.keys(STEPS).find((k) => STEPS[k].some((x) => last.endsWith(x))); };
+const STEPS = { point: [Q.ONE_POINT], look: [Q.SETTLE_IT, Q.WHAT_NOW, Q.WHAT_NEXT], make: [Q.CARRY_OUT], tell: [Q.ANSWER_THEM] };
+const stepOf = (q) => { const last = String(q.messages.findLast((m) => m.role === "user")?.content ?? ""); return Object.keys(STEPS).find((k) => STEPS[k].some((x) => last.endsWith(x))) ?? (last.includes(Q.BELOW_WORDS) ? "tell" : undefined); };
 // steps：叫工具的，查的给查那一步、办的给办那一步；说的话给最后跟他说那一步。urgent：判断模型说此刻出没出事；null 是没问成。
 let steps = [], urgent = 0.05, asked = [], judged = [], slowPoint = 0, slowJudge = 0;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -30,8 +30,8 @@ const later = []; need("./stand-in/next-server.cjs").after = (f) => { later.push
 const flush = async () => { while (later.length) { const f = later.shift(); await (typeof f === "function" ? f() : f); } };
 // 走到哪一步：看最后那条用户消息收尾的问话。
 const Q = need("../lib/fretgone/brain/own-words");
-const STEPS = { point: [Q.ONE_POINT], look: [Q.SETTLE_IT], decide: [Q.WHAT_NOW, Q.WHAT_NEXT], make: [Q.CARRY_OUT], tell: [Q.TELL_THEM, Q.ANSWER_THEM] };
-const stepOf = (q) => { const last = String(q.messages.findLast((m) => m.role === "user")?.content ?? ""); return Object.keys(STEPS).find((k) => STEPS[k].some((x) => last.endsWith(x))); };
+const STEPS = { point: [Q.ONE_POINT], look: [Q.SETTLE_IT], decide: [Q.WHAT_NOW, Q.WHAT_NEXT], make: [Q.CARRY_OUT], tell: [Q.ANSWER_THEM] };
+const stepOf = (q) => { const last = String(q.messages.findLast((m) => m.role === "user")?.content ?? ""); return Object.keys(STEPS).find((k) => STEPS[k].some((x) => last.endsWith(x))) ?? (last.includes(Q.BELOW_WORDS) ? "tell" : undefined); };
 const at = (step) => asked.filter((q) => stepOf(q) === step);
 let hand;
 let asked = [], broken = false, tells = false;

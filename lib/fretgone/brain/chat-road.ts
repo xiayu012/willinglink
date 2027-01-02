@@ -25,7 +25,7 @@ import { tableFor } from "./law-table";
 import { whole } from "./letter-boxes";
 import type { Guess } from "./levers/clues";
 import { sealLetter } from "./own-letter";
-import { ANSWER_THEM, ANSWERED, ASK_INVITE, CARRY_OUT, GOAL, ONE_POINT, ownCameIn, SETTLE_IT, TELL_THEM, WHAT_NEXT, WHAT_NOW, WHOLE_MATTER } from "./own-words";
+import { ANSWER_THEM, ANSWERED, ASK_INVITE, BELOW_WORDS, CARRY_OUT, GOAL, ONE_POINT, ownCameIn, SETTLE_IT, WHAT_NEXT, WHAT_NOW, WHOLE_MATTER } from "./own-words";
 import { pageParts } from "./page-parts";
 import { ABOUT, insideFor, menu, THINGS } from "./things";
 import { searchWeb } from "./web";
@@ -249,7 +249,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     // 它自己上网搜，跟平常聊天一样；法条原文不给，前面查过了，原文又最费钱。
     const searching: ToolSet = Object.fromEntries(Object.entries(tools).filter(([name]) => name === "search_web" || name === "open_page"));
     const touchUp: ToolSet = made ? Object.fromEntries(Object.entries(doing).filter(([name]) => name === "change_letter" || name === "change_form")) : {};
-    const told = await step("tell", GOAL, [], `${soFar([`What they get below your words:\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...waits.values(), ...pagesOpen(), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}\n\n${first ? TELL_THEM : ANSWER_THEM}`, { ...searching, ...touchUp });
+    const told = await step("tell", GOAL, [], `${soFar([`${BELOW_WORDS}\n${made ? quoted(made) : "Nothing."}`, ...(goes ? [`We are emailing it to them now to check. After their YES we send it to ${goes.to.join(", ")}.`] : []), ...waits.values(), ...pagesOpen(), ...(did.text ? [`Note from the one who made it: ${did.text}`] : [])])}${first ? "" : `\n\n${ANSWER_THEM}`}`, { ...searching, ...touchUp });
     const spoken = told.text;
     /* 参考代码，不再走（jimmy 2026-12-28）：一个主 AI 拿着全部工具，自己查、写、改、说、回头看。换成了上面一步一步的做法，缺什么再从这里拿。
     // 一个大循环：查、写、改、说、回头看，每一步工具都在手上。说完了把他会收到的整份摆给它看，它觉得没有要改的才算完。

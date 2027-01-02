@@ -17,9 +17,9 @@ type Say = { content?: string | null; tool_calls?: { name: string; arguments: un
 const { fakeFetch } = need("./stand-in/run.ts") as { fakeFetch: (x: object) => typeof fetch };
 const Q = need("../lib/fretgone/brain/own-words") as Record<string, string>;
 /** 走到哪一步：看最后那条用户消息收尾的问话。 */
-const STEPS = { point: ["ONE_POINT"], look: ["SETTLE_IT"], decide: ["WHAT_NOW", "WHAT_NEXT"], make: ["CARRY_OUT"], tell: ["TELL_THEM", "ANSWER_THEM"] };
+const STEPS = { point: ["ONE_POINT"], look: ["SETTLE_IT"], decide: ["WHAT_NOW", "WHAT_NEXT"], make: ["CARRY_OUT"], tell: ["ANSWER_THEM"] };
 type Step = keyof typeof STEPS;
-const stepOf = (q: Ask) => { const last = String(q.messages.findLast((m) => m.role === "user")?.content ?? ""); return (Object.keys(STEPS) as Step[]).find((k) => STEPS[k].some((x) => last.endsWith(Q[x]))); };
+const stepOf = (q: Ask) => { const last = String(q.messages.findLast((m) => m.role === "user")?.content ?? ""); return (Object.keys(STEPS) as Step[]).find((k) => STEPS[k].some((x) => last.endsWith(Q[x]))) ?? (last.includes(Q.BELOW_WORDS) ? "tell" : undefined); };
 const USUAL: Record<Step, string> = { point: "The rule.", look: "Nothing more.", decide: "Plan.", make: "Nothing.", tell: "" };
 /** 每一步照自己的单子答；说话那一步没有单子就是出错。 */
 type Script = Partial<Record<Step, Say[]>>;
