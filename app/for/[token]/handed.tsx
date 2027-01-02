@@ -80,7 +80,6 @@ export function Handed({ token }: { token: string }) {
         <>
           <h1 style={{ fontSize: 22, lineHeight: 1.3, letterSpacing: "normal" }}>{t(`${who} got your letter ready.`, `${who}替您把信写好了。`)}</h1>
           {data.matter && <><p style={{ margin: "14px 0 4px", fontWeight: 700 }}>{t("What it is about", "事情经过")}</p><p style={{ whiteSpace: "pre-wrap", fontSize: 15, lineHeight: 1.5 }}>{data.matter}</p></>}
-          {data.law && <div style={{ borderTop: "1px solid #a9c4d2", margin: "10px 0 16px", paddingTop: 8 }}><p style={{ margin: "0 0 4px", fontSize: 12, fontWeight: 700 }}>{t("What our AI looked up", "AI 查过的资料")}</p><div tabIndex={0} style={{ ...small, maxHeight: 160, overflowY: "auto" }}>{data.law}</div></div>}
           <OwnLetter zh={zh} subject={data.letter.subject} body={data.letter.body} edit={{ subject: letter.subject, text: letter.text, to: letter.to }} onEdit={setEdit} onOpen={() => {}} />
           {sentTo ? (
             <p role="status" style={{ padding: 14, border: "2px solid var(--teal)", borderRadius: 12 }}>{t(`We emailed the letter to ${sentTo} for you to check. Reply to that email with the single word YES and we send it. Nothing goes out before that.`, `信已发到 ${sentTo} 给您过目。回那封邮件一个词 YES，我们就寄出；点头之前什么都不寄。`)}</p>

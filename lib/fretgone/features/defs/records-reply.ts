@@ -23,7 +23,7 @@ export const recordsReply: FeatureManifest = {
   pickNote: "Only for a board member or manager who received a records request. An owner who wants records uses the records request.",
   states: REPLY_STATES,
   audience: "board",
-  card: { group: "board", button: "Answer a records request" },
+  card: { group: "board", button: "Answer a records request", text: "An owner asked to see records? Answer in writing: what they get, when, where, and what copies cost." },
   steps: (a) => {
     const state = String(a.state);
     const r = replyRule(state, a.condo === true);

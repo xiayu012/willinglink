@@ -41,10 +41,10 @@ export default async function Page({ params }: { params: Promise<{ token: string
             </section>
           ),
         )}
-        {s.law && (
+        {s.found && (
           <details className={page.law}>
             <summary>{t("What our AI looked up", "AI 查过的资料")}</summary>
-            <div>{s.law}</div>
+            <div>{s.found}</div>
           </details>
         )}
         <AskYours token={token} zh={s.zh} />
