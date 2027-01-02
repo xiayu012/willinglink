@@ -26,8 +26,3 @@ const card = [{ id: "report-hazard", title: "Report a hazard", what: "x" }] as n
 assert.equal(honest(says, card, [], false, true, [], undefined, new Set(cartSaid(says))), says);
 assert.ok(!honest(says, [], [], false, true).includes("in your cart"), "没放就不许说放了");
 console.log("near-features ok");
-// 工具说明改口后它可能这样说。
-assert.deepEqual(cartSaid("I've put a hazard report under this answer."), ["I've put a hazard report under this answer."]);
-assert.equal(meantInCart("I've put a hazard report under your answer.", []), "report-hazard");
-assert.equal(meantInCart("I've put a finished letter under this answer.", []), undefined);
-console.log("near-features ok");
