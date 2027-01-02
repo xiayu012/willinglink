@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { addCards, HAND_IDS, startedHand } from "./hand-cards";
+import { addCards, HAND_IDS, handCard, startedHand } from "./hand-cards";
 import { BEYOND, beyondLetter, DOING, given, HANDS, need, NEEDS, wholeLine } from "./beyond-letter";
 import { talk } from "./brain";
 import { caseTurn } from "./case-file";
@@ -39,7 +39,7 @@ const base = { point: "Is the extension real?", facts: ["Fines need a hearing."]
   const two = { features: [{ id: "photo_record", [en]: "Photos show progress." }, { id: "ask_people", [en]: "Neighbors can sign." }] };
   assert.equal((await beyondLetter({ ...base, zh: false, use, call: call(two) })).lines.length, 2);
   const inCart = await beyondLetter({ ...base, zh: false, cart: true, use, call: call(two) });
-  assert.deepEqual([inCart.lines, inCart.cards?.map((c) => [c.id, c.what])], [[], [["photo_record", "Photos show progress."], ["ask_people", "Neighbors can sign."]]]);
+  assert.deepEqual([inCart.lines, inCart.cards], [[], [handCard("photo_record"), handCard("ask_people")]]);
   assert.deepEqual(HAND_IDS.sort(), HANDS.map((h) => h.id).sort());
   const carted = addCards({ text: "", drafts: [], steps: [], usd: 0, state: { messages: [], drafts: [], cart: ["open_claim"] } }, inCart.cards ?? [], ["ask_people"]);
   assert.deepEqual([carted.offers?.map((o) => o.id), carted.used, carted.state.cart], [["photo_record"], ["ask_people"], ["open_claim", "photo_record", "ask_people"]]);
@@ -67,7 +67,7 @@ const base = { point: "Is the extension real?", facts: ["Fines need a hearing."]
   const model = (async (a: Asked) => { const names = a.tools.map((t) => t.function.name); return names.includes("put_in_file") ? slots : names.includes("answer") ? answer({ features: [{ id: "photo_record", [en]: "Dated photos show progress." }] }) : { message: { role: "assistant", content: "It turns on the date." }, usd: 0.01 }; }) as never;
   const turn = (await caseTurn(talk, undefined, post, post, { channel: "web", pick: async () => [], fill: async () => ({}) } as never, model)).reply!;
   assert.match(turn.text, /^It turns on the date\.\n{2,}\u2063{3}\nSubject: Lawn/);
-  assert.deepEqual([turn.offers?.map((o) => [o.id, o.what]), turn.state.cart], [[["photo_record", "Dated photos show progress."]], ["photo_record"]]);
+  assert.deepEqual([turn.offers, turn.state.cart], [[handCard("photo_record")], ["photo_record"]]);
   // 太长的推荐句不拦腰截断。
 assert.equal(wholeLine(`Keep a dated record. ${"x".repeat(400)}`), "Keep a dated record.");
 assert.equal(wholeLine("y".repeat(400)), "");
