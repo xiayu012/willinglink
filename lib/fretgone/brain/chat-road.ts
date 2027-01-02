@@ -29,7 +29,7 @@ import { ANSWER_THEM, ANSWERED, ASK_INVITE, BELOW_WORDS, CARRY_OUT, GOAL, ONE_PO
 import { ownersSay } from "./owner-talk";
 import { pageParts } from "./page-parts";
 import { ABOUT, insideFor, menu, THINGS } from "./things";
-import { pickSources, type Seen, signed, tableSeen } from "./sources";
+import { pickSources, type Seen, signed, tableSeen, URL_IN } from "./sources";
 import { searchWeb } from "./web";
 import { heardFrom } from "./web-path";
 import { LOOK, photosFor } from "@/lib/fretgone/violation/photo-look";
@@ -48,8 +48,11 @@ const WEB_END_MS = 28 * 60_000, MAIL_END_MS = 270_000, ONE_ASK_MS = 240_000;
 /** 查答案这一步小模型来答，单价是主模型的二十分之一（jimmy 2026-12-29）。找关键点、定主意不行：换过，关键点一泛，后面全跟着偏；定主意会照着目录挑工具；写信办事也换过，信偏软，jimmy 当天叫换回来；跟他说也换过，不肯自己上网搜，还把“给我的法条原文”说漏嘴。 */
 const BY_HELPER = new Set(["settle"]);
 const OWNERS_MOST_MS = 10_000;
-/** “参考：[名字](网址) · [名字](网址)”这种只列链接的一行。 */
-const LINK_LINE = /^[ \t]*(?:\*\*)?(?:sources?|links?|参考|来源|资料来源)(?:\*\*)?[ \t]*[:：](?:[ \t]*(?:[·|｜,，、;；]|and)?[ \t]*\[[^\]\n]*\]\(https?:\/\/[^\s)]+\))+[ \t.。]*$/gim;
+/** 段尾或单独一行的一串链接：“参考：[名字](网址) · [名字](网址)”，有没有“参考：”都算。句子中间的链接不动。 */
+const LABEL = String.raw`(?:\*\*)?(?:[A-Za-z]{2,15}[ \t]){0,2}(?:sources?|links?|参考|来源|资料来源)(?:\*\*)?[ \t]*[:：](?:\*\*)?`;
+/** “参考：某某指南 · [名字](网址)”：夹着的没链接的名字（网址不是搜索给的，web.ts 去掉了链接）也算这一串。 */
+const NAMES = String.raw`(?:[^\n\[\]·|｜.!?。！？]{1,60}[·|｜])*`;
+const LINK_TAIL = new RegExp(String.raw`(?:(?:^|(?<=[.!?。！？]))[ \t]*(?:${LABEL}${NAMES})?)(?:[ \t]*(?:[·|｜,，、;；]|and)?[ \t]*\[[^\]\n]*\]\(${URL_IN}\))+[ \t.。]*$`, "gim");
 const LOOK_MOST_MS = Number(process.env.FRETGONE_LOOK_MOST_MS) || 75_000;
 
 type Options = NonNullable<Parameters<typeof talk>[2]> & { guess?: Guess };
@@ -217,15 +220,17 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
         if (say?.text) steps.push("step:door:owners");
         // 网页上出处摆在回话下面的卡里，回话里不再堆一份网址；邮件没有卡，照旧写在信里。
         const onPage = (options.channel ?? "web") === "web";
-        const inText = [...found.matchAll(/\]\((https?:\/\/[^\s)]+)\)/g)].map((m) => m[1]);
-        // 网页上网页来源和原帖都收进“依据”那一行（2027-01-02）：正文末尾只是列链接的那一行不再摆，原帖链接也不夹在正文里。邮件没有那一行，照旧写在信里。
+        const linksIn = (text: string) => [...text.matchAll(new RegExp(String.raw`\]\((${URL_IN})\)`, "g"))].map((m) => m[1]);
+        const inText = linksIn(found);
+        // 网页上网页来源和原帖都收进“依据”那一行（2027-01-02）：段尾列链接的那一串、[3] 这种标号都不再摆，原帖链接也不夹在正文里。邮件没有那一行，照旧写在信里。
         let shown = found.trim();
         const theirPart = (onPage ? say?.plain : say?.text) ?? "";
         if (onPage) {
           const web = pickSources([...sources, ...inText].map((url) => ({ kind: "search" as const, url })), [found, ...sources].join("\n"));
           const list = signed([...web, ...(say?.sources ?? [])]);
           if (list.length) basis = { sources: list };
-          shown = shown.replace(LINK_LINE, (line) => ([...line.matchAll(/\]\((https?:\/\/[^\s)]+)\)/g)].every((m) => list.some((x) => x.url.replace(/\/$/, "") === m[1].replace(/\/$/, ""))) ? "" : line)).replace(/\n{3,}/g, "\n\n").trim();
+          const listed = (url: string) => list.some((x) => x.url.replace(/\/$/, "") === url.replace(/\/$/, ""));
+          shown = shown.replace(/[ \t]?(?:\[\d{1,2}\])+(?!\()/g, "").replace(LINK_TAIL, (tail) => (linksIn(tail).every(listed) ? "" : tail)).replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
         }
         spokenNow = [shown, ...(sources.length && !onPage ? [`${zh ? "来源：" : "Sources:"}\n${sources.map((x, i) => `[${i + 1}] ${x}`).join("\n")}`] : []), ...(theirPart ? [theirPart] : []), ASK_INVITE[zh ? 1 : 0]].join("\n\n");
         chat = [{ role: "user", content: `${today(began).trim()}\n\n${came}` }, { role: "assistant", content: [{ type: "text", text: spokenNow }] }];
