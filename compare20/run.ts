@@ -45,7 +45,8 @@ async function second() {
       return r;
     }) as typeof gateway;
     const web: typeof searchWeb = async (q, own) => { const t = Date.now(), r = await searchWeb(q, own); webMs = Date.now() - t; webUsd = r.usd; sonar = (r.out as { found?: string }).found ?? ""; return r; };
-    const stub = (async () => { throw new Error("five steps must not run"); }) as unknown as typeof talk;
+    // 只走门口那条短路：真 talk 在这里要连库，换成只叫一下 chat-road 交来的 engine。走到五步会因为没有可用工具而失败，记成 error。
+    const stub = (async (_b: unknown, _s: string, o: { engine: (a: unknown) => Promise<{ text: string }> }) => { const r = await o.engine({ tools: [], use: async () => ({}) }); return { text: r.text, usd: 0, steps: [], state: { drafts: [], messages: [] } }; }) as unknown as typeof talk;
     try {
       const turn = await chatTurn(stub, undefined, p.q, p.q, { channel: "web" }, call, undefined, { web, talk: (c, q, zh) => ownersSay(c, q, zh, async () => threads[p.id] ?? []) });
       out.push({ id: p.id, reply: turn.reply!.text, sources: turn.basis?.sources ?? [], raw, sonar, door: s.doorMs, words: s.wordsMs, web: webMs, sum: sumMs, usd: s.doorUsd + s.wordsUsd + webUsd + sumUsd });
