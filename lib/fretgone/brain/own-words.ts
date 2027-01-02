@@ -70,7 +70,7 @@ export const DOOR_ASK = `Someone has just walked in and said the words above. An
 {"wants": what this person wants, in one sentence,
  "kind": "search" if looking it up on the web would answer them well, "think" if someone needs to think their matter through for them}`;
 /** 门口第三条路（只是打听，door.ts）：搜索模型的答案后面，代码接的那一句。[英文, 中文]。 */
-export const ASK_INVITE = ["If this is happening to you, tell me what happened and I will take it on.", "如果您自己正碰上这事，告诉我发生了什么，我来接手。"] as const;
+export const ASK_INVITE = ["Dealing with this yourself? Tell me and I’ll take it from here.", "您自己也碰上了？告诉我，我来接手。"] as const;
 /** 头一句话进来时，一次性的小 AI 只看用户原话和这一句问话，答的一两句跟在他的话后面（jimmy 2026-12-28）。一个字不改。 */
 export const ONE_POINT = "The text above concerns a homeowners association: its owners, board, manager, rules and shared property. What is the one point it all turns on, the one that would change everything if it flipped? Answer in one or two sentences.";
 
