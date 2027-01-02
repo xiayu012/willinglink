@@ -21,6 +21,13 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     event?.waitUntil(saveVisit(request.headers, request.url, request.method));
   }
 
+  // 老首页的地址 /?old=1 已经撤掉（jimmy 2027-01-02），送回首页。
+  if (pathname === "/" && request.nextUrl.searchParams.get("old") === "1") {
+    const url = request.nextUrl.clone();
+    url.searchParams.delete("old");
+    return NextResponse.redirect(url, 308);
+  }
+
   if (STREAM_HOSTS.has(host) && pathname === "/") {
     return NextResponse.rewrite(new URL("/stream", request.url));
   }

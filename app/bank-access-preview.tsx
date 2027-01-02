@@ -20,7 +20,7 @@ export function BankAccessPreview() {
   useEffect(() => {
     const ref = crypto.randomUUID();
     setReference(ref);
-    // 浮层随首页一起渲染，只在真正打开（#bank-access-preview）时记一次。
+    // 只在真正打开（#bank-access-preview）时记一次。
     let sent = false;
     const onHash = () => { if (!sent && location.hash === "#bank-access-preview") { sent = true; send("draft_open", ref); } };
     onHash();

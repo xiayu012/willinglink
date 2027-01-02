@@ -5,8 +5,10 @@ import { useEffect } from "react";
 // 一处搞定所有功能：认得出来访者的小区时，把页面上还没选的州 / 类型下拉框选好（可改）。功能代码不用动。
 const KEY = "fg_c";
 
-export function ProfilePrefill() {
+export function ProfilePrefill({ panel }: { panel: string }) {
+  // 功能页打开时才画出来，所以每打开一页填一次。
   useEffect(() => {
+    if (!panel) return;
     const fromUrl = new URLSearchParams(window.location.search).get("c");
     if (fromUrl) localStorage.setItem(KEY, fromUrl);
     const token = fromUrl || localStorage.getItem(KEY);
@@ -25,6 +27,6 @@ export function ProfilePrefill() {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [panel]);
   return null;
 }

@@ -46,7 +46,7 @@ export type FeatureField =
   /** 房子所在的州。写了 required 的话，页面先只让选州，选了才出现后面的内容和信（各州的信不一样）。 */
   | (Base & { kind: "state"; states: readonly string[]; /** 不必填（聊天里不专门问），但页面仍然要先选州才往下走。 */ gate?: boolean });
 
-/** 首页上的分组（和 app/page.tsx 里的四个标题对应）。 */
+/** 功能分组（原来首页卡片的四栏；卡片 2027-01-02 撤掉了）。 */
 export type CardGroup = "money" | "repairs" | "board" | "approvals";
 
 export type Step = { title: string; text: string; /** 这一步要打开的官方页面。 */ href?: string };
@@ -152,7 +152,7 @@ export const checks = (a: Answers, ...keys: string[]) => Object.fromEntries(keys
 export const choicesOf = (map: Record<string, string>): Choice[] => Object.entries(map).map(([id, label]) => ({ id, label }));
 
 /** 页面是专门写的功能（流程特殊，不是“填几项出一封信”）：只登记进名单。给 AI 的目录、谁能用、什么时候挑它都从这里来；
- *  它的页面、首页卡片和给 AI 的栏位表还是手写的（open/form-chat.ts、open/guide.ts、app/page.tsx），以后能改成说明书的再改。 */
+ *  它的页面、首页卡片和给 AI 的栏位表还是手写的（open/form-chat.ts、open/guide.ts、app/feature-panels.tsx），以后能改成说明书的再改。 */
 export type ListedFeature = {
   id: string;
   title: string;
