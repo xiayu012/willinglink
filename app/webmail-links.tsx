@@ -48,8 +48,8 @@ const LONG_MAILTO = 2000, LONG_WEB = 7500;
 // 电脑上很多人没有默认邮件程序，mailto 会弹出"你要如何打开"。所以同时给 Gmail / Outlook 网页版写信入口。
 // watch：升级接力（workers/gmail/escalation.mjs）。信抄送 contact@、主题带标签，对方 14 天没回我们给业主发一封写好的第二封。
 // 只给“业主写给对方、对方该回话”的信打开；罚款、账单有自己的跟进，不开。发信的永远是业主自己。
-export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, className, onOpen, disabled: off, watch = false, zh = false, fallback = false }: {
-  zh?: boolean; /** 信不在页面上改的地方（对话里）：给复制的退路，点了之后说一句没打开怎么办。 */ fallback?: boolean;
+export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, className, onOpen, disabled: off, watch = false, zh = false, fallback = false, more }: {
+  zh?: boolean; /** 对话里的信：给复制的退路，点了之后说一句没打开怎么办；小字都收进一行。 */ fallback?: boolean; /** 一起收进那一行的别的办法（寄纸质信）。 */ more?: React.ReactNode;
   to?: string; cc?: string; subject: string; body: string; className: string; onOpen?: () => void; disabled?: boolean; watch?: boolean | "group" | "remind";
 }) {
   const e = encodeURIComponent;
@@ -79,15 +79,20 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
   const byDay = by ? new Date(`${by}T12:00:00`).toLocaleDateString(zh ? "zh-CN" : "en-US", { month: "long", day: "numeric" }) : "";
   const cc = watch ? [...new Set([ccIn, "contact@fretgone.com"].filter(Boolean))].join(",") : ccIn;
   const subject = watch ? `${subjectIn} ${watch === "group" ? groupTag(ref) : escalationTag(ref)}` : subjectIn;
-  const note = watch ? (
-    <details style={{ margin: "6px 0 0", fontSize: 14 }}>
-      <summary style={{ cursor: "pointer", color: "#09364e", minHeight: 44, display: "flex", alignItems: "center", fontSize: 15 }}>{zh ? "为什么抄送 contact@fretgone.com" : "Why this copies contact@fretgone.com"}</summary>
+  const why = watch ? (
       <p style={{ margin: "6px 0 0" }}>
       {watch === "group"
         ? zh ? "信会抄送 contact@fretgone.com。请邻居点“回复全部”，7 天后我们把回复数发给您。不想要就删掉抄送。" : "Your email copies contact@fretgone.com. Ask neighbors to Reply all and we email you the totals in 7 days. Remove the copy if you do not want that."
         : zh ? `信会抄送 contact@fretgone.com：${byDay ? `到${byDay}` : "14 天"}没人回，我们给您写好第二封。不想要就删掉抄送。` : `Your email copies contact@fretgone.com: if no one answers ${byDay ? `by ${byDay}` : "in 14 days"} we send you a second letter. Remove the copy if you do not want that.`}
       </p>
+  ) : null;
+  const note = watch ? (
+      fallback ? why : (
+    <details style={{ margin: "6px 0 0", fontSize: 14 }}>
+      <summary style={{ cursor: "pointer", color: "#09364e", minHeight: 44, display: "flex", alignItems: "center", fontSize: 15 }}>{zh ? "为什么抄送 contact@fretgone.com" : "Why this copies contact@fretgone.com"}</summary>
+      {why}
     </details>
+      )
   ) : remind ? (
     <p style={{ margin: "6px 0 0", fontSize: 15 }}>
       {zh ? "信里没有我们。寄出以后：" : "We are not on this letter. After you send it:"}
@@ -124,12 +129,21 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
     if (!long) return setAfter("sent");
     void copyText(letterText).then((ok) => setAfter(ok ? "long" : "sent"));
   };
-  const help = fallback ? (
-    <div style={{ textAlign: mobile ? "center" : "left", fontSize: 15, lineHeight: 1.4 }}>
-      <CopyLetter zh={zh} text={letterText} />
-      {after && <p role="status" style={{ margin: 0 }}>{after === "long" ? (zh ? "这封信很长，也替您复制了一份：邮箱里要是不全，粘贴进去。" : "This letter is long, so we copied it too. If your email shows it cut off, paste it in.") : zh ? "没打开？换上面另一个邮箱，或复制这封信。" : "Nothing opened? Try another email choice above, or copy the letter."}</p>}
-    </div>
+  const help = fallback && after ? (
+    <p role="status" style={{ margin: 0, textAlign: mobile ? "center" : "left", fontSize: 14, lineHeight: 1.4 }}>{after === "long" ? (zh ? "这封信很长，也替您复制了一份：邮箱里要是不全，粘贴进去。" : "This letter is long, so we copied it too. If your email shows it cut off, paste it in.") : zh ? "没打开？换上面另一个邮箱，或在下面复制这封信。" : "Nothing opened? Try another email choice above, or copy the letter below."}</p>
   ) : null;
+  // 对话里：复制、为什么抄送、寄纸质信都收在一行里，卡片才轻。
+  const under = fallback ? (
+    <>
+      {help}
+      <details style={{ margin: 0, fontSize: 14 }}>
+        <summary style={{ cursor: "pointer", color: "#556877", minHeight: 44, display: "flex", alignItems: "center", justifyContent: mobile ? "center" : "flex-start", fontSize: 14, textDecoration: "underline" }}>{more ? (zh ? "复制、寄纸质信等" : "Copy, paper mail and more") : zh ? "复制等" : "Copy and more"}</summary>
+        <CopyLetter zh={zh} text={letterText} />
+        {note}
+        {more}
+      </details>
+    </>
+  ) : note;
   const openApp = (href: string, web: string) => (event: React.MouseEvent) => {
     if (disabled) return;
     tapped();
@@ -166,8 +180,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
             );
           })}
         </p>
-        {help}
-        {note}
+        {under}
       </div>
     );
   }
@@ -179,7 +192,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
           {l.label} <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       ))}
-      <div style={{ flexBasis: "100%" }}>{help}{note}</div>
+      <div style={{ flexBasis: "100%" }}>{under}</div>
     </div>
   );
 }
