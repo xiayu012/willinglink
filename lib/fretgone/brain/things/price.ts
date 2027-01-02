@@ -1,4 +1,4 @@
-// 收费：网站现在怎么说的（brain.ts 的 PRICE、app/page.tsx 的收费栏、app/mail-options.tsx 的寄信两项；那边改了这里一起改）。
+// 收费：网站现在怎么说的（brain.ts 的 PRICE、app/mail-options.tsx 的寄信两项；那边改了这里一起改）。
 // 代码里现在没有收款的地方。起因：他问“收不收费”，AI 答不知道（母体 1no8tda 第 4 回合）。
 import type { Thing } from "./index";
 

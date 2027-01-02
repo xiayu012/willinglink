@@ -1056,7 +1056,7 @@
 .idrPreview {
   display: none;
 }
-.idrPreview:target {
+.idrPreview[data-open] {
   display: grid;
   place-items: center;
   position: fixed;

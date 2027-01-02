@@ -18,8 +18,21 @@ const nextConfig: NextConfig = {
     "/api/twilio/messages": ["./node_modules/.pnpm/@anthropic-ai+claude-agent-sdk-linux-x64@*/**"],
     "/api/open/brain": ["./node_modules/.pnpm/@anthropic-ai+claude-agent-sdk-linux-x64@*/**", "./lib/fretgone/**/*", "./workers/gmail/**/*", "./docs/**/*.md", "./app/**/*.{ts,tsx}", "./.claude/*.md", "./CLAUDE.md"],
   },
+  // 旧页面要的脚本已经不在了：给它一段让自己重开的脚本（public/stale.js）。只在真文件找不到时走到这里。
+  async rewrites() {
+    return {
+      beforeFiles: [],
+      afterFiles: [],
+      fallback: [{ source: "/_next/static/:path*.js", destination: "/stale.js" }],
+    };
+  },
   async headers() {
     return [
+      {
+        // 首页不让浏览器留底：手机回收标签页后重开，拿到的是现在的页面。
+        source: "/",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      },
       {
         // Camera flow and saved reports are private, unguessable links.
         source: "/inspection/:path*",

@@ -62,24 +62,20 @@ assert.equal(FEATURES.length, LISTED.length + MANIFESTS.length);
 assert.equal(new Set(FEATURES.map((f) => f.id)).size, FEATURES.length, "duplicate feature id in the list");
 assert.equal(catalog().length, MANIFESTS.length + LISTED.length);
 
-// 7) 查死代码（2026-12-18 jimmy：名单是个列表，对不上的就该被发现）。老的手写功能还没迁完，这里把首页、功能清单、页面文件三样互相对一遍：
+// 7) 查死代码（2026-12-18 jimmy：名单是个列表，对不上的就该被发现）。把功能页浮层、功能清单、页面文件三样互相对一遍：
 const app = path.join(__dirname, "../../../app");
-const home = fs.readFileSync(path.join(app, "page.tsx"), "utf8");
-const sections = new Set([...home.matchAll(/id="([a-z-]+-preview)"/g)].map((x) => x[1]));
+const panels = fs.readFileSync(path.join(app, "feature-panels.tsx"), "utf8");
+const sections = new Set([...panels.matchAll(/id="([a-z-]+-preview)"/g)].map((x) => x[1]));
 for (const m of MANIFESTS) sections.add(`${m.id}-preview`);
-const linked = new Set([...home.matchAll(/href="#([a-z-]+-preview)"/g)].map((x) => x[1]));
-for (const m of MANIFESTS) linked.add(`${m.id}-preview`);
-// 六个“业主权力”功能在首页上是用循环画出来的（卡片和弹层都按 POWERS 的编号），源码里搜不到它们各自的链接，这里补上。
-for (const id of Object.keys(POWERS)) { sections.add(`${id}-preview`); linked.add(`${id}-preview`); }
+// 六个“业主权力”功能的浮层是用循环画出来的（按 POWERS 的编号），源码里搜不到它们各自的编号，这里补上。
+for (const id of Object.keys(POWERS)) sections.add(`${id}-preview`);
 const inCatalog = new Set(FEATURES.filter((f) => f.href.startsWith("/#")).map((f) => f.href.slice(2)));
 const appSources = fs.readdirSync(app, { recursive: true }).filter((f): f is string => typeof f === "string" && /\.tsx?$/.test(f)).map((f) => fs.readFileSync(path.join(app, f), "utf8")).join("\n");
 const problems = [
-  // 功能清单里指向的弹层，首页上没有
-  ...[...inCatalog].filter((id) => !sections.has(id)).map((id) => `catalog points to #${id} but the home page has no such section`),
-  // 首页上有弹层，却没有任何卡片或功能清单指向它（点不到的页面）
-  ...[...sections].filter((id) => !linked.has(id) && !inCatalog.has(id)).map((id) => `home page section #${id} is not linked from any card or the catalog`),
-  // 首页卡片指向的弹层不存在
-  ...[...linked].filter((id) => !sections.has(id)).map((id) => `a home card links to #${id} but there is no such section`),
+  // 功能清单里指向的弹层，没有画
+  ...[...inCatalog].filter((id) => !sections.has(id)).map((id) => `catalog points to #${id} but feature-panels.tsx has no such section`),
+  // 有弹层，功能清单里却没有指向它的（点不到的页面）
+  ...[...sections].filter((id) => !inCatalog.has(id)).map((id) => `panel #${id} is not in the feature catalog`),
   // 页面文件没人用
   ...fs.readdirSync(app).filter((f) => /-preview\.tsx$/.test(f)).filter((f) => !appSources.includes(`./${f.slice(0, -4)}"`)).map((f) => `app/${f} is not imported anywhere`),
 ];
@@ -106,8 +102,8 @@ const NOTHING_TO_ASK: Record<string, string> = {
 // 页面用变量接答案的（源码里搜不到带编号的那一行）：写明是哪个文件。
 const DYNAMIC_PREFILL: Record<string, string> = { idr: "idr-intake-preview.tsx", adr: "idr-intake-preview.tsx", ...Object.fromEntries(Object.keys(POWERS).map((id) => [id, "owner-power-preview.tsx"])) };
 const coverage = [
-  // a) 首页上能打开的功能页，都要在导购的目录里
-  ...[...sections].map((x) => x.replace(/-preview$/, "")).filter((slug) => !listedSlugs.has(slug)).map((slug) => `the home page has #${slug}-preview but no feature in lib/fretgone/features/defs links to it, so the guide can never offer it`),
+  // a) 能打开的功能页，都要在导购的目录里
+  ...[...sections].map((x) => x.replace(/-preview$/, "")).filter((slug) => !listedSlugs.has(slug)).map((slug) => `feature-panels.tsx has #${slug}-preview but no feature in lib/fretgone/features/defs links to it, so the guide can never offer it`),
   // b) 目录里的功能，导购要知道问什么（或者写明不用问）
   ...ALL_FEATURES.filter((f) => !formOf(f.id) && !NOTHING_TO_ASK[f.id]).map((f) => `${f.id}: the guide has no field table for it (add one in features/page-forms.ts, write it as a manifest, or list it in NOTHING_TO_ASK with the reason)`),
   ...Object.keys(NOTHING_TO_ASK).filter((id) => formOf(id)).map((id) => `${id}: listed in NOTHING_TO_ASK but the guide has a field table for it`),

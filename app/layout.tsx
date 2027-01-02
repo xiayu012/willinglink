@@ -41,6 +41,20 @@ const THEME_COLOR_SCRIPT = `\
   updateThemeColor();
 })();`;
 
+// 手机把旧页面从自己存的那份里翻出来时，样式文件早换名了，整页是光秃秃的字（jimmy 2027-01-02 连着三天碰到）。
+// 样式没加载上就重新打开一次，一分钟内最多一次；和 public/stale.js 用同一个记号。
+const STALE_PAGE_SCRIPT = `\
+addEventListener('load', function() {
+  try {
+    var lost = [].some.call(document.querySelectorAll('link[rel="stylesheet"][href*="/_next/static/"]'), function(l) {
+      try { return !l.sheet || !l.sheet.cssRules.length; } catch (e) { return true; }
+    });
+    if (!lost || !navigator.onLine || Date.now() - Number(sessionStorage.getItem('fg_stale') || 0) < 60000) return;
+    sessionStorage.setItem('fg_stale', String(Date.now()));
+    location.reload();
+  } catch (e) {}
+});`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -57,6 +71,10 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: "Required"
+          dangerouslySetInnerHTML={{ __html: STALE_PAGE_SCRIPT }}
+        />
         <script
           // biome-ignore lint/security/noDangerouslySetInnerHtml: "Required"
           dangerouslySetInnerHTML={{
