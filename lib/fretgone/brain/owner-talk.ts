@@ -24,6 +24,9 @@ const MOST_BULLETS = 2;
 /** 讲法律怎么规定的整条不要：网友记错的规定（实跑里出过“州里规定至少 10% 准备金”）不能借我们的嘴转述，法律由上面正文和它的出处讲。 */
 export const LAW_CLAIM = /\b(by law|laws? (says?|requires?|allows?|caps?|limits?|prohibits?|bans?|only)|(under|per) [a-z ]{0,20}laws?\b|state[- ](minimum|mandated?|required|cap|limit)|statutes?|(civil|property) code|legally (required|cannot|can't|must|may not))|法律(规定|要求|允许|禁止|上限)|州法|州里?规定|依法/i;
 
+/** 说“这些回复没讲到”的不是业主的话（40 帖实跑里整段只剩这么一句也摆出来过）。 */
+const NOT_SAID = /\b(none of (the|these) (replies|threads|posts|comments)|(replies|threads|posts|comments) (here )?(do not|don['’]t|are unrelated|are about)|rest of the (replies|threads|posts))\b|(回复|帖子|评论)[^。]{0,8}(没有|未|都不)(提|涉及|讨论|回答)/i;
+
 /** 词只留字母数字，拼成全文检索的式子：一组里任一个，组和组都要有。 */
 export function tsQuery(groups: string[][]): string {
   return groups
@@ -68,11 +71,13 @@ export function bullets(text: string, threads: Thread[], zh: boolean): { lines: 
     // [3.2]：第 3 帖第 2 条。只写了帖子号的，点开只给链接。
     const marks = [...raw.matchAll(MARK)].flatMap((m) => m[1].split(/[,，、]/).map((x) => x.trim().split(".").map(Number)));
     const from = [...new Set(marks.map(([i]) => threads[i - 1]))].filter(Boolean).slice(0, 2);
-    const said = raw.replace(MARK, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/^\s*(?:[-*•]|\d+[.)、])\s*/, "").replace(/[ \t]+(?=[.,;:!?。，；：！？）)])/g, "").replace(/\bThreads? \d+(?:\.\d+)?\b/g, "One thread").trim();
-    if (!from.length || !said || LAW_CLAIM.test(said)) continue;
+    const said = raw.replace(MARK, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/^\s*(?:[-*•]|\d+[.)、])\s*/, "").replace(/[ \t]*[(（][\s,;，、]*[)）]/g, "").replace(/[ \t]+(?=[.,;:!?。，；：！？）)])/g, "").replace(/\bThreads? \d+(?:\.\d+)?\b/g, "One thread").trim();
+    if (!from.length || !said || LAW_CLAIM.test(said) || NOT_SAID.test(said)) continue;
     const links = from.map((t) => `[${zh ? `${t.year} 年原帖` : `${t.year} thread`}](${t.url})`);
     lines.push(`- ${said} ${links.join(" ")}`);
-    plain.push(`- ${said}`);
+    // 网页上不带链接，年份照样跟在句尾：2023 年的价钱、“这周就打电话”这种话，看得出是旧的。
+    const years = [...new Set(from.map((t) => t.year))].join(zh ? "、" : ", ");
+    plain.push(zh ? `- ${said}（${years} 年）` : `- ${said} (${years})`);
     for (const t of from) {
       const had = used.get(t) ?? new Set<string>();
       used.set(t, had);
