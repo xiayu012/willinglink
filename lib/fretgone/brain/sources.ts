@@ -19,6 +19,8 @@ export const scrubShapes = (v: string) => v
   .replace(/(?<!\d)(?:\+?1[\s.-]?)?(?:\(\d{3}\)\s?|\d{3}[\s.-])\d{3}[\s.-]?\d{4}(?!\d)/g, GONE)
   .replace(/\b\d{1,6}\s+(?:[A-Z][\w'’.-]*\s+){1,4}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Dr|Drive|Ln|Lane|Ct|Court|Way|Pl|Place|Cir|Circle|Ter|Terrace|Pkwy|Trail)\b\.?/g, GONE);
 
+/** 网址里成对的括号算网址的一部分（…_(hoa)），在第一个右括号截断会认不出来、还在正文里剩半个括号。 */
+export const URL_IN = String.raw`https?:\/\/(?:[^\s<>"'（）()\]]|\([^\s<>"'()]*\))+`;
 const web = (url: string) => /^https?:\/\/[^\s"'<>]+$/i.test(url);
 export const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
 // hopb.co 网址末尾的章节编号不算法名（“… Condominium Act 33 1201”）。
@@ -98,7 +100,7 @@ export function pickSources(seen: Seen[], said: string, most = MOST): Source[] {
     if (got) add(got.url, ref.chapter ? `Chapter ${ref.num}` : `§ ${ref.num}`, ref, sentence);
   }
   // 回话里自己摆出来的链接：是这一回读到过的那个网址才算。
-  for (const m of said.matchAll(/(?:\[([^\]\n]+)\]\()?(https?:\/\/[^\s<>"'）)\]]+)/g)) {
+  for (const m of said.matchAll(new RegExp(String.raw`(?:\[([^\]\n]+)\]\()?(${URL_IN})`, "g"))) {
     const url = plainUrl(m[2]), got = usable.find((x) => plainUrl(x.url) === url);
     if (got && ![...out.values()].some((x) => plainUrl(x.url) === url)) add(got.url, m[1] && !/^https?:|^\d+$/.test(m[1]) ? m[1].trim().slice(0, 60) : host(got.url), undefined, all.find((x) => x.includes(m[2])) ?? "");
   }
