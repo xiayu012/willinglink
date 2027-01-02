@@ -1,0 +1,88 @@
+/* 亮出来的那一件和写好的信：同一种卡片、同一种按钮。类名写两遍是为了盖过外层的规则。 */
+.steps.steps {
+  margin: 0 0 20px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", Helvetica, Arial, sans-serif;
+  text-align: left;
+}
+.first {
+  padding: 14px;
+  border: 1px solid #c8d9e3;
+  border-radius: 12px;
+  background: #fff;
+}
+.say.say {
+  margin: 0 0 10px;
+  color: #09364e;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.go.go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 96px;
+  margin: 0;
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: #09364e;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.row.row {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+.ready.ready > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 2px;
+  color: #09364e;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  cursor: pointer;
+  list-style: none;
+}
+.ready.ready > summary::-webkit-details-marker {
+  display: none;
+}
+.ready.ready > summary::after {
+  display: none;
+}
+.ready.ready > summary > span:first-child {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+/* 开着以后亮的是信里的发送按钮，收起键退下去。 */
+.ready.ready[open] > summary .go,
+.ready.used > summary .go {
+  background: none;
+  color: #09364e;
+  min-width: 0;
+  padding: 8px 4px;
+  text-decoration: underline;
+}
+/* 办过了的信：退成一行小灰字，让下一件上来。 */
+.ready.used > summary {
+  color: #556877;
+  font-size: 14px;
+  font-weight: 400;
+}

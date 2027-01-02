@@ -14,7 +14,7 @@ const cards = [
 // 二十帖里的原句
 for (const s of ["I've put a letter in your cart.", "I've also put in a request for the master policy papers, so you can see what is missing.", "I have put a fine dispute in your cart.", "I've added a records request to your cart.", "Your letter is ready on your screen.", "The note to every home is ready on your screen.", "我已经把申请放进购物车了。", "Next step: the street-parking letter is in your cart.", "The conflict-of-interest letter in your cart asks for exactly this."]) assert.equal(claimOf(s), "written", s);
 for (const s of ["I've emailed the board.", "我已经发给董事会了。"]) assert.equal(claimOf(s), "sent", s);
-for (const s of ["I have not verified that section.", "Once you tell me the state, I'll write the letter.", "A written request costs nothing.", "If you've sent a request already, keep it.", "The records request in your cart writes it for you."]) assert.equal(claimOf(s), undefined, s);
+for (const s of ["I have not verified that section.", "Once you tell me the state, I'll write the letter.", "A written request costs nothing.", "If you've sent a request already, keep it.", "The records request below writes it for you."]) assert.equal(claimOf(s), undefined, s);
 
 // 回话里有自己写的信：说“写好了”是真的，不删；“发出去了”照换，原句记下来。
 {
@@ -26,9 +26,9 @@ for (const s of ["I have not verified that section.", "Once you tell me the stat
 }
 // 没有草稿：换成实话，别的话原样留着
 const out = honest("Not yet. I've put a letter in your cart. It asks the board for the vote count.", cards, []);
-assert.equal(out, 'Not yet. "Ask how a rule was adopted" is in your cart below; that letter is not written yet. It asks the board for the vote count.');
+assert.equal(out, 'Not yet. "Ask how a rule was adopted" is below; that letter is not written yet. It asks the board for the vote count.');
 // 说的是哪一样就认哪一样
-assert.match(honest("I've also put in a request for the master policy papers.", cards, [{ id: "rules-vote", body: "x", missing: [] }]), /"Ask for the insurance policies" is in your cart/);
+assert.match(honest("I've also put in a request for the master policy papers.", cards, [{ id: "rules-vote", body: "x", missing: [] }]), /"Ask for the insurance policies" is below/);
 // 有草稿：不动
 const ok = "I've put a letter in your cart. It asks how the rule was adopted.";
 assert.equal(honest(ok, cards, [{ id: "rules-vote", missing: [] }]), ok);

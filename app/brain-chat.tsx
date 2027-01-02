@@ -6,6 +6,8 @@ import { CourtForms } from "./court-forms";
 import { EARLY, takeEarly } from "./brain-early";
 import { HandOff } from "./hand-off";
 import { Sources } from "./sources";
+import { type Click, draftedSentence, NextSteps, startedStep, type Step } from "./next-step";
+import next from "./next-step.module.css";
 import type { Source } from "@/lib/fretgone/brain/sources";
 import { ShareChat } from "./share-answer";
 import { ArrowRight, Mic, Paperclip, Square, SquarePen, X } from "lucide-react";
@@ -32,7 +34,7 @@ const trial = () => {
   return q.get("bare") === "1" ? { test: true, bare: true } : {};
 };
 
-type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; href?: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写的信，每封一个框，从旧到新；edits 是他在框里改的（letter-boxes.ts）。own 是以前存下的样子，只有一封。 */ owns?: Box[]; own?: Box; edits?: Record<string, Edit>; /** 替他填好的法院表格。 */ forms?: CourtForm[]; /** 这一轮给了信或递了功能、他话里又认不出州：回话下面摆选州框。 */ askState?: boolean; /** 发出去还没拿到回话的那一句：页面切走、重装后凭 id 去取。 */ pending?: { id: string; q: string; at: number } };
+type Saved = { lines: Line[]; state?: BrainState; offer?: string; cart?: { id: string; title: string; what: string; href?: string; zh?: { title: string; what: string } }[]; drafts: Draft[]; /** AI 自己写的信，每封一个框，从旧到新；edits 是他在框里改的（letter-boxes.ts）。own 是以前存下的样子，只有一封。 */ owns?: Box[]; own?: Box; edits?: Record<string, Edit>; /** 替他填好的法院表格。 */ forms?: CourtForm[]; /** 这一轮给了信或递了功能、他话里又认不出州：回话下面摆选州框。 */ askState?: boolean; /** 发出去还没拿到回话的那一句：页面切走、重装后凭 id 去取。 */ pending?: { id: string; q: string; at: number }; /** 点过开始的事、办过的信：下一件顶上来。 */ done?: string[] };
 const KEY = "fg-brain";
 // 等的时候告诉人它在干什么（2026-12-21 实测：难题要查二三十秒，屏幕上只有三个点）。只写它真的正在做的事。
 const DOING: Record<string, [string, string]> = {
@@ -102,14 +104,14 @@ async function shrink(file: File): Promise<Picked> {
   return { name: file.name.replace(/\.[^.]+$/, ".jpg"), type: "image/jpeg", data: await toBase64(blob) };
 }
 
-/** 车里的东西一轮一轮攒着，不设上限；同一样只占一行，办起来的撤掉。whole：服务器给的就是整车。 */
+/** 能办的事一轮一轮攒着，不设上限；同一样只占一行，办起来的撤掉。whole：服务器给的就是全部。 */
 const cartAfter = (had: Saved["cart"], d: { offers?: Saved["cart"]; whole?: boolean; used?: string[] }): Saved["cart"] => {
   const now = d.offers ?? [], old = d.whole ? [] : had ?? [];
   return [...old.map((x) => now.find((y) => y.id === x.id) ?? x), ...now.filter((x) => !old.some((y) => y.id === x.id))].filter((x) => !d.used?.includes(x.id));
 };
 const saidBy = (lines: Line[]) => lines.filter((l) => l.who === "you").map((l) => l.text).join("\n");
 
-// 购物车的 Start 直接打开那件功能的页面（2026-12-26：原来是替他发一句话，AI 再答一遍、放回同一张卡，绕圈）。
+// 那件事的“开始”直接打开那件功能的页面（2026-12-26：原来是替他发一句话，AI 再答一遍、放回同一张卡，绕圈）。
 // 页面自己认的预填办法（use-prefill.ts）：存一份，页面已经挂着的再喊一声。
 function openFeature(href: string, drafts: Draft[], said: string, home?: string) {
   const slug = /^\/(?:#)?([\w-]+?)(?:-preview)?$/.exec(href)?.[1];
@@ -174,8 +176,6 @@ export function BrainChat() {
   /** 两分钟还没好时先说的那一句，好了就撤。 */
   const [slow, setSlow] = useState("");
   const [busy, setBusy] = useState(false);
-  // 购物车里点开看全文的那一项（手机界面检查 2026-12-24：英文说明三行后半句被截断）。
-  const [wide, setWide] = useState("");
   const [doing, setDoing] = useState("");
   // 页面程序接手之前：发送键不能是灰的，按了要算数（见 brain-early.ts）。
   const [ready, setReady] = useState(false);
@@ -217,6 +217,7 @@ export function BrainChat() {
     setReady(true);
   }, []);
   const turns = useRef(0);
+  const doneNow = useRef<string[]>(undefined);
   /** 最新的框里改动：等回话的时候他也可能在改。 */
   const late = useRef<Saved["edits"]>(undefined);
   const store = (next: Saved) => {
@@ -232,7 +233,7 @@ export function BrainChat() {
   const replied = (d: Reply, before: Saved, lines: Line[], spoken = ""): Saved => {
     const now: Box[] = d.owns ?? (d.own ? [d.own] : []), folds = now.flatMap((x) => (x.at ? [x.at] : []));
     const gave = Boolean(now.length || d.offers?.length || JSON.stringify(d.drafts ?? []) !== JSON.stringify(before.drafts));
-    return { askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(folds.length ? { folds } : {}), ...(d.basis ? { basis: d.basis } : {}) }], state: d.state, offer: d.offer, cart: cartAfter(before.cart, d), drafts: d.drafts, owns: addBoxes(boxesOf(before), now, late.current), edits: late.current, forms: d.forms ?? before.forms };
+    return { askState: gave && !stateNamed(saidBy(lines)).length && !(d.drafts as Draft[] | undefined)?.some((x) => x.values?.state), lines: [...lines, { who: "ai", text: d.text || spoken, ...(folds.length ? { folds } : {}), ...(d.basis ? { basis: d.basis } : {}) }], state: d.state, offer: d.offer, cart: cartAfter(before.cart, d), drafts: d.drafts, owns: addBoxes(boxesOf(before), now, late.current), edits: late.current, forms: d.forms ?? before.forms, done: doneNow.current ?? before.done };
   };
   /** 回话之后补的那一句。他这会儿又说了话、或清掉了对话，就不往上接了。 */
   const addMore = (d: Reply, was: Saved) => setChat((now) => (now.state === was.state && now.lines.length === was.lines.length ? store({ ...now, state: d.state, lines: [...now.lines, { who: "ai", text: d.text }] }) : now));
@@ -408,6 +409,8 @@ export function BrainChat() {
   const now = useRef(chat);
   now.current = chat;
   late.current = chat.edits;
+  doneNow.current = chat.done;
+  const markDone = (key: string) => setChat((c) => (c.done?.includes(key) ? c : store({ ...c, done: [...(c.done ?? []), key].slice(-40) })));
   // 他在信框里改了字：记在这段对话里，下一句话带上去。写进浏览器的那一份歇一会儿再存，不必每打一个字存一次。
   const working = useRef(busy);
   working.current = busy;
@@ -454,7 +457,7 @@ export function BrainChat() {
     const mine = () => { follow.current = false; };
     window.addEventListener("touchmove", mine, { passive: true });
     window.addEventListener("wheel", mine, { passive: true });
-    // 等信和购物车收放完、页面高度定了再滚（原来第二次回答停在页脚：页面变短，滚动位置没动）。
+    // 等信和下面那几样收放完、页面高度定了再滚（原来第二次回答停在页脚：页面变短，滚动位置没动）。
     const timer = setTimeout(() => {
       if (!follow.current) return;
       if (busy) thinking.current?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -496,6 +499,22 @@ export function BrainChat() {
     setFresh(lettersKey !== last.current.key);
     last.current = { key: lettersKey, lines: chat.lines.length };
   }, [busy, chat.lines.length, lettersKey]);
+  // 上面已经备好的东西（信、填好的页和表）就是亮出来的那一件；他办过了，下面的事才顶上来。
+  const prepared = written.length || owns.length || others.length || chat.forms?.length ? `prepared:${JSON.stringify([written.map((d) => [d.id, d.values]), owns.map(boxKey), others.map((d) => d.id), (chat.forms ?? []).length])}` : "";
+  const used = Boolean(prepared && chat.done?.includes(prepared));
+  const acted = (id: string) => { beacon("chat_letter", id); if (prepared) setTimeout(() => markDone(prepared), 0); };
+  // 写好的信：几封、各给谁、是邮件还是要寄纸的。
+  const drafted = [
+    ...written.flatMap((d) => {
+      const m = MANIFESTS.find((x) => x.id === d.id)!;
+      const answers = { ...m.defaults, ...d.values };
+      const second = m.second?.(answers);
+      const paper = typeof m.paper === "function" ? m.paper(answers) : m.paper;
+      return [{ body: m.letter(answers), email: !paper && (m.mailable?.(answers) ?? true) }, ...(second ? [{ body: second.body, email: true }] : [])];
+    }),
+    ...owns.map((x) => ({ body: chat.edits?.[boxKey(x)]?.text ?? x.body, email: true })),
+  ];
+  const solo = drafted.length === 1;
   // 能转给本人的那一封（最新的 AI 写的信，带上他在框里改过的字），和这段对话引过的出处。
   const handing = owns.at(-1), handEdit = handing ? chat.edits?.[boxKey(handing)] : undefined, sources = chat.lines.flatMap((l) => l.basis?.sources ?? []);
   const shareable = chat.lines.some((l) => l.who === "you") && chat.lines.some((l) => l.who === "ai");
@@ -542,16 +561,16 @@ export function BrainChat() {
           </select>
         </label>
       )}
-      {/* 信紧跟在回话下面，购物车排在信后面（2026-12-26 手机挑刺：说“信在下面的框里”，中间却隔着购物车）。 */}
-      <div style={letters.length || owns.length ? { marginBottom: 20 } : undefined}>
+      {/* 信紧跟在回话下面，别的能办的事排在信后面（2026-12-26 手机挑刺：说“信在下面的框里”，中间却隔着别的）。 */}
+      <div style={letters.length || owns.length ? { marginBottom: 12 } : undefined}>
         {Boolean(written.length || owns.length) && (
-          <details className={`${styles.idrDraftWrap} ${styles.letterCard}`} open={opened === letterKey} onToggle={(e) => { if (e.target === e.currentTarget) setOpened(e.currentTarget.open ? letterKey : ""); }}>
-            <summary style={{ minHeight: 48, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 700, fontSize: 16 }}>{zh ? "信写好了，点开看。" : written.length + owns.length > 1 ? "The letters are written. Open them." : "The letter is written. Open it."}</summary>
-            <GuideLetters home={home} zh={zh} items={written} onOpen={(id) => beacon("chat_letter", id)} />
-            {owns.map((x, i) => <OwnLetter key={`${boxKey(x)} ${x.body}`} zh={zh} {...x} edit={chat.edits?.[boxKey(x)]} onEdit={(e) => edited(x, e)} many={owns.length > 1} fresh={i === owns.length - 1} onOpen={() => beacon("chat_letter", "own")} />)}
+          <details className={`${styles.idrDraftWrap} ${styles.letterCard} ${next.ready} ${used ? next.used : ""}`} open={opened === letterKey} onToggle={(e) => { if (e.target === e.currentTarget) setOpened(e.currentTarget.open ? letterKey : ""); }}>
+            <summary><span>{draftedSentence(drafted, zh)}</span><span className={next.go}>{opened === letterKey ? (zh ? "收起" : "Close") : zh ? "打开" : "Open it"}</span></summary>
+            <GuideLetters solo={solo} home={home} zh={zh} items={written} onOpen={acted} />
+            {owns.map((x, i) => <OwnLetter solo={solo} key={`${boxKey(x)} ${x.body}`} zh={zh} {...x} edit={chat.edits?.[boxKey(x)]} onEdit={(e) => edited(x, e)} many={owns.length > 1} fresh={i === owns.length - 1} onOpen={() => acted("own")} />)}
           </details>
         )}
-        <GuideLetters home={home} zh={zh} fresh={fresh && !written.length} items={others} onOpen={(id) => beacon("chat_letter", id)} />
+        <GuideLetters home={home} zh={zh} fresh={fresh && !written.length} items={others} onOpen={acted} />
         {handing && !busy && <HandOff zh={zh} letter={{ subject: handEdit?.subject ?? handing.subject, body: handEdit?.text ?? handing.body, to: handEdit?.to ?? "" }} sources={sources} />}
       </div>
       {/* AI 自己填好的法院表格：在他浏览器里生成，不经过我们。 */}
@@ -566,38 +585,30 @@ export function BrainChat() {
         if (href.startsWith("/#") && window.location.pathname === "/") openHere(href.slice(2), from);
         else window.location.href = withLang(href, zh);
       }} /></div>}
-      {/* 购物车（2026-12-21 jimmy：“我没有看到购物车呀”）：要一眼认得出是购物车——有名字、有件数，一样一行。 */}
-      {(() => {
-        const items = busy ? [] : (chat.cart ?? []).filter((x) => !chat.drafts?.some((d) => d.id === x.id));
-        return items.length > 0 && (
-          <section aria-label={zh ? "购物车" : "Your cart"} style={{ margin: "0 0 20px", border: "2px solid var(--teal)", borderRadius: 16, background: "#fff", overflow: "hidden" }}>
-            <header style={{ padding: "8px 14px", background: "var(--teal)", color: "#fff", fontSize: 14, fontWeight: 600 }}>🛒 {zh ? `购物车 · ${items.length} 样` : `Your cart · ${items.length}`}</header>
-            {items.map((x, i) => (
-              <div key={x.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "8px 14px", borderTop: i ? "1px solid #dee8ee" : 0 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <strong style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}>{(zh && x.zh?.title) || x.title}</strong>
-                  {/* 手机上说明最多三行、14 号字、颜色加深（2026-12-23/24 手机界面检查：九行占半屏；两行又小又淡读不全）。 */}
-                  <span onClick={() => setWide(wide === x.id ? "" : x.id)} style={wide === x.id || items.length === 1 ? { display: "block", fontSize: 14, lineHeight: 1.45, opacity: 0.85 } : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 14, lineHeight: 1.45, opacity: 0.85 }}>{(zh && x.zh?.what) || x.what}</span>
-                  {items.length > 1 && ((zh && x.zh?.what) || x.what).length > (zh && x.zh?.what ? 48 : 90) && <button type="button" aria-expanded={wide === x.id} onClick={() => setWide(wide === x.id ? "" : x.id)} style={{ minHeight: 44, minWidth: 60, padding: 0, textAlign: "left", border: 0, background: "none", color: "var(--teal)", fontSize: 14, textDecoration: "underline" }}>{wide === x.id ? (zh ? "收起" : "Less") : (zh ? "看全部" : "More")}</button>}
-                </div>
-                {(() => {
-                  // 服务器带了预填好网址的（问每一户）开新页；其余开这件功能自己的页面，同一个标签页，预填的答案才带得过去。
-                  const href = x.href ?? featureById(x.id)?.href;
-                  const look = { flex: "none", minHeight: 44, padding: "8px 16px", display: "inline-flex", alignItems: "center", textDecoration: "none", border: 0, borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 14 };
-                  if (!href) return <button type="button" onClick={() => say(zh ? `好，加上：${x.zh?.title ?? x.title}` : `Yes, please: ${x.title}`)} style={look}>{zh ? "开始" : "Start"}</button>;
-                  return <a href={withLang(href, zh)} {...(x.href ? { target: "_blank", rel: "noopener" } : {})} style={look} onClick={(e) => {
-                    beacon("cart_start", x.id);
-                    if (x.href) return;
-                    openFeature(href, chat.drafts, saidBy(chat.lines), home);
-                    // 首页上的弹层只换 # 后面：整页不重新装，对话原样在。
-                    if (href.startsWith("/#") && window.location.pathname === "/") { e.preventDefault(); openHere(href.slice(2), e.currentTarget); }
-                  }}>{zh ? "开始" : "Start"}</a>;
-                })()}
-              </div>
-            ))}
-          </section>
-        );
-      })()}
+      {!busy && (
+        <NextSteps
+          zh={zh}
+          lead={!prepared || used}
+          started={chat.done ?? []}
+          items={(chat.cart ?? []).filter((x) => !chat.drafts?.some((d) => d.id === x.id))}
+          link={(x: Step, className, children) => {
+            // 服务器带了预填好网址的（问每一户）开新页；其余开这件功能自己的页面，同一个标签页，预填的答案才带得过去。
+            const href = x.href ?? featureById(x.id)?.href;
+            // 记“点过了”放到这一下之后：当场换位置，链接会在浏览器跳过去之前被拿掉。
+            const started = () => setTimeout(() => markDone(startedStep(x.id)), 0);
+            if (!href) return <button type="button" className={className} onClick={() => { say(zh ? `好，加上：${x.zh?.title ?? x.title}` : `Yes, please: ${x.title}`); started(); }}>{children}</button>;
+            const go: Click = (e) => {
+              beacon("cart_start", x.id);
+              started();
+              if (x.href) return;
+              openFeature(href, chat.drafts, saidBy(chat.lines), home);
+              // 首页上的弹层只换 # 后面：整页不重新装，对话原样在。
+              if (href.startsWith("/#") && window.location.pathname === "/") { e.preventDefault(); openHere(href.slice(2), e.currentTarget.closest("section") ?? e.currentTarget); }
+            };
+            return <a className={className} href={withLang(href, zh)} {...(x.href ? { target: "_blank", rel: "noopener" } : {})} onClick={go}>{children}</a>;
+          }}
+        />
+      )}
       {(files.length > 0 || fileNote) && (
         <div className={styles.askChips}>
           {files.map((f, i) => (
