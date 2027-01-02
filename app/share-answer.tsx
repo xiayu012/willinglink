@@ -36,7 +36,7 @@ function Dot({ label, onTap }: { label: string; onTap: () => void }) {
   );
 }
 
-export function ShareChat({ zh, chat, law }: { zh: boolean; /** 要分享的来往（信不在里面）。 */ chat: string; law: string }) {
+export function ShareChat({ zh, chat, found }: { zh: boolean; /** 要分享的来往（信不在里面）。 */ chat: string; /** 查出来的结论。 */ found: string }) {
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState("");
   const [note, setNote] = useState("");
@@ -57,7 +57,7 @@ export function ShareChat({ zh, chat, law }: { zh: boolean; /** 要分享的来�
     setLink(url);
     send(url); // 要紧跟着点击，分享面板和剪贴板才肯动。
     browserId();
-    const res = await fetch("/api/open/share", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "make", token, shared: { zh, text: chat, law } }) }).catch(() => null);
+    const res = await fetch("/api/open/share", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "make", token, shared: { zh, text: chat, found } }) }).catch(() => null);
     if (res?.ok) return;
     const out = res ? ((await res.json().catch(() => ({}))) as { error?: string }) : {};
     setLink("");

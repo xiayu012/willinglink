@@ -1,25 +1,25 @@
 // 转手给本人（jimmy 2026-12-30 施工清单第 5 项）：朋友替别人问的，把链接发给本人，本人点开就是写好的信。为的是把人拉进来。
-// 本人只看到事情经过、查到的法条和信，看不到朋友和 AI 的原话。链接只认领一次，认领前朋友可以收回。本人点头前什么都不寄。
+// 本人只看到事情经过（里面是查出来的结论）和信，看不到朋友和 AI 的原话。链接只认领一次，认领前朋友可以收回。本人点头前什么都不寄。
 // 存在 funnel_event：flow='handoff'，ref 是链接里的那串，step 是 made / claimed / revoked / sent，vid 是做这一步的浏览器。
 import { randomBytes } from "node:crypto";
 import postgres from "postgres";
 
-export type Handed = { from: string; zh: boolean; matter: string; law: string; letter: { subject: string; body: string; to: string } };
+export type Handed = { from: string; zh: boolean; matter: string; letter: { subject: string; body: string; to: string } };
 export type Status = "open" | "claimed" | "sent" | "revoked";
 
 export const newToken = () => randomBytes(12).toString("hex");
 export const isToken = (x: unknown): x is string => typeof x === "string" && /^[a-f0-9]{24}$/.test(x);
 
 const clean = (v: unknown, most: number) => String(v ?? "").replace(/\r\n?/g, "\n").trim().slice(0, most);
-/** 事情经过、法条里的链接拿掉：这一页在我们的网址上，不替人挂外链。 */
+/** 事情经过里的链接拿掉：这一页在我们的网址上，不替人挂外链。 */
 const noLinks = (v: string) => v.replace(/https?:\/\/\S+/g, "").replace(/\bwww\.\S+/g, "");
 
 /** 页面交上来的那一份：只留这几样，超长截掉。没有信不收。 */
 export function cleanHanded(raw: unknown): Handed | undefined {
-  const r = (raw ?? {}) as { from?: unknown; zh?: unknown; matter?: unknown; law?: unknown; letter?: { subject?: unknown; body?: unknown; to?: unknown } };
+  const r = (raw ?? {}) as { from?: unknown; zh?: unknown; matter?: unknown; letter?: { subject?: unknown; body?: unknown; to?: unknown } };
   const body = clean(r.letter?.body, 8000);
   if (body.length < 40) return undefined;
-  return { from: noLinks(clean(r.from, 60).replace(/\n/g, " ")), zh: r.zh === true, matter: noLinks(clean(r.matter, 4000)), law: noLinks(clean(r.law, 12_000)), letter: { subject: clean(r.letter?.subject, 140).replace(/\n/g, " "), body, to: clean(r.letter?.to, 200).replace(/\n/g, " ") } };
+  return { from: noLinks(clean(r.from, 60).replace(/\n/g, " ")), zh: r.zh === true, matter: noLinks(clean(r.matter, 4000)), letter: { subject: clean(r.letter?.subject, 140).replace(/\n/g, " "), body, to: clean(r.letter?.to, 200).replace(/\n/g, " ") } };
 }
 
 export type Row = { step: string; vid: string | null; detail: string | null };
@@ -30,6 +30,12 @@ export function read(rows: Row[]) {
   const revoked = !claimed && rows.some((x) => x.step === "revoked");
   const status: Status = revoked ? "revoked" : rows.some((x) => x.step === "sent") ? "sent" : claimed ? "claimed" : "open";
   return { made, maker: made?.vid ?? "", taker: claimed?.vid ?? "", status };
+}
+
+/** 以前做的链接里还存着法条原文：拿掉，不往页面上给。 */
+export function cleanStored(detail: string): Handed {
+  const { law: _old, ...kept } = JSON.parse(detail) as Handed & { law?: string };
+  return kept;
 }
 
 type Sql = ReturnType<typeof postgres>;
@@ -53,5 +59,5 @@ export async function look(sql: Sql, token: string) {
     const [sent] = await sql`select 1 from fretgone.funnel_event where flow = 'hand_letter' and step = 'sent' and strpos(detail, ${key}) > 0 and strpos(detail, ${cid}) > 0 limit 1`;
     if (sent) got.status = "sent";
   }
-  return { ...got, handed: got.made ? (JSON.parse(String(got.made.detail)) as Handed) : undefined };
+  return { ...got, handed: got.made ? cleanStored(String(got.made.detail)) : undefined };
 }

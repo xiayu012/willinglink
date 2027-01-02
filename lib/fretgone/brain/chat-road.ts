@@ -41,7 +41,6 @@ const STEPS = 50;
 /** 查一次法条，最多摊这么多段原文。 */
 const LAID_MOST = 30;
 /** 摆给他看的法条最多这么多字。 */
-const SHOWN_LAW = 12_000;
 const WEB_END_MS = 28 * 60_000, MAIL_END_MS = 270_000, ONE_ASK_MS = 240_000;
 /** 查一样东西最多等这么久：数据库或网页卡住时照实说没查到，不让整个回合陪着等（2026-12-28 查法条卡过五分钟）。办事的不掐，免得办成了却以为没办。 */
 /** 查答案这一步小模型来答，单价是主模型的二十分之一（jimmy 2026-12-29）。找关键点、定主意不行：换过，关键点一泛，后面全跟着偏；定主意会照着目录挑工具；写信办事也换过，信偏软，jimmy 当天叫换回来；跟他说也换过，不肯自己上网搜，还把“给我的法条原文”说漏嘴。 */
@@ -165,7 +164,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     // 法条原文直接摊在它面前，不经柜台那个小模型转述（2026-12-28 斧头案：要的那条就在交过去的 44 段里，小模型没看见，交回来“没写”）。
     // 同一段对话里摊过的不再摊第二遍，一次最多三十段：原文是最花钱的一样（一回几十万字）。
     let laid = new Set<string>();
-    const tabled = new Set<string>(), seenLaw: string[] = [];
+    const tabled = new Set<string>();
     const pagesOf: Use = async (name, args) => {
       options.onStep?.("read_law");
       // 原文之外，各州核对过的结论表里对得上的也给它（law-table.ts）。放在原文前面：记进来往时长的从后面截。
@@ -178,8 +177,6 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       if (!Array.isArray(got)) return [table.text, JSON.stringify(got)].filter(Boolean).join("\n---\n");
       const all = got.slice(0, LAID_MOST).map((p) => named(p.url, p.text)), fresh = all.filter((x) => !laid.has(x));
       for (const x of fresh) laid.add(x);
-      // 给他看的那一份：只要结论表和法条原文；表头那句是说给 AI 听的，去掉。
-      seenLaw.push(...(table.text ? [table.text.replace(/^\[From our own table[^\]]*\]\n/, "")] : []), ...fresh);
       return [...(table.text ? [table.text] : []), ...fresh, ...(got.notHeld?.length ? [`Our library does not hold ${got.notHeld.join(", ")}: that says nothing about whether it exists. The web may have it.`] : []), ...(fresh.length < all.length ? [`${all.length - fresh.length} more passages are ones you already have above.`] : [])].join("\n---\n") || "Nothing found in our library. The web may have it.";
     };
     // 照旧从 hand 那里过：是猜的州由代码说一句，读过的条号填表时认。
@@ -327,9 +324,8 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     for (const x of mail.again()) { letters.push(whole(x)); sealed.push(sealLetter(whole(x))); }
 
     spokenNow = spoken;
-    // 头一回给结论和法条；往后只给这一回新查到的法条。
-    const shownLaw = seenLaw.join("\n---\n").slice(0, SHOWN_LAW), shownFound = first && settled ? `${point}\n\n${settled}` : "";
-    if (shownFound || shownLaw) basis = { found: shownFound, law: shownLaw };
+    // 头一回给他看结论。法条原文和查资料的记录只给 AI，不往页面上送。
+    if (first && settled) basis = { found: `${point}\n\n${settled}` };
     const [formsSaid, ...lines] = hand.lines({ zh, letter: sealed.length > 0, before: shown, channel: options.channel });
     chat = [...mail.kept(), say([]), ...kept, ...(spoken ? [{ role: "assistant" as const, content: [{ type: "text" as const, text: spoken }] }] : [])];
     answered = true;

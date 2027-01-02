@@ -14,7 +14,7 @@ export function browserId() {
   document.cookie = `fg_vid=${crypto.randomUUID()}; Path=/; Max-Age=63072000; SameSite=Lax; Secure`;
 }
 
-export function HandOff({ zh, letter, matter, law }: { zh: boolean; letter: { subject: string; body: string; to: string }; matter: string; law: string }) {
+export function HandOff({ zh, letter, matter }: { zh: boolean; letter: { subject: string; body: string; to: string }; matter: string }) {
   const [open, setOpen] = useState(false);
   const [from, setFrom] = useState("");
   const [about, setAbout] = useState(matter);
@@ -52,7 +52,7 @@ export function HandOff({ zh, letter, matter, law }: { zh: boolean; letter: { su
   };
   const make = async () => {
     setNote("");
-    const out = await post({ op: "make", handed: { from, zh, matter: about, law, letter } });
+    const out = await post({ op: "make", handed: { from, zh, matter: about, letter } });
     if (!out.ok || !out.token) return setNote(out.error ?? t("That did not work. Please try again.", "没做成，请再试一次。"));
     const next = { token: out.token, subject: letter.subject };
     setMade(next);
@@ -71,7 +71,7 @@ export function HandOff({ zh, letter, matter, law }: { zh: boolean; letter: { su
       {!open && !made && <button type="button" style={button} onClick={() => setOpen(true)}>{t("Is this for someone else? Send it to them", "是替别人问的？发给本人")}</button>}
       {open && !made && (
         <div style={{ border: "1px solid #a9c4d2", borderRadius: 14, padding: 14, fontSize: 15, lineHeight: 1.45 }}>
-          <p style={{ margin: "0 0 10px" }}>{t("They get the letter, the lines below and the law our AI looked up. They do not see your chat. Nothing is sent until they say so.", "对方看到的是这封信、下面这段经过和查到的法条，看不到您的对话。他点头之前什么都不寄。")}</p>
+          <p style={{ margin: "0 0 10px" }}>{t("They get the letter and the lines below. They do not see your chat. Nothing is sent until they say so.", "对方看到的是这封信和下面这段经过，看不到您的对话。他点头之前什么都不寄。")}</p>
           <label>{t("Your name, so they know who it is from", "您的名字（让对方知道是谁发的）")}<input style={field} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
           <label>{t("What it is about (take out anything they should not see)", "事情经过（不该给对方看的请删掉）")}<textarea style={field} rows={5} value={about} onChange={(e) => setAbout(e.target.value)} /></label>
           <button type="button" style={{ ...button, background: "var(--teal)", color: "#fff" }} onClick={make}>{t("Send it to them", "送给他")}</button>
