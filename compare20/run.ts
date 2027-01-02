@@ -10,10 +10,10 @@ import { searchWeb } from "../lib/fretgone/brain/web";
 
 type Post = { id: string; url: string; q: string };
 type One = { id: string; ask: boolean; doorMs: number; doorUsd: number; groups: string[][]; wordsMs: number; wordsUsd: number };
-const posts = JSON.parse(readFileSync("compare20/posts.json", "utf8")) as Post[];
+const posts = JSON.parse(readFileSync("compare20/b-posts.json", "utf8")) as Post[];
 
 async function first() {
-  const out: One[] = existsSync("compare20/stage1.json") ? JSON.parse(readFileSync("compare20/stage1.json", "utf8")) : [];
+  const out: One[] = existsSync("compare20/b-stage1.json") ? JSON.parse(readFileSync("compare20/b-stage1.json", "utf8")) : [];
   for (const p of posts.filter((x) => !out.some((o) => o.id === x.id))) {
     if (out.filter((x) => x.ask).length >= 20) break;
     let t = Date.now();
@@ -26,15 +26,14 @@ async function first() {
     }
     out.push(one);
   }
-  writeFileSync("compare20/stage1.json", JSON.stringify(out));
+  writeFileSync("compare20/b-stage1.json", JSON.stringify(out));
 }
 
 async function second() {
-  const stage = JSON.parse(readFileSync("compare20/stage1.json", "utf8")) as One[];
-  const threads = JSON.parse(readFileSync("compare20/threads.json", "utf8")) as Record<string, Thread[]>;
+  const stage = JSON.parse(readFileSync("compare20/b-stage1.json", "utf8")) as One[];
+  const threads = JSON.parse(readFileSync("compare20/b-threads.json", "utf8")) as Record<string, Thread[]>;
   const out: unknown[] = [];
-  // 改业主那段后只重跑最差和最好的几帖。
-  for (const s of stage.filter((x) => ["16ge9go", "15mjjyl", "1rb1z5c", "155133k", "pabxo0", "zl32t7", "11b4ioc"].includes(x.id))) {
+  for (const s of stage.filter((x) => x.ask)) {
     const p = posts.find((x) => x.id === s.id)!;
     let webMs = 0, sumMs = 0, webUsd = 0, sumUsd = 0, sonar = "", raw = "";
     // 门口和检索词用头一趟的结果，帖子才对得上。
@@ -55,9 +54,9 @@ async function second() {
       out.push({ id: p.id, error: String(e).slice(0, 300), sonar });
     }
   }
-  writeFileSync("compare20/result.json", JSON.stringify(out, null, 1));
+  writeFileSync("compare20/b-result.json", JSON.stringify(out, null, 1));
 }
 
-void (existsSync("compare20/threads.json") ? second() : first()).then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });
+void (existsSync("compare20/b-threads.json") ? second() : first()).then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });
 // rerun after fixes
 // final run on merged code

@@ -2,7 +2,7 @@ name: Owner talk 20
 on:
   push:
     branches: [claude/owner-20]
-    paths: [compare20/run.ts, compare20/threads.json]
+    paths: [compare20/run.ts, compare20/b-threads.json]
 permissions:
   contents: write
 jobs:

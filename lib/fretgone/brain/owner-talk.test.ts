@@ -37,6 +37,6 @@ test("软文不递给模型；翻不到、没用、出错都是空的", async ()
 });
 
 test("最多两条；讲法律怎么规定的整条不要，律师、报警、起诉这类经历照留", () => {
-  const got = bullets("- They also mention a 10% state minimum reserve contribution [1.1]\n- 一位业主说州里规定上限 5% [1.1]\n- Ask a lawyer before suing [1.1]\n- Small firms did better [1.1]\n- Third kept out [1.1]", [thread], false);
-  assert.deepEqual(got.plain, ["- Ask a lawyer before suing", "- Small firms did better"]);
+  const got = bullets("- They also mention a 10% state minimum reserve contribution [1.1]\n- 一位业主说州里规定上限 5% [1.1]\n- Texas law only allows 5% a year [1.1]\n- Ask a lawyer before suing [1.1]\n- The vendor knows Washington law [1.1]\n- Third kept out [1.1]", [thread], false);
+  assert.deepEqual(got.plain, ["- Ask a lawyer before suing", "- The vendor knows Washington law"]);
 });

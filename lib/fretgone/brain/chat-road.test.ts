@@ -420,7 +420,7 @@ test("门口：只是打听的不走五步，短答带出处和一句邀请；�
   const first = keepFinal(t.reply!);
   assert.deepEqual(m.steps(), []);
   assert.deepEqual(sent, [["What do HOA dues pay for?", true]]);
-  assert.equal(first.text, "Dues pay for shared things.\n\nIf this is happening to you, tell me what happened and I will take it on.");
+  assert.equal(first.text, "Dues pay for shared things.\n\nDealing with this yourself? Tell me and I’ll take it from here.");
   assert.deepEqual(t.basis!.sources.map((x) => x.url), ["https://example.org/dues"]);
   assert.ok(first.steps.includes("step:door:ask"));
   assert.ok(Math.abs(first.usd - 0.015) < 1e-9, String(first.usd));
@@ -448,6 +448,10 @@ test("门口：只是打听的不走五步，短答带出处和一句邀请；�
   const tidy = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, model({}, ['{"wants":"x","kind":"search"}']).call, undefined, { web: linked });
   assert.ok(tidy.reply!.text.includes("[our guide](https://a.org/g)") && !/sources|Official/.test(tidy.reply!.text));
   assert.equal(tidy.basis!.sources.length, 3);
+  // 同一个帖子搜索和业主那段各给一次网址：只列一行；没了链接的“Sources: …”整行不摆。
+  const same = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, model({}, ['{"wants":"x","kind":"search"}']).call, undefined, { web: async () => ({ usd: 0, out: { found: "Yes.\n\nSources: Civil Code 5850", sources: [`${url}which_manager/`] } }), talk: async () => ({ text: "Owners", plain: "Owners", sources: [{ name: "2024 thread: x", where: "reddit.com", url, passage: "p" }], usd: 0 }) });
+  assert.deepEqual(same.basis!.sources.map((x) => x.url), [url]);
+  assert.ok(!same.reply!.text.includes("Civil Code"));
   const bare = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, model({}, ['{"wants":"x","kind":"search"}']).call, undefined, { web, talk: async () => { throw new Error("no"); } });
   assert.ok(!bare.reply!.text.includes("Owners") && keepFinal(bare.reply!).steps.includes("step:door:ask"));
 });
