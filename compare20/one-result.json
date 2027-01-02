@@ -130,5 +130,1265 @@
   "ms": 3769,
   "webMs": 2107,
   "usd": 0.00406
+ },
+ {
+  "id": "11b4ioc",
+  "reply": "No—**one year of HOA fees isn’t a reliable reserve benchmark**. Reserves should be judged against the building’s expected major repairs and replacements, the current reserve balance, and the association’s funding plan. CAI says reserve adequacy depends on whether funding can cover planned work without relying on extra assessments; a percent-funded figure alone doesn’t settle it.\n\nBefore buying, ask for the **latest reserve study, budget, reserve balance, upcoming projects, and any planned assessments**. Fannie Mae’s current standard for many condo loan reviews is a reserve contribution of at least 10% of budgeted assessment income; that rises to 15% for applicable reviews starting January 4, 2027. A qualifying reserve study can support a different contribution.\n\nAs an owner described it, a 2022 study showed reserves falling to 2% funded in 2025 and then running out around 2029–30, alongside costly upcoming work—an example of why the study’s project schedule matters more than a simple “one year of dues” rule (owner posts, 2024).\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "caionline.org",
+    "where": "",
+    "url": "https://www.caionline.org/getmedia/302c6aac-34d7-4d95-b376-f654b453e4a5/cai-reserve-study-standards-july-2023-final.pdf",
+    "sig": "jApY-md0TyBcM-dhCyUGi9"
+   },
+   {
+    "name": "guide-selling.fanniemae.com",
+    "where": "",
+    "url": "https://guide-selling.fanniemae.com/sel/b4-2.2-01/full-review-process",
+    "sig": "ykMqdn_A_FKJlv5Usz0TR_"
+   },
+   {
+    "name": "singlefamily.fanniemae.com",
+    "where": "",
+    "url": "https://singlefamily.fanniemae.com/partnering-streamline-condo-mortgage-process",
+    "sig": "34sqcn7eVPMfYsszca-Toj"
+   },
+   {
+    "name": "2024 thread: [CA] [TH] - Reserve Study Shows Less than 15% Reserve Alloca…",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1fe23bh/",
+    "passage": "The 2022 reserve study expects to go down to 2% funded in 2025. And then to be flat broke in 2029/2030. The reserve is approximately $30k per unit under funded So the fence and paint should already have happened. Then $600k for 58? balconies should be in progress now. Does SB326 apply here? Did they already have inspections and identify any issues? Can you afford a special assessment and significa",
+    "sig": "nXhBCdTDBYuGxDSO2krxHe"
+   }
+  ],
+  "sonar": "No—**one year of HOA fees isn’t a reliable reserve benchmark**. Reserves should be judged against the building’s expected major repairs and replacements, the current reserve balance, and the association’s funding plan. CAI says reserve adequacy depends on whether funding can cover planned work without relying on extra assessments; a percent-funded figure alone doesn’t settle it.[1]\n\nBefore buying, ask for the **latest reserve study, budget, reserve balance, upcoming projects, and any planned assessments**. Fannie Mae’s current standard for many condo loan reviews is a reserve contribution of at least 10% of budgeted assessment income; that rises to 15% for applicable reviews starting January 4, 2027. A qualifying reserve study can support a different contribution.[2][3]\n\nAs an owner described it, a 2022 study showed reserves falling to 2% funded in 2025 and then running out around 2029–30, alongside costly upcoming work—an example of why the study’s project schedule matters more than a simple “one year of dues” rule.[7.2]",
+  "notes": 13671,
+  "ms": 4168,
+  "webMs": 2574,
+  "usd": 0.00515
+ },
+ {
+  "id": "155133k",
+  "reply": "A separate tracker can help, but it shouldn’t replace independent checks against the bank. Each month, the board should review the bank statements and reconciliations alongside the balance sheet, budget-versus-actuals, and payment register; investigate unexplained differences and record follow-ups.\n\nKeep duties separated where possible: the person entering or paying bills shouldn’t be the only one reconciling and checking them. Give designated board members direct, read-only bank visibility, and retain association-controlled records and access.\n\nSome owners say their boards approve each invoice and receive statements, while one small nine-unit HOA owner said they pay for financial service rather than handle it themselves (owner posts, 2026, 2025). Software can make approvals and records easier to track, but the key is a repeatable monthly review—not duplicating every transaction in a second app. (owner posts, 2026)\n\nIf reports don’t tie to bank activity or errors keep recurring, ask the manager for explanations and consider an independent CPA review.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "caine.org",
+    "where": "",
+    "url": "https://www.caine.org/userfiles/uploads/Financial_Best_Practices_-_CAI_New_England_Chapter_._August_2026.pdf",
+    "sig": "0uTt9fN0HtSi5tcoTsf64o"
+   },
+   {
+    "name": "newenglandcondo.com",
+    "where": "",
+    "url": "https://newenglandcondo.com/article/follow-the-money",
+    "sig": "OzYHOxWeUIGKdO8fnCUU_K"
+   },
+   {
+    "name": "easyhoa.com",
+    "where": "",
+    "url": "https://www.easyhoa.com/blog/how-to-review-hoa-financial-reports/",
+    "sig": "_e7Bs8x6D7rMKHo0Qo-LfU"
+   },
+   {
+    "name": "verdeigroup.com",
+    "where": "",
+    "url": "https://verdeigroup.com/resources/financial-oversight",
+    "sig": "73Gxr2KOMVsWdvGEV-GO2i"
+   },
+   {
+    "name": "apmhoa.com",
+    "where": "",
+    "url": "https://www.apmhoa.com/blog/hoa-board-member-guide-financial-oversight",
+    "sig": "R68Kt0DV7eWogcx6p9_BRO"
+   },
+   {
+    "name": "2026 thread: [AZ] [All] Question for Small of Self Managed HOA Boards: Se…",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1q8mu5j/",
+    "passage": "By contrast to Georgeretire, I'm the pres of my HOA and absolutely would not want to do this myself, though it's only 9 units. To us it's worth paying for the service (or it would be worth it if the management company didn't suck but that's another story!). We stepped down from full service because we are comfortable working with vendors and filling forms and so on ourselves. The management compan\n\nQuickBooks doesn’t offer payment portals for homeowners to pay dues. That’s just one reason I switched them from QBO to a property mgmt software. It also allows easy vendor bill approvals that are tracked in the software itself.",
+    "sig": "jIrp7UjAzoj4FnwvQJGGy1"
+   },
+   {
+    "name": "2025 thread: [SFH][NC] Only our Management Company has access to HOA bank…",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1ocfhd7/",
+    "passage": "yes. I've been on the board of 3 associations, management has always had a large say in this. They are the professionals. That being said, I've never had a board member not be a signatory on the account or receive statements, that is a red flag. We are also setup where the board signs off on every invoice. We have a digital system that sends a notification to us to approve before a penny is spent.",
+    "sig": "YPj11FGyhDSyulPKao3YM4"
+   }
+  ],
+  "sonar": "A separate tracker can help, but it shouldn’t replace independent checks against the bank. Each month, the board should review the bank statements and reconciliations alongside the balance sheet, budget-versus-actuals, and payment register; investigate unexplained differences and record follow-ups.[1][2][3]\n\nKeep duties separated where possible: the person entering or paying bills shouldn’t be the only one reconciling and checking them. Give designated board members direct, read-only bank visibility, and retain association-controlled records and access.[4][1]\n\nSome owners say their boards approve each invoice and receive statements, while one small nine-unit HOA owner said they pay for financial service rather than handle it themselves.[3.2][6.1] Software can make approvals and records easier to track, but the key is a repeatable monthly review—not duplicating every transaction in a second app.[1][3.4]\n\nIf reports don’t tie to bank activity or errors keep recurring, ask the manager for explanations and consider an independent CPA review.[5]",
+  "notes": 14489,
+  "ms": 3921,
+  "webMs": 2269,
+  "usd": 0.00458
+ },
+ {
+  "id": "15mjjyl",
+  "reply": "Yes, an HOA in Georgia may be able to foreclose, but **a lien does not mean the owner is automatically evicted**. For associations covered by the Georgia Property Owners’ Association Act, foreclosure requires a court action, judgment, and order—not the usual nonjudicial process used for many mortgage foreclosures.\n\nThe rules depend on the type of association and the governing documents. Under the current POA statute, the HOA generally must send the required notice and wait at least 30 days; a 2026 law changes that period to 60 days starting January 1, 2027. A $14,000 balance alone doesn’t settle whether foreclosure is allowed: the lien amount, eligible charges, notices, and applicable law matter.\n\nOwners in the supplied replies describe timelines ranging from a few months to years, but those are anecdotes, not reliable predictions (owner posts, 2024). Your neighbor should promptly ask the HOA for an itemized account and notices, and have a Georgia HOA attorney review them.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "govinfo.gov",
+    "where": "",
+    "url": "https://www.govinfo.gov/content/pkg/USCOURTS-ganb-1_25-bk-64063/pdf/USCOURTS-ganb-1_25-bk-64063-0.pdf",
+    "sig": "IdUMGIflLwe1HpbcgCjTDl"
+   },
+   {
+    "name": "law.justia.com",
+    "where": "",
+    "url": "http://law.justia.com/codes/georgia/title-44/chapter-3/article-6/section-44-3-232-d-1/",
+    "sig": "LTV1ULubbQY2vCpueFdFQY"
+   },
+   {
+    "name": "2024 thread: [GA][TH] Lien Foreclosure Process",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1f3859v/",
+    "passage": "Timeline varies by jurisdiction. Typically from the time a lien is issued to eviction, assuming they don’t fight it or pay to stop it in any way - is 3 to 6 months, but it might be longer depending on the circumstances. Keep calling the police for everything that’s illegal, dangerous, noisy, etc. Encourage your neighbors to do the same, because multiple complaints have way know weight, and are muc\n\nIn a neighboring state, it can take years. Foreclosures can be stalled with bankruptcy, and a number of other tactics. With skyrocketing real estate prices over the last several years, it's also very likely that they have significant equity, unless they just bought the place. So when their back is against the wall, they can get an equity line and pay off the foreclosure demand and keep the party g",
+    "sig": "R1nS3ItC60ksiNGiqFc4Md"
+   }
+  ],
+  "sonar": "Yes, an HOA in Georgia may be able to foreclose, but **a lien does not mean the owner is automatically evicted**. For associations covered by the Georgia Property Owners’ Association Act, foreclosure requires a court action, judgment, and order—not the usual nonjudicial process used for many mortgage foreclosures.[1]\n\nThe rules depend on the type of association and the governing documents. Under the current POA statute, the HOA generally must send the required notice and wait at least 30 days; a 2026 law changes that period to 60 days starting January 1, 2027.[2] A $14,000 balance alone doesn’t settle whether foreclosure is allowed: the lien amount, eligible charges, notices, and applicable law matter.\n\nOwners in the supplied replies describe timelines ranging from a few months to years, but those are anecdotes, not reliable predictions.[1.1][1.4] Your neighbor should promptly ask the HOA for an itemized account and notices, and have a Georgia HOA attorney review them.",
+  "notes": 9964,
+  "ms": 4032,
+  "webMs": 2277,
+  "usd": 0.00424
+ },
+ {
+  "id": "16ge9go",
+  "reply": "A jump from $300 to $700 a month is possible, but Texas law does not set a statewide cap on regular condo assessment increases. Your condo’s declaration and bylaws may set limits or require an owner vote, so check those before assuming the board can raise dues that much.\n\nAsk for the current budget, reserve balance, insurance costs, and meeting minutes explaining the increase. Condo fees can include building insurance, repairs, and reserves, so a steep rise may reflect real costs—or years of underfunding.\n\nThe Texas State Law Library explains assessment rules and points owners to their governing documents: [Texas HOA assessment guide](https://guides.sll.texas.gov/property-owners-associations/assessments-foreclosure). For condos, review [Texas Property Code Chapter 82](https://statutes.capitol.texas.gov/GetStatute.aspx?DocumentType=Word&Value=PR.82).\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "Texas HOA assessment guide",
+    "where": "guides.sll.texas.gov",
+    "url": "https://guides.sll.texas.gov/property-owners-associations/assessments-foreclosure",
+    "sig": "iYjfwQ7omQX10vQRhvTg6p"
+   },
+   {
+    "name": "Texas Property Code Chapter 82",
+    "where": "statutes.capitol.texas.gov",
+    "url": "https://statutes.capitol.texas.gov/GetStatute.aspx?DocumentType=Word&Value=PR.82",
+    "sig": "kVPehobt-wgybzIoJDVYy8"
+   }
+  ],
+  "sonar": "A jump from $300 to $700 a month is possible, but Texas law does not set a statewide cap on regular condo assessment increases. Your condo’s declaration and bylaws may set limits or require an owner vote, so check those before assuming the board can raise dues that much.\n\nAsk for the current budget, reserve balance, insurance costs, and meeting minutes explaining the increase. Condo fees can include building insurance, repairs, and reserves, so a steep rise may reflect real costs—or years of underfunding.\n\nThe Texas State Law Library explains assessment rules and points owners to their governing documents: [Texas HOA assessment guide](https://guides.sll.texas.gov/property-owners-associations/assessments-foreclosure). For condos, review [Texas Property Code Chapter 82](https://statutes.capitol.texas.gov/GetStatute.aspx?DocumentType=Word&Value=PR.82).",
+  "notes": 11475,
+  "ms": 3827,
+  "webMs": 2078,
+  "usd": 0.00418
+ },
+ {
+  "id": "1be2loy",
+  "reply": "Quarterly collection seems reasonable to propose, but confirm your HOA’s governing documents and budget first. Florida condo law requires assessments at least quarterly; that rule may not apply to a homeowners’ association, so check the HOA’s bylaws and applicable rules.\n\nFor 96 homes, ask the board to compare monthly versus quarterly cash flow and workload, then poll residents. Offer electronic payments only to an association-owned account, with clear instructions and a way to match payments to homes. Zelle may be convenient, but avoid routing dues through a board member’s personal account.\n\nBuild in reminders and a cushion before deadlines: owners in the replies describe autopay changes and processing delays leading to underpayments or late fees (owner posts, 2026, 2023). For routine payments, some owners say bank bill pay helped them avoid portal fees (owner posts, 2023).\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "flsenate.gov",
+    "where": "",
+    "url": "https://flsenate.gov/Laws/Statutes/2026/Chapter718/All",
+    "sig": "IuWpf4Yog13RDc6kzyxtcf"
+   },
+   {
+    "name": "flsenate.gov",
+    "where": "",
+    "url": "https://www.flsenate.gov/Laws/Statutes/2026/720.3085",
+    "sig": "cx_DhUTG3vas2iIJ6MXVlj"
+   },
+   {
+    "name": "joinourhoa.com",
+    "where": "",
+    "url": "https://joinourhoa.com/guides/how-to-handle-owners-who-want-to-pay-hoa-dues-by-zelle-or-venmo",
+    "sig": "YmNNdz0XrmEsIH6lhH5Maj"
+   },
+   {
+    "name": "2026 thread: New HOA (PMP) took over and increased the fee - okay - but a…",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/fuckHOA/comments/1vqasnb/",
+    "passage": "We went through this when we switched management companies. The problem was my old management company did an ACH transfer, which is a pull mechanism, and the new company does an \"AutoPay\" which is a PUSH mechanism. It flipped the responsibility of managing the amount drawn to the homeowner rather than the HOA.",
+    "sig": "gnEeNtaCcLR8l3UcTpsTkv"
+   },
+   {
+    "name": "2023 thread: HOA stopped debiting my monthly AUTOPAY then sent to collect…",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/17xv1zb/",
+    "passage": "This is correct. When switching management companies it may be protocol for all homeowners to re-enlist into the different autopay system. Sometimes it happens fluidly and other times it is a PITA. But the new management company not only should have sent out multiple notices and education on how to do this but they should also allow grace periods and seamless communication for the first 6 months w",
+    "sig": "kQ2Zdb79ffsl0tqjDoB4TU"
+   },
+   {
+    "name": "2026 thread: [Condo] My HOA is charging me late fees when I pay on the la…",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1sldisk/",
+    "passage": "What type of payment are you using? Just because your bank takes the money from you, doesn’t mean it reaches the bank of the HOA on the same day. All online payments have settlement periods. ACH for example 1-3days. During that time, your and their bank make money with your money. So just because the money leaves your account on the 15th doesn’t mean it is in their account until days later. Even a",
+    "sig": "43TU2eJsNAJkce0-QxVM5c"
+   },
+   {
+    "name": "2023 thread: Fee to pay monthly dues via ACH",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/fuckHOA/comments/105yjm7/",
+    "passage": "Through my bank, I am using Bill Pay feature to pay the HOA. I have been able to avoid fees that the TownSq app charges",
+    "sig": "IB67bC_-qNRQ7R7fw47dA_"
+   }
+  ],
+  "sonar": "Quarterly collection seems reasonable to propose, but confirm your HOA’s governing documents and budget first. Florida condo law requires assessments at least quarterly; that rule may not apply to a homeowners’ association, so check the HOA’s bylaws and applicable rules.[1][2]\n\nFor 96 homes, ask the board to compare monthly versus quarterly cash flow and workload, then poll residents. Offer electronic payments only to an association-owned account, with clear instructions and a way to match payments to homes. Zelle may be convenient, but avoid routing dues through a board member’s personal account.[3]\n\nBuild in reminders and a cushion before deadlines: owners in the replies describe autopay changes and processing delays leading to underpayments or late fees.[4.1][5.3][8.4] For routine payments, some owners say bank bill pay helped them avoid portal fees.[1.2]",
+  "notes": 12424,
+  "ms": 4035,
+  "webMs": 2181,
+  "usd": 0.00434
+ },
+ {
+  "id": "1cuexo2",
+  "reply": "Yes. Associations can often obtain **specialized commercial loans** for repairs and upgrades; the HOA/COA—not individual owners—borrows, with repayment commonly supported by assessments.\n\nAsk your management company for lender referrals, then compare proposals from association-focused lenders such as National Cooperative Bank, Popular Association Banking, or Huntington. Products can include fixed-term repair loans and lines of credit; eligibility and availability vary, and approval is not guaranteed.\n\nBefore choosing, compare the total interest and fees, rate type, term, prepayment rules, collateral, and the assessment increase needed to repay. Also check governing documents and state requirements for board or owner approval, and have counsel review the loan documents. A forum owner reported that their HOA’s bank offer was small and carried a high rate, so obtain multiple quotes rather than assuming borrowing beats an assessment (owner posts, 2024).\n\n### Sources\n- National Cooperative Bank HOA lending\n- Popular Association Banking HOA loans\n- Huntington Association Services\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "info.ncb.coop",
+    "where": "",
+    "url": "https://info.ncb.coop/hoaloan",
+    "sig": "fvoW5g23gqFmtVaxwQtl5o"
+   },
+   {
+    "name": "popularassociationbanking.com",
+    "where": "",
+    "url": "https://www.popularassociationbanking.com/hoa-loans/",
+    "sig": "hxpdT1zknnO7VmaI17nj4G"
+   },
+   {
+    "name": "huntington.com",
+    "where": "",
+    "url": "https://www.huntington.com/Commercial/industries/national-deposits-group/hoa-services",
+    "sig": "mHhp-QIapGnr-cMcTdfreb"
+   },
+   {
+    "name": "2024 thread: [NC] 12 unit [CONDO] need special assessment before original…",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1aeot0o/",
+    "passage": "Yes. The bank offered very little and the interest rate was sky high.",
+    "sig": "CimcJ1FuarzkkjiFHKvTTd"
+   }
+  ],
+  "sonar": "Yes. Associations can often obtain **specialized commercial loans** for repairs and upgrades; the HOA/COA—not individual owners—borrows, with repayment commonly supported by assessments.[1][2]\n\nAsk your management company for lender referrals, then compare proposals from association-focused lenders such as National Cooperative Bank, Popular Association Banking, or Huntington. Products can include fixed-term repair loans and lines of credit; eligibility and availability vary, and approval is not guaranteed.[1][2][3]\n\nBefore choosing, compare the total interest and fees, rate type, term, prepayment rules, collateral, and the assessment increase needed to repay. Also check governing documents and state requirements for board or owner approval, and have counsel review the loan documents. A forum owner reported that their HOA’s bank offer was small and carried a high rate, so obtain multiple quotes rather than assuming borrowing beats an assessment.[8.6]\n\n### Sources\n- National Cooperative Bank HOA lending[1]\n- Popular Association Banking HOA loans[2]\n- Huntington Association Services[3]",
+  "notes": 14267,
+  "ms": 3830,
+  "webMs": 2166,
+  "usd": 0.00447
+ },
+ {
+  "id": "1fqwews",
+  "reply": "In Oregon, a treasurer does **not necessarily have to be a board member**: state nonprofit law says an officer may or may not serve on the board. But your condo’s governing documents may set different qualifications, so check the bylaws and declaration.\n\nA non-board treasurer can still handle financial oversight if the board clearly defines the role—for example, reviewing bills and monthly ledgers—while the board retains decision-making authority. One owner describes reviewing recurring invoices selectively and checking ledgers monthly (owner posts, 2023).\n\nSo the arrangement isn’t automatically pointless or unusual; whether it works depends on the treasurer’s assigned duties, access to records, and accountability to the board. If your documents are unclear, ask the association’s attorney to interpret them.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "oregonlegislature.gov",
+    "where": "",
+    "url": "https://www.oregonlegislature.gov/bills_laws/ors/ors065.html",
+    "sig": "Z_IuUlgrEX5yWuZyy8bI66"
+   },
+   {
+    "name": "2023 thread: No Treasurer position on Board",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/17udag8/",
+    "passage": "I serve as Vice President and Treasurer on our condo HOA in Virginia. The treasurer doesn't pay bills. The treasurer oversees the management agent's work. You have the right to look at every bill before it's approved for payment if you want. Our management agent is a large company, so I only review non-recurring invoices before tey are paid. I review the ledgers once a month. I ask for copies of i",
+    "sig": "bp629reYjI1ts0vMuvxb7B"
+   }
+  ],
+  "sonar": "In Oregon, a treasurer does **not necessarily have to be a board member**: state nonprofit law says an officer may or may not serve on the board. But your condo’s governing documents may set different qualifications, so check the bylaws and declaration.[1]\n\nA non-board treasurer can still handle financial oversight if the board clearly defines the role—for example, reviewing bills and monthly ledgers—while the board retains decision-making authority. One owner describes reviewing recurring invoices selectively and checking ledgers monthly.[2.1]\n\nSo the arrangement isn’t automatically pointless or unusual; whether it works depends on the treasurer’s assigned duties, access to records, and accountability to the board. If your documents are unclear, ask the association’s attorney to interpret them.",
+  "notes": 15003,
+  "ms": 3763,
+  "webMs": 2058,
+  "usd": 0.00463
+ },
+ {
+  "id": "1m9yq71",
+  "reply": "Yes. A Connecticut condo association may restrict pets, including the number or types allowed, through its governing documents and valid rules. The state Department of Consumer Protection advises buyers to check the condo bylaws for allowed or prohibited animals.\n\nDon’t assume hamsters or rabbits are exempt just because they stay in cages—the rules may cover animals generally, and wording varies by condo. Check the declaration, bylaws, and current rules for definitions and limits. Connecticut law allows associations to adopt reasonable rules, subject to the governing documents.\n\nBefore you buy, ask the association in writing whether **three cats, a hamster, and a rabbit** are permitted, and get its answer in writing; don’t rely only on a seller or agent. Some owners in similar situations recommend confirming directly with the board before committing (owner posts, 2025).\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "portal.ct.gov",
+    "where": "",
+    "url": "https://portal.ct.gov/dcp/knowledge-base/articles/consumer-topics/condos/understanding-your-rights",
+    "sig": "E-Y7vtxnjATYrlQrrItJQ0"
+   },
+   {
+    "name": "cga.ct.gov",
+    "where": "",
+    "url": "https://cga.ct.gov/Current/pub/chap_828.htm",
+    "sig": "UA9nMrx4OAXQs-7OmOb_ru"
+   },
+   {
+    "name": "2025 thread: [CO] [CONDO] pet limit?",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1j23ntr/",
+    "passage": "If you want to move in with 5 cats, you need to directly contact the Board right away, before you commit to buying. Don't take a real estate agent's word for it. Our HOA has had several agents lie to their clients about our rules. Don't take the seller's word for it. If not being able to keep your 5 cats would be a deal killer, find out for sure right now.",
+    "sig": "NdMqpHDv8gN2dL6QHn12X9"
+   }
+  ],
+  "sonar": "Yes. A Connecticut condo association may restrict pets, including the number or types allowed, through its governing documents and valid rules. The state Department of Consumer Protection advises buyers to check the condo bylaws for allowed or prohibited animals.[1]\n\nDon’t assume hamsters or rabbits are exempt just because they stay in cages—the rules may cover animals generally, and wording varies by condo. Check the declaration, bylaws, and current rules for definitions and limits. Connecticut law allows associations to adopt reasonable rules, subject to the governing documents.[2]\n\nBefore you buy, ask the association in writing whether **three cats, a hamster, and a rabbit** are permitted, and get its answer in writing; don’t rely only on a seller or agent. Some owners in similar situations recommend confirming directly with the board before committing.[1.4]",
+  "notes": 12363,
+  "ms": 4003,
+  "webMs": 2077,
+  "usd": 0.00449
+ },
+ {
+  "id": "1o9dd6r",
+  "reply": "An 18% increase is high compared with the 3–4% you’re seeing elsewhere, but there’s no universal “normal.” Recent data puts overall HOA dues growth at about 4% year over year in 2026, while longer-term increases have been driven by insurance, utilities, and deferred maintenance.\n\nAsk the board for a line-item budget showing what drives the increase, how much goes to reserves, and whether the reserve contribution follows a study. Compare it with prior budgets and actual spending; if costs or projects are one-time, ask whether phasing or a special assessment is being considered. In one owner’s experience, keeping dues flat eventually meant a 20% increase for two years plus an emergency assessment for structural repairs (owner posts, 2025).\n\nFor a small Vermont HOA, the right number depends on its costs and governing documents; a reserve study and transparent budget are more useful than a generic percentage. A homeowner in the thread said about a quarter of the proposed 18% increase would go to capital reserves, with the rest tied to rising costs.[VT]\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "hoa-fees.com",
+    "where": "",
+    "url": "https://www.hoa-fees.com/state-of-hoa-fees/2026",
+    "sig": "tENQAhONUnUxi3SX8mWBM0"
+   },
+   {
+    "name": "vantaca.com",
+    "where": "",
+    "url": "https://www.vantaca.com/hubfs/SOTI%202026/Vantaca-State-of-the-Industry-2026-V6.pdf",
+    "sig": "5IXdPHsRS3YXauWS8oDTzv"
+   },
+   {
+    "name": "2025 thread: [NY] [condo]You Can’t Win",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1jljxch/",
+    "passage": "Yes, it's a condo thing. Kick the can until it catches up with you. I joined the board last year and now I'm president. We have had to raise monthly fees by 20% (maximum we can without a vote) for two years in a row as well as levy an emergency special assessment to cover mandatory structural repairs. The majority of the owners would vote down any increase. Now that we're finishing the structural",
+    "sig": "BFpPuNxD7rAqAs883rlvbh"
+   }
+  ],
+  "sonar": "An 18% increase is high compared with the 3–4% you’re seeing elsewhere, but there’s no universal “normal.” Recent data puts overall HOA dues growth at about 4% year over year in 2026, while longer-term increases have been driven by insurance, utilities, and deferred maintenance.[1][2]\n\nAsk the board for a line-item budget showing what drives the increase, how much goes to reserves, and whether the reserve contribution follows a study. Compare it with prior budgets and actual spending; if costs or projects are one-time, ask whether phasing or a special assessment is being considered. In one owner’s experience, keeping dues flat eventually meant a 20% increase for two years plus an emergency assessment for structural repairs.[5.1]\n\nFor a small Vermont HOA, the right number depends on its costs and governing documents; a reserve study and transparent budget are more useful than a generic percentage. A homeowner in the thread said about a quarter of the proposed 18% increase would go to capital reserves, with the rest tied to rising costs.[VT]",
+  "notes": 8985,
+  "ms": 4049,
+  "webMs": 2575,
+  "usd": 0.00421
+ },
+ {
+  "id": "1rb1z5c",
+  "reply": "In the U.S., an HOA is generally a private association—not a government body—and its powers come from the property’s governing documents and state law. If you buy into a community with valid CC&Rs, you may have to pay assessments and follow rules; unpaid dues can lead to collections, a lien, or, in some states and circumstances, foreclosure. The details vary by state.\n\nHOAs can enforce valid community rules, which may include pet limits, often through notices or fines. They don’t simply seize pets; animal control handles animal-law issues, while HOA disputes are generally civil matters.\n\nSo, “what happens if you just don’t?” Usually, the association can pursue the remedies allowed by its documents and local law—not arbitrary punishment. Check the CC&Rs and state rules for the exact limits.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "flsenate.gov",
+    "where": "",
+    "url": "https://www.flsenate.gov/Laws/Statutes/2026/720.3085",
+    "sig": "cx_DhUTG3vas2iIJ6MXVlj"
+   },
+   {
+    "name": "guides.sll.texas.gov",
+    "where": "",
+    "url": "https://guides.sll.texas.gov/property-owners-associations/foreclosure",
+    "sig": "0tW85qANqb2EiVEXDDWPQr"
+   },
+   {
+    "name": "commerce.utah.gov",
+    "where": "",
+    "url": "https://commerce.utah.gov/wp-content/uploads/2025/12/Advisory-Opinion-2025-14.pdf",
+    "sig": "7ZhM5XCqZUpmSbMT419D_V"
+   },
+   {
+    "name": "summitcountyutah.gov",
+    "where": "",
+    "url": "https://www.summitcountyutah.gov/2618/Animal-Control-or-HOA",
+    "sig": "r-3hPTD-0dgAAYZL3-7joG"
+   }
+  ],
+  "sonar": "In the U.S., an HOA is generally a private association—not a government body—and its powers come from the property’s governing documents and state law. If you buy into a community with valid CC&Rs, you may have to pay assessments and follow rules; unpaid dues can lead to collections, a lien, or, in some states and circumstances, foreclosure. The details vary by state.[1][2]\n\nHOAs can enforce valid community rules, which may include pet limits, often through notices or fines. They don’t simply seize pets; animal control handles animal-law issues, while HOA disputes are generally civil matters.[3][4]\n\nSo, “what happens if you just don’t?” Usually, the association can pursue the remedies allowed by its documents and local law—not arbitrary punishment. Check the CC&Rs and state rules for the exact limits.",
+  "notes": 11200,
+  "ms": 4345,
+  "webMs": 2378,
+  "usd": 0.0043
+ },
+ {
+  "id": "1tuf6zc",
+  "reply": "The thread doesn’t show what “most” owners do: the poll had **0 votes** when indexed, though one commenter said they spent a year documenting failures and helped switch management companies, while another joined the board to push changes.\n\nSo 11 months of trying isn’t unusual in these examples—but you don’t have to keep sending the same complaints. In Illinois, put the issue and the remedy you want in a written complaint under your association’s complaint policy, and keep copies. If the problem is a licensed manager’s conduct, Illinois IDFPR can investigate the manager or firm, but not the HOA board itself. Owners also describe organizing neighbors and replacing the board; check your governing documents for the proper process, since the board typically controls the management contract.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "reddit.com",
+    "where": "",
+    "url": "https://www.reddit.com/r/HOA/comments/1tuf6zc/allil_be_honest_when_you_got_screwed_over_by_your/",
+    "sig": "ph74MZQ1ZFiC7ChLpmfj4G"
+   },
+   {
+    "name": "legalclarity.org",
+    "where": "",
+    "url": "https://legalclarity.org/how-to-file-a-complaint-against-an-illinois-hoa/",
+    "sig": "Scwp1AC3F7uKvXkgHNXv-L"
+   },
+   {
+    "name": "idfpr.illinois.gov",
+    "where": "",
+    "url": "https://idfpr.illinois.gov/content/dam/soi/en/web/idfpr/admin/dre/camcomplaintform.pdf",
+    "sig": "A4Kswt9mACNjT1lduhOHWh"
+   },
+   {
+    "name": "duesiq.com",
+    "where": "",
+    "url": "https://duesiq.com/guides/leave-hoa-management-company-illinois",
+    "sig": "3Jq45PQJbCcyAKvtQ2GKNV"
+   }
+  ],
+  "sonar": "The thread doesn’t show what “most” owners do: the poll had **0 votes** when indexed, though one commenter said they spent a year documenting failures and helped switch management companies, while another joined the board to push changes.[1]\n\nSo 11 months of trying isn’t unusual in these examples—but you don’t have to keep sending the same complaints. In Illinois, put the issue and the remedy you want in a written complaint under your association’s complaint policy, and keep copies.[2] If the problem is a licensed manager’s conduct, Illinois IDFPR can investigate the manager or firm, but not the HOA board itself.[3] Owners also describe organizing neighbors and replacing the board; check your governing documents for the proper process, since the board typically controls the management contract.[1][4]",
+  "notes": 13630,
+  "ms": 4149,
+  "webMs": 2200,
+  "usd": 0.00481
+ },
+ {
+  "id": "1vxtrtt",
+  "reply": "A simple shared drive can work well for a small HOA—just make sure the **association**, not an individual officer, owns the account. Organize folders by year and record type, and keep an index of decisions and follow-up tasks so the next board can find what was approved without digging through old packets. Some owners recommend a board-controlled shared drive and a clear upload rule for contracts, studies, and decisions (owner posts, 2026).\n\nUse a short handoff checklist for minutes, financials, contracts, vendor contacts, physical files, and account access. Log the transfer in meeting minutes; restrict sensitive information to appropriate users. Some owners note that a shared repository helps prevent knowledge being stranded in a departing member’s inbox or laptop (owner posts, 2026).\n\nAdopt a retention schedule that fits your state law and governing documents; requirements differ by location. For example, Texas requires certain HOAs to retain minutes and financial records for seven years, while foundational documents are kept permanently. If records are missing or an officer won’t hand them over, check the bylaws and local records-access rules, then consider getting association counsel involved (owner posts, 2022).\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "guides.sll.texas.gov",
+    "where": "",
+    "url": "https://guides.sll.texas.gov/property-owners-associations/bylaws-and-records",
+    "sig": "0bsX9pNn1vgJxdVRtkfUbP"
+   },
+   {
+    "name": "2026 thread: HOA community institutional knowledge, Historical records bo…",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1yj0ken/",
+    "passage": "You nailed it. Relying on the PM is a trap. Get a platform with a good document storage and management, or at least set up a shared Google Drive or Microsoft 365 account owned by the HOA's corporate email. Then make a simple rule that if a vendor contract, reserve study, or board decision isn't uploaded there, it didn't happen\n\nSaving old board packets is only half of it, because the next board still has to dig through twelve PDFs to see what actualy got approved. Keep one running sheet of decisions and open action items: the date, the numbered agenda item it came from, what passed, and who owns the follow-up. If the minutes stick to what the board voted on instead of who argued with who, a new member can read a year of",
+    "sig": "qluQ_P0386IHnMWV0c1Shb"
+   },
+   {
+    "name": "2022 thread: Fastest way to force Treasurer to hand over documents",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/vsuzi0/",
+    "passage": "If you have a general legal counsel that is what you pay them for so get them involved or at least have them give the board advice on how to proceed.\n\nCheck and see if your state has a document request procedure in its nonprofit code. Here in GA we have a specific law that allows any member to request financials. But it's in the nonprofit code not the property code.",
+    "sig": "XunHAD6h0_hInqT80oNC1r"
+   }
+  ],
+  "sonar": "A simple shared drive can work well for a small HOA—just make sure the **association**, not an individual officer, owns the account. Organize folders by year and record type, and keep an index of decisions and follow-up tasks so the next board can find what was approved without digging through old packets. Some owners recommend a board-controlled shared drive and a clear upload rule for contracts, studies, and decisions.[7.1][7.6]\n\nUse a short handoff checklist for minutes, financials, contracts, vendor contacts, physical files, and account access. Log the transfer in meeting minutes; restrict sensitive information to appropriate users. Some owners note that a shared repository helps prevent knowledge being stranded in a departing member’s inbox or laptop.[7.2][7.3]\n\nAdopt a retention schedule that fits your state law and governing documents; requirements differ by location. For example, Texas requires certain HOAs to retain minutes and financial records for seven years, while foundational documents are kept permanently.[1] If records are missing or an officer won’t hand them over, check the bylaws and local records-access rules, then consider getting association counsel involved.[1.1][1.2]",
+  "notes": 13498,
+  "ms": 3893,
+  "webMs": 2293,
+  "usd": 0.00486
+ },
+ {
+  "id": "4fqk0o",
+  "reply": "For a **single-family house**, ask an independent Florida-licensed agent to compare several quotes—not just the realtor’s Allstate contact. There’s no one best insurer; compare the exact coverage, wind/hurricane deductible, roof requirements, exclusions, and total premium. Check that each company is authorized in Florida and review its complaint and financial information through state resources.\n\nIf this is actually a **condo**, ask the HOA for its master policy and confirm what it leaves to you; an HO-6 policy typically covers your belongings, liability, loss of use, and certain interior items. Also ask agents to quote flood coverage separately, since ordinary homeowners coverage usually excludes flooding.\n\nSome owners report steep renewals: one HOA budgeted for a 25% increase, while another expected about 28%; these are individual experiences, not forecasts for your home (owner posts, 2024).\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "Florida OIR market overview",
+    "where": "floir.gov",
+    "url": "https://www.floir.gov/property-casualty/market-overview",
+    "sig": "dgaAsx55iFY8H2mZYhQ_AL"
+   },
+   {
+    "name": "Florida homeowners’ insurance toolkit",
+    "where": "myfloridacfo.com",
+    "url": "https://myfloridacfo.com/docs-sf/consumer-services-libraries/consumerservices-documents/understanding-coverage/consumer-guides/english---homeowners-insurance-toolkit.pdf",
+    "sig": "VQ0bJR4ePN-ovOH-L3Gs8P"
+   },
+   {
+    "name": "Florida OIR homeowners insurance",
+    "where": "floir.gov",
+    "url": "https://www.floir.gov/property-casualty/homeowners-insurance",
+    "sig": "REjM8X-x893h6uszUNjznr"
+   },
+   {
+    "name": "2024 thread: [FL] [Condo] Determining insurance component of 2025 budget",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1g7io81/",
+    "passage": "We budgeted for a 25%, the amount it went up this year.\n\nOur Board was able to get a quote. We will have a big increase next year... about 28%. So our board estimated 30% increase just to sure we had enough.",
+    "sig": "BC5-NxNjBDwV6tGdW8eAzV"
+   }
+  ],
+  "sonar": "For a **single-family house**, ask an independent Florida-licensed agent to compare several quotes—not just the realtor’s Allstate contact. There’s no one best insurer; compare the exact coverage, wind/hurricane deductible, roof requirements, exclusions, and total premium. Check that each company is authorized in Florida and review its complaint and financial information through state resources.\n\nIf this is actually a **condo**, ask the HOA for its master policy and confirm what it leaves to you; an HO-6 policy typically covers your belongings, liability, loss of use, and certain interior items. Also ask agents to quote flood coverage separately, since ordinary homeowners coverage usually excludes flooding.\n\nSome owners report steep renewals: one HOA budgeted for a 25% increase, while another expected about 28%; these are individual experiences, not forecasts for your home.[8.1][8.2]\n\nSources: [Florida OIR market overview](https://www.floir.gov/property-casualty/market-overview) · [Florida homeowners’ insurance toolkit](https://myfloridacfo.com/docs-sf/consumer-services-libraries/consumerservices-documents/understanding-coverage/consumer-guides/english---homeowners-insurance-toolkit.pdf) · [Florida OIR homeowners insurance](https://www.floir.gov/property-casualty/homeowners-insurance)",
+  "notes": 10855,
+  "ms": 4217,
+  "webMs": 2460,
+  "usd": 0.00534
+ },
+ {
+  "id": "b5d77s",
+  "reply": "Email works well for logistics, sharing documents, and updates—but use **individual, HOA-controlled accounts**, not a family-shared inbox. A shared address can expose confidential messages to someone who isn’t on the board, and it blurs who sent or received them. Keep access limited, use strong passwords and two-factor authentication, and protect financial or personal details.\n\nOwners describe using separate accounts for each director, shared document storage, and a board mailing list so everyone stays copied without sharing one login (owner posts, 2023). Others recommend keeping email factual and saving debate or decisions for meetings. In California, the board generally can’t make decisions outside a board meeting or conduct meetings by email, except for a qualifying emergency process.\n\nSet a simple policy: email for scheduling and information; no votes or sensitive case details by email; preserve records; and use a properly noticed meeting when discussion or a decision is needed. Check your state law and governing documents, since rules vary.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "leginfo.legislature.ca.gov",
+    "where": "California Civil Code",
+    "url": "https://leginfo.legislature.ca.gov/faces/codes_displayText.xhtml?division=4.&chapter=6.&part=5.&lawCode=CIV",
+    "sig": "3-0hi8al1W6EslrEM7c8-e"
+   },
+   {
+    "name": "2023 thread: Do you (board members) use email for quick, important, priva…",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/183vr0y/",
+    "passage": "We use email for a lot of communication. We have our own domain names and have an office 365 with email for all 3 board members. Costs us less then $20 a month and we also use SharePoint for storing documents and teams for online meetings. I highly recommend it.",
+    "sig": "yTI2mXvpebPegQ9dNVxd2K"
+   },
+   {
+    "name": "2023 thread: board member sends emails from board account without board v…",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/13x5dn1/",
+    "passage": "I agree, but would clarify that a Board email distribution / listserv is a great idea. A single Board inbox, on the other hand, is not. Each director should send and receive electronic messages from their own individual accounts, but can take advantage of distribution lists to ensure nobody is left out of messaging.",
+    "sig": "6Zi2PouT_DLdY4lq2OKIoj"
+   }
+  ],
+  "sonar": "Email works well for logistics, sharing documents, and updates—but use **individual, HOA-controlled accounts**, not a family-shared inbox. A shared address can expose confidential messages to someone who isn’t on the board, and it blurs who sent or received them. Keep access limited, use strong passwords and two-factor authentication, and protect financial or personal details.\n\nOwners describe using separate accounts for each director, shared document storage, and a board mailing list so everyone stays copied without sharing one login [1.1][6.4]. Others recommend keeping email factual and saving debate or decisions for meetings. In California, the board generally can’t make decisions outside a board meeting or conduct meetings by email, except for a qualifying emergency process[1].\n\nSet a simple policy: email for scheduling and information; no votes or sensitive case details by email; preserve records; and use a properly noticed meeting when discussion or a decision is needed. Check your state law and governing documents, since rules vary.",
+  "notes": 10974,
+  "ms": 3963,
+  "webMs": 2454,
+  "usd": 0.00422
+ },
+ {
+  "id": "pabxo0",
+  "reply": "**ElectionBuddy** looks like the closest fit: it integrates with Zoom and supports secret ballots for board elections, including voting during a live meeting. One HOA owner said their first ElectionBuddy meeting went okay; another found it easy to use, but recommended checking the setup with association counsel (owner posts, 2025, 2019).\n\n**VoteHOANow** is another option. It offers secret ballots and third-party vote management, though it may be more service-oriented than a simple tool for a small, self-managed HOA.\n\nBefore choosing, confirm that your state law and governing documents allow electronic voting and that the platform’s ballot secrecy and process meet those requirements. Some owners report that online voting is not permitted in their state unless the documents expressly authorize it (owner posts, 2022).\n\nFor a small HOA, ask each vendor for pricing and a demo, and check whether members can vote before or during Zoom, whether non-tech users have a paper option, and who can access identifiable voting records.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "marketplace.zoom.us",
+    "where": "",
+    "url": "https://marketplace.zoom.us/apps/IpOkstbsSze3i2yFwXwl1A",
+    "sig": "8TRNrBI8so_JoZVv1IWBYk"
+   },
+   {
+    "name": "electionbuddy.com",
+    "where": "",
+    "url": "https://electionbuddy.com/remote-voting/",
+    "sig": "rGpQhmhDbsTeB14uHghQhA"
+   },
+   {
+    "name": "votehoanow.com",
+    "where": "",
+    "url": "https://www.votehoanow.com/",
+    "sig": "NgntxI3mUzgJjytHlog68m"
+   },
+   {
+    "name": "votehoanow.com",
+    "where": "",
+    "url": "https://www.votehoanow.com/services/",
+    "sig": "f7ZAWMNiVyJfNDE-U25Thm"
+   },
+   {
+    "name": "2025 thread: [WA][All] Electronic Voting Platform?",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1ihzqjx/",
+    "passage": "We just had our annual meeting with election of board officers, and our management company used ElectionBuddy to support us. It went okay being the first time we were exposed to the system.",
+    "sig": "RBndu9ScYQx2biobVkgUyq"
+   },
+   {
+    "name": "2019 thread: Electronic voting options",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/ccgvsx/",
+    "passage": "I like Election Buddy... but I would seriously consult with association's counsel to ensure you're 100% proper in format and function.",
+    "sig": "CqA81roBH5pfgDIreN23m_"
+   },
+   {
+    "name": "2022 thread: Online Voting Vendors?",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/sjpl0d/",
+    "passage": "Online voting in my state is not legal unless the HOAs governing documents explicitly permit them. So, none.",
+    "sig": "Tt5J9us6s8vn1GrTMQDIv4"
+   }
+  ],
+  "sonar": "**ElectionBuddy** looks like the closest fit: it integrates with Zoom and supports secret ballots for board elections, including voting during a live meeting.[1][2] One HOA owner said their first ElectionBuddy meeting went okay; another found it easy to use, but recommended checking the setup with association counsel.[4.1][6.1]\n\n**VoteHOANow** is another option. It offers secret ballots and third-party vote management, though it may be more service-oriented than a simple tool for a small, self-managed HOA.[3][4]\n\nBefore choosing, confirm that your state law and governing documents allow electronic voting and that the platform’s ballot secrecy and process meet those requirements. Some owners report that online voting is not permitted in their state unless the documents expressly authorize it.[2.1]\n\nFor a small HOA, ask each vendor for pricing and a demo, and check whether members can vote before or during Zoom, whether non-tech users have a paper option, and who can access identifiable voting records.",
+  "notes": 6111,
+  "ms": 4405,
+  "webMs": 2264,
+  "usd": 0.00364
+ },
+ {
+  "id": "pkrj8r",
+  "reply": "A **locked package room with controlled, logged access** or individual parcel lockers is likely more practical than simply changing the shared gate code. Cameras can help, but they don’t stop someone who can already reach packages.\n\nSome owners suggest a one-way drop box that lets couriers deposit parcels while residents retrieve them with a key (owner posts, 2026). Another describes a package room with resident-issued, one-time delivery codes or an intercom (owner posts, 2026). USPS guidance also describes secure parcel lockers for apartment deliveries.\n\nOther steps: fix doors that don’t latch, use individual fobs or time-limited codes where possible, add clear delivery instructions, and encourage prompt pickup or carrier pickup points. Whatever option you choose, confirm carriers can reliably use it; a complicated access process may lead to packages being left outside.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "about.usps.com",
+    "where": "",
+    "url": "https://about.usps.com/what-we-are-doing/current-initiatives/delivery-growth-management/operations-developers-and-builders-guide.pdf",
+    "sig": "PEbyhQTzpr5uSi3JhmTkt3"
+   },
+   {
+    "name": "about.usps.com",
+    "where": "",
+    "url": "https://about.usps.com/handbooks/po632.pdf",
+    "sig": "jQ-5qdZMZRZvrB9PM3dqKE"
+   },
+   {
+    "name": "vuepointsecure.com",
+    "where": "",
+    "url": "https://www.vuepointsecure.com/support/how-to-stop-package-theft-hoa-apartments",
+    "sig": "VfZv5IDsl7qE-EXXoEoigf"
+   },
+   {
+    "name": "securego.org",
+    "where": "",
+    "url": "https://www.securego.org/blog/package-theft-prevention",
+    "sig": "tMFm2YEvolSWLwPScrHh7L"
+   },
+   {
+    "name": "2026 thread: [IL][TH] Seeking solutions for package theft",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1r3bds5/",
+    "passage": "We're considering a one way drop box, think like a FedEx drop-off box so non residents can only deposit, and the residents would have a key to retrieve.\n\nWhy don’t you protect a dedicated space like a package room with an intercom that can work on one-timePINs or other access that residents can independent operate? Like, we use Swiftlane which has been awesome for reducing package theft here in SF because our residents can assign a code for their FedEx or other deliveries or just video call whenever the delivery person comes. It’s actually very aff",
+    "sig": "JUUO8YrQMxwpBw65w4UL6O"
+   }
+  ],
+  "sonar": "A **locked package room with controlled, logged access** or individual parcel lockers is likely more practical than simply changing the shared gate code. Cameras can help, but they don’t stop someone who can already reach packages.\n\nSome owners suggest a one-way drop box that lets couriers deposit parcels while residents retrieve them with a key [1.2]. Another describes a package room with resident-issued, one-time delivery codes or an intercom [1.3]. USPS guidance also describes secure parcel lockers for apartment deliveries[1][2].\n\nOther steps: fix doors that don’t latch, use individual fobs or time-limited codes where possible, add clear delivery instructions, and encourage prompt pickup or carrier pickup points[3][4]. Whatever option you choose, confirm carriers can reliably use it; a complicated access process may lead to packages being left outside.",
+  "notes": 2284,
+  "ms": 4055,
+  "webMs": 2191,
+  "usd": 0.00317
+ },
+ {
+  "id": "wr8xjr",
+  "reply": "Start with your bylaws and governing documents: officer duties vary, and those documents control. The VP usually fills in for the president and can take on board-assigned work, such as coordinating a committee or reporting on a project.\n\nThe secretary can handle meeting notices and agendas, draft and maintain minutes, organize association records and correspondence, and keep the membership roster current. These are practical examples, not automatic duties in every HOA.\n\nAgree on written role descriptions as a board, assign specific recurring tasks, and set simple deadlines—for example, the secretary circulates draft minutes after each meeting, while the VP gives a monthly project update. The board remains responsible for overseeing the work and making decisions.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "Delaware Attorney General guide",
+    "where": "attorneygeneral.delaware.gov",
+    "url": "https://attorneygeneral.delaware.gov/wp-content/uploads/sites/50/2017/03/IntroToCALiving.pdf",
+    "sig": "fJVcC7p4KdX3qqNFgl9Gg0"
+   },
+   {
+    "name": "CAI officer roles",
+    "where": "hoaresources.caionline.org",
+    "url": "https://hoaresources.caionline.org/the-roles-of-board-officers/",
+    "sig": "a67DRVfAT0Qk6gXBLNo778"
+   }
+  ],
+  "sonar": "Start with your bylaws and governing documents: officer duties vary, and those documents control. The VP usually fills in for the president and can take on board-assigned work, such as coordinating a committee or reporting on a project.\n\nThe secretary can handle meeting notices and agendas, draft and maintain minutes, organize association records and correspondence, and keep the membership roster current. These are practical examples, not automatic duties in every HOA.\n\nAgree on written role descriptions as a board, assign specific recurring tasks, and set simple deadlines—for example, the secretary circulates draft minutes after each meeting, while the VP gives a monthly project update. The board remains responsible for overseeing the work and making decisions. Sources: [Delaware Attorney General guide](https://attorneygeneral.delaware.gov/wp-content/uploads/sites/50/2017/03/IntroToCALiving.pdf), [CAI officer roles](https://hoaresources.caionline.org/the-roles-of-board-officers/).",
+  "notes": 11049,
+  "ms": 3684,
+  "webMs": 2202,
+  "usd": 0.0042
+ },
+ {
+  "id": "xlz0w9",
+  "reply": "A **master deed** is the recorded document that establishes a condominium and describes the units, shared areas, and ownership interests. It may also be called the **condominium declaration** or **declaration of condominium**; terminology varies by state.\n\nTry these steps:\n- Ask your lender whether it needs the master deed itself, a certified copy, or the deed plus recorded amendments.\n- Search or request it from the county recorder, clerk, or register of deeds where the condo is located. It is generally part of the public land records.\n- If you can’t find it, ask your title company or closing attorney; they may be able to retrieve it. Your purchase closing documents may also include a copy.\n\nThe management company’s confusion doesn’t mean the document doesn’t exist; it may be filed under a different name. The forum poster who faced the same refinance request said they obtained theirs from the county clerk’s office.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "County land-records overview",
+    "where": "legalclarity.org",
+    "url": "https://legalclarity.org/what-is-a-master-deed-for-a-homeowners-association/",
+    "sig": "12hAZp1boVuGmhsDcExSkM"
+   },
+   {
+    "name": "forum discussion",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/xlz0w9/what_is_a_master_deed/",
+    "sig": "q39OuDJkoENJ1l5xMlptV_"
+   },
+   {
+    "name": "refinance legal Q&A",
+    "where": "avvo.com",
+    "url": "https://www.avvo.com/legal-answers/how-can-i-get-a-copy-of-the-master-deed-of-my-cond-2531733.html",
+    "sig": "61GMkEk2UFfxcVm1P-0Jd7"
+   }
+  ],
+  "sonar": "A **master deed** is the recorded document that establishes a condominium and describes the units, shared areas, and ownership interests. It may also be called the **condominium declaration** or **declaration of condominium**; terminology varies by state.\n\nTry these steps:\n- Ask your lender whether it needs the master deed itself, a certified copy, or the deed plus recorded amendments.\n- Search or request it from the county recorder, clerk, or register of deeds where the condo is located. It is generally part of the public land records.\n- If you can’t find it, ask your title company or closing attorney; they may be able to retrieve it. Your purchase closing documents may also include a copy.\n\nThe management company’s confusion doesn’t mean the document doesn’t exist; it may be filed under a different name. The forum poster who faced the same refinance request said they obtained theirs from the county clerk’s office.\n\nSources: [County land-records overview](https://legalclarity.org/what-is-a-master-deed-for-a-homeowners-association/), [forum discussion](https://www.reddit.com/r/HOA/comments/xlz0w9/what_is_a_master_deed/), [refinance legal Q&A](https://www.avvo.com/legal-answers/how-can-i-get-a-copy-of-the-master-deed-of-my-cond-2531733.html)",
+  "notes": 7514,
+  "ms": 3346,
+  "webMs": 1843,
+  "usd": 0.00315
+ },
+ {
+  "id": "zl32t7",
+  "reply": "Yes. In California, before fining a member, the HOA generally must give written notice at least 10 days before a board meeting, explain the alleged violation, and offer the member a chance to attend and speak. The owner must also get an opportunity to fix the problem; if they do so before the meeting, the board generally can’t impose discipline for that violation. The decision must be sent in writing within 14 days.\n\nBefore issuing fines, give residents clear sorting instructions, check the governing documents and fine schedule, and document what caused the missed pickup. California recycling requirements can apply to multifamily properties, though local service arrangements matter. One commenter said their Orange County building used a trash service that sorted mixed waste for an extra fee—so ask your hauler what options are available (owner posts, 2026).\n\nSources: California Civil Code §§ 5850, 5855; [CalRecycle FAQ](https://calrecycle.ca.gov/recycle/commercial/faq/)\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "CalRecycle FAQ",
+    "where": "calrecycle.ca.gov",
+    "url": "https://calrecycle.ca.gov/recycle/commercial/faq/",
+    "sig": "JE7ZFlXKYKD22aTd_M_0wV"
+   },
+   {
+    "name": "2026 thread: [CA][Condo] Officially giving up on recycling and organic wa…",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1xhebvy/",
+    "passage": "I live in a condominium building in Orange County. We don’t separate our garbage. We put everything in the same bin, and then the trash company separates it for us. We pay an extra fee for the service.",
+    "sig": "vuBVzhDHNEqyC9xUpyRzJ1"
+   }
+  ],
+  "sonar": "Yes. In California, before fining a member, the HOA generally must give written notice at least 10 days before a board meeting, explain the alleged violation, and offer the member a chance to attend and speak. The owner must also get an opportunity to fix the problem; if they do so before the meeting, the board generally can’t impose discipline for that violation. The decision must be sent in writing within 14 days.\n\nBefore issuing fines, give residents clear sorting instructions, check the governing documents and fine schedule, and document what caused the missed pickup. California recycling requirements can apply to multifamily properties, though local service arrangements matter. One commenter said their Orange County building used a trash service that sorted mixed waste for an extra fee—so ask your hauler what options are available.[4.5]\n\nSources: California Civil Code §§ 5850, 5855; [CalRecycle FAQ](https://calrecycle.ca.gov/recycle/commercial/faq/)",
+  "notes": 11652,
+  "ms": 3996,
+  "webMs": 2495,
+  "usd": 0.00468
+ },
+ {
+  "id": "zwpyvh",
+  "reply": "Use a password manager with **individual board-member accounts** and a shared vault for HOA logins—not an Excel file or one password-manager login shared by everyone. NIST says password managers help create unique passwords and store them securely; it also recommends a strong master passphrase and multifactor authentication where available.\n\nGive each person access only to the credentials they need, and remove access when they leave the board. Products such as 1Password Teams and Bitwarden Teams support shared vaults or collections with managed access. One homeowner likewise recommended a well-known manager and checking whether the underlying services support separate user access (owner posts, 2022).\n\nIf a website offers individual accounts and role-based permissions, use those instead of sharing one login. Keep a documented process for adding and removing board members so access doesn’t depend on one person.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "pages.nist.gov",
+    "where": "",
+    "url": "https://pages.nist.gov/800-63-FAQ/",
+    "sig": "Z8rwuiW2YEQBmIyJ38MnBF"
+   },
+   {
+    "name": "support.1password.com",
+    "where": "",
+    "url": "https://support.1password.com/create-share-vaults-teams/",
+    "sig": "oCjO9Pug8G3FTMRUJLh_tU"
+   },
+   {
+    "name": "bitwarden.com",
+    "where": "",
+    "url": "https://bitwarden.com/help/courses/password-manager-teams-admin/",
+    "sig": "SpnTcc-QhA3f_jFP8lViIW"
+   },
+   {
+    "name": "2022 thread: Sharing usernames and passwords with other board members?",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/xxn0fd/",
+    "passage": "I would recommend looking into the more well-known password managers (e.g., Bitwarden, Lastpass, etc). They may not be free for multi-user use, but might be within your budget. Also recommend a look into the individual applications to see if they have an option to have multiple users that individually can be provided with relevant access, rather than using a single account that requires password s",
+    "sig": "9L1ARSap6ATHO4wqCDXPBu"
+   }
+  ],
+  "sonar": "Use a password manager with **individual board-member accounts** and a shared vault for HOA logins—not an Excel file or one password-manager login shared by everyone. NIST says password managers help create unique passwords and store them securely; it also recommends a strong master passphrase and multifactor authentication where available.[1]\n\nGive each person access only to the credentials they need, and remove access when they leave the board. Products such as 1Password Teams and Bitwarden Teams support shared vaults or collections with managed access.[2][3] One homeowner likewise recommended a well-known manager and checking whether the underlying services support separate user access.[1.1]\n\nIf a website offers individual accounts and role-based permissions, use those instead of sharing one login. Keep a documented process for adding and removing board members so access doesn’t depend on one person.",
+  "notes": 6678,
+  "ms": 3916,
+  "webMs": 2025,
+  "usd": 0.00369
+ },
+ {
+  "id": "13a7xcf",
+  "reply": "Yes—many single-family neighborhoods have HOAs, and $50 a month can simply reflect a small budget: perhaps landscaping, private-road upkeep, trash, or shared green space. The fee usually isn’t paying for the home itself; what it covers depends on the HOA’s governing documents and budget.\n\nIt’s not guaranteed to stay at $50. Boards review budgets and may raise dues when operating costs or reserve needs rise; some years they may leave them unchanged. A low fee can also mean the neighborhood has few shared expenses—or that it’s saving too little for future repairs.\n\nBefore buying, ask for the HOA budget, recent fee history, reserve information, and any planned special assessments. The Colorado state guide notes that dues and reserve contributions are set through the association’s budget process, while the governing documents may limit increases.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "Colorado Division of Real Estate",
+    "where": "dre.colorado.gov",
+    "url": "https://dre.colorado.gov/hoa-finances",
+    "sig": "3aWHTbvBs54MrowCx-tQ0-"
+   },
+   {
+    "name": "HOA fee increases overview",
+    "where": "hoamemberservices.com",
+    "url": "https://hoamemberservices.com/resources/what-factors-can-cause-hoa-fees-to-increase-over-time/",
+    "sig": "zkdYUY2qWaeStnhs36budM"
+   }
+  ],
+  "sonar": "Yes—many single-family neighborhoods have HOAs, and $50 a month can simply reflect a small budget: perhaps landscaping, private-road upkeep, trash, or shared green space. The fee usually isn’t paying for the home itself; what it covers depends on the HOA’s governing documents and budget.\n\nIt’s not guaranteed to stay at $50. Boards review budgets and may raise dues when operating costs or reserve needs rise; some years they may leave them unchanged. A low fee can also mean the neighborhood has few shared expenses—or that it’s saving too little for future repairs.\n\nBefore buying, ask for the HOA budget, recent fee history, reserve information, and any planned special assessments. The Colorado state guide notes that dues and reserve contributions are set through the association’s budget process, while the governing documents may limit increases.\n\nSources: [Colorado Division of Real Estate](https://dre.colorado.gov/hoa-finances) · [HOA fee increases overview](https://hoamemberservices.com/resources/what-factors-can-cause-hoa-fees-to-increase-over-time/)",
+  "notes": 12947,
+  "ms": 4241,
+  "webMs": 2775,
+  "usd": 0.00535
+ },
+ {
+  "id": "14maxym",
+  "reply": "Start by asking your senator’s office for a clear, written position—not just “we’re reviewing it.” Then make a specific request: **“Will you support the current version of HB 542, and what concerns would change your vote?”**\n\nKeep your message short and personal. Explain why the bill matters to you, then name the provisions you support: access to HOA management contracts and judicial foreclosure only after the debt exceeds the lesser of $2,500 or 12 months of assessments, with other safeguards. Ask for a response and follow up by phone; a few neighbors making the same focused request can help show broader constituent interest.\n\nBe precise about timing: HB 542 did **not** come to a vote on July 10, 2023. It passed the Senate, but the chambers disagreed and a conference committee was appointed in October 2023. So if you’re advocating now, ask whether your senator will back a new bill or a renewed version—not a vote on that old calendar date.\n\nSenator contact details are available on the [NC General Assembly site].\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "library.ncleg.gov",
+    "where": "",
+    "url": "https://library.ncleg.gov/Sessions/2023/Bills/House/RTF/H542v3.rtf",
+    "sig": "CiOCNJBMc0kc6agGNWUA3W"
+   },
+   {
+    "name": "dashboard.ncleg.gov",
+    "where": "",
+    "url": "https://dashboard.ncleg.gov/api/Services/BillSummary/2023/H542-SMTG-74(e3)-v-2",
+    "sig": "859fmRvuosKnWTpDI_sR-s"
+   },
+   {
+    "name": "ncleg.gov",
+    "where": "",
+    "url": "https://www.ncleg.gov/BillLookUp/2023/H542",
+    "sig": "ItDftQr91ffyaGoeAUSdWe"
+   },
+   {
+    "name": "ncleg.gov",
+    "where": "",
+    "url": "https://www.ncleg.gov/Members/ContactInfo/S",
+    "sig": "XIJkJ1506XneqrSXBHZl3u"
+   }
+  ],
+  "sonar": "Start by asking your senator’s office for a clear, written position—not just “we’re reviewing it.” Then make a specific request: **“Will you support the current version of HB 542, and what concerns would change your vote?”**\n\nKeep your message short and personal. Explain why the bill matters to you, then name the provisions you support: access to HOA management contracts and judicial foreclosure only after the debt exceeds the lesser of $2,500 or 12 months of assessments, with other safeguards.[1][2] Ask for a response and follow up by phone; a few neighbors making the same focused request can help show broader constituent interest.\n\nBe precise about timing: HB 542 did **not** come to a vote on July 10, 2023. It passed the Senate, but the chambers disagreed and a conference committee was appointed in October 2023.[3] So if you’re advocating now, ask whether your senator will back a new bill or a renewed version—not a vote on that old calendar date.\n\nSenator contact details are available on the [NC General Assembly site][4].",
+  "notes": 12817,
+  "ms": 4087,
+  "webMs": 2335,
+  "usd": 0.00558
+ },
+ {
+  "id": "15qgvij",
+  "reply": "Some standard small-business cards do require an officer to personally guarantee the balance, but alternatives may exist. Ask issuers specifically whether the HOA—not an individual board member—is liable, and check eligibility and terms before applying.\n\n- Specialized corporate-card providers advertise options without a personal guarantee; some use the association’s finances or require funds in a linked account instead. Whether an HOA qualifies depends on the provider and its underwriting.\n- A secured card or deposit-backed spending card may avoid a personal guarantee, but confirm whether it is actually credit or funds are deducted from the HOA account.\n- If you consider a guaranteed card, make sure the signer understands the personal exposure and what happens when board members change.\n\nSet written limits, require receipts and independent statement review. One homeowner cautioned that a card can invite abuse by whoever controls it (owner posts, 2023).\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "getcrescent.com",
+    "where": "",
+    "url": "https://www.getcrescent.com/cards",
+    "sig": "qAc3iEaLismeBygH9XGxwN"
+   },
+   {
+    "name": "joinourhoa.com",
+    "where": "",
+    "url": "https://joinourhoa.com/guides/can-an-hoa-have-a-credit-card-or-debit-card",
+    "sig": "W_eJgTBPCS_TTrO0L7UHFx"
+   },
+   {
+    "name": "getkleercard.com",
+    "where": "",
+    "url": "https://www.getkleercard.com/blogs/best-credit-cards-for-hoas",
+    "sig": "K6ctBXrMeY_tajHSrSWs0o"
+   },
+   {
+    "name": "2023 thread: Bank/Finances setup advice for small HOA",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1622szo/",
+    "passage": "See what your State Laws are regarding banking. From personal experience do not get a credit card it will lead to abuse by whoever controls it.",
+    "sig": "lsBT2aaUEQA8vg5lPSnItV"
+   }
+  ],
+  "sonar": "Some standard small-business cards do require an officer to personally guarantee the balance, but alternatives may exist. Ask issuers specifically whether the HOA—not an individual board member—is liable, and check eligibility and terms before applying.\n\n- Specialized corporate-card providers advertise options without a personal guarantee; some use the association’s finances or require funds in a linked account instead. Whether an HOA qualifies depends on the provider and its underwriting.[1][2][3]\n- A secured card or deposit-backed spending card may avoid a personal guarantee, but confirm whether it is actually credit or funds are deducted from the HOA account.[1][2]\n- If you consider a guaranteed card, make sure the signer understands the personal exposure and what happens when board members change.\n\nSet written limits, require receipts and independent statement review. One homeowner cautioned that a card can invite abuse by whoever controls it.[1.2]",
+  "notes": 3878,
+  "ms": 3807,
+  "webMs": 2378,
+  "usd": 0.00357
+ },
+ {
+  "id": "15zs7jl",
+  "reply": "HOAs can be useful when they manage something owners would otherwise need to coordinate themselves: shared roads, landscaping, building repairs, or amenities. A neighborhood pool, for example, may be affordable when upkeep is shared; one owner said their community paid about $400 a year toward pool maintenance and staffing (owner posts, 2023). HOAs may also provide services such as snow removal and trash collection, depending on the community.\n\nThey **don’t automatically make a neighborhood safer**. Some associations fund gates or security, but the benefits vary; rules and upkeep alone aren’t proof of lower crime.\n\nProperty-value benefits aren’t guaranteed either: research finds HOA premiums vary by location, and some comparisons show lower values in HOA areas. Strong reserves can help prevent deferred maintenance: one condo-board member warned that neglected road upkeep can turn routine work into much costlier rebuilding decades later (owner posts, 2022).\n\nThe trade-off is dues, restrictions, and how well the board is run. Before buying, check the budget, reserves, rules, planned assessments, and exactly what the HOA maintains.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "investopedia.com",
+    "where": "",
+    "url": "https://www.investopedia.com/terms/h/hoa.asp",
+    "sig": "xlsIlKGTvFyR03xXdN58xg"
+   },
+   {
+    "name": "familyhandyman.com",
+    "where": "",
+    "url": "https://www.familyhandyman.com/article/hoa-benefits",
+    "sig": "My355Jsp3ZtFoVp8axICqX"
+   },
+   {
+    "name": "lcc.mn.gov",
+    "where": "",
+    "url": "https://www.lcc.mn.gov/cichoa/meetings/20250110/The-Rise-and-Effects-of-Homeowners-Associations.pdf",
+    "sig": "vzShafjoYt1pOH4zhYguON"
+   },
+   {
+    "name": "nbcboston.com",
+    "where": "",
+    "url": "https://www.nbcboston.com/news/national-international/in-some-states-its-nearly-impossible-to-buy-a-home-that-isnt-part-of-a-homeowners-association-expert-says/3175774",
+    "sig": "DQjZckM1P0Jnl8T-4zWlxy"
+   },
+   {
+    "name": "2023 thread: 9 good reasons to avoid HOAs",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/fuckHOA/comments/13vz7j0/",
+    "passage": "I'm not talking about a public pool (open to anyone) I'm talking about a neighborhood pool (only open to residents of the neighborhood). The last place I lived had one and we paid about $400/year in HOA fees most of which went to maintain and staff the pool. There is no way you could build & operate a decent private pool for $400/year. I understand that HOAs can be huge pain and there are valid re",
+    "sig": "OLDMe3fmNs-oy9dfQqlOKA"
+   },
+   {
+    "name": "2022 thread: Strong HOA Reserve Funds = Strong Home Values",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/w5qtcp/",
+    "passage": "Been President of my Condo Association and our Master Association for a very long time. I cannot stress enough the value of healthy reserves. Reserves are an afterthought and deemed unnecessary when an Association is new. Then, 40 years later the lack becomes a serious liability. You're no longer sealcoating or repaving drivelanes. You are rebuilding roads. At two or three times the cost. You have",
+    "sig": "0resW6y7O0N_iGQIgkYcQG"
+   }
+  ],
+  "sonar": "HOAs can be useful when they manage something owners would otherwise need to coordinate themselves: shared roads, landscaping, building repairs, or amenities. A neighborhood pool, for example, may be affordable when upkeep is shared; one owner said their community paid about $400 a year toward pool maintenance and staffing [6.3]. HOAs may also provide services such as snow removal and trash collection, depending on the community[1].\n\nThey **don’t automatically make a neighborhood safer**. Some associations fund gates or security, but the benefits vary; rules and upkeep alone aren’t proof of lower crime[2][3].\n\nProperty-value benefits aren’t guaranteed either: research finds HOA premiums vary by location, and some comparisons show lower values in HOA areas[4]. Strong reserves can help prevent deferred maintenance: one condo-board member warned that neglected road upkeep can turn routine work into much costlier rebuilding decades later [3.2].\n\nThe trade-off is dues, restrictions, and how well the board is run. Before buying, check the budget, reserves, rules, planned assessments, and exactly what the HOA maintains.",
+  "notes": 13555,
+  "ms": 4100,
+  "webMs": 2575,
+  "usd": 0.00452
+ },
+ {
+  "id": "16bl66c",
+  "reply": "Yes—your increase is extreme, but not unheard of. The premium rose from about $110,000 to $340,000, roughly a **209% increase**. Other owners describe similarly sharp jumps: one association reported a 600% rise, while a Hawaii condo bulletin said some condo renewals in 2024 rose 150%–800% as coverage was split among multiple insurers (owner posts, 2023).\n\nSince your longtime carrier left and you had to layer policies, ask an independent broker who specializes in condo/HOA coverage to review the full program—not just the total price. Compare limits, deductibles, exclusions, insurer ratings, and whether every layer fits together; layered programs are a common way to assemble coverage when one insurer won’t take the full risk. Request written explanations for the increase and each carrier’s underwriting concerns, then address practical items like maintenance records, inspections, and building-system upgrades, which can improve how insurers assess the property.\n\nDon’t cut limits or raise deductibles without modeling what the association could actually pay after a loss. Check governing documents and lender requirements, and have counsel or the association’s insurance professional review any proposed changes.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "cca.hawaii.gov",
+    "where": "",
+    "url": "https://cca.hawaii.gov/wp-content/uploads/2026/01/CB2406.pdf",
+    "sig": "hPVI-rhiAaM4_zE5tcBoL2"
+   },
+   {
+    "name": "cacgroup.com",
+    "where": "",
+    "url": "https://cacgroup.com/wp-content/uploads/2026/01/CAC-2026-State-of-the-Market-3.pdf",
+    "sig": "_prw-vUPx6la2ABSSb45EL"
+   },
+   {
+    "name": "howardandhoward.com",
+    "where": "",
+    "url": "https://howardandhoward.com/news/navigating-insurance-premium-increases-and-non-renewals-a-guide-for-condominium-associations",
+    "sig": "uZqIQs7Ofc9eWnFVBy4tjB"
+   },
+   {
+    "name": "2023 thread: Alarming Increase in Master Insurance Premiums",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/16mzu78/",
+    "passage": "You are lucky for 25%. My HOA went up 600%! Yep. 600%",
+    "sig": "yZwSmyROJz5fYzXFFCXPnq"
+   }
+  ],
+  "sonar": "Yes—your increase is extreme, but not unheard of. The premium rose from about $110,000 to $340,000, roughly a **209% increase**. Other owners describe similarly sharp jumps: one association reported a 600% rise [5.1], while a Hawaii condo bulletin said some condo renewals in 2024 rose 150%–800% as coverage was split among multiple insurers [1].\n\nSince your longtime carrier left and you had to layer policies, ask an independent broker who specializes in condo/HOA coverage to review the full program—not just the total price. Compare limits, deductibles, exclusions, insurer ratings, and whether every layer fits together; layered programs are a common way to assemble coverage when one insurer won’t take the full risk[2]. Request written explanations for the increase and each carrier’s underwriting concerns, then address practical items like maintenance records, inspections, and building-system upgrades, which can improve how insurers assess the property[3].\n\nDon’t cut limits or raise deductibles without modeling what the association could actually pay after a loss. Check governing documents and lender requirements, and have counsel or the association’s insurance professional review any proposed changes.",
+  "notes": 12463,
+  "ms": 4108,
+  "webMs": 2753,
+  "usd": 0.00509
+ },
+ {
+  "id": "17e7h1y",
+  "reply": "For a **10–30 minute introduction**, I’d use the 34-minute “Brain Bites” course and play the key sections: roles and agenda, motions, debate, and voting. It’s a little longer than you want, but covers the basics without diving into obscure motions.\n\nA shorter option is *Robert’s Rules Made Simple*, which teaches the seven fundamental motions in brief video segments, though the core course takes about 60–90 minutes total.\n\nBefore using either as a board-wide standard, check your bylaws and state law: Robert’s Rules applies only where those rules allow or adopt it. One homeowner’s take was that the president should know the rules well, while new board members can learn the basics over a few meetings (owner posts, 2023).\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "oreilly.com",
+    "where": "",
+    "url": "https://www.oreilly.com/videos/brain-bites/9781808818196/",
+    "sig": "iBaipIT1NbHF05PJcxCVNG"
+   },
+   {
+    "name": "robertsrulesmadesimple.com",
+    "where": "",
+    "url": "https://robertsrulesmadesimple.com/course/individual",
+    "sig": "BBx_tVgXft7Htcrc7Ji1Ww"
+   },
+   {
+    "name": "totalhoa.com",
+    "where": "",
+    "url": "https://www.totalhoa.com/academy/meetings/roberts-rules-explained",
+    "sig": "4pkaceq3oXRGz1CyaKqz2N"
+   },
+   {
+    "name": "2023 thread: Robert's Rules of Order video like this one should be requir…",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/12apzds/",
+    "passage": "It's good to know as a board member but hardly necessary to require it. After sitting through two or three meetings, members will understand the basics. The president, on the other hand, should be very familiar with RRs.",
+    "sig": "jc_Jt0XRs4nV4Zu-VGfKVO"
+   }
+  ],
+  "sonar": "For a **10–30 minute introduction**, I’d use the 34-minute “Brain Bites” course and play the key sections: roles and agenda, motions, debate, and voting. It’s a little longer than you want, but covers the basics without diving into obscure motions.[1]\n\nA shorter option is *Robert’s Rules Made Simple*, which teaches the seven fundamental motions in brief video segments, though the core course takes about 60–90 minutes total.[2]\n\nBefore using either as a board-wide standard, check your bylaws and state law: Robert’s Rules applies only where those rules allow or adopt it.[3] One homeowner’s take was that the president should know the rules well, while new board members can learn the basics over a few meetings.[1.6]",
+  "notes": 4334,
+  "ms": 3656,
+  "webMs": 2188,
+  "usd": 0.00369
+ },
+ {
+  "id": "1chvxe4",
+  "reply": "A U.S. HOA is an owners’ association for a subdivision, planned community, or condo building. Owners are usually required to join and pay fees; an elected board manages shared property, sets budgets, and enforces rules found in recorded covenants and other governing documents.\n\nSo it isn’t simply a committee inventing rules: the association’s authority generally comes from those documents and state law, though the details vary by community and state. The rules can cover things like exterior changes, parking, or shared spaces, and fees may pay for maintenance, insurance, and reserves.\n\nYour strata comparison is close: both involve owners contributing to shared costs and a committee or board overseeing the scheme. In NSW, for example, strata levies fund maintenance, insurance, and administration, with the owners corporation approving the budget.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "oag.ca.gov",
+    "where": "",
+    "url": "https://oag.ca.gov/consumers/general/homeowner_assn",
+    "sig": "LL2Qnnqe3i4VQHaiVlqe4R"
+   },
+   {
+    "name": "dre.colorado.gov",
+    "where": "",
+    "url": "https://dre.colorado.gov/division-programs/hoa-office/managing-your-hoa",
+    "sig": "w6w6tiiX3ah8wFpmXtCz1t"
+   },
+   {
+    "name": "nsw.gov.au",
+    "where": "",
+    "url": "https://www.nsw.gov.au/housing-and-construction/strata/living/levies-finances-insurance",
+    "sig": "ceiZJ_KWyA2TKn5mSyG_ug"
+   }
+  ],
+  "sonar": "A U.S. HOA is an owners’ association for a subdivision, planned community, or condo building. Owners are usually required to join and pay fees; an elected board manages shared property, sets budgets, and enforces rules found in recorded covenants and other governing documents.[1]\n\nSo it isn’t simply a committee inventing rules: the association’s authority generally comes from those documents and state law, though the details vary by community and state. The rules can cover things like exterior changes, parking, or shared spaces, and fees may pay for maintenance, insurance, and reserves.[1][2]\n\nYour strata comparison is close: both involve owners contributing to shared costs and a committee or board overseeing the scheme. In NSW, for example, strata levies fund maintenance, insurance, and administration, with the owners corporation approving the budget.[3]",
+  "notes": 12759,
+  "ms": 4025,
+  "webMs": 2140,
+  "usd": 0.00443
+ },
+ {
+  "id": "1fj0ne8",
+  "reply": "A pond can be attractive and support wildlife, but check the **specific stormwater plan** before buying: ask the HOA who owns and maintains it, how often it’s inspected, who pays for repairs or dredging, and whether the pond or overflow route has ever affected nearby yards. North Carolina guidance says maintenance matters for flood-control performance and safety, and the HOA or property owner is often responsible.\n\nAlso look for drainage easements, low spots, erosion, outlet structures, warning signs, and the pond’s distance from the house. Mosquitoes aren’t inevitable, but standing pockets, debris, or poor drainage can create problems; ask what monitoring and control the HOA uses.\n\nFor the fence, verify HOA rules and easements before installing one—don’t assume you can fence the pond edge or alter common property. One homeowner said their HOA barred resident-installed changes to common elements, while others flagged ongoing maintenance and electricity costs for fountains (owner posts, 2026).\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "highpointnc.gov",
+    "where": "",
+    "url": "https://www.highpointnc.gov/DocumentCenter/View/24470/Citizens-Guide-to-Maintaining-Stormwater-Control-Devices",
+    "sig": "hVZLU17nyJKwF7kAdNg7jT"
+   },
+   {
+    "name": "deq.nc.gov",
+    "where": "",
+    "url": "https://www.deq.nc.gov/energy-mineral-and-land-resources/stormwater/bmp-manual/7-operation-and-maintenance/download",
+    "sig": "J0p5BUTNPBcD5yHzx3-cec"
+   },
+   {
+    "name": "nepis.epa.gov",
+    "where": "",
+    "url": "https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=P1006MDW.TXT",
+    "sig": "Lm1Jv4hRaY49AbUbLHpuRK"
+   },
+   {
+    "name": "2026 thread: [SFH] [NC] Feedback on allowing a homeowner to install a fou…",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1t97lz0/",
+    "passage": "We do not permit residents to perform any modificaction to common elements. If you allow one resident to do anything, then you're opening the door to residents doing almost anything.\n\nSo who maintains it when it stops working?",
+    "sig": "wthwoeyIhrXebNRpQE1GhY"
+   }
+  ],
+  "sonar": "A pond can be attractive and support wildlife, but check the **specific stormwater plan** before buying: ask the HOA who owns and maintains it, how often it’s inspected, who pays for repairs or dredging, and whether the pond or overflow route has ever affected nearby yards. North Carolina guidance says maintenance matters for flood-control performance and safety, and the HOA or property owner is often responsible.[1][2]\n\nAlso look for drainage easements, low spots, erosion, outlet structures, warning signs, and the pond’s distance from the house. Mosquitoes aren’t inevitable, but standing pockets, debris, or poor drainage can create problems; ask what monitoring and control the HOA uses.[1][3]\n\nFor the fence, verify HOA rules and easements before installing one—don’t assume you can fence the pond edge or alter common property. One homeowner said their HOA barred resident-installed changes to common elements, while others flagged ongoing maintenance and electricity costs for fountains.[7.1][7.3][7.6]",
+  "notes": 10699,
+  "ms": 4255,
+  "webMs": 2500,
+  "usd": 0.00478
+ },
+ {
+  "id": "1fukc1c",
+  "reply": "Yes—an Iowa HOA may charge for preparing or signing closing documents, but the fee should be reasonable and tied to the work involved. Since July 1, 2026, Iowa law requires covered associations to provide a dues-status certification and transfer-fee schedule within 10 business days; fees for covered records and certification are limited by the statute’s cost-based standard, and you can request supporting documentation.\n\nOwners in the replies report charging $250 for a resale certificate, or $250 for a packet plus $100 for an estoppel letter; those are examples, not proof that the same amounts are allowed for your association (owner posts, 2025). Another owner said last-minute title requests took about 45 minutes of their day, which may help explain the workload—but does not by itself establish what fee is permitted.\n\nCheck your declaration, bylaws, and adopted fee schedule, and ask the board to approve a clear, consistently applied charge and turnaround policy. For the statutory requirements, see [Iowa Code § 499C.2](https://www.legis.iowa.gov/docs/code/2024/499C.html).\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "Iowa Code § 499C.2",
+    "where": "legis.iowa.gov",
+    "url": "https://www.legis.iowa.gov/docs/code/2024/499C.html",
+    "sig": "a3bzlvh6KcYel2iWHzGf6b"
+   },
+   {
+    "name": "2025 thread: [CO] [Condo] What fees do you charge?",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1jae1sy/",
+    "passage": "We have an established fee schedule, and upped our document charges to $250 and $100 for the estoppel letter/sale, given how much we are subjected to duplicate requests for the same sale. It’s gotten out of hand in the past 5-6 years.\n\nWe're also self-managed and charge $250 for the resale certificate.",
+    "sig": "N3yKgWSftgOP3jRC9Xnz67"
+   }
+  ],
+  "sonar": "Yes—an Iowa HOA may charge for preparing or signing closing documents, but the fee should be reasonable and tied to the work involved. Since July 1, 2026, Iowa law requires covered associations to provide a dues-status certification and transfer-fee schedule within 10 business days; fees for covered records and certification are limited by the statute’s cost-based standard, and you can request supporting documentation.\n\nOwners in the replies report charging $250 for a resale certificate, or $250 for a packet plus $100 for an estoppel letter; those are examples, not proof that the same amounts are allowed for your association.[6.2][6.4] Another owner said last-minute title requests took about 45 minutes of their day, which may help explain the workload—but does not by itself establish what fee is permitted.\n\nCheck your declaration, bylaws, and adopted fee schedule, and ask the board to approve a clear, consistently applied charge and turnaround policy. For the statutory requirements, see [Iowa Code § 499C.2](https://www.legis.iowa.gov/docs/code/2024/499C.html).",
+  "notes": 12817,
+  "ms": 4134,
+  "webMs": 2473,
+  "usd": 0.00544
+ },
+ {
+  "id": "1jyh88y",
+  "reply": "Florida’s post-Surfside reforms appear to have had a **real but mixed effect**: they can make condo ownership costlier and units harder to sell, while requiring inspections and reserves meant to address building-safety risks. Florida law requires milestone inspections for qualifying buildings and structural reserve studies for buildings three stories or higher.\n\nThe linked article reports that South Florida listings rose from 25,000 in January 2025 to 28,000 in April, amid higher maintenance fees and assessments; that shows market strain, but doesn’t prove the reforms alone caused it. A 2024 report also described rising inventory and noted that insurance costs and tighter underwriting were contributing pressures.\n\nOwners in the supplied replies describe years of deferred maintenance or reserve underfunding followed by steep bills—including one owner’s report of spending $1.2 million on repairs. Those are personal accounts, not proof of what caused every assessment (owner posts, 2024). Another commenter argues stricter inspections should have come sooner, reflecting the safety case for reform (owner posts, 2024).\n\nSo the reforms may have accelerated costs that owners now face, but the evidence points to multiple causes—not simply unintended consequences.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "flsenate.gov",
+    "where": "",
+    "url": "https://www.flsenate.gov/Session/Bill/2022D/4D/BillText/e1/HTML",
+    "sig": "egckfKO_MVQc5KCTdwCo9d"
+   },
+   {
+    "name": "condos.myfloridalicense.com",
+    "where": "",
+    "url": "https://condos.myfloridalicense.com/faqs/",
+    "sig": "XXuNXePbQBSI5UTe9X457S"
+   },
+   {
+    "name": "moneywise.com",
+    "where": "",
+    "url": "https://moneywise.com/real-estate/im-definitely-taking-a-hit-economically-south-florida-condo-market-slumps",
+    "sig": "fbPwLpr_MZf2ob5JxQ6Kfj"
+   },
+   {
+    "name": "housingwire.com",
+    "where": "",
+    "url": "https://www.housingwire.com/articles/double-whammy-florida-condo-market-grapples-with-rising-insurance-costs-milestone-inspections",
+    "sig": "vzjMQdlYuHIZUaO8rj51Jl"
+   },
+   {
+    "name": "2024 thread: Florida condo owners face unretiring or selling homes after…",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1eaj944/",
+    "passage": "This really hurt our our condos. 40 years of putting off or completely ignoring maintenance issues finally bit our HOA in the ass. We've spent over $ 1.2 million this year in major repairs. If the future Boards keep up with repairs we should be okay for the next 40 years.",
+    "sig": "GONxRzkjBEfVg--XFoMigr"
+   },
+   {
+    "name": "2024 thread: Florida Condo Prices 'Collapsing' Due to HOA Fees Surge—Real…",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/fuckHOA/comments/1erfy1v/",
+    "passage": "Honestly, this isn't so much the HOA fault as it is the lack of regulations on condos both when they were built and the requirements to keep them in good repair. Some of these buildings sit within a couple hundred feet of the ocean, increased structural inspections should have been required from day one.",
+    "sig": "MYeDPSUmfj4jffHQnbcHUV"
+   }
+  ],
+  "sonar": "Florida’s post-Surfside reforms appear to have had a **real but mixed effect**: they can make condo ownership costlier and units harder to sell, while requiring inspections and reserves meant to address building-safety risks. Florida law requires milestone inspections for qualifying buildings and structural reserve studies for buildings three stories or higher.[1][2]\n\nThe linked article reports that South Florida listings rose from 25,000 in January 2025 to 28,000 in April, amid higher maintenance fees and assessments; that shows market strain, but doesn’t prove the reforms alone caused it.[3] A 2024 report also described rising inventory and noted that insurance costs and tighter underwriting were contributing pressures.[4]\n\nOwners in the supplied replies describe years of deferred maintenance or reserve underfunding followed by steep bills—including one owner’s report of spending $1.2 million on repairs. Those are personal accounts, not proof of what caused every assessment.[4.3] Another commenter argues stricter inspections should have come sooner, reflecting the safety case for reform.[3.2]\n\nSo the reforms may have accelerated costs that owners now face, but the evidence points to multiple causes—not simply unintended consequences.",
+  "notes": 10487,
+  "ms": 5698,
+  "webMs": 2484,
+  "usd": 0.0044
+ },
+ {
+  "id": "1ly3zpm",
+  "reply": "In South Carolina, “accounting records” generally means records that document the HOA’s finances—not every document someone wants. The state nonprofit law requires “appropriate accounting records” and allows a member to inspect them after five business days’ written notice, with a good-faith proper purpose and a reasonably specific description of the records and purpose.\n\nThat can include more than ledgers: a South Carolina HOA law firm says records such as invoices, receipts, vendor agreements, contracts, reimbursements, and documents supporting the annual budget may qualify. The exact scope depends on the association and request; a broad demand for “everything” may not meet the reasonable-particularity requirement.\n\nA practical request should name the time period and categories sought—such as bank statements, general ledger, invoices, and contracts tied to a specific expense—and explain the purpose. Check the bylaws and whether the community is a condo, since separate rules may apply. For a disputed or unusually broad request, consult a South Carolina HOA attorney.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "South Carolina Code, nonprofit records",
+    "where": "scstatehouse.gov",
+    "url": "https://www.scstatehouse.gov/code/t33c031",
+    "sig": "b-rwQ5z87G3HaB5mpGrz5n"
+   },
+   {
+    "name": "South Carolina HOA accounting-records overview",
+    "where": "mccabetrotter.com",
+    "url": "https://mccabetrotter.com/hoa-recordkeeping-and-inspection-appropriate-accounting-records/",
+    "sig": "F2LPyarLhVIQwJW8ElWydV"
+   },
+   {
+    "name": "Horizontal Property Act",
+    "where": "scstatehouse.gov",
+    "url": "https://www.scstatehouse.gov/code/t27c031",
+    "sig": "NF5-qtsTkkW1A-IVJdc2nN"
+   }
+  ],
+  "sonar": "In South Carolina, “accounting records” generally means records that document the HOA’s finances—not every document someone wants. The state nonprofit law requires “appropriate accounting records” and allows a member to inspect them after five business days’ written notice, with a good-faith proper purpose and a reasonably specific description of the records and purpose.\n\nThat can include more than ledgers: a South Carolina HOA law firm says records such as invoices, receipts, vendor agreements, contracts, reimbursements, and documents supporting the annual budget may qualify. The exact scope depends on the association and request; a broad demand for “everything” may not meet the reasonable-particularity requirement.\n\nA practical request should name the time period and categories sought—such as bank statements, general ledger, invoices, and contracts tied to a specific expense—and explain the purpose. Check the bylaws and whether the community is a condo, since separate rules may apply. For a disputed or unusually broad request, consult a South Carolina HOA attorney.\n\nSources: [South Carolina Code, nonprofit records](https://www.scstatehouse.gov/code/t33c031); [South Carolina HOA accounting-records overview](https://mccabetrotter.com/hoa-recordkeeping-and-inspection-appropriate-accounting-records/); [Horizontal Property Act](https://www.scstatehouse.gov/code/t27c031).",
+  "notes": 11839,
+  "ms": 4119,
+  "webMs": 2452,
+  "usd": 0.00493
+ },
+ {
+  "id": "1mcfp0w",
+  "reply": "A hybrid setup can be simple: use a laptop running Zoom, connect it to a TV or projector, and add a USB or Bluetooth conference speakerphone. One practical guide estimates a basic setup can start around $150; test the audio and camera before the meeting.\n\nFor a larger room, an all-in-one device such as the Meeting Owl combines a 360° camera, microphones, and speaker; it plugs into a computer by USB. Check the room’s size and seating first, since one device may not cover every space well.\n\nOwners report trying an Owl, while another recommends an Anker PowerConf-style speakerphone; they also caution that a quality experience may not be the cheapest option (owner posts, 2023).\n\nKeep the first rollout manageable: assign one person to start the call, mute remote participants when needed, and do a trial meeting. A laptop at the table can work as a low-cost fallback, but avoid multiple nearby devices with active speakers to reduce echo (owner posts, 2023).\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "thinkoutsidetheslide.com",
+    "where": "",
+    "url": "https://www.thinkoutsidetheslide.com/use-off-the-shelf-equipment-to-create-your-own-meeting-room-system-for-hybrid-meetings-for-as-little-as-150/",
+    "sig": "zKFVGOUf7BlbNC8aP_CuLa"
+   },
+   {
+    "name": "owllabs.com",
+    "where": "",
+    "url": "https://owllabs.com/products/meeting-owl-3",
+    "sig": "skkq8EjUaXKeP4t82vCtoq"
+   },
+   {
+    "name": "2023 thread: Zoom Meeting Equipment Recommendation",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/13wrqtk/",
+    "passage": "We are trying out an Owl in a couple of weeks…camera swivels to the speaker. Multiple microphones and speaker.  As someone that ran large training meetings there is not an inexpensive solution to have a quality experience for all\n\nThis is an amazing tool for hybrid meetings allowing everyone to hear and be heard. Simple bluetooth connectivity to your PC. [**Anker PowerConf on Amazon**](",
+    "sig": "o82DPwSXwKXn4C629ee7-r"
+   }
+  ],
+  "sonar": "A hybrid setup can be simple: use a laptop running Zoom, connect it to a TV or projector, and add a USB or Bluetooth conference speakerphone. One practical guide estimates a basic setup can start around $150; test the audio and camera before the meeting.[1]\n\nFor a larger room, an all-in-one device such as the Meeting Owl combines a 360° camera, microphones, and speaker; it plugs into a computer by USB. Check the room’s size and seating first, since one device may not cover every space well.[2]\n\nOwners report trying an Owl, while another recommends an Anker PowerConf-style speakerphone; they also caution that a quality experience may not be the cheapest option.[2.2][2.3]\n\nKeep the first rollout manageable: assign one person to start the call, mute remote participants when needed, and do a trial meeting. A laptop at the table can work as a low-cost fallback, but avoid multiple nearby devices with active speakers to reduce echo.[2.1][2.5]",
+  "notes": 10317,
+  "ms": 3908,
+  "webMs": 2242,
+  "usd": 0.00434
+ },
+ {
+  "id": "1pp2009",
+  "reply": "Yes—many associations include a **bad-debt allowance** in the operating budget, based on actual delinquency history and how much is realistically collectible. That helps avoid a cash shortfall if dues arrive late or never arrive; it does not mean unpaid dues are forgiven or that owners who pay are being singled out.\n\nUse your association’s past write-offs and current overdue balances to estimate it, then review the estimate regularly. Don’t use a generic percentage as a substitute for your own records: one HOA accounting source cites 3–5% as a broad benchmark, but says each association is different.\n\nKeep bad debt separate from reserves: reserves fund future repairs and replacements, while the allowance anticipates uncollected revenue. Chronic delinquencies can strain cash flow and reserve funding, so also review collection practices and expected legal costs.\n\nIn short: budget realistically for some delinquencies, but make the amount evidence-based and explain the assumptions to owners.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "hoacpa.com",
+    "where": "",
+    "url": "https://hoacpa.com/articles/bad-debts-lucky-7-q-a/",
+    "sig": "FQzXvgPTVE1k5qpKaedZ5t"
+   },
+   {
+    "name": "hoacpa.com",
+    "where": "",
+    "url": "https://hoacpa.com/wp-content/uploads/2018/08/FAQ-Why-and-How-to-Budget-for-Bad-Debts.html",
+    "sig": "RILotcO7-pkKh4itWgr8pF"
+   },
+   {
+    "name": "www2.myfloridalicense.com",
+    "where": "",
+    "url": "https://www2.myfloridalicense.com/lsc/documents/CondoBudgetsReserveSchedules.pdf",
+    "sig": "yuVNiO8ZRXMyHlxjpSFSnD"
+   },
+   {
+    "name": "hoaresources.caionline.org",
+    "where": "",
+    "url": "https://hoaresources.caionline.org/wp-content/uploads/2022/06/CABudgetingBasics2022.pdf",
+    "sig": "nnALqBAXpKJo9csu8qYrL5"
+   }
+  ],
+  "sonar": "Yes—many associations include a **bad-debt allowance** in the operating budget, based on actual delinquency history and how much is realistically collectible. That helps avoid a cash shortfall if dues arrive late or never arrive; it does not mean unpaid dues are forgiven or that owners who pay are being singled out.[1][2]\n\nUse your association’s past write-offs and current overdue balances to estimate it, then review the estimate regularly. Don’t use a generic percentage as a substitute for your own records: one HOA accounting source cites 3–5% as a broad benchmark, but says each association is different.[1]\n\nKeep bad debt separate from reserves: reserves fund future repairs and replacements, while the allowance anticipates uncollected revenue. Chronic delinquencies can strain cash flow and reserve funding, so also review collection practices and expected legal costs.[3][4]\n\nIn short: budget realistically for some delinquencies, but make the amount evidence-based and explain the assumptions to owners.",
+  "notes": 12547,
+  "ms": 3724,
+  "webMs": 2349,
+  "usd": 0.00447
+ },
+ {
+  "id": "1qn1oee",
+  "reply": "In a Florida HOA, “unapproved minutes” are the draft record before the board votes to approve them. The board may wait to **post** them, but owners have a right to inspect official records, including board minutes; Florida law requires access within 10 business days after a written request. A legal commentary says that likely includes unapproved HOA minutes, though that point is less explicit in the statute.\n\nMinutes need not be a transcript: they must record votes and abstentions, but owner comments generally don’t have to be reproduced word for word. So leaving Q&A comments out may be normal. However, members can speak at board meetings about designated agenda items, and the board shouldn’t adjourn the board meeting first if the Q&A is actually part of that meeting; whether the procedure is proper depends on how it is noticed and conducted.\n\nOwners report that their associations share minutes only after approval, but that practice doesn’t by itself settle the inspection-access question (owner posts, 2025). If you want the drafts, submit a written records request and check your HOA’s rules and governing documents.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "flsenate.gov",
+    "where": "",
+    "url": "https://flsenate.gov/Laws/Statutes/2025/720.303",
+    "sig": "-Jk7Fn1AO1bIDhaG9ByV9I"
+   },
+   {
+    "name": "sofl.cooperatornews.com",
+    "where": "",
+    "url": "https://sofl.cooperatornews.com/article/qa-information-please",
+    "sig": "scsNUog24Qf5rzud1p8p6j"
+   },
+   {
+    "name": "2025 thread: [FL] [All] Posting Draft Minutes",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1l7ietm/",
+    "passage": "No. They are not official record until they are approved. They are not entitled to them and they are welcome to attend the meetings so they know what is going on. I also recommend the simplest minutes possible. Minutes shouldn’t be a record of conversations, they should show motions, votes and outcomes.\n\nNO. They get posted once they are approved. As soon as you start posting unapproved minutes, someone is going to complain if there is a change. don't go down that rabbit hole.",
+    "sig": "yLsahntZIF5_6Rz3DNYpjq"
+   }
+  ],
+  "sonar": "In a Florida HOA, “unapproved minutes” are the draft record before the board votes to approve them. The board may wait to **post** them, but owners have a right to inspect official records, including board minutes; Florida law requires access within 10 business days after a written request. A legal commentary says that likely includes unapproved HOA minutes, though that point is less explicit in the statute.[1][2]\n\nMinutes need not be a transcript: they must record votes and abstentions, but owner comments generally don’t have to be reproduced word for word.[1] So leaving Q&A comments out may be normal. However, members can speak at board meetings about designated agenda items, and the board shouldn’t adjourn the board meeting first if the Q&A is actually part of that meeting; whether the procedure is proper depends on how it is noticed and conducted.[1]\n\nOwners report that their associations share minutes only after approval, but that practice doesn’t by itself settle the inspection-access question.[2.1][2.3] If you want the drafts, submit a written records request and check your HOA’s rules and governing documents.",
+  "notes": 2822,
+  "ms": 4000,
+  "webMs": 2338,
+  "usd": 0.00336
+ },
+ {
+  "id": "up7sbb",
+  "reply": "Try searching **Booking.com, Furnished Finder, direct property-management sites, and local rental agencies**; some owners may also take bookings directly rather than post on Airbnb or Vrbo.\n\nKeep it to public, ordinary searches: try the street or neighborhood name with terms like “vacation rental,” “furnished rental,” or “monthly stay.” If you spot a likely match, save dated screenshots and note only what you can observe lawfully—don’t trespass, track guests, or confront anyone. A listing alone may not prove a rule violation, so ask the HOA to check its governing documents and follow its formal enforcement process.\n\nOne homeowner reported that their community hired a monitoring company to search short- and long-term rental sites after neighbor reports proved unreliable (owner posts, 2024).\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "conduit.ai",
+    "where": "",
+    "url": "https://www.conduit.ai/blog/best-vacation-rental-listing-sites",
+    "sig": "M-sMDpBNZossF0GEeKk1oB"
+   },
+   {
+    "name": "aeolists.com",
+    "where": "",
+    "url": "https://www.aeolists.com/blog/alternatives-to-airbnb-and-vrbo/",
+    "sig": "v3BjdTIXb9nncJHfAroftq"
+   },
+   {
+    "name": "stayawhilehouses.com",
+    "where": "",
+    "url": "https://www.stayawhilehouses.com/blog-short-term-rental-platforms.html",
+    "sig": "wdC0NwTOnCHoOaS1v_CRHX"
+   },
+   {
+    "name": "micondolaw.com",
+    "where": "",
+    "url": "http://micondolaw.com/2026/12/17/michigan-hoa-airbnb-ban-enforcement/",
+    "sig": "OO1-jVqGZokHQUX9LvTgHI"
+   },
+   {
+    "name": "joinourhoa.com",
+    "where": "",
+    "url": "https://joinourhoa.com/guides/how-to-enforce-an-hoa-short-term-rental-ban",
+    "sig": "UiSmdaZe0AYk40slW6mw9d"
+   },
+   {
+    "name": "2024 thread: [DE] [SFH] Web Cralwler or Service to identify Short-Term Re…",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1ajsub5/",
+    "passage": "We recently contracted with a company for management of the rentals in our community ( 395 SFH in GA). We pass the charge thru to the individual landlords (our docs allow for specific assessments). They monitor all rental sites both short and long term. This is a huge help as the only way we found short term rentals is when a neighbor turned them in. Short term rentals are prohibited per our docs.",
+    "sig": "ORGUCvw0AMEyir6QXmrwq7"
+   }
+  ],
+  "sonar": "Try searching **Booking.com, Furnished Finder, direct property-management sites, and local rental agencies**; some owners may also take bookings directly rather than post on Airbnb or Vrbo.[1][2][3]\n\nKeep it to public, ordinary searches: try the street or neighborhood name with terms like “vacation rental,” “furnished rental,” or “monthly stay.” If you spot a likely match, save dated screenshots and note only what you can observe lawfully—don’t trespass, track guests, or confront anyone. A listing alone may not prove a rule violation, so ask the HOA to check its governing documents and follow its formal enforcement process.[4][5]\n\nOne homeowner reported that their community hired a monitoring company to search short- and long-term rental sites after neighbor reports proved unreliable.[5.2]",
+  "notes": 10353,
+  "ms": 5639,
+  "webMs": 2242,
+  "usd": 0.00431
+ },
+ {
+  "id": "zugc5q",
+  "reply": "Tap2Open looks worth including in a **side-by-side trial**, but don’t assume it will suit every resident. It advertises guest entry by text or email, with no app needed, and time-limited invitations; its keypad option can issue temporary PINs for visitors without smartphones.\n\nCompare it with systems such as CellGate Watchman, which offers remote visitor calls plus temporary or one-time PIN and QR passes. Ask each vendor for a live demo, a full quote (including hardware, cellular/service fees, installation, and support), and references from similar communities.\n\nTo address the participation concern, keep familiar remotes or fobs where compatible, and offer a non-smartphone path. Pilot the system with willing households before replacing the callbox, and check cellular coverage and backup procedures. Residents in one forum discussion also suggested getting several vendor quotes rather than choosing from a single recommendation (owner posts, 2026).\n\nThe key decision is whether the system handles guests conveniently **without relying on permanent shared PINs**; temporary credentials and access logs are features to verify in the demo.\n\nDealing with this yourself? Tell me and I’ll take it from here.",
+  "sources": [
+   {
+    "name": "about.tap2open.com",
+    "where": "",
+    "url": "https://about.tap2open.com/systems/entry-guard-systems/",
+    "sig": "IyBMg2sZrcr2NG77nceTj3"
+   },
+   {
+    "name": "about.tap2open.com",
+    "where": "",
+    "url": "https://about.tap2open.com/markets-and-uses/gated-communities-more/",
+    "sig": "EUrIMvYfQvYC-GBt26_JSA"
+   },
+   {
+    "name": "about.tap2open.com",
+    "where": "",
+    "url": "https://about.tap2open.com/hoa-gate-systems/",
+    "sig": "AkLLfaZqzEGZ_16JftwSNW"
+   },
+   {
+    "name": "2026 thread: Gate and Access Control [SFH], [FL] 400 homes",
+    "where": "reddit.com",
+    "url": "https://www.reddit.com/r/HOA/comments/1qvqdcy/",
+    "passage": "Request 3 take over quotes from Envera Systems, CellGate (Watchman Series) and GoAccess.",
+    "sig": "Hh8OnTNjBqbGudMjJHrhpA"
+   }
+  ],
+  "sonar": "Tap2Open looks worth including in a **side-by-side trial**, but don’t assume it will suit every resident. It advertises guest entry by text or email, with no app needed, and time-limited invitations; its keypad option can issue temporary PINs for visitors without smartphones.[1][2]\n\nCompare it with systems such as CellGate Watchman, which offers remote visitor calls plus temporary or one-time PIN and QR passes.[3] Ask each vendor for a live demo, a full quote (including hardware, cellular/service fees, installation, and support), and references from similar communities.\n\nTo address the participation concern, keep familiar remotes or fobs where compatible, and offer a non-smartphone path. Pilot the system with willing households before replacing the callbox, and check cellular coverage and backup procedures. Residents in one forum discussion also suggested getting several vendor quotes rather than choosing from a single recommendation.[6.1]\n\nThe key decision is whether the system handles guests conveniently **without relying on permanent shared PINs**; temporary credentials and access logs are features to verify in the demo.[1][3]",
+  "notes": 11418,
+  "ms": 4103,
+  "webMs": 2374,
+  "usd": 0.00432
  }
 ]
