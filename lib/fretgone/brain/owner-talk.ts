@@ -22,7 +22,7 @@ export const PITCH = /\b(i (work|am working) (for|at|with)|i['’]m (with|from) 
 /** 这段最多几条（2027-01-02：20 帖实跑里它常比正文还长）。代码截，不靠模型数。 */
 const MOST_BULLETS = 2;
 /** 讲法律怎么规定的整条不要：网友记错的规定（实跑里出过“州里规定至少 10% 准备金”）不能借我们的嘴转述，法律由上面正文和它的出处讲。 */
-export const LAW_CLAIM = /\b(laws?|statutes?|legally|(civil|property) code|state[- ](minimum|mandated|required|cap|limit))\b|法律|法规|州法|州里?规定|依法|违法/i;
+export const LAW_CLAIM = /\b(by law|laws? (says?|requires?|allows?|caps?|limits?|prohibits?|bans?|only)|(under|per) [a-z ]{0,20}laws?\b|state[- ](minimum|mandated?|required|cap|limit)|statutes?|(civil|property) code|legally (required|cannot|can't|must|may not))|法律(规定|要求|允许|禁止|上限)|州法|州里?规定|依法/i;
 
 /** 词只留字母数字，拼成全文检索的式子：一组里任一个，组和组都要有。 */
 export function tsQuery(groups: string[][]): string {
