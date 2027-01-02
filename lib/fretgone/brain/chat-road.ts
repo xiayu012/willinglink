@@ -49,8 +49,10 @@ const WEB_END_MS = 28 * 60_000, MAIL_END_MS = 270_000, ONE_ASK_MS = 240_000;
 const BY_HELPER = new Set(["settle"]);
 const OWNERS_MOST_MS = 10_000;
 /** 段尾或单独一行的一串链接：“参考：[名字](网址) · [名字](网址)”，有没有“参考：”都算。句子中间的链接不动。 */
-const LABEL = String.raw`(?:\*\*)?(?:sources?|links?|参考|来源|资料来源)(?:\*\*)?[ \t]*[:：](?:\*\*)?`;
-const LINK_TAIL = new RegExp(String.raw`(?:(?:^|(?<=[.!?。！？]))[ \t]*(?:${LABEL})?|[ \t]*${LABEL})(?:[ \t]*(?:[·|｜,，、;；]|and)?[ \t]*\[[^\]\n]*\]\(${URL_IN}\))+[ \t.。]*$`, "gim");
+const LABEL = String.raw`(?:\*\*)?(?:[A-Za-z]{2,15}[ \t]){0,2}(?:sources?|links?|参考|来源|资料来源)(?:\*\*)?[ \t]*[:：](?:\*\*)?`;
+/** “参考：某某指南 · [名字](网址)”：夹着的没链接的名字（网址不是搜索给的，web.ts 去掉了链接）也算这一串。 */
+const NAMES = String.raw`(?:[^\n\[\]·|｜.!?。！？]{1,60}[·|｜])*`;
+const LINK_TAIL = new RegExp(String.raw`(?:(?:^|(?<=[.!?。！？]))[ \t]*(?:${LABEL}${NAMES})?)(?:[ \t]*(?:[·|｜,，、;；]|and)?[ \t]*\[[^\]\n]*\]\(${URL_IN}\))+[ \t.。]*$`, "gim");
 const LOOK_MOST_MS = Number(process.env.FRETGONE_LOOK_MOST_MS) || 75_000;
 
 type Options = NonNullable<Parameters<typeof talk>[2]> & { guess?: Guess };
