@@ -48,8 +48,8 @@ const LONG_MAILTO = 2000, LONG_WEB = 7500;
 // 电脑上很多人没有默认邮件程序，mailto 会弹出"你要如何打开"。所以同时给 Gmail / Outlook 网页版写信入口。
 // watch：升级接力（workers/gmail/escalation.mjs）。信抄送 contact@、主题带标签，对方 14 天没回我们给业主发一封写好的第二封。
 // 只给“业主写给对方、对方该回话”的信打开；罚款、账单有自己的跟进，不开。发信的永远是业主自己。
-export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, className, onOpen, disabled: off, watch = false, zh = false, fallback = false, more }: {
-  zh?: boolean; /** 对话里的信：给复制的退路，点了之后说一句没打开怎么办；小字都收进一行。 */ fallback?: boolean; /** 一起收进那一行的别的办法（寄纸质信）。 */ more?: React.ReactNode;
+export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, className, onOpen, disabled: off, watch = false, zh = false, fallback = false }: {
+  zh?: boolean; /** 对话里的信：卡片上只有一个“去我的邮箱发送”，别的什么都不放（jimmy 2027-01-02）。 */ fallback?: boolean;
   to?: string; cc?: string; subject: string; body: string; className: string; onOpen?: () => void; disabled?: boolean; watch?: boolean | "group" | "remind";
 }) {
   const e = encodeURIComponent;
@@ -87,12 +87,10 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
       </p>
   ) : null;
   const note = watch ? (
-      fallback ? why : (
     <details style={{ margin: "6px 0 0", fontSize: 14 }}>
       <summary style={{ cursor: "pointer", color: "#09364e", minHeight: 44, display: "flex", alignItems: "center", fontSize: 15 }}>{zh ? "为什么抄送 contact@fretgone.com" : "Why this copies contact@fretgone.com"}</summary>
       {why}
     </details>
-      )
   ) : remind ? (
     <p style={{ margin: "6px 0 0", fontSize: 15 }}>
       {zh ? "信里没有我们。寄出以后：" : "We are not on this letter. After you send it:"}
@@ -129,21 +127,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
     if (!long) return setAfter("sent");
     void copyText(letterText).then((ok) => setAfter(ok ? "long" : "sent"));
   };
-  const help = fallback && after ? (
-    <p role="status" style={{ margin: 0, textAlign: mobile ? "center" : "left", fontSize: 14, lineHeight: 1.4 }}>{after === "long" ? (zh ? "这封信很长，也替您复制了一份：邮箱里要是不全，粘贴进去。" : "This letter is long, so we copied it too. If your email shows it cut off, paste it in.") : zh ? "没打开？换上面另一个邮箱，或在下面复制这封信。" : "Nothing opened? Try another email choice above, or copy the letter below."}</p>
-  ) : null;
-  // 对话里：复制、为什么抄送、寄纸质信都收在一行里，卡片才轻。
-  const under = fallback ? (
-    <>
-      {help}
-      <details style={{ margin: 0, fontSize: 14 }}>
-        <summary style={{ cursor: "pointer", color: "#556877", minHeight: 44, display: "flex", alignItems: "center", justifyContent: mobile ? "center" : "flex-start", fontSize: 14, textDecoration: "underline" }}>{more ? (zh ? "复制、寄纸质信等" : "Copy, paper mail and more") : zh ? "复制等" : "Copy and more"}</summary>
-        <CopyLetter zh={zh} text={letterText} />
-        {note}
-        {more}
-      </details>
-    </>
-  ) : note;
+  const [choose, setChoose] = useState(false);
   const openApp = (href: string, web: string) => (event: React.MouseEvent) => {
     if (disabled) return;
     tapped();
@@ -160,7 +144,37 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
     { label: zh && fallback ? "打开 Outlook" : "Open in Outlook", href: `https://outlook.live.com/mail/0/deeplink/compose?to=${e(to)}&cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`, web: true },
     { label: zh && fallback ? "其他邮件程序" : "Other email app", href: `mailto:${e(to)}?cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`, web: false },
   ];
-  if (mobile) links.unshift({ ...links.pop()!, label: fallback ? (zh ? "去我的邮箱发送" : "Send from my email") : zh ? "打开邮件发送" : "Open email app" });
+  if (mobile) links.unshift({ ...links.pop()!, label: zh ? "打开邮件发送" : "Open email app" });
+  // 对话里只露一个按钮。手机直接交给系统的邮件程序；电脑上很多人只用网页邮箱、系统没设邮件程序，所以点了再就地选。
+  if (fallback) {
+    const send = zh ? "去我的邮箱发送" : "Send from my email";
+    const full = { justifyContent: "center", width: "100%", position: "static" } as const;
+    return (
+      <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+        {mobile ? (
+          <a className={className} style={{ ...full, position: "sticky", bottom: 8, zIndex: 2 }} href={disabled ? undefined : `mailto:${mailto}`} aria-disabled={disabled}
+            onClick={() => { if (disabled) return; tapped(); leaving(`mailto:${mailto}`); }}>
+            {send} <ArrowUpRight size={16} aria-hidden="true" />
+          </a>
+        ) : (
+          <button type="button" className={className} style={{ ...full, cursor: "pointer" }} disabled={disabled} aria-expanded={choose} onClick={() => setChoose(!choose)}>
+            {send} <ArrowUpRight size={16} aria-hidden="true" />
+          </button>
+        )}
+        {!mobile && choose && (
+          <p style={{ margin: 0, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 20, fontSize: 15 }}>
+            {links.map((l) => (
+              <a key={l.label} href={l.href} target={l.web ? "_blank" : undefined} rel="noopener noreferrer" style={{ textDecoration: "underline", display: "inline-flex", alignItems: "center", minHeight: 44 }}
+                onClick={() => { tapped(); leaving(l.href); }}>
+                {l.web ? l.label.replace(/^(Open in |打开 )/, "") : zh ? "其他邮件程序" : "Other email app"}
+              </a>
+            ))}
+          </p>
+        )}
+        {after === "long" && <p role="status" style={{ margin: 0, textAlign: "center", fontSize: 14, lineHeight: 1.4 }}>{zh ? "这封信很长，也替您复制了一份：邮箱里要是不全，粘贴进去。" : "This letter is long, so we copied it too. If your email cuts it off, paste it in."}</p>}
+      </div>
+    );
+  }
   if (mobile) {
     // 手机：一个主按钮占满宽度，网页版退成一行小字链接，别堆三个大按钮。
     const [main, ...rest] = links;
@@ -180,7 +194,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
             );
           })}
         </p>
-        {under}
+        {note}
       </div>
     );
   }
@@ -192,7 +206,7 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
           {l.label} <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       ))}
-      <div style={{ flexBasis: "100%" }}>{under}</div>
+      <div style={{ flexBasis: "100%" }}>{note}</div>
     </div>
   );
 }
