@@ -2,6 +2,7 @@
 // 翻库由代码固定做：每次都翻，不靠模型自觉。帖子和高赞评论事先挑好搬进网站库 fretgone.owner_talk（lib/db/migrations/manual/fretgone-owner-talk.sql）。
 // 跟 Sonar 那份同时做，只往后面接一段；查不到、出错、来不及，就跟没有这一段一样。
 // 链接和年份由代码接，模型只报第几帖：链接不拼不猜，老价格看得出是哪年的。
+// r/PropertyManagement 不取：那是物业从业者和房东的版，混进来的是出租房和公司电话系统。
 import postgres from "postgres";
 import { HELPER_MODEL } from "./engine";
 import type { gateway } from "./gateway";
@@ -37,7 +38,7 @@ export const findThreads: Find = async (groups) => {
     if (!q) continue;
     const rows = await pool<{ url: string; title: string; year: number; replies: string[] }[]>`
       select url, title, year, replies from fretgone.owner_talk
-      where words @@ to_tsquery('english', ${q})
+      where words @@ to_tsquery('english', ${q}) and url not like '%/r/PropertyManagement/%'
       order by ts_rank(words, to_tsquery('english', ${q})) * ln(2 + jsonb_array_length(replies)) desc
       limit ${THREADS}`;
     if (rows.length >= 3 || (n === 1 && rows.length)) return [...rows];
@@ -45,8 +46,8 @@ export const findThreads: Find = async (groups) => {
   return [];
 };
 
-const WORDS = `Give English search words for finding forum threads by homeowners that bear on the question below. JSON only: {"groups":[["synonym","synonym"],["..."]]}. One to three groups, the main subject first; a thread has to match one term of every group.`;
-const SUM = `Below are a question and replies from numbered forum threads. In the language of the question, give at most four short bullets of what these people say that helps answer it: names, prices, experiences, including where they disagree. Say it as what some owners say. End each bullet with its thread number like [3]. Only what the replies say; leave out advertising. If nothing helps, answer NONE.`;
+const WORDS = `Give English search words for finding forum threads by homeowners that bear on the question below. The threads are from homeowner and condo association forums, so leave out words like HOA or association. JSON only: {"groups":[["synonym","synonym"],["..."]]}. One to three groups, the main subject first; a thread has to match one term of every group.`;
+const SUM = `Below are a question about homeowner associations and replies from numbered forum threads. In the language of the question, give at most four short bullets of what these people say that helps answer it: names, prices, experiences, including where they disagree. Say it as what some owners say. End each bullet with its thread number like [3]. Only what the replies say; leave out advertising and threads about something else. If nothing helps, answer NONE.`;
 
 /** 模型交回来的几条：没标对帖子号的不要，它自己写的网址去掉，链接和年份代码接。 */
 export function bullets(text: string, threads: Thread[], zh: boolean): { lines: string[]; urls: string[] } {
@@ -82,7 +83,7 @@ export async function ownersSay(call: typeof gateway, question: string, zh: bool
       .filter((t) => t.replies.length);
     if (!threads.length) return none();
     const pages = threads.map((t, i) => `[${i + 1}] ${t.title} (${t.year})\n${t.replies.map((r) => `- ${r}`).join("\n")}`).join("\n\n");
-    const { lines, urls } = bullets(await ask(SUM, `Question: ${question}\n\n${pages}`, false, 15_000), threads, zh);
+    const { lines, urls } = bullets(await ask(SUM, `Question: ${question}\n${zh ? "Write the bullets in Simplified Chinese.\n" : ""}\n${pages}`, false, 15_000), threads, zh);
     return lines.length ? { text: `${HEADS[zh ? 1 : 0]}\n${lines.join("\n")}`, urls, usd } : none();
   } catch (error) {
     console.warn("owner talk failed", error instanceof Error ? error.message.slice(0, 160) : "unknown");
