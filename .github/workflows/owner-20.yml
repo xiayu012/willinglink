@@ -2,7 +2,7 @@ name: Owner talk 20
 on:
   push:
     branches: [claude/owner-20]
-    paths: [compare20/run.ts, compare20/b-threads.json]
+    paths: [compare20/one.ts, compare20/one-ids.json, lib/fretgone/brain/**]
 permissions:
   contents: write
 jobs:
@@ -18,7 +18,7 @@ jobs:
           node-version: 22
       - run: npx -y pnpm@9.12.3 install --frozen-lockfile --ignore-scripts
       - run: node scripts/gen-feature-index.mjs
-      - run: NODE_OPTIONS=--conditions=react-server npx tsx compare20/run.ts
+      - run: NODE_OPTIONS=--conditions=react-server npx tsx compare20/one.ts
       - run: |
           git config user.name claude
           git config user.email noreply@anthropic.com

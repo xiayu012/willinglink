@@ -26,7 +26,7 @@ import { whole } from "./letter-boxes";
 import type { Guess } from "./levers/clues";
 import { sealLetter } from "./own-letter";
 import { ANSWER_THEM, ANSWERED, ASK_INVITE, BELOW_WORDS, CARRY_OUT, GOAL, ONE_POINT, ownCameIn, SETTLE_IT, WHAT_NEXT, WHAT_NOW, WHOLE_MATTER } from "./own-words";
-import { ownersSay } from "./owner-talk";
+import { ownerNotes, weave } from "./owner-talk";
 import { pageParts } from "./page-parts";
 import { ABOUT, insideFor, menu, THINGS } from "./things";
 import { pickSources, type Seen, signed, tableSeen, URL_IN } from "./sources";
@@ -64,7 +64,7 @@ type Spec = { type: "function"; function: { name: string; description: string; p
 type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 type Engine = { tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void };
 /** 换得掉的几处，考试时用。 */
-type Deps = { pages?: typeof pageParts; look?: typeof photosFor; law?: typeof searchLaw; web?: typeof searchWeb; talk?: typeof ownersSay; now?: () => number };
+type Deps = { pages?: typeof pageParts; look?: typeof photosFor; law?: typeof searchLaw; web?: typeof searchWeb; talk?: typeof ownerNotes; now?: () => number };
 
 /** 来往里查到过的东西。 */
 const resultsIn = (list: ModelMessage[]) => list.flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.output.type === "text" && !isShown(p.output.value) ? [p.output.value] : []));
@@ -83,7 +83,7 @@ export const inTime = <T>(name: string, work: Promise<T>, most = LOOK_MOST_MS): 
   return Promise.race([work, new Promise<{ error: string }>((go) => { timer = setTimeout(() => go({ error: "that took too long, nothing came back" }), most); })]).finally(() => clearTimeout(timer));
 };
 /** 网页或邮件的一回合：以前的来往加上这一句 → 回话（信标好头尾）和新的来往。没答成返回空回话，由外面照旧直接回答。 */
-export async function chatTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options, call: typeof gateway = gateway, about = options.background, { pages = pageParts, look = photosFor, law = searchLaw, web = searchWeb, talk: owners = ownersSay, now = Date.now }: Deps = {}): Promise<CaseTurn> {
+export async function chatTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options, call: typeof gateway = gateway, about = options.background, { pages = pageParts, look = photosFor, law = searchLaw, web = searchWeb, talk: owners = ownerNotes, now = Date.now }: Deps = {}): Promise<CaseTurn> {
   const began = now(), ms: Ms = {}, steps: string[] = [];
   const file = fileOf(before), past = chatOf(before), own = [...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came])].join("\n\n");
   // 前三问每件事只问一次。以前没真查过的（只打了个招呼、正在漏水先救急），他再开口就从头问。
@@ -211,24 +211,24 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     // 搜一下就能答好的：他的原话给带搜索的模型，答案带出处，后面代码接一句。搜不成就照常走五步。
     if (seen.ask && !past.length && !options.notice && !options.inbound && !came.startsWith(ANSWERED)) {
       options.onStep?.("search_web");
-      // 业主怎么说跟搜索同时做；搜索回来后最多再等它一会儿，等不到就不带。
-      const theirs = timed(ms, "owners", owners(call, String(scrub(came)), zh));
-      const got = await timed(ms, "ask", web(came, true));
+      // 先翻业主原话，交给搜索模型一次写成一个回答；翻不到、来不及就照常只搜。
+      const dug = await inTime("read_owner_talk", timed(ms, "owners", owners(call, String(scrub(came)))), OWNERS_MOST_MS).catch(() => undefined);
+      const owned = dug && "notes" in dug ? dug : undefined;
+      usd += owned?.usd ?? 0;
+      const got = await timed(ms, "ask", web(came, true, owned?.notes ?? ""));
       usd += got.usd;
-      const { found, sources = [] } = got.out as { found?: string; sources?: string[] };
+      const { found: raw, sources = [] } = got.out as { found?: string; sources?: string[] };
+      const say = raw ? weave(raw, owned?.threads ?? [], zh) : undefined;
+      const found = say && (options.channel ?? "web") === "web" ? say.plain : say?.text;
       if (found) {
         steps.push("step:door:ask");
-        const extra = await inTime("read_owner_talk", theirs, OWNERS_MOST_MS).catch(() => undefined);
-        const say = extra && "text" in extra ? extra : undefined;
-        if (say) usd += say.usd;
-        if (say?.text) steps.push("step:door:owners");
+        if (say?.sources.length) steps.push("step:door:owners");
         // 网页上出处摆在回话下面的卡里，回话里不再堆一份网址；邮件没有卡，照旧写在信里。
         const onPage = (options.channel ?? "web") === "web";
         const linksIn = (text: string) => [...text.matchAll(new RegExp(String.raw`\]\((${URL_IN})\)`, "g"))].map((m) => m[1]);
         const inText = linksIn(found);
         // 网页上网页来源和原帖都收进“依据”那一行（2027-01-02）：段尾列链接的那一串、[3] 这种标号都不再摆，原帖链接也不夹在正文里。邮件没有那一行，照旧写在信里。
         let shown = found.trim();
-        const theirPart = (onPage ? say?.plain : say?.text) ?? "";
         if (onPage) {
           const web = pickSources([...sources, ...inText].map((url) => ({ kind: "search" as const, url })), [found, ...sources].join("\n"));
           // 同一个 Reddit 帖子，搜索给的网址带标题尾巴、业主那段的不带：只列一行，留有原话和标题的那一行。
@@ -238,7 +238,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
           const listed = (url: string) => list.some((x) => pageKey(x.url) === pageKey(url));
           shown = shown.replace(/[ \t]?(?:\[\d{1,2}\])+(?!\()/g, "").replace(LINK_TAIL, (tail) => (linksIn(tail).every(listed) ? "" : tail)).replace(list.length ? BARE_SOURCES : /(?!)/, "").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
         }
-        spokenNow = [shown, ...(sources.length && !onPage ? [`${zh ? "来源：" : "Sources:"}\n${sources.map((x, i) => `[${i + 1}] ${x}`).join("\n")}`] : []), ...(theirPart ? [theirPart] : []), ASK_INVITE[zh ? 1 : 0]].join("\n\n");
+        spokenNow = [shown, ...(sources.length && !onPage ? [`${zh ? "来源：" : "Sources:"}\n${sources.map((x, i) => `[${i + 1}] ${x}`).join("\n")}`] : []), ASK_INVITE[zh ? 1 : 0]].join("\n\n");
         chat = [{ role: "user", content: `${today(began).trim()}\n\n${came}` }, { role: "assistant", content: [{ type: "text", text: spokenNow }] }];
         asked = answered = true;
         return { text: spokenNow, usd: 0, timing: { tools: [] } };

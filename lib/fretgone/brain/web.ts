@@ -30,11 +30,14 @@ export function cited(text: string, all: string[]): { found: string; sources: st
   return { found, sources: linked ? [] : used.length ? used : urls.slice(0, 5) };
 }
 
-async function door(q: string): Promise<{ out: unknown; usd: number }> {
+// 有业主原话时跟着系统提示给它（搜索只看他的问题，不看这里），一次写成一个回答（jimmy 2027-01-02 同意试）。
+const WITH_OWNERS = "Below are forum replies from homeowners. Work their concrete numbers and experiences into your answer where they help, as what some owners say, never as law or fact, and end each such sentence with the reply number, like [3.2].";
+
+async function door(q: string, notes = ""): Promise<{ out: unknown; usd: number }> {
   const apiKey = process.env.AI_GATEWAY_API_KEY?.trim();
   try {
     const gateway = createGateway({ ...(apiKey ? { apiKey } : {}), fetch: (url, init) => noted(fetch)(url, init) });
-    const r = await generateText({ model: gateway(DOOR_MODEL), system: SHORT, prompt: q, providerOptions: US, maxOutputTokens: 900, maxRetries: 0, abortSignal: AbortSignal.timeout(30_000) });
+    const r = await generateText({ model: gateway(DOOR_MODEL), system: notes ? `${SHORT.replace("120", "170")} ${WITH_OWNERS}\n\n${notes}` : SHORT, prompt: q, providerOptions: US, maxOutputTokens: 900, maxRetries: 0, abortSignal: AbortSignal.timeout(30_000) });
     const usd = Number((r.providerMetadata?.gateway as { cost?: unknown } | undefined)?.cost ?? 0);
     const { found, sources } = cited(r.text, r.sources.flatMap((x) => (x.sourceType === "url" ? [x.url] : [])));
     if (!found) return { out: { error: "search did not work just now" }, usd };
@@ -46,11 +49,11 @@ async function door(q: string): Promise<{ out: unknown; usd: number }> {
 }
 
 /** own：门口“只是打听”的那条路（chat-road.ts），只发他自己的话。 */
-export async function searchWeb(query: string, own = false): Promise<{ out: unknown; usd: number }> {
+export async function searchWeb(query: string, own = false, notes = ""): Promise<{ out: unknown; usd: number }> {
   const key = process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
   const q = String(scrub(query)).trim().slice(0, own ? 4000 : 400);
   if (!key || !q) return { out: { error: "search is not available" }, usd: 0 };
-  if (own) return door(q);
+  if (own) return door(q, notes);
   try {
     const res = await noted(fetch)("https://ai-gateway.vercel.sh/v1/chat/completions", {
       method: "POST",

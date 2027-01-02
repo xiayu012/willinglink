@@ -24,6 +24,9 @@ const MOST_BULLETS = 2;
 /** 讲法律怎么规定的整条不要：网友记错的规定（实跑里出过“州里规定至少 10% 准备金”）不能借我们的嘴转述，法律由上面正文和它的出处讲。 */
 export const LAW_CLAIM = /\b(by law|laws? (says?|requires?|allows?|caps?|limits?|prohibits?|bans?|only)|(under|per) [a-z ]{0,20}laws?\b|state[- ](minimum|mandated?|required|cap|limit)|statutes?|(civil|property) code|legally (required|cannot|can't|must|may not))|法律(规定|要求|允许|禁止|上限)|州法|州里?规定|依法/i;
 
+/** 说“这些回复没讲到”的不是业主的话（40 帖实跑里整段只剩这么一句也摆出来过）。 */
+const NOT_SAID = /\b(none of (the|these) (replies|threads|posts|comments)|(replies|threads|posts|comments) (here )?(do not|don['’]t|are unrelated|are about)|rest of the (replies|threads|posts))\b|(回复|帖子|评论)[^。]{0,8}(没有|未|都不)(提|涉及|讨论|回答)/i;
+
 /** 词只留字母数字，拼成全文检索的式子：一组里任一个，组和组都要有。 */
 export function tsQuery(groups: string[][]): string {
   return groups
@@ -68,11 +71,13 @@ export function bullets(text: string, threads: Thread[], zh: boolean): { lines: 
     // [3.2]：第 3 帖第 2 条。只写了帖子号的，点开只给链接。
     const marks = [...raw.matchAll(MARK)].flatMap((m) => m[1].split(/[,，、]/).map((x) => x.trim().split(".").map(Number)));
     const from = [...new Set(marks.map(([i]) => threads[i - 1]))].filter(Boolean).slice(0, 2);
-    const said = raw.replace(MARK, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/^\s*(?:[-*•]|\d+[.)、])\s*/, "").replace(/[ \t]+(?=[.,;:!?。，；：！？）)])/g, "").replace(/\bThreads? \d+(?:\.\d+)?\b/g, "One thread").trim();
-    if (!from.length || !said || LAW_CLAIM.test(said)) continue;
+    const said = raw.replace(MARK, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/^\s*(?:[-*•]|\d+[.)、])\s*/, "").replace(/[ \t]*[(（][\s,;，、]*[)）]/g, "").replace(/[ \t]+(?=[.,;:!?。，；：！？）)])/g, "").replace(/\bThreads? \d+(?:\.\d+)?\b/g, "One thread").trim();
+    if (!from.length || !said || LAW_CLAIM.test(said) || NOT_SAID.test(said)) continue;
     const links = from.map((t) => `[${zh ? `${t.year} 年原帖` : `${t.year} thread`}](${t.url})`);
     lines.push(`- ${said} ${links.join(" ")}`);
-    plain.push(`- ${said}`);
+    // 网页上不带链接，年份照样跟在句尾：2023 年的价钱、“这周就打电话”这种话，看得出是旧的。
+    const years = [...new Set(from.map((t) => t.year))].join(zh ? "、" : ", ");
+    plain.push(zh ? `- ${said}（${years} 年）` : `- ${said} (${years})`);
     for (const t of from) {
       const had = used.get(t) ?? new Set<string>();
       used.set(t, had);
@@ -112,4 +117,64 @@ export async function ownersSay(call: typeof gateway, question: string, zh: bool
     console.warn("owner talk failed", error instanceof Error ? error.message.slice(0, 160) : "unknown");
     return none();
   }
+}
+
+const NOTE_THREADS = 8, NOTE_CHARS = 400;
+
+/** 问出检索词、翻库，摆成给搜索模型看的原话；翻不到就是空的。 */
+export async function ownerNotes(call: typeof gateway, question: string, find?: Find): Promise<{ notes: string; threads: Thread[]; usd: number }> {
+  let usd = 0;
+  const none = () => ({ notes: "", threads: [] as Thread[], usd });
+  if (!find && !process.env.POSTGRES_URL?.trim()) return none();
+  try {
+    const r = await call({ model: HELPER_MODEL, why: "owner-talk", system: WORDS, note: "", messages: [{ role: "user", content: question }], tools: [], json: true, effort: "low", timeout: 4000, maxTokens: 1200 });
+    usd += r?.usd ?? 0;
+    const got = r?.message.content ?? "";
+    const groups = (JSON.parse(got.slice(got.indexOf("{"), got.lastIndexOf("}") + 1)) as { groups?: unknown }).groups;
+    if (!Array.isArray(groups)) return none();
+    const threads = (await (find ?? findThreads)(groups.filter(Array.isArray) as string[][]))
+      .map((t) => ({ ...t, replies: t.replies.filter((x) => !PITCH.test(x)).map((x) => scrubShapes(x.replace(/https?:\/\/\S+/g, "").trim()).slice(0, NOTE_CHARS)) }))
+      .filter((t) => t.replies.length)
+      .slice(0, NOTE_THREADS);
+    const notes = threads.map((t, i) => `${t.title} (${t.year})\n${t.replies.map((x, j) => `[${i + 1}.${j + 1}] ${x}`).join("\n")}`).join("\n\n");
+    return { notes, threads, usd };
+  } catch (error) {
+    console.warn("owner notes failed", error instanceof Error ? error.message.slice(0, 160) : "unknown");
+    return none();
+  }
+}
+
+const OWN_MARKS = /(?:[ \t]*\[\d{1,2}\.\d{1,2}(?:\s*[,;，、]\s*\d{1,2}\.\d{1,2})*\])+/g;
+
+/** 回答里标了原话号的句子：代码接上“网友帖子 + 年份”和原帖；讲法律怎么规定的那句不要。标号全拿掉。 */
+export function weave(answer: string, threads: Thread[], zh: boolean): { text: string; plain: string; sources: Source[] } {
+  const used = new Map<Thread, Set<string>>();
+  const moved = answer.replace(new RegExp(`([.!?。！？])(${OWN_MARKS.source})`, "g"), "$2$1");
+  const linked: string[] = [], bare: string[] = [];
+  for (const line of moved.split("\n")) {
+    const parts = line.split(/(?<=[.!?])(?=\s)|(?<=[。！？])/).map((part) => {
+      const from: Thread[] = [];
+      for (const mark of part.match(OWN_MARKS) ?? []) for (const [, i, r] of mark.matchAll(/(\d+)\.(\d+)/g)) {
+        const t = threads[Number(i) - 1], reply = t?.replies[Number(r) - 1];
+        if (!t || !reply) continue;
+        if (!from.includes(t)) from.push(t);
+        used.set(t, (used.get(t) ?? new Set<string>()).add(reply));
+      }
+      return { said: part.replace(OWN_MARKS, ""), from };
+    }).filter((x) => !(x.from.length && LAW_CLAIM.test(x.said)));
+    const put = (links: boolean) => parts.map((x) => {
+      if (!x.from.length) return x.said;
+      const years = [...new Set(x.from.map((t) => t.year))].join(zh ? "、" : ", ");
+      const tag = links ? ` ${x.from.map((t) => `[${zh ? `${t.year} 年原帖` : `${t.year} owner post`}](${t.url})`).join(" ")}` : zh ? `（网友帖子，${years} 年）` : ` (owner posts, ${years})`;
+      return x.said.replace(/([.!?。！？:：*]*)$/, `${tag}$1`);
+    }).join("");
+    if (line.trim() && !parts.length) continue;
+    linked.push(put(true));
+    bare.push(put(false));
+  }
+  const sources = [...used].map(([t, replies]): Source => {
+    const passage = quote([...replies].slice(0, 2));
+    return { name: `${zh ? `${t.year} 年原帖：` : `${t.year} thread: `}${t.title.length > 60 ? `${t.title.slice(0, 60).trimEnd()}…` : t.title}`, where: "reddit.com", url: t.url, ...(passage ? { passage } : {}) };
+  });
+  return { text: linked.join("\n").trim(), plain: bare.join("\n").trim(), sources };
 }
