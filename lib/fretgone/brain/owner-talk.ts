@@ -63,7 +63,7 @@ export function bullets(text: string, threads: Thread[], zh: boolean): { lines: 
     // [3.2]：第 3 帖第 2 条。只写了帖子号的，点开只给链接。
     const marks = [...raw.matchAll(MARK)].flatMap((m) => m[1].split(/[,，、]/).map((x) => x.trim().split(".").map(Number)));
     const from = [...new Set(marks.map(([i]) => threads[i - 1]))].filter(Boolean).slice(0, 2);
-    const said = raw.replace(MARK, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/^\s*(?:[-*•]|\d+[.)、])\s*/, "").trim();
+    const said = raw.replace(MARK, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/^\s*(?:[-*•]|\d+[.)、])\s*/, "").replace(/[ \t]+(?=[.,;:!?。，；：！？）)])/g, "").trim();
     if (!from.length || !said) continue;
     const links = from.map((t) => `[${zh ? `${t.year} 年原帖` : `${t.year} thread`}](${t.url})`);
     lines.push(`- ${said} ${links.join(" ")}`);

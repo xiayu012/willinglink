@@ -1,5 +1,6 @@
 import { createGateway, generateText } from "ai";
 import { noted } from "./call-log";
+import { URL_IN } from "./sources";
 import { scrub } from "@/workers/gmail/brain.mjs";
 
 // 搜索框 AI 的联网搜索（jimmy 2026-12-20：“要给它装载上网络搜索的能力……根据具体的 case 搜到具体的法条”）。
@@ -13,18 +14,31 @@ const DOOR_MODEL = process.env.FRETGONE_DOOR_MODEL?.trim() || "perplexity/sonar"
 const US = { perplexity: { web_search_options: { user_location: { country: "US" } } } };
 const SHORT = "Answer in at most 120 words, plain and easy to read, in the language of the question. Link your sources.";
 
+/** 搜索模型交回的话和它给的网址（按它的顺序）→ 给他看的话和要列的网址。
+ *  正文里的链接只留搜索真给了网址的，别的只留名字：不摆编出来的链接。
+ *  [3] 这种标号是“第 3 个网址”：正文带链接时下面不列网址，标号没处可指，拿掉；不带链接时只列它标到的那几个，重新编号（2027-01-02：以前固定列前 5 个，标号和网址对不上）。 */
+export function cited(text: string, all: string[]): { found: string; sources: string[] } {
+  const urls = [...new Set(all)], used: string[] = [];
+  const named = text.replace(new RegExp(String.raw`\[([^\]\n]+)\]\((${URL_IN})\)`, "g"), (link, label: string, url: string) => (urls.includes(url) ? link : label));
+  const linked = /\]\(https?:/.test(named);
+  const found = named.replace(/[ \t]?\[(\d{1,2})\](?!\()/g, (mark, n: string) => {
+    const url = all[Number(n) - 1];
+    if (linked || !url) return "";
+    if (!used.includes(url)) used.push(url);
+    return `${mark.startsWith("[") ? "" : " "}[${used.indexOf(url) + 1}]`;
+  }).trim().slice(0, 6000);
+  return { found, sources: linked ? [] : used.length ? used : urls.slice(0, 5) };
+}
+
 async function door(q: string): Promise<{ out: unknown; usd: number }> {
   const apiKey = process.env.AI_GATEWAY_API_KEY?.trim();
   try {
     const gateway = createGateway({ ...(apiKey ? { apiKey } : {}), fetch: (url, init) => noted(fetch)(url, init) });
     const r = await generateText({ model: gateway(DOOR_MODEL), system: SHORT, prompt: q, providerOptions: US, maxOutputTokens: 900, maxRetries: 0, abortSignal: AbortSignal.timeout(30_000) });
     const usd = Number((r.providerMetadata?.gateway as { cost?: unknown } | undefined)?.cost ?? 0);
-    const urls = [...new Set(r.sources.flatMap((x) => (x.sourceType === "url" ? [x.url] : [])))];
-    // 正文里的链接只留搜索真给了网址的，别的只留名字：不摆编出来的链接。
-    const found = r.text.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (all, label: string, url: string) => (urls.includes(url) ? all : label)).trim().slice(0, 6000);
+    const { found, sources } = cited(r.text, r.sources.flatMap((x) => (x.sourceType === "url" ? [x.url] : [])));
     if (!found) return { out: { error: "search did not work just now" }, usd };
-    // 正文里已经带着链接的，下面不再堆一份网址。
-    return { out: { found, sources: /\]\(https:/.test(found) ? [] : urls.slice(0, 5) }, usd };
+    return { out: { found, sources }, usd };
   } catch (error) {
     console.warn("door search failed", error instanceof Error ? error.message.slice(0, 160) : "unknown");
     return { out: { error: "search did not work just now" }, usd: 0 };

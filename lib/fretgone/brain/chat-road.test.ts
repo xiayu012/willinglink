@@ -420,7 +420,7 @@ test("门口：只是打听的不走五步，短答带出处和一句邀请；�
   const first = keepFinal(t.reply!);
   assert.deepEqual(m.steps(), []);
   assert.deepEqual(sent, [["What do HOA dues pay for?", true]]);
-  assert.equal(first.text, "Dues pay for shared things.[1]\n\nIf this is happening to you, tell me what happened and I will take it on.");
+  assert.equal(first.text, "Dues pay for shared things.\n\nIf this is happening to you, tell me what happened and I will take it on.");
   assert.deepEqual(t.basis!.sources.map((x) => x.url), ["https://example.org/dues"]);
   assert.ok(first.steps.includes("step:door:ask"));
   assert.ok(Math.abs(first.usd - 0.015) < 1e-9, String(first.usd));
