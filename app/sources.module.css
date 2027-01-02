@@ -1,90 +1,104 @@
-/* 依据小卡。类名写两遍是为了盖过外层 .site a、.site ul 之类的规则。 */
+/* 依据：一行小灰字，点开就地展开。类名写两遍是为了盖过外层 .site a、.site ul、summary 之类的规则。 */
 .sources.sources {
-  margin: 0 0 20px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", Helvetica, Arial, sans-serif;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: #556877;
+  text-align: left;
 }
-.title.title {
-  margin: 0 0 8px;
-  font-size: 13px;
-  font-weight: 700;
+.count.count,
+.line.line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  margin: 0;
+  font-size: inherit;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  list-style: none;
+}
+.count.count {
+  width: fit-content;
+}
+.count::-webkit-details-marker,
+.line::-webkit-details-marker {
+  display: none;
+}
+/* 小箭头是字，不靠颜色也看得出能点、开没开。 */
+.count.count::after,
+.line.line::after {
+  content: "›";
+  flex: none;
+  width: 10px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1;
+}
+details[open] > .count.count::after,
+details[open] > .line.line::after {
+  content: "›";
+  transform: rotate(90deg);
+}
+.count.count:hover,
+.line.line:hover {
   color: #09364e;
 }
+.count.count:focus-visible,
+.line.line:focus-visible,
+.link.link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
 .list.list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .list.list li {
-  min-width: 0;
   margin: 0;
   padding: 0;
 }
-.card.card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  box-sizing: border-box;
-  height: 100%;
-  min-height: 52px;
-  padding: 8px 12px;
-  border: 1px solid #d3dfe6;
-  border-radius: 12px;
-  background: #f5f5f7;
-  color: #09364e;
-  text-decoration: none;
-  transition: border-color 0.15s, background-color 0.15s;
+.body {
+  margin: 0 0 6px;
+  padding-left: 10px;
+  border-left: 2px solid #d3dfe6;
 }
-.card.card:hover {
-  border-color: #6394ae;
-  background: #eaf1f5;
-}
-.card.card:focus-visible {
-  outline: 2px solid #09364e;
-  outline-offset: 2px;
-}
-.number {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border: 1px solid #a9c4d2;
-  border-radius: 50%;
-  background: #fff;
-  font-size: 11.5px;
-  font-weight: 700;
-}
-.words {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-.name {
+.passage.passage {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: inherit;
+  font-style: normal;
+  white-space: pre-line;
   overflow-wrap: anywhere;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.35;
 }
-.where {
-  overflow: hidden;
+.link.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: #09364e;
   font-size: 12px;
-  line-height: 1.4;
-  color: #556877;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
 }
-.go {
-  flex: none;
-  font-size: 13px;
-  color: #6394ae;
+@media (pointer: coarse) {
+  .count.count,
+  .line.line,
+  .link.link {
+    min-height: 44px;
+  }
 }
 @media (forced-colors: active) {
-  .card.card,
-  .number {
-    border: 1px solid CanvasText;
+  .body {
+    border-left-color: CanvasText;
+  }
+  .link.link {
+    color: LinkText;
   }
 }

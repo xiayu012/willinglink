@@ -23,7 +23,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
   if (row === "making") return <main className={`${styles.site} ${page.page}`}><p className={page.fine}>This chat is still being prepared. Reload the page in a moment.</p></main>;
   const s = JSON.parse(row.detail) as Shared;
   const t = (en: string, cn: string) => (s.zh ? cn : en);
-  const turns = splitTurns(s.text);
+  const turns = splitTurns(s.text), last = turns.findLastIndex((x) => x.who === "ai");
   return (
     <main className={`${styles.site} ${page.page}`}>
       <header className={page.top}>
@@ -39,10 +39,10 @@ export default async function Page({ params }: { params: Promise<{ token: string
             <section key={i} className={page.answer} aria-label="FretGone AI">
               <p className={page.who}><span aria-hidden="true">AI</span>FretGone</p>
               <AnswerText text={turn.text} />
+              {i === last && <Sources list={s.sources} zh={s.zh} />}
             </section>
           ),
         )}
-        <Sources list={s.sources} zh={s.zh} />
         <AskYours token={token} zh={s.zh} />
         <p className={page.fine}>{t("This is not legal advice, and your state or your documents may differ.", "这不是法律意见，您所在的州和小区文件可能不同。")}</p>
       </div>
