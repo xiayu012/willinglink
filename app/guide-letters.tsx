@@ -78,7 +78,7 @@ function InlinePage({ slug, title, values, zh, start }: { slug: string; title: s
 
 // 聊天里直接出信（2026-12-19 jimmy：开发和 AI 要一体，“无非就是连一种连接的动作”）。信就是各功能说明书里现成的纯函数，
 // 这里拿导购问到的答案去调它：功能改了、新增了，这里自动跟着有，不用另外做页面。
-export function GuideLetters({ items, onOpen, zh = false, fresh = true, home }: { /** 他话里说过的州（只说了一个时）：功能页打开就选好，不再问一遍。 */ home?: string; zh?: boolean; /** 信是这一轮刚写好或改过的：展开；只是接着问话时收成一行，别把新问题顶出屏幕。 */ fresh?: boolean; items: { id: string; title: string; href: string; values: Answers; lawNote?: string; alsoAsk?: string[] }[]; onOpen: (id: string) => void }) {
+export function GuideLetters({ items, onOpen, zh = false, fresh = true, home, solo = false }: { /** 只有这一封、外面已经有一句话说它：不再套一层标题。 */ solo?: boolean; /** 他话里说过的州（只说了一个时）：功能页打开就选好，不再问一遍。 */ home?: string; zh?: boolean; /** 信是这一轮刚写好或改过的：展开；只是接着问话时收成一行，别把新问题顶出屏幕。 */ fresh?: boolean; items: { id: string; title: string; href: string; values: Answers; lawNote?: string; alsoAsk?: string[] }[]; onOpen: (id: string) => void }) {
   const [edits, setEdits] = useState<Record<string, { from: string; text: string }>>({});
   const [to, setTo] = useState<Record<string, string>>({});
   const [ref] = useState(() => Math.random().toString(36).slice(2, 10));
@@ -109,9 +109,9 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true, home }: 
         const sendTo = to[item.id] || (second ? "" : m.sendTo?.(answers) ?? "");
         const mailable = second ? true : m.mailable?.(answers) ?? true;
         return (
-          <details key={item.id} className={`${styles.idrDraftWrap} ${styles.letterCard}`} open={fresh && n === letters.length - 1}>
+          <details key={item.id} className={solo ? styles.idrDraftWrap : `${styles.idrDraftWrap} ${styles.letterCard}`} open={solo || (fresh && n === letters.length - 1)}>
             {/* 手机界面检查 2026-12-23：几封信折在一起时看不出哪封是刚写的，标题又小又淡。标题放大，最新一封带个标记。 */}
-            <summary style={{ minHeight: 48, display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontWeight: 700, fontSize: 16, lineHeight: 1.35 }}><span style={{ flex: 1, minWidth: 0 }}>{second ? `${zh ? "写好了：" : "Ready: "}${item.title}` : zh ? `写好了：${cardText(item.id, item.title, "").zh?.title ?? item.title}` : `Ready: ${item.title}`}</span>{letters.length > 1 && n === letters.length - 1 && <span style={{ flex: "none", padding: "2px 8px", borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 12, fontWeight: 600 }}>{zh ? "最新" : "Newest"}</span>}</summary>
+            <summary style={{ minHeight: 48, display: solo ? "none" : "flex", alignItems: "center", gap: 8, cursor: "pointer", fontWeight: 700, fontSize: 16, lineHeight: 1.35 }}><span style={{ flex: 1, minWidth: 0 }}>{second ? `${zh ? "写好了：" : "Ready: "}${item.title}` : zh ? `写好了：${cardText(item.id, item.title, "").zh?.title ?? item.title}` : `Ready: ${item.title}`}</span>{letters.length > 1 && n === letters.length - 1 && <span style={{ flex: "none", padding: "2px 8px", borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 12, fontWeight: 600 }}>{zh ? "最新" : "Newest"}</span>}</summary>
             {mailable && <input type="email" multiple className={styles.idrTo} placeholder={second ? second.recipient : zh ? "收信人邮箱" : m.recipient} aria-label={second ? second.recipient : m.recipient} value={sendTo} onChange={(e) => setTo((t) => ({ ...t, [item.id]: e.target.value }))} />}
             <AutoGrow className={styles.idrDraft} label={`Editable letter: ${item.title}`} value={text} onChange={(v) => setEdits((x) => ({ ...x, [item.id]: { from: body, text: v } }))} />
             {mailable && <DraftLinks zh={zh} watch={second ? second.watch !== false : typeof m.watch === "function" ? m.watch(answers) : m.watch ?? true} cc={second?.watch === false ? undefined : m.cc} className={styles.idrOpenMail} to={sendTo} subject={second ? second.subject : typeof m.subject === "string" ? m.subject : m.subject(answers, ref)} body={text} onOpen={() => onOpen(item.id)} />}
@@ -158,7 +158,7 @@ export function GuideLetters({ items, onOpen, zh = false, fresh = true, home }: 
 /** 中文页面里最常留下的几格写中文，信里照旧是英文。 */
 const ZH_LABEL: Record<string, string> = { "your name": "您的姓名（英文）", "your name and unit": "您的姓名（英文）和门牌或单元号", "name": "姓名（英文）", "your name and title": "您的姓名（英文）和职务", "title": "职务", "role": "职务", "your unit": "您的单元号", "your address": "您的地址", "signature": "签名（英文姓名）" };
 
-export function OwnLetter({ subject, body, check = [], notes = [], unchecked = false, watch = "remind", zh = false, fresh = true, many = false, edit: was, onEdit, onOpen, sendAs }: { /** 这封信是开某一样用的：编号、标题、抄送在他点发送时由代码加（lib/fretgone/brain/things）。 */ sendAs?: SendAs; /** 不止一封：标题上写是哪一封。 */ many?: boolean; /** 他以前在这个框里改过的。 */ edit?: Edit; /** 他改了字、填了空或邮箱：告诉对话，AI 替他寄的也是这一份。 */ onEdit?: (e: Edit) => void; /** 这一轮刚写好的才展开；接着聊别的时收成一行，别让旧信占满屏幕（2026-12-26 手机走查）。 */ fresh?: boolean; subject: string; body: string; blanks?: number; /** 从信里拿出来、要他或律师确认的话。 */ notes?: string[]; /** 信里他没跟我们说过的句子：留在信里，请他核对。 */ check?: string[]; /** 这封信的事实没能核对。 */ unchecked?: boolean; watch?: true | "remind"; zh?: boolean; onOpen: () => void }) {
+export function OwnLetter({ subject, body, check = [], notes = [], unchecked = false, watch = "remind", zh = false, fresh = true, many = false, edit: was, onEdit, onOpen, sendAs, solo = false }: { /** 同 GuideLetters。 */ solo?: boolean; /** 这封信是开某一样用的：编号、标题、抄送在他点发送时由代码加（lib/fretgone/brain/things）。 */ sendAs?: SendAs; /** 不止一封：标题上写是哪一封。 */ many?: boolean; /** 他以前在这个框里改过的。 */ edit?: Edit; /** 他改了字、填了空或邮箱：告诉对话，AI 替他寄的也是这一份。 */ onEdit?: (e: Edit) => void; /** 这一轮刚写好的才展开；接着聊别的时收成一行，别让旧信占满屏幕（2026-12-26 手机走查）。 */ fresh?: boolean; subject: string; body: string; blanks?: number; /** 从信里拿出来、要他或律师确认的话。 */ notes?: string[]; /** 信里他没跟我们说过的句子：留在信里，请他核对。 */ check?: string[]; /** 这封信的事实没能核对。 */ unchecked?: boolean; watch?: true | "remind"; zh?: boolean; onOpen: () => void }) {
   const [text, setText] = useState(was?.text ?? body);
   const [to, setTo] = useState(was?.to ?? "");
   // 标题里常带 [unit number] 这类空，给他改（2026-12-24 走查）。
@@ -188,8 +188,8 @@ export function OwnLetter({ subject, body, check = [], notes = [], unchecked = f
   // 他直接改信：格子里填过的已经写进字里，格子清掉重数，不然后面的 [date] 会串位。
   const edit = (t: string, b: string) => { setTitle(t); setText(b); setFilled({}); };
   return (
-    <details className={`${styles.idrDraftWrap} ${styles.letterCard}`} open={fresh}>
-      <summary style={{ minHeight: 48, display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontWeight: 700, fontSize: 16, lineHeight: 1.35 }}><span style={{ flex: 1, minWidth: 0 }}>{many ? `${zh ? "写好了：" : "Ready: "}${shownTitle}` : zh ? "写好了：您的信" : "Ready: your letter"}</span>{many && fresh && <span style={{ flex: "none", padding: "2px 8px", borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 12, fontWeight: 600 }}>{zh ? "最新" : "Newest"}</span>}</summary>
+    <details className={solo ? styles.idrDraftWrap : `${styles.idrDraftWrap} ${styles.letterCard}`} open={solo || fresh}>
+      <summary style={{ minHeight: 48, display: solo ? "none" : "flex", alignItems: "center", gap: 8, cursor: "pointer", fontWeight: 700, fontSize: 16, lineHeight: 1.35 }}><span style={{ flex: 1, minWidth: 0 }}>{many ? `${zh ? "写好了：" : "Ready: "}${shownTitle}` : zh ? "写好了：您的信" : "Ready: your letter"}</span>{many && fresh && <span style={{ flex: "none", padding: "2px 8px", borderRadius: 999, background: "var(--teal)", color: "#fff", fontSize: 12, fontWeight: 600 }}>{zh ? "最新" : "Newest"}</span>}</summary>
       {/* 三格都在上面写名字，长得一样（2026-12-26 手机走查：只有这一格把名字写在框里）。 */}
       <p aria-hidden="true" style={{ margin: "0 0 2px", fontSize: 15, lineHeight: 1.35 }}>{zh ? "收信人邮箱" : "Who it goes to (email)"}</p>
       <input type="email" multiple className={styles.idrTo} placeholder="name@example.com" aria-label={zh ? "收信人邮箱" : "Who it goes to (email)"} value={to} onChange={(e) => setTo(e.target.value)} />

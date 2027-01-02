@@ -49,7 +49,7 @@ export function recordsHandoff(reply: string, o: { theirs: string; earlier: stri
   const line = zh
     ? `手上没有${what}也不用猜：业主可以书面向协会要。${florida ? "佛州的业主协会收到书面要求后，十个营业日内要让业主看到记录（Fla. Stat. §720.303(5)）。" : ""}`
     : `If you don't have ${what} in front of you, you don't have to guess: ask for it in writing.${florida ? " In Florida a homeowners association must make its records available within 10 business days after it receives an owner's written request (Fla. Stat. §720.303(5))." : ""}`;
-  return { id: "records", line, inCart: zh ? "车里那张要记录的卡替你写这封信。" : "The records request in your cart writes it for you." };
+  return { id: "records", line, inCart: zh ? "下面要记录的那一件替你写这封信。" : "The records request below writes it for you." };
 }
 
 // 街是公家的还是小区的，查登记的地块图或问市县养路部门就知道（2026-12-24 读帖 g70lg0：VA 路边的船，发帖人只是“以为”是公共道路）。
@@ -73,5 +73,5 @@ export function roadHandoff(reply: string, o: { theirs: string; earlier: string[
   const line = zh
     ? "这条路是公家的还是小区的，可以自己查实：在县的房产估价或登记网站看登记的地块图（公共道路一般画成公共路权用地，私有的画成协会名下的地块），或者打给市、县的公共工程部门，报路名问是不是他们养护。"
     : "You can settle whether the street is public: look up the recorded plat or parcel map on your county's property appraiser, assessor or recorder site (a public street is usually shown as dedicated right-of-way, a private one as a tract the association owns), or ask the city or county public works department whether it maintains that street by name.";
-  return { ...(PARKING.test(said) && !isRenter(said) ? { id: "street-parking" as const } : {}), line, inCart: zh ? "车里那张停车的卡替你写信问协会凭什么管这条路。" : "The street parking request in your cart asks the association what gives it control of that street." };
+  return { ...(PARKING.test(said) && !isRenter(said) ? { id: "street-parking" as const } : {}), line, inCart: zh ? "下面停车那一件替你写信问协会凭什么管这条路。" : "The street parking request below asks the association what gives it control of that street." };
 }

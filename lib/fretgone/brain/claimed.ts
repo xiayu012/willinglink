@@ -95,10 +95,10 @@ export function honest(reply: string, cards: Card[], drafts: Written[], passedOn
     else if (x.card) {
       const title = (zh && x.card.zh?.title) || x.card.title;
       // 签名链接和问卷是一页链接，不是信，不说“这封信还没写”。
-      line = LINK_PAGES.has(x.card.id) ? (zh ? `「${title}」在下面的购物车里。` : `"${title}" is in your cart below.`)
+      line = LINK_PAGES.has(x.card.id) ? (zh ? `「${title}」在下面。` : `"${title}" is below.`)
         : drafts.some((d) => d.id === x.card!.id && complete(d))
         ? (zh ? `「${title}」这封信已经写好。` : `The "${title}" letter is written.`)
-        : (zh ? `「${title}」在下面的购物车里，这封信还没写。` : `"${title}" is in your cart below; that letter is not written yet.`);
+        : (zh ? `「${title}」在下面，这封信还没写。` : `"${title}" is below; that letter is not written yet.`);
     }
     gone = !line;
     if (!line || used.has(line)) return /\n$/.test(s) ? "\n" : "";

@@ -9,9 +9,10 @@ const COLORS = { "--cream": "#f5f5f7", "--teal": "#09364e", "--ink": "#09364e" }
 
 export function ChatWidget() {
   const [open, setOpen] = useState(false);
+  // 手机上收着时不悬在页面上（2027-01-01：压住了页面里的开始按钮），排在页面最下面。
   if (!open)
     return (
-      <button type="button" aria-label="Chat with our AI assistant" onClick={() => setOpen(true)} className="fixed right-4 bottom-4 z-[110] flex min-h-11 items-center gap-2 rounded-full bg-neutral-900 px-4 py-3 font-medium text-sm text-white shadow-lg">
+      <button type="button" aria-label="Chat with our AI assistant" onClick={() => setOpen(true)} className="mx-auto my-4 sm:fixed sm:right-4 sm:bottom-4 sm:m-0 z-[110] flex min-h-11 items-center gap-2 rounded-full bg-neutral-900 px-4 py-3 font-medium text-sm text-white shadow-lg">
         <MessageCircle size={18} aria-hidden="true" /> Ask
       </button>
     );
