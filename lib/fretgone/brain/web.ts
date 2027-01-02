@@ -9,13 +9,15 @@ const SEARCH_MODEL = process.env.FRETGONE_SEARCH_MODEL?.trim() || "perplexity/so
 // 门口“只是打听”的回答访客直接看。jimmy 2026-12-31 看了四个真帖子的对比选了 Sonar 加一句“简短、给链接”（比 Luna 快一倍、便宜约四倍，要点都对）。
 // 走 AI SDK 那条接法：chat/completions 那条会把来源网址丢掉（vercel/ai#9164）。搜不成就照常走五步。
 const DOOR_MODEL = process.env.FRETGONE_DOOR_MODEL?.trim() || "perplexity/sonar";
+// 我们管的是美国的小区：不给地区，中文问题会被当成人在中国大陆（2027-01-02 实测推荐了万科、微信收款码）。用搜索接口自带的地区参数，不往提示词里加话。
+const US = { perplexity: { web_search_options: { user_location: { country: "US" } } } };
 const SHORT = "Answer in at most 120 words, plain and easy to read, in the language of the question. Link your sources.";
 
 async function door(q: string): Promise<{ out: unknown; usd: number }> {
   const apiKey = process.env.AI_GATEWAY_API_KEY?.trim();
   try {
     const gateway = createGateway({ ...(apiKey ? { apiKey } : {}), fetch: (url, init) => noted(fetch)(url, init) });
-    const r = await generateText({ model: gateway(DOOR_MODEL), system: SHORT, prompt: q, maxOutputTokens: 900, maxRetries: 0, abortSignal: AbortSignal.timeout(30_000) });
+    const r = await generateText({ model: gateway(DOOR_MODEL), system: SHORT, prompt: q, providerOptions: US, maxOutputTokens: 900, maxRetries: 0, abortSignal: AbortSignal.timeout(30_000) });
     const usd = Number((r.providerMetadata?.gateway as { cost?: unknown } | undefined)?.cost ?? 0);
     const urls = [...new Set(r.sources.flatMap((x) => (x.sourceType === "url" ? [x.url] : [])))];
     // 正文里的链接只留搜索真给了网址的，别的只留名字：不摆编出来的链接。

@@ -437,6 +437,13 @@ test("门口：只是打听的不走五步，短答带出处和一句邀请；�
     assert.ok(five.steps().includes("tell"));
   }
   assert.equal(sent.length, 1);
+  // 业主怎么说接在搜到的后面，原帖进“依据”；那一段出错就只剩搜到的。
+  const url = "https://www.reddit.com/r/HOA/comments/abc/x/";
+  const plus = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, model({}, ['{"wants":"x","kind":"search"}']).call, undefined, { web, talk: async () => ({ text: `Owners say so [2024 thread](${url})`, urls: [url], usd: 0 }) });
+  assert.match(plus.reply!.text, /Owners say so/);
+  assert.ok(plus.basis!.sources.some((x) => x.url === url));
+  const bare = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, model({}, ['{"wants":"x","kind":"search"}']).call, undefined, { web, talk: async () => { throw new Error("no"); } });
+  assert.ok(!bare.reply!.text.includes("Owners") && keepFinal(bare.reply!).steps.includes("step:door:ask"));
 });
 
 test("十三样表：没翻过那一样就填，先给那一页，这次不填；再叫一次才填", async () => {
