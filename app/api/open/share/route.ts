@@ -28,13 +28,13 @@ export async function POST(request: Request) {
       const taken = await withSql((sql) => sql`select 1 from fretgone.funnel_event where flow = 'share' and ref = ${token} limit 1`);
       if (taken.length) return no("Bad request");
       await note("making", null);
-      let seen = await redact(gateway, shared.text, shared.found);
-      if (!seen.checked) seen = await redact(gateway, shared.text, shared.found);
+      let seen = await redact(gateway, shared.text);
+      if (!seen.checked) seen = await redact(gateway, shared.text);
       if (!seen.checked) {
         await note("failed", null);
         return no("That link did not work. Please share again.", 502);
       }
-      await note("made", JSON.stringify({ ...shared, title: seen.title, text: seen.text, found: seen.found }));
+      await note("made", JSON.stringify({ ...shared, title: seen.title, text: seen.text }));
       return Response.json({ token });
     }
     if ((op === "open" || op === "asked") && isToken(body.token)) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { Source } from "@/lib/fretgone/brain/sources";
 import { browserId } from "./hand-off";
 
 // 分享这段聊天（lib/fretgone/share.ts）。jimmy 2026-12-31：发了消息就冒出很明显的悬浮窗，按钮直接写字；
@@ -36,7 +37,7 @@ function Dot({ label, onTap }: { label: string; onTap: () => void }) {
   );
 }
 
-export function ShareChat({ zh, chat, found }: { zh: boolean; /** 要分享的来往（信不在里面）。 */ chat: string; /** 查出来的结论。 */ found: string }) {
+export function ShareChat({ zh, chat, sources }: { zh: boolean; /** 要分享的来往（信不在里面）。 */ chat: string; /** 回话引过的出处。 */ sources: Source[] }) {
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState("");
   const [note, setNote] = useState("");
@@ -57,7 +58,7 @@ export function ShareChat({ zh, chat, found }: { zh: boolean; /** 要分享的�
     setLink(url);
     send(url); // 要紧跟着点击，分享面板和剪贴板才肯动。
     browserId();
-    const res = await fetch("/api/open/share", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "make", token, shared: { zh, text: chat, found } }) }).catch(() => null);
+    const res = await fetch("/api/open/share", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "make", token, shared: { zh, text: chat, sources } }) }).catch(() => null);
     if (res?.ok) return;
     const out = res ? ((await res.json().catch(() => ({}))) as { error?: string }) : {};
     setLink("");

@@ -28,6 +28,7 @@ import { sealLetter } from "./own-letter";
 import { ANSWER_THEM, ANSWERED, ASK_INVITE, BELOW_WORDS, CARRY_OUT, GOAL, ONE_POINT, ownCameIn, SETTLE_IT, WHAT_NEXT, WHAT_NOW, WHOLE_MATTER } from "./own-words";
 import { pageParts } from "./page-parts";
 import { ABOUT, insideFor, menu, THINGS } from "./things";
+import { pickSources, type Seen, signed, tableSeen } from "./sources";
 import { searchWeb } from "./web";
 import { heardFrom } from "./web-path";
 import { LOOK, photosFor } from "@/lib/fretgone/violation/photo-look";
@@ -84,6 +85,9 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
   let usd = 0, asks: string[] = [], send: SendAsk | undefined, chat = past, facts: string[] = [], letters: string[] = [], retried = false, answered = false, asked = false, cards: CartItem[] = [];
   let point = before?.point ?? file?.point ?? "", settled = "", plan = "", spokenNow = "";
   let basis: CaseTurn["basis"];
+  /** 这一回读到的法条、结论表、网页：回话引了哪样，页面下面就摆哪样的链接（sources.ts）。 */
+  const seenNow: Seen[] = [];
+  const cite = (seen: Seen[], said: string) => { const list = signed(pickSources(seen, said)); if (list.length) basis = { sources: list }; };
   const engine = async (a: Engine) => {
     const use = hand.through(a.use);
     const images = await look(came).catch((): string[] => []);
@@ -127,6 +131,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
         if (acts(f.name)) waiting(f, (out as { missing?: unknown } | undefined)?.missing);
         if (f.name === ABOUT && !(out as { error?: unknown }).error) opened.set(String(args.which), out);
         const got = f.name === "send_letter" ? await mail.send(args, out) : out;
+        if (f.name === "search_web") for (const url of (got as { sources?: string[] } | undefined)?.sources ?? []) seenNow.push({ kind: "search", url });
         return fit(got, stateCode(String(args.state ?? "")));
       }),
     })]));
@@ -137,6 +142,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       const page = scrub(url) === url ? await pages(url, [came, wanted]).catch(() => undefined) : undefined;
       if (!page) return { error: "could not open that page" };
       known.push(`${url}\n${page.whole}`);
+      seenNow.push({ kind: "page", url, text: page.whole });
       const got = await pageDesk(call, page, url, wanted, own);
       usd += got.usd;
       steps.push(got.step);
@@ -174,6 +180,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       ]);
       usd += table.usd;
       if (table.text) steps.push(`law-table:${table.topics.join(",")}`);
+      seenNow.push(...tableSeen(table.text), ...(Array.isArray(got) ? got.map((p) => ({ kind: "law" as const, url: p.url, text: p.text })) : []));
       if (!Array.isArray(got)) return [table.text, JSON.stringify(got)].filter(Boolean).join("\n---\n");
       const all = got.slice(0, LAID_MOST).map((p) => named(p.url, p.text)), fresh = all.filter((x) => !laid.has(x));
       for (const x of fresh) laid.add(x);
@@ -198,7 +205,11 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       const { found, sources = [] } = got.out as { found?: string; sources?: string[] };
       if (found) {
         steps.push("step:door:ask");
-        spokenNow = [found.trim(), ...(sources.length ? [`${zh ? "来源：" : "Sources:"}\n${sources.map((x, i) => `[${i + 1}] ${x}`).join("\n")}`] : []), ASK_INVITE[zh ? 1 : 0]].join("\n\n");
+        // 网页上出处摆在回话下面的卡里，回话里不再堆一份网址；邮件没有卡，照旧写在信里。
+        const onPage = (options.channel ?? "web") === "web";
+        const inText = [...found.matchAll(/\]\((https?:\/\/[^\s)]+)\)/g)].map((m) => m[1]);
+        if (onPage) cite([...sources, ...inText].map((url) => ({ kind: "search" as const, url })), [found, ...sources].join("\n"));
+        spokenNow = [found.trim(), ...(sources.length && !onPage ? [`${zh ? "来源：" : "Sources:"}\n${sources.map((x, i) => `[${i + 1}] ${x}`).join("\n")}`] : []), ASK_INVITE[zh ? 1 : 0]].join("\n\n");
         chat = [{ role: "user", content: `${today(began).trim()}\n\n${came}` }, { role: "assistant", content: [{ type: "text", text: spokenNow }] }];
         asked = answered = true;
         return { text: spokenNow, usd: 0, timing: { tools: [] } };
@@ -324,8 +335,8 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     for (const x of mail.again()) { letters.push(whole(x)); sealed.push(sealLetter(whole(x))); }
 
     spokenNow = spoken;
-    // 头一回给他看结论。法条原文和查资料的记录只给 AI，不往页面上送。
-    if (first && settled) basis = { found: `${point}\n\n${settled}` };
+    // 页面下面只摆出处链接。想的经过、查资料的记录、法条原文只给 AI，不往页面上送。
+    cite(seenNow, [spoken, ...mine.map(whole)].join("\n\n"));
     const [formsSaid, ...lines] = hand.lines({ zh, letter: sealed.length > 0, before: shown, channel: options.channel });
     chat = [...mail.kept(), say([]), ...kept, ...(spoken ? [{ role: "assistant" as const, content: [{ type: "text" as const, text: spoken }] }] : [])];
     answered = true;

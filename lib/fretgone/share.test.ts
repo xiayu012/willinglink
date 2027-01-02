@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { signed } from "./brain/sources";
 import { cleanShared, redact, scrubShapes } from "./share";
 
 test("认得出样子的直接抹", () => {
@@ -33,9 +34,9 @@ test("太短的不收", () => {
   assert.equal(cleanShared({ text: "x".repeat(50), title: "a\nb" })?.title, "a b");
 });
 
-test("分享：结论一起抹名字，法条原文不收", async () => {
-  const call = (async () => ({ usd: 0, message: { role: "assistant", content: '{"private":["Sunny Oaks"],"title":"A fine"}' } })) as never;
-  const s = cleanShared({ text: "x".repeat(50), found: "Sunny Oaks must give notice.", law: "raw statute" })!;
-  assert.ok(!("law" in s));
-  assert.equal((await redact(call, s.text, s.found)).found, "[…] must give notice.");
+test("分享：只收我们签过名的出处，查资料的记录和法条原文不收", () => {
+  const [mine] = signed([{ name: "§ 720.303", where: "Florida Statutes", url: "https://www.flsenate.gov/Laws/Statutes/2024/720.303" }]);
+  const s = cleanShared({ text: "x".repeat(50), sources: [mine, { ...mine, url: "https://spam.example/x" }], found: "notes", law: "raw statute" } as never)!;
+  assert.ok(!("law" in s) && !("found" in s));
+  assert.deepEqual(s.sources, [{ name: mine.name, where: mine.where, url: mine.url }]);
 });
