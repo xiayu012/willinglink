@@ -128,16 +128,6 @@ test("先打招呼、后说事：说事那一回才从头问起", async () => {
   assert.deepEqual(later.steps(), ["decide", "make", "tell"]);
 });
 
-test("正在出事：不查，先开口；下一回再从头问", async () => {
-  const now = model({ tell: [words("Shut the water off.")] }), first = await turn(undefined, "Water is coming through my ceiling!", now, { happening: Promise.resolve(true) });
-  assert.equal(now.at("settle").length, 0);
-  assert.equal(first.text, "Shut the water off.");
-  const next = model();
-  await turn(first.state, "It stopped. Who pays?", next, { happening: Promise.resolve(false) });
-  assert.deepEqual(next.steps(), ["point", "settle", "settle", "decide", "make", "tell"]);
-  assert.ok(next.at("point")[0].messages[0].content!.includes("through my ceiling"));
-});
-
 test("信的标题也改得了：这一回的草稿、以前写的那封", async () => {
   const change = (letter: string, was: string, to: string): [string, object] => ["change_letter", { letter, old_words: was, new_words: to }];
   const m = model({ make: [calls(null, write()), calls(null, change("Siding", "Subject: Siding", "Subject: No approval needed")), words("Nothing.")] }), got = await turn(undefined, POST, m);
@@ -440,7 +430,7 @@ test("门口：只是打听的不走五步，短答带出处和一句邀请；�
   assert.ok(lastOf(next.at("tell")[0]).endsWith(TELL_THEM), "照头一回说");
   assert.ok(!second.state!.chat!.asked);
   // 搜不成、正在出事：照常走五步。
-  for (const [more, search] of [[{}, async () => ({ usd: 0, out: { error: "no" } })], [{ happening: Promise.resolve(true) }, web]] as const) {
+  for (const [more, search] of [[{}, async () => ({ usd: 0, out: { error: "no" } })]] as const) {
     const five = model({}, [ASKING]);
     await chatTurn(talk, undefined, POST, POST, { channel: "web", ...more }, five.call, undefined, { web: search });
     assert.ok(five.steps().includes("tell"));

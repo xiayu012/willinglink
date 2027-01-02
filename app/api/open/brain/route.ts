@@ -25,7 +25,6 @@ import { handIn } from "@/lib/fretgone/brain/hand-in";
 import { fillAsks } from "@/lib/fretgone/brain/letter-blanks";
 import { holdOwnerVote } from "@/lib/fretgone/brain/owner-vote";
 import { sameTongue } from "@/lib/fretgone/brain/same-tongue";
-import { FIRST_WORDS, happeningNow, urgentHandoff, withFirstWords } from "@/lib/fretgone/brain/urgent";
 import { linesInLetter } from "@/lib/fretgone/brain/check-list";
 import { talkMatchesLetter } from "@/lib/fretgone/brain/talk-letter";
 import { answersWords, lastLetter, claimDue, dueWords, finishDue, keepsLive, newerState, photoWords, queueFiling, remindOn, replyLive, replyWords, resumeFor, saveTrialState, trialState, mailFile, mailFileFor, saveMailFile } from "@/lib/fretgone/brain/due-step";
@@ -296,17 +295,12 @@ export async function POST(request: Request) {
       // 认“他说过没有”的证据：他这次写的全文和传的文件。别人的回信、系统通知不算他的。
       const evidence = notice || theirs ? [] : [mail ? wroteThemselves(said) : said, options.attached ?? ""].filter(Boolean);
       let firstText = false;
-      // 他家此刻是不是在出事：和回答同时问，不挡回答。刚出事的，这一句问清了代码马上说头一句，不等 AI。
-      const wasUrgent = Boolean(start?.urgent), speaks = channel === "web" && !notice && !theirs;
-      const now = speaks ? happeningNow(fresh, wasUrgent) : Promise.resolve({ on: wasUrgent, hotline: wasUrgent, usd: 0 });
       // 两分钟还没好就先说一声；每十五秒送一行空的，免得手机把一直没动静的线掐了。
       if (channel === "web" && !notice) {
         const slow = setTimeout(() => send({ t: "wait", text: SLOW[tongue === "zh" ? "zh" : "en"] }), 120_000), beat = setInterval(() => send({ t: "beat" }), 15_000);
         quiet = () => { clearTimeout(slow); clearInterval(beat); };
       }
-      const firstWords = FIRST_WORDS[tongue === "zh" ? "zh" : "en"];
       const hear = options.onText && ((piece: string) => { if (!firstText) { firstText = true; ms.firstText = Date.now() - began; } options.onText?.(piece); });
-      if (speaks && !wasUrgent) void now.then((x) => { if (x.on && !firstText) hear?.(`${firstWords}\n\n`); });
       // 招的药房（levers/connect.ts）：只有团队测试带 levers 才有，访客没有。
       const mode = road && !chatting ? leversOn(team, body) : undefined;
       const levers = mode ? { ...(mode.find ? { find: findLevers } : {}), clues: await cluesFor({ channel, headers: request.headers, key, fromName: typeof body.fromName === "string" ? body.fromName : undefined, text: mail ? said : undefined, hoaName: knownFacts(start?.drafts ?? []).hoaName, said: [...(start?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), knownFacts(start?.drafts ?? []).state, said].join("\n") }).catch(() => []) } : undefined;
@@ -316,7 +310,7 @@ export async function POST(request: Request) {
       const seenAt = mayGuess && channel === "web" ? stateGuess(request.headers, told) : "";
       const guess: Guess | undefined = seenAt ? { state: seenAt, by: "connection" } : mayGuess && mail ? mailGuess(fresh, told) : undefined;
       guessed = guess;
-      const turned: CaseTurn = road ? await timed(ms, "case", (chatting ? chatTurn : caseTurn)(talk, start, said, came, { ...options, ...(chatting ? {} : { settle: settler(start, said, undefined, undefined, evidence[1] ?? "") }), onText: hear, ...(levers ? { levers } : {}), ...(guess ? { guess } : {}), ...(chatting && speaks ? { happening: now.then((x) => x.hotline) } : {}) }, undefined, about)) : { usd: 0 };
+      const turned: CaseTurn = road ? await timed(ms, "case", (chatting ? chatTurn : caseTurn)(talk, start, said, came, { ...options, ...(chatting ? {} : { settle: settler(start, said, undefined, undefined, evidence[1] ?? "") }), onText: hear, ...(levers ? { levers } : {}), ...(guess ? { guess } : {}) }, undefined, about)) : { usd: 0 };
       for (const step of turned.retried ?? []) marks.push(["case_retry", step]);
       if (turned.failed) marks.push(["case_fallback", turned.failed]);
       // 话已经在屏幕上了，后面还在核对信：让页面接着显示“在写信”。
@@ -357,8 +351,6 @@ export async function POST(request: Request) {
       if (reply && letter && claimed.case) ({ reply, mailed: nextMailed } = await sendNext(reply, { caseRef: claimed.case, team, unchecked, check }));
       // 信改定了：他要寄的，发确认信给他；没说的，问一次要不要替他寄（hands/connect.ts）。
       if (reply && key) reply = await sendFinal(reply, { key, ip, team, said: [...(road ? [heardFrom(start, came, mail)] : theirLines(reply.state.messages)), ...typedInBoxes(reply.state.chat?.messages)].join("\n"), notice, signing: reply.steps.includes("ask_homes:draft"), check, removed, unchecked });
-      const happening = await now;
-      if (reply && speaks && happening.on && !wasUrgent) reply = withFirstWords(reply, firstWords);
       // 代码添的那几句，跟 AI 说的是同一种话、同一个称呼。
       if (reply && turned.spoken) reply = await timed(ms, "tongue", sameTongue(reply, turned.spoken, turned.asIs));
       // 只给团队测试：回话定稿后代码把第一样的信起好（lib/fretgone/brain/autodraft.ts）。出错不影响回话。
@@ -373,14 +365,12 @@ export async function POST(request: Request) {
         reply = { ...reply, text: `${said}\n\n${tail}`, steps: [...reply.steps, `invite:${inviting.length}`] };
         if (last?.role === "assistant") reply.state.messages[reply.state.messages.length - 1] = { ...last, content: `${withoutYesLine(String(last.content ?? ""))}\n\n${tail}` };
       }
-      // 正在漏水这类处境：代码把催维修放进车里（lib/fretgone/brain/urgent.ts）。
-      if (reply && channel === "web" && !notice) reply = urgentHandoff(reply, happening.on);
       // 回话和信都改定了，才记进来往：下一回它看到的就是他看到的。
       if (reply) reply = keepFinal(reply);
       // 每封信一个框；发信按钮要不要直接抄送带案号，看写信时填的收信人和称呼行（own-letter.ts letterWatch）。
       const theirs0 = reply ? theirLines(reply.state.messages).join("\n") : "", mailTalk = reply && mail ? mailLetter(reply.text).talk : undefined;
       const owns = reply && (mail || bare) ? lettersIn(reply).map((x) => ({ ...x, ...(sendAs(x) ? { sendAs: sendAs(x) } : {}), at: mail ? undefined : x.at, blanks, ...(check.length ? { check: linesInLetter(check, x.body) } : {}), ...(unchecked ? { unchecked } : {}), watch: mail ? mailWatch(x.body, mailTalk ?? "", undefined, theirs0, x.to) : letterWatch(x.body, undefined, theirs0, x.to) })) : [];
-      usd = (reply?.usd ?? 0) + (read?.usd ?? 0) + happening.usd;
+      usd = (reply?.usd ?? 0) + (read?.usd ?? 0);
       down = !reply;
       // 第几回合、累计花多少，存记录之前就加上：邮件下一封、到期那一步接着数。
       if (reply) {

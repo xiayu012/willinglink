@@ -47,33 +47,11 @@ const say = async (text, state, more = {}) => {
 const reset = () => { asked = []; judged = []; steps = []; urgent = 0.05; slowPoint = slowJudge = 0; };
 const result = (name) => { for (const q of asked.slice().reverse()) { const m = q.messages.findLast((x) => x.role === "tool"); if (m) return m.content; } };
 void (async () => {
-  // “管不了董事会”不是停电：不给热线、不摆维修，走正路。
-  const over = await say("We have no power over the board. They do whatever they like with our dues in Florida.");
-  assert.ok(over.done.steps.includes("chat-road") && !over.done.steps.includes("urgent-repair") && !over.done.text.includes("911"), JSON.stringify(over.done).slice(0, 400));
-  assert.equal(judged.length, 1);
-
-  // 真出事：热线、维修、头一句，还是走正路；关键点再慢也不等它。
-  reset(); urgent = 0.95; slowPoint = 3000;
+  // 出事的话也照常走正路：代码不再替它说 911，也不另判是不是在出事（jimmy 2027-01-01）。
+  reset();
   const leak = await say("Water is coming through my ceiling right now!");
-  assert.ok(leak.done.steps.includes("chat-road") && leak.done.steps.includes("urgent-repair"));
-  assert.match(leak.done.text, /^If anyone is in danger, call 911 first\\.[\\s\\S]*Told\\./);
-  assert.ok(leak.first < 1500, "头一句等了 " + leak.first);
-  console.log("ok first words ms " + leak.first);
-  // 说着别的事还算在出事，头一句不再说；修好了就完，页面上的热线也撤掉。
-  reset(); urgent = 0.05;
-  const still = await say("Who pays for this?", leak.done.state);
-  assert.ok(still.done.state.urgent && !still.done.text.includes("911 first"));
-  reset(); urgent = 0.95;
-  const fixed = await say("It was fixed in May.", still.done.state);
-  assert.ok(!fixed.done.state.urgent && !fixed.done.steps.includes("urgent-repair"));
-  // 判断模型慢：回答照样先到，不等它。
-  reset(); slowJudge = 1500; urgent = 0.05;
-  const slow = await say("They have no power to fine me, says my neighbor.");
-  assert.ok(slow.first < 1200, "回答被判断模型挡了 " + slow.first);
-  // 没问成：给热线，走正路，不摆维修。
-  reset(); urgent = null;
-  const down = await say("I smell gas in the hallway.");
-  assert.ok(down.done.steps.includes("chat-road") && !down.done.steps.includes("urgent-repair"));
+  assert.ok(leak.done.steps.includes("chat-road") && !leak.done.text.includes("911"));
+  assert.equal(judged.length, 0);
 
   // 名单在文件里、话在六千字以后：地址都认。
   reset();

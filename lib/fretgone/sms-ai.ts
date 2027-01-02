@@ -10,7 +10,6 @@ import { recordPaid } from "@/lib/fretgone/brain/spend";
 import { guardReply, onlyCommand, wholeSentences } from "@/workers/gmail/brain.mjs";
 import { factsFor } from "@/workers/gmail/memory.mjs";
 import { mailFile, saveMailFile } from "@/lib/fretgone/brain/due-step";
-import { activeNow } from "@/lib/fretgone/brain/urgent";
 import { fixedReply, takesCaseFile } from "@/lib/fretgone/brain/web-path";
 import { mail } from "@/lib/fretgone/violation/store";
 import { phoneGuess } from "@/lib/fretgone/brain/levers/clues";
@@ -74,7 +73,7 @@ export async function smsAi(from: string, body: string, media: { url: string; ty
       const file = (await mailFile(`sms:${phone}`, "sms"))?.matter;
       const said = [body, attached].filter(Boolean).join("\n\n");
       let words = await mailFiled(body, file, mail);
-      if (!words && !fixedReply(body, false) && takesCaseFile({ fresh: body, done: false }) && (file || !activeNow([body]))) {
+      if (!words && !fixedReply(body, false) && takesCaseFile({ fresh: body, done: false })) {
         const turn = await smsCaseTurn(said, file, { guess: phoneGuess(phone, [...(file?.entries ?? []), said].join("\n")), status: known, background: [facts && `What we know about them:\n${facts}`, texts && `Our texts with them, oldest first:\n${texts}`].filter(Boolean).join("\n\n") });
         await recordPaid("sms_ai", turn.usd);
         if (turn.file) await saveMailFile(`sms:${phone}`, "sms", { matter: turn.file });
