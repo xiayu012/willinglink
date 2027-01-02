@@ -141,12 +141,12 @@ function openHere(hash: string, from: HTMLElement) {
   window.location.hash = hash;
 }
 
-/** 气泡里的信折起来，换成一句“在下面的框里”；有几封的说是哪一封。 */
+/** 气泡里的信折起来，换成一句“在下面”；有几封的说是哪一封。 */
 function folded(l: Line, zh: boolean): string {
   const all = l.folds ?? (l.fold ? [l.fold] : []);
   return [...all].sort((a, b) => b[0] - a[0]).reduce((text, [from, to]) => {
     const name = all.length > 1 ? /Subject:[ \t]*([^\n]+)/i.exec(l.text.slice(from, to))?.[1].trim() : "";
-    const note = zh ? `（信${name ? `“${name}”` : ""}在下面的框里。）` : `(The letter ${name ? `“${name}” ` : ""}is in the box below.)`;
+    const note = zh ? `（信${name ? `“${name}”` : ""}在下面，点一下就进您的邮箱。）` : `(The letter ${name ? `“${name}” ` : ""}is below, ready for your email.)`;
     return `${text.slice(0, from).replace(/(?:\s*^[ \t>]*-{3,}[ \t]*$)+\s*(?![\s\S])/m, "").trimEnd()}\n\n${note}\n\n${text.slice(to).replace(/^\s*(?:[ \t>]*-{3,}[ \t]*(?:\n|$)\s*)+/, "").trimStart()}`;
   }, l.text).trim();
 }
@@ -491,8 +491,6 @@ export function BrainChat() {
   const others = letters.filter((d) => !MANIFESTS.some((x) => x.id === d.id));
   const owns = boxesOf(chat);
   const sources = chat.lines.flatMap((l) => l.basis?.sources ?? []);
-  const letterKey = JSON.stringify([written, owns.map((x) => [boxKey(x), x.body])]);
-  const [opened, setOpened] = useState("");
   const last = useRef({ key: lettersKey, lines: chat.lines.length });
   useEffect(() => {
     if (busy || chat.lines.length === last.current.lines) return;
@@ -560,14 +558,14 @@ export function BrainChat() {
           </select>
         </label>
       )}
-      {/* 信紧跟在回话下面，别的能办的事排在信后面（2026-12-26 手机挑刺：说“信在下面的框里”，中间却隔着别的）。 */}
+      {/* 信紧跟在回话下面，别的能办的事排在信后面（2026-12-26 手机挑刺：说“信在下面”，中间却隔着别的）。 */}
       <div style={letters.length || owns.length ? { marginBottom: 12 } : undefined}>
         {Boolean(written.length || owns.length) && (
-          <details className={`${styles.idrDraftWrap} ${styles.letterCard} ${next.ready} ${used ? next.used : ""}`} open={opened === letterKey} onToggle={(e) => { if (e.target === e.currentTarget) setOpened(e.currentTarget.open ? letterKey : ""); }}>
-            <summary><span>{draftedSentence(drafted, zh)}</span><span className={next.go}>{opened === letterKey ? (zh ? "收起" : "Close") : zh ? "打开" : "Open it"}</span></summary>
+          <div className={`${styles.idrDraftWrap} ${styles.letterCard} ${next.ready} ${used ? next.used : ""}`}>
+            <p>{draftedSentence(drafted, zh)}</p>
             <GuideLetters solo={solo} home={home} zh={zh} items={written} onOpen={acted} />
-            {owns.map((x, i) => <OwnLetter solo={solo} key={`${boxKey(x)} ${x.body}`} zh={zh} {...x} edit={chat.edits?.[boxKey(x)]} onEdit={(e) => edited(x, e)} many={owns.length > 1} fresh={i === owns.length - 1} onOpen={() => acted("own")} />)}
-          </details>
+            {owns.map((x, i) => <OwnLetter solo={solo} key={`${boxKey(x)} ${x.body}`} zh={zh} {...x} edit={chat.edits?.[boxKey(x)]} onEdit={(e) => edited(x, e)} many={owns.length > 1} onOpen={() => acted("own")} />)}
+          </div>
         )}
         <GuideLetters home={home} zh={zh} fresh={fresh && !written.length} items={others} onOpen={acted} />
       </div>
