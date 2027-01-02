@@ -48,7 +48,7 @@ const tool = (name: string, x: object) => ({ message: { role: "assistant", conte
   assert.ok(JSON.stringify(seen[0].tools).includes("send_to") && !seen[0].tools.some((t) => t.function.name === "send_letter"));
   for (const n of ["photo_record", "call_board_meeting", "fill_form"]) assert.ok(seen[0].tools.some((t) => t.function.name === n), n);
   // 填了表：回话开头由代码点出来，说话那一步也知道。
-  assert.match(turn.text, /^What you told us is written into your court forms \(SC-100\); they are right below\. Check every box/);
+  assert.match(turn.text, /\n\nWhat you told us is written into your court forms \(SC-100\); they are right below\. Check every box/);
   assert.ok(seen.some((a) => a.messages[0].content.includes("Court forms SC-100 are handed to them")));
   // 董事会会议开好了：确认信在哪由代码说。
   assert.match(turn.text, /The board meeting is ready for Saturday, March 6\. We emailed you at ana@example\.com: reply YES/);

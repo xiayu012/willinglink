@@ -356,7 +356,7 @@ export function hearHands(court: Court | undefined, guess?: Guess, /** 他自己
     }
     return out;
   };
-  /** 回话前后由代码说的几句：第一句（表填好了）放在话前面，其余接在话后面。 */
+  /** 回话后面由代码接的几句，第一句是表填好了没有。 */
   const lines = ({ zh, letter, before, channel }: { zh: boolean; letter: boolean; before?: BrainState; channel?: string }) => [[formsLine(got.forms, zh, channel === "email", got.made.get("protection_order")?.ticked), ...[...got.made].filter(([form]) => got.papers.has(form)).map(([form, x]) => paperLine(form, x.left, x.ticked, zh))].filter(Boolean).join("\n\n"), waitingLine(got.waiting, zh, letter), photoLine(got.photos, zh), meetingLine(got.meetings, zh), phoneLine(got.calls, zh), claimLine(got.claims, zh), got.byGuess && guess ? guessLine(guess, zh, before, channel === "sms") : ""];
   /** 已经用上、问过的几样，不再递（beyond-letter.ts）。 */
   const had = (before?: BrainState) => {
@@ -454,10 +454,9 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       const lang = `${before?.messages.find((m) => m.role === "user")?.content ?? ""}\n${came}`;
       const zh = isChinese(lang);
       const { forms, papers } = hand.got;
-      const parts = (said: string) => { const [first, ...rest] = hand.lines({ zh, letter: Boolean(letter), before, channel: options.channel }); return [first, said, ...rest]; };
+      const parts = (said: string) => { const [first, ...rest] = hand.lines({ zh, letter: Boolean(letter), before, channel: options.channel }); return [said, first, ...rest]; };
       // 说话和挑功能同时做。话边生成边给他看（过同一道条号核对），信、挑功能、把关在后面接着做。
       const early = (line: string) => { if (line) a.onText?.(`${line}\n\n`); };
-      early(parts("")[0]);
       waited = waitingLine(hand.got.waiting, zh, false);
       const papered = papers.size ? { ...got.work, facts: [...got.work.facts, "The papers they file are written out for them below your words."] } : got.work;
       const say = (onText?: (piece: string) => void) => tell(papered, letter, came, !file, saidBefore(file), lang, call, forms, onText, options.channel === "sms");
@@ -472,7 +471,7 @@ export async function caseTurn(run: typeof talk, before: BrainState | undefined,
       const [t, more, proof] = await Promise.all([
         timed(ms, "tell", sayTwice()).then((t) => {
           // 换行让扣着的最后一句也出来，再接代码写的那几句。
-          if (t.said) { a.onText?.("\n\n"); parts("").slice(2).forEach(early); }
+          if (t.said) { a.onText?.("\n\n"); parts("").slice(1).forEach(early); }
           return t;
         }),
         beyondOn() && !options.notice && !options.inbound && options.channel !== "sms" ? timed(ms, "beyond", beyondLetter({ ...got.work, letter, zh, wrote: said, earlier: (before?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content ?? "")), byMail: options.channel === "email", cart: (options.channel ?? "web") === "web", had: [...hand.had(before), ...hand.reached().tried], canRemind: (!letter || Boolean(send)) && a.tools.some((x) => x.function.name === "set_reminder"), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), use: a.use, call }).catch(() => ({ lines: [], asks: [], usd: 0 }))) : { lines: [] as string[], asks: [] as string[], usd: 0 },

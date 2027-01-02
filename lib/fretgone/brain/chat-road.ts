@@ -333,7 +333,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const [formsSaid, ...lines] = hand.lines({ zh, letter: sealed.length > 0, before: shown, channel: options.channel });
     chat = [...mail.kept(), say([]), ...kept, ...(spoken ? [{ role: "assistant" as const, content: [{ type: "text" as const, text: spoken }] }] : [])];
     answered = true;
-    return { text: [formsSaid, spoken, ...lines, ...(holds ? [] : more.lines), ...sealed].filter(Boolean).join("\n\n"), usd: 0, timing: { tools: [] } };
+    return { text: [spoken, formsSaid, ...lines, ...(holds ? [] : more.lines), ...sealed].filter(Boolean).join("\n\n"), usd: 0, timing: { tools: [] } };
   };
   // 没答成也交一个字，免得 talk 再走一遍它的老循环。
   const safe = (a: Engine) => engine(a).catch((e) => { console.warn("chat road failed", e instanceof Error ? e.message.slice(0, 200) : "unknown"); return { text: "-", usd: 0, timing: { tools: [] } }; });
