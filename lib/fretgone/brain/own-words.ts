@@ -1,18 +1,15 @@
-import { isChinese } from "@/workers/gmail/talk-language.mjs";
 // “他本人说过的话”只在这里认（2026-12-24）。会话里 role=user 的消息不全是他打的：还有系统通知（开发好了、信到期、对方回信到了，
 // 后两种里带着信或别人的回信原文）和代码替他追加的那一句。挑功能、拒绝规则、填卡、法院表格里的“经过”、出信把关都只能看他自己的话。
 // 只有一处例外：核对回话里条号和期限的那份“读过的材料”（brain.ts material）要连通知一起看，不在这里取。
 
-/** 代码替他追加的那一句：电脑串线上试过的原样，不改写不加别的。
+/** 代码以前替他追加的那一句：电脑串线上试过的原样，不改写不加别的。
  *  网页以前：第一轮答完没出信，再单独说这一句，只取信（旧会话里还留着这一句）。2026-12-24 曾跟他的话一起发、一轮答完，快一半，
- *  但提问被当成要信，开口就是“把这封信发出去”，12-25 改回。邮件仍跟着他的话一起发（withSelfLine）。 */
+ *  但提问被当成要信，开口就是“把这封信发出去”，12-25 改回。现在哪条路都不补了；旧会话里还留着，认他自己的话时去掉。 */
 export const SELF_LINE = "Write out the message I should send.";
 /** 他用中文聊的：信是寄给美国的董事会、物业的，要写成英文（斧头案线上六次有三次没出信，至少两次是写成了中文、认不出来）。
  *  jimmy 2026-12-26 点赞批准的原句：一个字不改、不加。用英文聊的照旧是上面那一句。 */
 export const SELF_LINE_EN = "Write out the message I should send, in English.";
-export const selfLineFor = (wrote: string) => (isChinese(wrote) ? SELF_LINE_EN : SELF_LINE);
 export const isSelfLine = (x: unknown) => x === SELF_LINE || x === SELF_LINE_EN;
-export const withSelfLine = (wrote: string) => `${wrote}\n\n${selfLineFor(wrote)}`;
 /** 第一次说一件事时，想的那一轮放在说明最前面（jimmy 2026-12-26 批准的原文，不改）：不加这段，斧头案 6 次都只盯着斧头；加了 5 次都看整个 HOA 怎么运转。 */
 export const WHOLE_MATTER = "You study how homeowners associations run: the owners, the board, the manager, and the rules and shared property that tie them together. Whatever someone writes to you is one whole matter about how their association is running, and every incident in it is a part of that matter.";
 /** 想的那一步的系统文字：开头先说它是哪种干活的、手边能翻什么（jimmy 2026-12-27：“你可以翻 xx。就只用这一句。放在重要显眼的地方”）。能翻的只列这一轮工具单里真有的。 */
@@ -82,13 +79,13 @@ export const ONE_POINT = "The text above concerns a homeowners association: its 
 export const SETTLE_IT = "Look up what settles it, then say what you found in one or two sentences.";
 
 /** 第二步：该怎么办。 */
-export const WHAT_NOW = "What are the one or two things to do about it now that would change the most for this person? Look up what you need to be sure of them, then answer in a few sentences: what we make or do for them, who it is for, and what it has to say or show.";
+export const WHAT_NOW = "What are the things to do about it now that would change the most for this person? Look up what you need to be sure of them, then answer in a few sentences: what we make or do for them, who it is for, and what it has to say or show.";
 /** 往后的回合：他又写来一句，先定这一句要什么。 */
 export const WHAT_NEXT = "What does what they just wrote call for? Look something up only if it needs what is not yet in the record. Answer in a few sentences: what we make, change or send for them now, and what it has to say; or that an answer is all it needs, and what the answer is.";
 /** 第三步：照着做。 */
 export const CARRY_OUT = "Make what was decided, with your tools, ready for this person to use. Start each thing that was decided, even when you still lack something from this person: leave that blank, and the tool says what to ask for. State as fact only what they told us and what was looked up. When all of it is made, say in one sentence what is still missing, or nothing.";
 /** 第四步：跟他说。 */
-export const TELL_THEM = "Of all the above, this person has seen only their own words. Reply to everything they wrote.";
+export const TELL_THEM = "Of all the above, this person has seen only their own words.";
 
 /** 往后的回合跟他说。 */
 export const ANSWER_THEM = "They still have what we told them before. Reply to what they just wrote.";

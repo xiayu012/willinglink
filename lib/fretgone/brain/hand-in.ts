@@ -5,7 +5,6 @@
 import { gateway, type GatewayMessage } from "./gateway";
 import { HELPER_MODEL } from "./engine";
 import { framed, letterAt, ownLetter, sealed, sealLetter } from "./own-letter";
-import { SELF_LINE } from "./own-words";
 
 /** 说明是 jimmy 2026-12-26 批准的原句，一个字不改。 */
 export const LETTER_TOOL = { type: "function" as const, function: { name: "write_letter", description: "Write a letter for this person to check and send. Give who it goes to, the subject and the full text, in English.", parameters: { type: "object", properties: { to: { type: "string" }, subject: { type: "string" }, text: { type: "string" } }, required: ["to", "subject", "text"] } } };
@@ -14,7 +13,7 @@ type Handed = { to?: unknown; text?: unknown };
 type Ask = (text: string) => Promise<{ args: Handed; usd: number } | null>;
 
 const ask: Ask = async (text) => {
-  const got = await gateway({ why: "hand in", system: "", note: "", messages: [{ role: "user", content: `${text}\n\n${SELF_LINE}` }], tools: [LETTER_TOOL], toolChoice: "write_letter", model: HELPER_MODEL, timeout: 25_000, maxTokens: 4000 }).catch(() => null);
+  const got = await gateway({ why: "hand in", system: "", note: "", messages: [{ role: "user", content: text }], tools: [LETTER_TOOL], toolChoice: "write_letter", model: HELPER_MODEL, timeout: 25_000, maxTokens: 4000 }).catch(() => null);
   const call = got?.message.tool_calls?.[0];
   if (!got || !call) return null;
   try { return { args: JSON.parse(call.function.arguments || "{}") as Handed, usd: got.usd }; } catch { return { args: {}, usd: got.usd }; }
