@@ -8,7 +8,9 @@ import { ownLetter } from "./own-letter";
 export type Card = { id: string; title: string; zh?: { title: string } };
 export type Written = { id: string; body?: string; missing: string[] };
 
-const DONE = /\bI(?:'ve|’ve| have)?\s+(?:also\s+|now\s+|already\s+|just\s+)?(?:put|added|placed|written|wrote|drafted|prepared|filed|submitted|requested|started|kept|saved)\b[^.!?\n]*\b(?:letters?|requests?|demand|notice|dispute|reply|complaint|memo|inquiry|cart)\b/i;
+// 工具说明 2027-01-02 起说“放在回答下面”，它照着那样说时一样认。
+export const UNDER = "under (?:your|this|my|the) answer";
+const DONE = /\bI(?:'ve|’ve| have)?\s+(?:also\s+|now\s+|already\s+|just\s+)?(?:put|added|placed|written|wrote|drafted|prepared|filed|submitted|requested|started|kept|saved)\b[^.!?\n]*\b(?:letters?|requests?|demand|notice|dispute|reply|complaint|memo|inquiry|cart|under (?:your|this|my|the) answer)\b/i;
 // “The note to every home is ready on your screen”（2026-12-24 线上抽问）：中间隔着几个词、说的是 note 也算。
 const READY = /\b(?:your|the)\s+(?:[\w-]+\s+){0,2}?(?:letter|request|draft|reply|notice|note)(?:\s+to\s+(?:every|all|each|the)\s+[\w-]+)?\s+(?:is|has been)\s+(?:now\s+)?(?:ready|written|drafted|on your screen)\b/i;
 // “the street-parking letter is in your cart”（线上 g70lg0）：没用“我”，一样是在说信有了。
@@ -48,7 +50,7 @@ const complete = (d: Written) => Boolean(d.body) || !d.missing.length;
 
 /** 没有草稿撑着的那些句子。 */
 /** 说“放进购物车了”的句子（不含说发出去了的）。 */
-export const cartSaid = (reply: string) => split(reply).filter((s) => /\bcart\b|购物车/i.test(s) && claimOf(s) === "written");
+export const cartSaid = (reply: string) => split(reply).filter((s) => new RegExp(`\\bcart\\b|购物车|\\b${UNDER}\\b`, "i").test(s) && claimOf(s) === "written");
 
 export function unbacked(reply: string, cards: Card[], drafts: Written[], passedOn = false, own = false, /** 真放进车里了的那几句（brain.ts 已经递上）。 */ carted: ReadonlySet<string> = new Set()) {
   return split(reply).flatMap((s) => {
