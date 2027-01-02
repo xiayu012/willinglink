@@ -1,0 +1,26 @@
+name: Owner talk compare
+on:
+  push:
+    branches: [claude/owner-talk-compare]
+    paths: [compare/run.ts, compare/threads.json]
+permissions:
+  contents: write
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx -y pnpm@9.12.3 install --frozen-lockfile --ignore-scripts
+      - run: NODE_OPTIONS=--conditions=react-server npx tsx compare/run.ts
+      - run: |
+          git config user.name claude
+          git config user.email noreply@anthropic.com
+          git add compare
+          git commit -m "对照结果"
+          git push
