@@ -48,40 +48,17 @@
   text-align: left;
   text-decoration: none;
 }
-.ready.ready > summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 2px;
+/* 写好的信：一句话，下面直接是进邮箱的按钮。 */
+.ready.ready > p {
+  margin: 0;
+  padding: 12px 2px 0;
   color: #09364e;
   font-size: 16px;
   font-weight: 600;
   line-height: 1.45;
-  cursor: pointer;
-  list-style: none;
 }
-.ready.ready > summary::-webkit-details-marker {
-  display: none;
-}
-.ready.ready > summary::after {
-  display: none;
-}
-.ready.ready > summary > span:first-child {
-  flex: 1 1 200px;
-  min-width: 0;
-}
-/* 开着以后亮的是信里的发送按钮，收起键退下去。 */
-.ready.ready[open] > summary .go,
-.ready.used > summary .go {
-  background: none;
-  color: #09364e;
-  min-width: 0;
-  padding: 8px 4px;
-  text-decoration: underline;
-}
-/* 办过了的信：退成一行小灰字，让下一件上来。 */
-.ready.used > summary {
+/* 办过了的信：这句话退成小灰字，让下一件上来。 */
+.ready.used > p {
   color: #556877;
   font-size: 14px;
   font-weight: 400;

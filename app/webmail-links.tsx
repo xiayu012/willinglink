@@ -30,11 +30,26 @@ export function MailedIt({ subject, body, outside, zh = false, onOpen }: { subje
   );
 }
 
+/** 点发邮件没反应、邮箱里信不全时的退路。 */
+export function CopyLetter({ text, zh = false }: { text: string; zh?: boolean }) {
+  const [copied, setCopied] = useState<"" | "yes" | "no">("");
+  return (
+    <button type="button" style={{ border: 0, background: "none", padding: "0 10px", minHeight: 44, color: "#09364e", font: "inherit", fontSize: 15, textDecoration: "underline", cursor: "pointer" }}
+      onClick={() => { void copyText(text).then((ok) => setCopied(ok ? "yes" : "no")); }}>
+      {copied === "yes" ? (zh ? "已复制" : "Copied") : copied === "no" ? (zh ? "没复制成，请点开全文自己选中复制" : "Could not copy. Open the letter and select it.") : zh ? "复制这封信" : "Copy the letter"}
+    </button>
+  );
+}
+const copyText = (text: string) => navigator.clipboard?.writeText(text).then(() => true, () => false) ?? Promise.resolve(false);
+
+/** 超过这个长度，有的邮件程序（mailto）或网页邮箱（网址）会截掉或打不开：点的时候顺手复制一份。 */
+const LONG_MAILTO = 2000, LONG_WEB = 7500;
+
 // 电脑上很多人没有默认邮件程序，mailto 会弹出"你要如何打开"。所以同时给 Gmail / Outlook 网页版写信入口。
 // watch：升级接力（workers/gmail/escalation.mjs）。信抄送 contact@、主题带标签，对方 14 天没回我们给业主发一封写好的第二封。
 // 只给“业主写给对方、对方该回话”的信打开；罚款、账单有自己的跟进，不开。发信的永远是业主自己。
-export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, className, onOpen, disabled: off, watch = false, zh = false }: {
-  zh?: boolean;
+export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, className, onOpen, disabled: off, watch = false, zh = false, fallback = false }: {
+  zh?: boolean; /** 信不在页面上改的地方（对话里）：给复制的退路，点了之后说一句没打开怎么办。 */ fallback?: boolean;
   to?: string; cc?: string; subject: string; body: string; className: string; onOpen?: () => void; disabled?: boolean; watch?: boolean | "group" | "remind";
 }) {
   const e = encodeURIComponent;
@@ -100,9 +115,25 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
     if (os === "android") return `intent:${mailto}#Intent;scheme=mailto;package=${app === "gmail" ? "com.google.android.gm" : "com.microsoft.office.outlook"};S.browser_fallback_url=${e(web)};end`;
     return web;
   };
+  // 点过之后说一句（没打开怎么办、信太长怎么办），不让一下点下去像什么都没发生。
+  const [after, setAfter] = useState<"" | "sent" | "long">("");
+  const letterText = `${subject}\n\n${body}`;
+  const leaving = (href: string) => {
+    if (!fallback) return;
+    const long = href.startsWith("mailto:") ? !mobile && href.length > LONG_MAILTO : href.length > LONG_WEB;
+    if (!long) return setAfter("sent");
+    void copyText(letterText).then((ok) => setAfter(ok ? "long" : "sent"));
+  };
+  const help = fallback ? (
+    <div style={{ textAlign: mobile ? "center" : "left", fontSize: 15, lineHeight: 1.4 }}>
+      <CopyLetter zh={zh} text={letterText} />
+      {after && <p role="status" style={{ margin: 0 }}>{after === "long" ? (zh ? "这封信很长，也替您复制了一份：邮箱里要是不全，粘贴进去。" : "This letter is long, so we copied it too. If your email shows it cut off, paste it in.") : zh ? "没打开？换上面另一个邮箱，或复制这封信。" : "Nothing opened? Try another email choice above, or copy the letter."}</p>}
+    </div>
+  ) : null;
   const openApp = (href: string, web: string) => (event: React.MouseEvent) => {
     if (disabled) return;
     tapped();
+    leaving(web);
     if (os !== "ios" || href === web) return;
     // iOS 没装 App 时自定义链接没反应：1.5 秒后页面还在前台，就打开网页版。
     event.preventDefault();
@@ -111,18 +142,18 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
     window.location.href = href;
   };
   const links = [
-    { label: "Open in Gmail", href: `https://mail.google.com/mail/?view=cm&fs=1&to=${e(to)}&cc=${e(cc)}&su=${e(subject)}&body=${e(body)}`, web: true },
-    { label: "Open in Outlook", href: `https://outlook.live.com/mail/0/deeplink/compose?to=${e(to)}&cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`, web: true },
-    { label: "Other email app", href: `mailto:${e(to)}?cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`, web: false },
+    { label: zh && fallback ? "打开 Gmail" : "Open in Gmail", href: `https://mail.google.com/mail/?view=cm&fs=1&to=${e(to)}&cc=${e(cc)}&su=${e(subject)}&body=${e(body)}`, web: true },
+    { label: zh && fallback ? "打开 Outlook" : "Open in Outlook", href: `https://outlook.live.com/mail/0/deeplink/compose?to=${e(to)}&cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`, web: true },
+    { label: zh && fallback ? "其他邮件程序" : "Other email app", href: `mailto:${e(to)}?cc=${e(cc)}&subject=${e(subject)}&body=${e(body)}`, web: false },
   ];
-  if (mobile) links.unshift({ ...links.pop()!, label: zh ? "打开邮件发送" : "Open email app" });
+  if (mobile) links.unshift({ ...links.pop()!, label: fallback ? (zh ? "去我的邮箱发送" : "Send from my email") : zh ? "打开邮件发送" : "Open email app" });
   if (mobile) {
     // 手机：一个主按钮占满宽度，网页版退成一行小字链接，别堆三个大按钮。
     const [main, ...rest] = links;
     return (
       <div style={{ display: "grid", gap: 10, marginTop: 10 }}>
         <a className={className} style={{ position: "sticky", bottom: 8, zIndex: 2, justifyContent: "center", width: "100%", boxShadow: "0 6px 16px rgba(0,0,0,0.18)" }} href={disabled ? undefined : main.href}
-          aria-disabled={disabled} onClick={() => !disabled && tapped()}>
+          aria-disabled={disabled} onClick={() => { if (disabled) return; tapped(); leaving(main.href); }}>
           {main.label} <ArrowUpRight size={16} aria-hidden="true" />
         </a>
         <p style={{ margin: 0, textAlign: "center", fontSize: 15, display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 4 }}>
@@ -135,19 +166,20 @@ export function DraftLinks({ to = "", cc: ccIn = "", subject: subjectIn, body, c
             );
           })}
         </p>
+        {help}
         {note}
       </div>
     );
   }
   return (
-    <div style={{ position: "static", display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end", marginTop: 8 }}>
+    <div style={{ position: "static", display: "flex", flexWrap: "wrap", gap: 8, justifyContent: fallback ? "flex-start" : "flex-end", marginTop: 8 }}>
       {links.map((l) => (
         <a key={l.label} className={className} style={{ position: "static" }} href={disabled ? undefined : l.href} aria-disabled={disabled}
-          target={l.web ? "_blank" : undefined} rel="noopener noreferrer" onClick={() => !disabled && tapped()}>
+          target={l.web ? "_blank" : undefined} rel="noopener noreferrer" onClick={() => { if (disabled) return; tapped(); leaving(l.href); }}>
           {l.label} <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       ))}
-      <div style={{ flexBasis: "100%" }}>{note}</div>
+      <div style={{ flexBasis: "100%" }}>{help}{note}</div>
     </div>
   );
 }
