@@ -1,6 +1,7 @@
 // AI 猜的功能名对不上时，把意思最近的几个真名字还给它（2026-12-25）。
 // 网页新路不给它全目录，它只能猜：线上二十来次 read_feature，一多半是编的名字（gate-access-outage、records_request、answer lawsuit），
 // 得到一句“没有这个功能”就放弃了，所以法院表格、举报递交这些很少递到用户面前。这里只按字面排序，不调模型，返回的都是功能自己现成的字。
+import { UNDER } from "./claimed";
 import { ALL_FEATURES } from "@/lib/fretgone/features/registry";
 
 const COMMON = new Set("the a an and or of to for in on at by with from your you their they it is are be not no who what when how that this its as if into out one any all has have hoa association board owner owners home homes letter request draft write send ask get feature tool".split(" "));
@@ -22,9 +23,9 @@ export function meantInCart(sentence: string, looked: string[]): string | undefi
   const read = [...new Set(looked)].filter((id) => ALL_FEATURES.some((f) => f.id === id));
   if (read.length === 1) return read[0];
   const { rows, weight } = (built ??= index(ALL_FEATURES as Listed[]));
-  const best = nearFeatures(sentence.replace(/\bcart\b/gi, " "), "", 1)[0];
+  const best = nearFeatures(sentence.replace(new RegExp(`\\bcart\\b|\\b${UNDER}\\b`, "gi"), " "), "", 1)[0];
   const row = rows.find((r) => r.f.id === best?.id);
-  const rare = [...new Set(words(sentence))].filter((w) => weight(w) > 3);
+  const rare = [...new Set(words(sentence.replace(new RegExp(UNDER, "gi"), " ")))].filter((w) => weight(w) > 3);
   return row && (rare.some((w) => row.name.has(w)) || rare.filter((w) => row.about.has(w)).length > 1) ? best.id : undefined;
 }
 
