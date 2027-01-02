@@ -6,7 +6,7 @@ import { ownersSay, type Thread } from "../lib/fretgone/brain/owner-talk";
 import { searchWeb } from "../lib/fretgone/brain/web";
 
 const QUESTIONS = ["有什么靠谱的物业管理公司推荐吗？", "HOA 做一次储备金研究要多少钱？", "小协会收会费用什么软件好？", "HOA 会费每年涨多少算正常？"];
-const saved = "compare/threads.json";
+const saved = "compare/threads2.json";
 
 async function main() {
   if (!existsSync(saved)) {
@@ -17,7 +17,7 @@ async function main() {
   }
   const threads = JSON.parse(readFileSync(saved, "utf8")) as Thread[][];
   const out: string[] = [];
-  for (const round of [1, 2]) {
+  for (const round of [1]) {
     for (const [i, q] of QUESTIONS.entries()) {
       const began = Date.now();
       let ownMs = 0;
@@ -29,7 +29,7 @@ async function main() {
       out.push(`## 第 ${round} 轮：${q}`, `现在版（Sonar）：${webMs} ms，$${web.usd}`, `加评论那段：${ownMs} ms，$${say.usd}（不含翻库）`, "### Sonar", found ?? "(没搜成)", "### 接在后面的", say.text || "(没有)");
     }
   }
-  writeFileSync("compare/result.md", out.join("\n\n"));
+  writeFileSync("compare/result2.md", out.join("\n\n"));
   process.exit(0);
 }
 void main();

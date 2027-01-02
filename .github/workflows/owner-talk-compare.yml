@@ -2,7 +2,7 @@ name: Owner talk compare
 on:
   push:
     branches: [claude/owner-talk-compare]
-    paths: [compare/run.ts, compare/threads.json]
+    paths: [compare/run.ts, compare/threads2.json]
 permissions:
   contents: write
 jobs:
