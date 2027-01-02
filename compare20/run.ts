@@ -60,3 +60,4 @@ async function second() {
 void (existsSync("compare20/b-threads.json") ? second() : first()).then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });
 // rerun after fixes
 // final run on merged code
+// more candidates
