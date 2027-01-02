@@ -13,8 +13,8 @@ type One = { id: string; ask: boolean; doorMs: number; doorUsd: number; groups: 
 const posts = JSON.parse(readFileSync("compare20/posts.json", "utf8")) as Post[];
 
 async function first() {
-  const out: One[] = [];
-  for (const p of posts) {
+  const out: One[] = existsSync("compare20/stage1.json") ? JSON.parse(readFileSync("compare20/stage1.json", "utf8")) : [];
+  for (const p of posts.filter((x) => !out.some((o) => o.id === x.id))) {
     if (out.filter((x) => x.ask).length >= 20) break;
     let t = Date.now();
     const door = await atDoor(gateway, p.q);
