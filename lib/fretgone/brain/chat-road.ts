@@ -48,7 +48,7 @@ const WEB_END_MS = 28 * 60_000, MAIL_END_MS = 270_000, ONE_ASK_MS = 240_000;
 const BY_HELPER = new Set(["settle"]);
 const LOOK_MOST_MS = Number(process.env.FRETGONE_LOOK_MOST_MS) || 75_000;
 
-type Options = NonNullable<Parameters<typeof talk>[2]> & { guess?: Guess; /** 此刻是不是在出事（urgent.ts）：是，就不等关键点那一问，马上开口。 */ happening?: Promise<boolean> };
+type Options = NonNullable<Parameters<typeof talk>[2]> & { guess?: Guess };
 type Spec = { type: "function"; function: { name: string; description: string; parameters: unknown } };
 type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 type Engine = { tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void };
@@ -194,7 +194,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     const seen = first && !point && !images.length && !options.attached && !before?.chat?.asked ? await timed(ms, "door", atDoor(call, came, recordOf(past))) : { ask: false, usd: 0 };
     usd += seen.usd;
     // 搜一下就能答好的：他的原话给带搜索的模型，答案带出处，后面代码接一句。搜不成就照常走五步。
-    if (seen.ask && !past.length && !options.notice && !options.inbound && !came.startsWith(ANSWERED) && !(await options.happening)) {
+    if (seen.ask && !past.length && !options.notice && !options.inbound && !came.startsWith(ANSWERED)) {
       options.onStep?.("search_web");
       const got = await timed(ms, "ask", web(came, true));
       usd += got.usd;
@@ -214,7 +214,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
       const settle = async () => {
         const got = await step("point", WHOLE_MATTER, [], asked);
         point = got.text.slice(0, 1500);
-        if (!point || (await options.happening)) return;
+        if (!point) return;
         const lookUp = [recordOf(past), dayAndPlace, SETTLE_IT].filter(Boolean).join("\n\n"), opened: ModelMessage[] = [{ role: "user", content: asked }, { role: "assistant", content: point }];
         const found = await step("settle", WHOLE_MATTER, opened, lookUp, reading);
         // 一样都没查的不算查过：那是还没说出什么事。
@@ -222,7 +222,7 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
         if (settled) thread = [...opened, { role: "user", content: lookUp }, { role: "assistant", content: settled }];
       };
       const ask = settle();
-      await (options.happening ? Promise.race([ask, options.happening.then((x) => (x ? undefined : ask))]) : ask);
+      await ask;
     }
     // 这件事以外我们手里已有的（他在别处说过的、在办的事、邮件往来）：每回现给，只给这一回看，不记进来往，免得越滚越长。
     const aside = ([["From before, not part of this matter:", options.status], ["What we already had about them:", about]] as const).flatMap(([label, text]) => (text ? [`${label}\n${quoted(text)}`] : []));
