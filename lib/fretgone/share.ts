@@ -4,17 +4,12 @@
 // 存在 funnel_event：flow='share'，ref 是链接里的串，step 是 making / made / failed / open / asked，vid 是那个浏览器：一个链接带来多少人数得出来。
 import type { gateway } from "./brain/gateway";
 import { HELPER_MODEL } from "./brain/engine";
-import { checkedSources, type Source } from "./brain/sources";
+import { checkedSources, GONE, scrubShapes, type Source } from "./brain/sources";
 
 export type Shared = { zh: boolean; title: string; text: string; sources?: Source[] };
-export const GONE = "[…]";
+export { GONE, scrubShapes };
 
 const clean = (v: unknown, most: number) => String(v ?? "").replace(/\r\n?/g, "\n").trim().slice(0, most);
-/** 邮箱、电话、门牌号加街名、协会链接：认得出样子的直接抹。页面在我们的网址上，也不替人挂外链。 */
-export const scrubShapes = (v: string) => v
-  .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, GONE)
-  .replace(/(?<!\d)(?:\+?1[\s.-]?)?(?:\(\d{3}\)\s?|\d{3}[\s.-])\d{3}[\s.-]?\d{4}(?!\d)/g, GONE)
-  .replace(/\b\d{1,6}\s+(?:[A-Z][\w'’.-]*\s+){1,4}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Dr|Drive|Ln|Lane|Ct|Court|Way|Pl|Place|Cir|Circle|Ter|Terrace|Pkwy|Trail)\b\.?/g, GONE);
 // 出处链接（正文里的 [名字](https://…)、[1] https://… 那几行）和政府网站的链接照留，分享页上能点开（页面不进搜索引擎）；别处夹的链接只留站名。
 const noLinks = (v: string) => v.replace(/https?:\/\/\S+/g, (url, at: number) => {
   if (url.startsWith("https://") && /(?:\]\(|(?:^|\n)\[\d{1,2}\] )$/.test(v.slice(0, at))) return url;

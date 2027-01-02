@@ -514,8 +514,8 @@ export function BrainChat() {
               <div ref={i === chat.lines.length - 1 ? answer : undefined} className={styles.askGuide} style={{ scrollMarginTop: 84 }}>
                 <span className={styles.askGuideMark} aria-hidden="true">AI</span>
                 <AnswerText text={folded(l, zh)} />
+                <Sources list={l.basis?.sources} zh={zh} />
               </div>
-              <Sources list={l.basis?.sources} zh={zh} />
             </Fragment>
           ) : (
             <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "11px 16px", borderRadius: "20px 20px 6px 20px", background: "#e2ebf1", color: "#1f2d38", fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", Helvetica, Arial, sans-serif', fontSize: 16, lineHeight: 1.6, overflowWrap: "anywhere" }}>{l.text}</p>
