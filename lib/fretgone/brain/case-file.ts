@@ -307,14 +307,6 @@ export function formsLine(forms: CourtForm[], zh: boolean, mail: boolean, ticked
   return names ? filledLine(names, [...new Set(forms.flatMap((f) => f.left ?? []))], ticked, zh, mail) : "";
 }
 
-/** 按猜的州查了法：由代码照实说一次。 */
-export function guessLine({ state, by }: Guess, zh: boolean, before?: BrainState, short = false): string {
-  const from = { connection: ["您上网的位置", "where you are connecting from"], signature: ["您邮件签名里的地址", "the address in your email signature"], "area code": ["您号码的区号", "your phone's area code"] }[by];
-  const line = short ? (zh ? `我按${from[0]}照${stateZh(state)}的法律查的，不对请告诉我。` : `I went by ${state} law from ${from[1]}. Tell me if the home is elsewhere.`)
-    : zh ? `您没说在哪个州，我是按${from[0]}，照${stateZh(state)}的法律查的。房子要是在别的州，请先告诉我，再寄信或照着做。` : `You did not say which state, so I looked up ${state} law, going by ${from[1]}. If the home is in another state, tell me before you send or act on anything here.`;
-  return toldBefore(before, line) ? "" : line;
-}
-
 type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 /** 几只手交回来的东西：代码要照着说的话、要放进信框和信前面的原文，都从 got 里拿。卷宗和聊天两条路共用。 */
 export function hearHands(court: Court | undefined, guess?: Guess, /** 他自己的话：AI 没说这个州是不是猜的时，看话里有没有。 */ said = "") {
@@ -357,7 +349,7 @@ export function hearHands(court: Court | undefined, guess?: Guess, /** 他自己
     return out;
   };
   /** 回话后面由代码接的几句，第一句是表填好了没有。 */
-  const lines = ({ zh, letter, before, channel }: { zh: boolean; letter: boolean; before?: BrainState; channel?: string }) => [[formsLine(got.forms, zh, channel === "email", got.made.get("protection_order")?.ticked), ...[...got.made].filter(([form]) => got.papers.has(form)).map(([form, x]) => paperLine(form, x.left, x.ticked, zh))].filter(Boolean).join("\n\n"), waitingLine(got.waiting, zh, letter), photoLine(got.photos, zh), meetingLine(got.meetings, zh), phoneLine(got.calls, zh), claimLine(got.claims, zh), got.byGuess && guess ? guessLine(guess, zh, before, channel === "sms") : ""];
+  const lines = ({ zh, letter, before, channel }: { zh: boolean; letter: boolean; before?: BrainState; channel?: string }) => [[formsLine(got.forms, zh, channel === "email", got.made.get("protection_order")?.ticked), ...[...got.made].filter(([form]) => got.papers.has(form)).map(([form, x]) => paperLine(form, x.left, x.ticked, zh))].filter(Boolean).join("\n\n"), waitingLine(got.waiting, zh, letter), photoLine(got.photos, zh), meetingLine(got.meetings, zh), phoneLine(got.calls, zh), claimLine(got.claims, zh)];
   /** 已经用上、问过的几样，不再递（beyond-letter.ts）。 */
   const had = (before?: BrainState) => {
     const askedFor = (id: keyof typeof NEEDS) => (before?.messages ?? []).some((m) => m.role === "assistant" && Object.values(NEEDS[id]).some((x) => String(m.content ?? "").replace(/您/g, "你").includes(x.replace(/您/g, "你"))));
