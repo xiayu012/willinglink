@@ -19,6 +19,11 @@ const HEADS = ["What other owners say (their own accounts, not checked by us):",
 /** 软文、公司自荐、版务留言：不拿来当“业主怎么说”。 */
 export const PITCH = /\b(i (work|am working) (for|at|with)|i['’]m (with|from) [A-Z]|we['’ ]a?re (actually )?building|i['’]?m building|full disclosure|dm me|pm me|email me|message me|send me a (message|dm|chat)|reach out to (me|us)|feel free to (contact|reach)|check out (our|my)|our (software|platform|app|product|service)s?\b|my (company|firm|startup)|(schedule|book) a (demo|call)|action was performed automatically|post has been (automatically )?removed)|[\w.+-]+@[\w-]+\.[a-z]{2,}/i;
 
+/** 这段最多几条（2027-01-02：20 帖实跑里它常比正文还长）。代码截，不靠模型数。 */
+const MOST_BULLETS = 2;
+/** 讲法律怎么规定的整条不要：网友记错的规定（实跑里出过“州里规定至少 10% 准备金”）不能借我们的嘴转述，法律由上面正文和它的出处讲。 */
+export const LAW_CLAIM = /\b(laws?|statutes?|legally|(civil|property) code|state[- ](minimum|mandated|required|cap|limit))\b|法律|法规|州法|州里?规定|依法|违法/i;
+
 /** 词只留字母数字，拼成全文检索的式子：一组里任一个，组和组都要有。 */
 export function tsQuery(groups: string[][]): string {
   return groups
@@ -49,7 +54,7 @@ export const findThreads: Find = async (groups) => {
 };
 
 const WORDS = `Give English search words for finding forum threads by homeowners that bear on the question below. The threads are from homeowner and condo association forums, so leave out words like HOA or association. JSON only: {"groups":[["synonym","synonym"],["..."]]}. One to three groups, the main subject first; a thread has to match one term of every group.`;
-const SUM = `Below are a question about homeowner associations and replies from numbered forum threads. In the language of the question, give at most four short bullets of what these people say that helps answer it: names, prices, experiences, including where they disagree. Say it as what some owners say. End each bullet with the numbers of the replies it uses, like [3.2]. Only what the replies say; leave out advertising and threads about something else. If nothing helps, answer NONE.`;
+const SUM = `Below are a question about homeowner associations and replies from numbered forum threads. In the language of the question, give at most four short bullets of what these people say that helps answer it: names, prices, experiences, including where they disagree. Say it as what some owners say. End each bullet with the numbers of the replies it uses, like [3.2]. Only what the replies say; leave out advertising and threads about something else. Keep only bullets that directly answer this question; if you are not sure any do, answer NONE.`;
 
 /** 点开那一行看到的：用到的那一两条评论原话，太长截短；邮箱、电话、门牌抹掉。 */
 const quote = (replies: string[]) => scrubShapes(replies.map((r) => r.replace(/https?:\/\/\S+/g, "").trim()).map((r) => (r.length > 480 ? `${r.slice(0, 480).replace(/\s+\S*$/, "")} …` : r)).join("\n\n"));
@@ -64,7 +69,7 @@ export function bullets(text: string, threads: Thread[], zh: boolean): { lines: 
     const marks = [...raw.matchAll(MARK)].flatMap((m) => m[1].split(/[,，、]/).map((x) => x.trim().split(".").map(Number)));
     const from = [...new Set(marks.map(([i]) => threads[i - 1]))].filter(Boolean).slice(0, 2);
     const said = raw.replace(MARK, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/^\s*(?:[-*•]|\d+[.)、])\s*/, "").replace(/[ \t]+(?=[.,;:!?。，；：！？）)])/g, "").replace(/\bThreads? \d+(?:\.\d+)?\b/g, "One thread").trim();
-    if (!from.length || !said) continue;
+    if (!from.length || !said || LAW_CLAIM.test(said)) continue;
     const links = from.map((t) => `[${zh ? `${t.year} 年原帖` : `${t.year} thread`}](${t.url})`);
     lines.push(`- ${said} ${links.join(" ")}`);
     plain.push(`- ${said}`);
@@ -73,7 +78,7 @@ export function bullets(text: string, threads: Thread[], zh: boolean): { lines: 
       used.set(t, had);
       for (const [i, r] of marks) if (threads[i - 1] === t && r && t.replies[r - 1]) had.add(t.replies[r - 1]);
     }
-    if (lines.length === 4) break;
+    if (lines.length === MOST_BULLETS) break;
   }
   const sources = [...used].map(([t, replies]): Source => {
     const passage = quote([...replies].slice(0, 2));
