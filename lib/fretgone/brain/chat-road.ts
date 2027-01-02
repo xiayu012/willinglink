@@ -48,6 +48,8 @@ const WEB_END_MS = 28 * 60_000, MAIL_END_MS = 270_000, ONE_ASK_MS = 240_000;
 /** 查答案这一步小模型来答，单价是主模型的二十分之一（jimmy 2026-12-29）。找关键点、定主意不行：换过，关键点一泛，后面全跟着偏；定主意会照着目录挑工具；写信办事也换过，信偏软，jimmy 当天叫换回来；跟他说也换过，不肯自己上网搜，还把“给我的法条原文”说漏嘴。 */
 const BY_HELPER = new Set(["settle"]);
 const OWNERS_MOST_MS = 10_000;
+/** “参考：[名字](网址) · [名字](网址)”这种只列链接的一行。 */
+const LINK_LINE = /^[ \t]*(?:\*\*)?(?:sources?|links?|参考|来源|资料来源)(?:\*\*)?[ \t]*[:：](?:[ \t]*(?:[·|｜,，、;；]|and)?[ \t]*\[[^\]\n]*\]\(https?:\/\/[^\s)]+\))+[ \t.。]*$/gim;
 const LOOK_MOST_MS = Number(process.env.FRETGONE_LOOK_MOST_MS) || 75_000;
 
 type Options = NonNullable<Parameters<typeof talk>[2]> & { guess?: Guess };
@@ -216,9 +218,16 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
         // 网页上出处摆在回话下面的卡里，回话里不再堆一份网址；邮件没有卡，照旧写在信里。
         const onPage = (options.channel ?? "web") === "web";
         const inText = [...found.matchAll(/\]\((https?:\/\/[^\s)]+)\)/g)].map((m) => m[1]);
-        const posts = say?.urls ?? [];
-        if (onPage) cite([...sources, ...inText, ...posts].map((url) => ({ kind: "search" as const, url })), [found, ...sources, say?.text ?? ""].join("\n"));
-        spokenNow = [found.trim(), ...(sources.length && !onPage ? [`${zh ? "来源：" : "Sources:"}\n${sources.map((x, i) => `[${i + 1}] ${x}`).join("\n")}`] : []), ...(say?.text ? [say.text] : []), ASK_INVITE[zh ? 1 : 0]].join("\n\n");
+        // 网页上网页来源和原帖都收进“依据”那一行（2027-01-02）：正文末尾只是列链接的那一行不再摆，原帖链接也不夹在正文里。邮件没有那一行，照旧写在信里。
+        let shown = found.trim();
+        const theirPart = (onPage ? say?.plain : say?.text) ?? "";
+        if (onPage) {
+          const web = pickSources([...sources, ...inText].map((url) => ({ kind: "search" as const, url })), [found, ...sources].join("\n"));
+          const list = signed([...web, ...(say?.sources ?? [])]);
+          if (list.length) basis = { sources: list };
+          shown = shown.replace(LINK_LINE, (line) => ([...line.matchAll(/\]\((https?:\/\/[^\s)]+)\)/g)].every((m) => list.some((x) => x.url.replace(/\/$/, "") === m[1].replace(/\/$/, ""))) ? "" : line)).replace(/\n{3,}/g, "\n\n").trim();
+        }
+        spokenNow = [shown, ...(sources.length && !onPage ? [`${zh ? "来源：" : "Sources:"}\n${sources.map((x, i) => `[${i + 1}] ${x}`).join("\n")}`] : []), ...(theirPart ? [theirPart] : []), ASK_INVITE[zh ? 1 : 0]].join("\n\n");
         chat = [{ role: "user", content: `${today(began).trim()}\n\n${came}` }, { role: "assistant", content: [{ type: "text", text: spokenNow }] }];
         asked = answered = true;
         return { text: spokenNow, usd: 0, timing: { tools: [] } };

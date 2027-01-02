@@ -439,9 +439,15 @@ test("门口：只是打听的不走五步，短答带出处和一句邀请；�
   assert.equal(sent.length, 1);
   // 业主怎么说接在搜到的后面，原帖进“依据”；那一段出错就只剩搜到的。
   const url = "https://www.reddit.com/r/HOA/comments/abc/x/";
-  const plus = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, model({}, ['{"wants":"x","kind":"search"}']).call, undefined, { web, talk: async () => ({ text: `Owners say so [2024 thread](${url})`, urls: [url], usd: 0 }) });
+  const plus = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, model({}, ['{"wants":"x","kind":"search"}']).call, undefined, { web, talk: async () => ({ text: `Owners say so [2024 thread](${url})`, plain: "Owners say so", sources: [{ name: "2024 thread: x", where: "reddit.com", url, passage: "p" }], usd: 0 }) });
+  assert.ok(!plus.reply!.text.includes(url), "原帖链接不夹在正文里");
   assert.match(plus.reply!.text, /Owners say so/);
   assert.ok(plus.basis!.sources.some((x) => x.url === url));
+  // 网页上只列链接的那一行收进“依据”，正文不再摆；说着话的链接照留。
+  const linked = async () => ({ usd: 0, out: { found: "See [our guide](https://a.org/g) first.\n\n参考：[A](https://a.org/a) · [B](https://b.org/b)", sources: ["https://a.org/a", "https://b.org/b", "https://a.org/g"] } });
+  const tidy = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, model({}, ['{"wants":"x","kind":"search"}']).call, undefined, { web: linked });
+  assert.ok(tidy.reply!.text.includes("[our guide](https://a.org/g)") && !tidy.reply!.text.includes("参考"));
+  assert.equal(tidy.basis!.sources.length, 3);
   const bare = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, model({}, ['{"wants":"x","kind":"search"}']).call, undefined, { web, talk: async () => { throw new Error("no"); } });
   assert.ok(!bare.reply!.text.includes("Owners") && keepFinal(bare.reply!).steps.includes("step:door:ask"));
 });

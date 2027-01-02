@@ -112,7 +112,7 @@ const sign = (s: Source) => createHmac("sha256", key()).update(JSON.stringify(["
 export const signed = (list: Source[]): Source[] => list.map((s) => ({ ...bare(s), sig: sign(s) }));
 
 /** 页面交回来的：只留我们签过的，重复的去掉。 */
-export function checkedSources(raw: unknown, most = 8): Source[] {
+export function checkedSources(raw: unknown, most = 14): Source[] {
   const list = (Array.isArray(raw) ? raw.slice(0, 40) : []) as Partial<Source>[];
   const out = new Map<string, Source>();
   for (const s of list) {

@@ -6,9 +6,11 @@
 import postgres from "postgres";
 import { HELPER_MODEL } from "./engine";
 import type { gateway } from "./gateway";
+import { scrubShapes, type Source } from "./sources";
 
 export type Thread = { url: string; title: string; year: number; replies: string[] };
-export type OwnerSay = { text: string; urls: string[]; usd: number };
+/** text 链接在正文里（邮件用）；plain 不带链接，原帖在 sources 里（网页那行“依据”）。 */
+export type OwnerSay = { text: string; plain: string; sources: Source[]; usd: number };
 export type Find = (groups: string[][]) => Promise<Thread[]>;
 
 const THREADS = 12;
@@ -47,27 +49,42 @@ export const findThreads: Find = async (groups) => {
 };
 
 const WORDS = `Give English search words for finding forum threads by homeowners that bear on the question below. The threads are from homeowner and condo association forums, so leave out words like HOA or association. JSON only: {"groups":[["synonym","synonym"],["..."]]}. One to three groups, the main subject first; a thread has to match one term of every group.`;
-const SUM = `Below are a question about homeowner associations and replies from numbered forum threads. In the language of the question, give at most four short bullets of what these people say that helps answer it: names, prices, experiences, including where they disagree. Say it as what some owners say. End each bullet with its thread number like [3]. Only what the replies say; leave out advertising and threads about something else. If nothing helps, answer NONE.`;
+const SUM = `Below are a question about homeowner associations and replies from numbered forum threads. In the language of the question, give at most four short bullets of what these people say that helps answer it: names, prices, experiences, including where they disagree. Say it as what some owners say. End each bullet with the numbers of the replies it uses, like [3.2]. Only what the replies say; leave out advertising and threads about something else. If nothing helps, answer NONE.`;
 
-/** 模型交回来的几条：没标对帖子号的不要，它自己写的网址去掉，链接和年份代码接。 */
-export function bullets(text: string, threads: Thread[], zh: boolean): { lines: string[]; urls: string[] } {
-  const urls: string[] = [], lines: string[] = [];
+/** 点开那一行看到的：用到的那一两条评论原话，太长截短；邮箱、电话、门牌抹掉。 */
+const quote = (replies: string[]) => scrubShapes(replies.map((r) => r.replace(/https?:\/\/\S+/g, "").trim()).map((r) => (r.length > 480 ? `${r.slice(0, 480).replace(/\s+\S*$/, "")} …` : r)).join("\n\n"));
+
+const MARK = /[[【](\d+(?:\.\d+)?(?:\s*[,，、]\s*\d+(?:\.\d+)?)*)[\]】]/g;
+
+/** 模型交回来的几条：没标对帖子号的不要，它自己写的网址去掉；链接、年份、原话代码接。 */
+export function bullets(text: string, threads: Thread[], zh: boolean): { lines: string[]; plain: string[]; sources: Source[] } {
+  const lines: string[] = [], plain: string[] = [], used = new Map<Thread, Set<string>>();
   for (const raw of text.split("\n")) {
-    const nums = [...raw.matchAll(/[[【](\d+(?:\s*[,，、]\s*\d+)*)[\]】]/g)].flatMap((m) => m[1].split(/[,，、]/).map(Number));
-    const from = [...new Set(nums)].map((i) => threads[i - 1]).filter(Boolean).slice(0, 2);
-    const said = raw.replace(/[[【]\d+(?:\s*[,，、]\s*\d+)*[\]】]/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/^\s*(?:[-*•]|\d+[.)、])\s*/, "").trim();
+    // [3.2]：第 3 帖第 2 条。只写了帖子号的，点开只给链接。
+    const marks = [...raw.matchAll(MARK)].flatMap((m) => m[1].split(/[,，、]/).map((x) => x.trim().split(".").map(Number)));
+    const from = [...new Set(marks.map(([i]) => threads[i - 1]))].filter(Boolean).slice(0, 2);
+    const said = raw.replace(MARK, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/^\s*(?:[-*•]|\d+[.)、])\s*/, "").trim();
     if (!from.length || !said) continue;
     const links = from.map((t) => `[${zh ? `${t.year} 年原帖` : `${t.year} thread`}](${t.url})`);
     lines.push(`- ${said} ${links.join(" ")}`);
-    urls.push(...from.map((t) => t.url));
+    plain.push(`- ${said}`);
+    for (const t of from) {
+      const had = used.get(t) ?? new Set<string>();
+      used.set(t, had);
+      for (const [i, r] of marks) if (threads[i - 1] === t && r && t.replies[r - 1]) had.add(t.replies[r - 1]);
+    }
     if (lines.length === 4) break;
   }
-  return { lines, urls: [...new Set(urls)] };
+  const sources = [...used].map(([t, replies]): Source => {
+    const passage = quote([...replies].slice(0, 2));
+    return { name: `${zh ? `${t.year} 年原帖：` : `${t.year} thread: `}${t.title.length > 60 ? `${t.title.slice(0, 60).trimEnd()}…` : t.title}`, where: "reddit.com", url: t.url, ...(passage ? { passage } : {}) };
+  });
+  return { lines, plain, sources };
 }
 
 export async function ownersSay(call: typeof gateway, question: string, zh: boolean, find?: Find): Promise<OwnerSay> {
   let usd = 0;
-  const none = () => ({ text: "", urls: [], usd });
+  const none = (): OwnerSay => ({ text: "", plain: "", sources: [], usd });
   if (!find && !process.env.POSTGRES_URL?.trim()) return none();
   const ask = async (system: string, content: string, json: boolean, timeout: number) => {
     const r = await call({ model: HELPER_MODEL, why: "owner-talk", system, note: "", messages: [{ role: "user", content }], tools: [], json, effort: "low", timeout, maxTokens: 1200 });
@@ -82,9 +99,10 @@ export async function ownersSay(call: typeof gateway, question: string, zh: bool
       .map((t) => ({ ...t, replies: t.replies.filter((r) => !PITCH.test(r)) }))
       .filter((t) => t.replies.length);
     if (!threads.length) return none();
-    const pages = threads.map((t, i) => `[${i + 1}] ${t.title} (${t.year})\n${t.replies.map((r) => `- ${r}`).join("\n")}`).join("\n\n");
-    const { lines, urls } = bullets(await ask(SUM, `Question: ${question}\n${zh ? "Write the bullets in Simplified Chinese.\n" : ""}\n${pages}`, false, 15_000), threads, zh);
-    return lines.length ? { text: `${HEADS[zh ? 1 : 0]}\n${lines.join("\n")}`, urls, usd } : none();
+    const pages = threads.map((t, i) => `[${i + 1}] ${t.title} (${t.year})\n${t.replies.map((r, j) => `[${i + 1}.${j + 1}] ${r}`).join("\n")}`).join("\n\n");
+    const { lines, plain, sources } = bullets(await ask(SUM, `Question: ${question}\n${zh ? "Write the bullets in Simplified Chinese.\n" : ""}\n${pages}`, false, 15_000), threads, zh);
+    const under = (list: string[]) => `${HEADS[zh ? 1 : 0]}\n${list.join("\n")}`;
+    return lines.length ? { text: under(lines), plain: under(plain), sources, usd } : none();
   } catch (error) {
     console.warn("owner talk failed", error instanceof Error ? error.message.slice(0, 160) : "unknown");
     return none();

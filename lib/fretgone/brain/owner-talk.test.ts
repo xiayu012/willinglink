@@ -16,16 +16,18 @@ test("软文和自荐认得出，普通经历不挡", () => {
 });
 
 test("链接和年份由代码接，没对上帖子号的那条不要，模型写的网址去掉", () => {
-  const got = bullets("- 有业主说小公司好 http://evil.example [1]\n- 编的一条\n- 另一条 [9]", [thread], true);
+  const got = bullets("- 有业主说小公司好 http://evil.example [1.1]\n- 编的一条\n- 另一条 [9.1]", [thread], true);
   assert.deepEqual(got.lines, [`- 有业主说小公司好 [2024 年原帖](${thread.url})`]);
-  assert.deepEqual(got.urls, [thread.url]);
+  assert.deepEqual(got.plain, ["- 有业主说小公司好"]);
+  assert.deepEqual(got.sources, [{ name: "2024 年原帖：Which manager?", where: "reddit.com", url: thread.url, passage: thread.replies[0] }]);
+  assert.equal(bullets("- x [1]", [thread], false).sources[0].passage, undefined);
 });
 
 test("软文不递给模型；翻不到、没用、出错都是空的", async () => {
   const asked: string[] = [];
   const call = (async (a: { system: string; messages: { content: string }[] }) => {
     asked.push(a.messages[0].content);
-    return reply(a.system.startsWith("Give") ? '{"groups":[["manager"]]}' : "- Some owners like small firms [1]");
+    return reply(a.system.startsWith("Give") ? '{"groups":[["manager"]]}' : "- Some owners like small firms [1.1]");
   }) as never;
   const got = await ownersSay(call, "Which manager?", false, async () => [thread]);
   assert.match(got.text, /2024 thread/);
