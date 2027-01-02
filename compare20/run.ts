@@ -33,7 +33,8 @@ async function second() {
   const stage = JSON.parse(readFileSync("compare20/stage1.json", "utf8")) as One[];
   const threads = JSON.parse(readFileSync("compare20/threads.json", "utf8")) as Record<string, Thread[]>;
   const out: unknown[] = [];
-  for (const s of stage.filter((x) => x.ask)) {
+  // 改业主那段后只重跑最差和最好的几帖。
+  for (const s of stage.filter((x) => ["16ge9go", "15mjjyl", "1rb1z5c", "155133k", "pabxo0", "zl32t7", "11b4ioc"].includes(x.id))) {
     const p = posts.find((x) => x.id === s.id)!;
     let webMs = 0, sumMs = 0, webUsd = 0, sumUsd = 0, sonar = "", raw = "";
     // 门口和检索词用头一趟的结果，帖子才对得上。
