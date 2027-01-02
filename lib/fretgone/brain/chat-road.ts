@@ -26,6 +26,7 @@ import { whole } from "./letter-boxes";
 import type { Guess } from "./levers/clues";
 import { sealLetter } from "./own-letter";
 import { ANSWER_THEM, ANSWERED, ASK_INVITE, BELOW_WORDS, CARRY_OUT, GOAL, ONE_POINT, ownCameIn, SETTLE_IT, WHAT_NEXT, WHAT_NOW, WHOLE_MATTER } from "./own-words";
+import { ownersSay } from "./owner-talk";
 import { pageParts } from "./page-parts";
 import { ABOUT, insideFor, menu, THINGS } from "./things";
 import { pickSources, type Seen, signed, tableSeen } from "./sources";
@@ -46,6 +47,7 @@ const WEB_END_MS = 28 * 60_000, MAIL_END_MS = 270_000, ONE_ASK_MS = 240_000;
 /** 查一样东西最多等这么久：数据库或网页卡住时照实说没查到，不让整个回合陪着等（2026-12-28 查法条卡过五分钟）。办事的不掐，免得办成了却以为没办。 */
 /** 查答案这一步小模型来答，单价是主模型的二十分之一（jimmy 2026-12-29）。找关键点、定主意不行：换过，关键点一泛，后面全跟着偏；定主意会照着目录挑工具；写信办事也换过，信偏软，jimmy 当天叫换回来；跟他说也换过，不肯自己上网搜，还把“给我的法条原文”说漏嘴。 */
 const BY_HELPER = new Set(["settle"]);
+const OWNERS_MOST_MS = 10_000;
 const LOOK_MOST_MS = Number(process.env.FRETGONE_LOOK_MOST_MS) || 75_000;
 
 type Options = NonNullable<Parameters<typeof talk>[2]> & { guess?: Guess };
@@ -53,7 +55,7 @@ type Spec = { type: "function"; function: { name: string; description: string; p
 type Use = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 type Engine = { tools: Spec[]; use: (name: string, args: Record<string, unknown>) => Promise<unknown>; onText?: (piece: string) => void };
 /** 换得掉的几处，考试时用。 */
-type Deps = { pages?: typeof pageParts; look?: typeof photosFor; law?: typeof searchLaw; web?: typeof searchWeb; now?: () => number };
+type Deps = { pages?: typeof pageParts; look?: typeof photosFor; law?: typeof searchLaw; web?: typeof searchWeb; talk?: typeof ownersSay; now?: () => number };
 
 /** 来往里查到过的东西。 */
 const resultsIn = (list: ModelMessage[]) => list.flatMap((m) => (m.role === "tool" ? m.content : [])).flatMap((p) => (p.type === "tool-result" && p.output.type === "text" && !isShown(p.output.value) ? [p.output.value] : []));
@@ -72,7 +74,7 @@ export const inTime = <T>(name: string, work: Promise<T>, most = LOOK_MOST_MS): 
   return Promise.race([work, new Promise<{ error: string }>((go) => { timer = setTimeout(() => go({ error: "that took too long, nothing came back" }), most); })]).finally(() => clearTimeout(timer));
 };
 /** 网页或邮件的一回合：以前的来往加上这一句 → 回话（信标好头尾）和新的来往。没答成返回空回话，由外面照旧直接回答。 */
-export async function chatTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options, call: typeof gateway = gateway, about = options.background, { pages = pageParts, look = photosFor, law = searchLaw, web = searchWeb, now = Date.now }: Deps = {}): Promise<CaseTurn> {
+export async function chatTurn(run: typeof talk, before: BrainState | undefined, said: string, came: string, options: Options, call: typeof gateway = gateway, about = options.background, { pages = pageParts, look = photosFor, law = searchLaw, web = searchWeb, talk: owners = ownersSay, now = Date.now }: Deps = {}): Promise<CaseTurn> {
   const began = now(), ms: Ms = {}, steps: string[] = [];
   const file = fileOf(before), past = chatOf(before), own = [...ownCameIn(file), ...(came.startsWith(ANSWERED) ? [] : [came])].join("\n\n");
   // 前三问每件事只问一次。以前没真查过的（只打了个招呼、正在漏水先救急），他再开口就从头问。
@@ -200,16 +202,23 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
     // 搜一下就能答好的：他的原话给带搜索的模型，答案带出处，后面代码接一句。搜不成就照常走五步。
     if (seen.ask && !past.length && !options.notice && !options.inbound && !came.startsWith(ANSWERED)) {
       options.onStep?.("search_web");
+      // 业主怎么说跟搜索同时做；搜索回来后最多再等它一会儿，等不到就不带。
+      const theirs = timed(ms, "owners", owners(call, String(scrub(came)), zh));
       const got = await timed(ms, "ask", web(came, true));
       usd += got.usd;
       const { found, sources = [] } = got.out as { found?: string; sources?: string[] };
       if (found) {
         steps.push("step:door:ask");
+        const extra = await inTime("read_owner_talk", theirs, OWNERS_MOST_MS).catch(() => undefined);
+        const say = extra && "text" in extra ? extra : undefined;
+        if (say) usd += say.usd;
+        if (say?.text) steps.push("step:door:owners");
         // 网页上出处摆在回话下面的卡里，回话里不再堆一份网址；邮件没有卡，照旧写在信里。
         const onPage = (options.channel ?? "web") === "web";
         const inText = [...found.matchAll(/\]\((https?:\/\/[^\s)]+)\)/g)].map((m) => m[1]);
-        if (onPage) cite([...sources, ...inText].map((url) => ({ kind: "search" as const, url })), [found, ...sources].join("\n"));
-        spokenNow = [found.trim(), ...(sources.length && !onPage ? [`${zh ? "来源：" : "Sources:"}\n${sources.map((x, i) => `[${i + 1}] ${x}`).join("\n")}`] : []), ASK_INVITE[zh ? 1 : 0]].join("\n\n");
+        const posts = say?.urls ?? [];
+        if (onPage) cite([...sources, ...inText, ...posts].map((url) => ({ kind: "search" as const, url })), [found, ...sources, say?.text ?? ""].join("\n"));
+        spokenNow = [found.trim(), ...(sources.length && !onPage ? [`${zh ? "来源：" : "Sources:"}\n${sources.map((x, i) => `[${i + 1}] ${x}`).join("\n")}`] : []), ...(say?.text ? [say.text] : []), ASK_INVITE[zh ? 1 : 0]].join("\n\n");
         chat = [{ role: "user", content: `${today(began).trim()}\n\n${came}` }, { role: "assistant", content: [{ type: "text", text: spokenNow }] }];
         asked = answered = true;
         return { text: spokenNow, usd: 0, timing: { tools: [] } };
