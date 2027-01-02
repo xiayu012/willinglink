@@ -53,6 +53,10 @@ const LABEL = String.raw`(?:\*\*)?(?:[A-Za-z]{2,15}[ \t]){0,2}(?:sources?|links?
 /** “参考：某某指南 · [名字](网址)”：夹着的没链接的名字（网址不是搜索给的，web.ts 去掉了链接）也算这一串。 */
 const NAMES = String.raw`(?:[^\n\[\]·|｜.!?。！？]{1,60}[·|｜])*`;
 const LINK_TAIL = new RegExp(String.raw`(?:(?:^|(?<=[.!?。！？]))[ \t]*(?:${LABEL}${NAMES})?)(?:[ \t]*(?:[·|｜,，、;；]|and)?[ \t]*\[[^\]\n]*\]\(${URL_IN}\))+[ \t.。]*$`, "gim");
+/** 链接全被拿掉、只剩名字的“Sources: …”整行：“依据”里已经有了。 */
+const BARE_SOURCES = /^[ \t]*(?:\*\*)?(?:sources?|参考|来源|资料来源)(?:\*\*)?[ \t]*[:：](?:\*\*)?(?![^\n]*https?:)[^\n]*$/gim;
+/** 两个网址是不是同一页：不看 http、www、末尾斜杠；Reddit 帖子只认帖子号。 */
+const pageKey = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, "").replace(/^(reddit\.com\/r\/\w+\/comments\/\w+).*$/i, "$1").replace(/\/$/, "");
 const LOOK_MOST_MS = Number(process.env.FRETGONE_LOOK_MOST_MS) || 75_000;
 
 type Options = NonNullable<Parameters<typeof talk>[2]> & { guess?: Guess };
@@ -227,10 +231,12 @@ export async function chatTurn(run: typeof talk, before: BrainState | undefined,
         const theirPart = (onPage ? say?.plain : say?.text) ?? "";
         if (onPage) {
           const web = pickSources([...sources, ...inText].map((url) => ({ kind: "search" as const, url })), [found, ...sources].join("\n"));
-          const list = signed([...web, ...(say?.sources ?? [])]);
+          // 同一个 Reddit 帖子，搜索给的网址带标题尾巴、业主那段的不带：只列一行，留有原话和标题的那一行。
+          const theirs = say?.sources ?? [], held = new Set(theirs.map((x) => pageKey(x.url)));
+          const list = signed([...web.filter((x) => !held.has(pageKey(x.url))), ...theirs]);
           if (list.length) basis = { sources: list };
-          const listed = (url: string) => list.some((x) => x.url.replace(/\/$/, "") === url.replace(/\/$/, ""));
-          shown = shown.replace(/[ \t]?(?:\[\d{1,2}\])+(?!\()/g, "").replace(LINK_TAIL, (tail) => (linksIn(tail).every(listed) ? "" : tail)).replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+          const listed = (url: string) => list.some((x) => pageKey(x.url) === pageKey(url));
+          shown = shown.replace(/[ \t]?(?:\[\d{1,2}\])+(?!\()/g, "").replace(LINK_TAIL, (tail) => (linksIn(tail).every(listed) ? "" : tail)).replace(list.length ? BARE_SOURCES : /(?!)/, "").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
         }
         spokenNow = [shown, ...(sources.length && !onPage ? [`${zh ? "来源：" : "Sources:"}\n${sources.map((x, i) => `[${i + 1}] ${x}`).join("\n")}`] : []), ...(theirPart ? [theirPart] : []), ASK_INVITE[zh ? 1 : 0]].join("\n\n");
         chat = [{ role: "user", content: `${today(began).trim()}\n\n${came}` }, { role: "assistant", content: [{ type: "text", text: spokenNow }] }];
