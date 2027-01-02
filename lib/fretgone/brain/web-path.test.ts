@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL, ASK_LINE, ownWords, SELF_LINE, withSelfLine } from "./own-words";
+import { ANSWERS_LABEL, PHOTO_LABEL, REPLY_LABEL, ASK_LINE, ownWords, SELF_LINE } from "./own-words";
 import { gateLetters } from "./letter-gate";
 import { gateReply, hisWords, UNCHECKED, newInMail, mailLetter, mailWatch, wroteThemselves, mailCame, onlyHello, mailRelated, mailThread, fixedReply, heardFrom, pureThanks, recentTalk, takesCaseFile } from "./web-path";
 
@@ -31,7 +31,7 @@ const post = "My HOA turned off my gate fob and nobody answers my emails.";
 const state = { drafts: [], messages: [{ role: "user" as const, content: post }, { role: "user" as const, content: SELF_LINE }, { role: "assistant" as const, content: "Dear Board,\nYou sent me a violation notice.\n\nThank you," }] };
 assert.equal(hisWords(state), post);
 // 那一句跟在他的话后面一起发时，认“他说过的话”照样只剩他自己打的。
-assert.equal(hisWords({ drafts: [], messages: [{ role: "user", content: withSelfLine(post) }] }), post);
+assert.equal(hisWords({ drafts: [], messages: [{ role: "user", content: `${post}\n\n${SELF_LINE}` }] }), post);
 assert.equal(ownWords(`${post}\n\n${SELF_LINE}`), post);
 assert.equal(ownWords(post), post);
 // 照片、表态、回信那几步：通知后半段的真材料算证据，附的那封原信不算。

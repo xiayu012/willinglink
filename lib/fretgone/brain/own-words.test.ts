@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { ownStory } from "./brain";
 import { DUE_NOTICE, dueWords } from "./due-step";
-import { isNotice, ownWords, personSaid, personTurns, SELF_LINE, SELF_LINE_EN, selfLineFor, withSelfLine } from "./own-words";
+import { isNotice, ownWords, personSaid, personTurns, SELF_LINE, SELF_LINE_EN } from "./own-words";
 import { theirLines } from "./path-run";
 import { hisWords } from "./web-path";
 
@@ -25,12 +25,11 @@ for (const text of [hisWords({ messages, drafts: [] } as never), theirLines(mess
   assert.match(text, /two hundred dollars/);
   assert.doesNotMatch(text, /\$999|automatic notice|Write out the message/);
 }
-// 用中文聊的加“用英文”，用英文聊的一个字不变；两句都不算他说的话。
-assert.equal(SELF_LINE_EN, "Write out the message I should send, in English.");
-assert.equal(selfLineFor("邻居拿斧头威胁我"), SELF_LINE_EN);
-assert.equal(selfLineFor("My neighbor threatened me."), SELF_LINE);
-for (const wrote of ["邻居拿斧头威胁我", "My neighbor threatened me."]) {
-  assert.equal(ownWords(withSelfLine(wrote)), wrote);
-  assert.equal(personSaid([{ role: "user", content: wrote }, { role: "user", content: selfLineFor(wrote) }]), wrote);
+// 旧会话里留着的两句：都不算他说的话。
+for (const line of [SELF_LINE, SELF_LINE_EN]) {
+  for (const wrote of ["邻居拿斧头威胁我", "My neighbor threatened me."]) {
+    assert.equal(ownWords(`${wrote}\n\n${line}`), wrote);
+    assert.equal(personSaid([{ role: "user", content: wrote }, { role: "user", content: line }]), wrote);
+  }
 }
 console.log("own words ok");
