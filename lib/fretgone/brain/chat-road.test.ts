@@ -444,9 +444,9 @@ test("门口：只是打听的不走五步，短答带出处和一句邀请；�
   assert.match(plus.reply!.text, /Owners say so/);
   assert.ok(plus.basis!.sources.some((x) => x.url === url));
   // 网页上只列链接的那一行收进“依据”，正文不再摆；说着话的链接照留。
-  const linked = async () => ({ usd: 0, out: { found: "See [our guide](https://a.org/g) first.\n\n参考：[A](https://a.org/a) · [B](https://b.org/b)", sources: ["https://a.org/a", "https://b.org/b", "https://a.org/g"] } });
+  const linked = async () => ({ usd: 0, out: { found: "See [our guide](https://a.org/g) first.\n\n**Official sources:** 某指南 · [A](https://a.org/a) · [B](https://b.org/b)", sources: ["https://a.org/a", "https://b.org/b", "https://a.org/g"] } });
   const tidy = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, model({}, ['{"wants":"x","kind":"search"}']).call, undefined, { web: linked });
-  assert.ok(tidy.reply!.text.includes("[our guide](https://a.org/g)") && !tidy.reply!.text.includes("参考"));
+  assert.ok(tidy.reply!.text.includes("[our guide](https://a.org/g)") && !/sources|Official/.test(tidy.reply!.text));
   assert.equal(tidy.basis!.sources.length, 3);
   const bare = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, model({}, ['{"wants":"x","kind":"search"}']).call, undefined, { web, talk: async () => { throw new Error("no"); } });
   assert.ok(!bare.reply!.text.includes("Owners") && keepFinal(bare.reply!).steps.includes("step:door:ask"));
