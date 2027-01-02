@@ -84,8 +84,8 @@ export const WHAT_NOW = "What are the things to do about it now that would chang
 export const WHAT_NEXT = "What does what they just wrote call for? Look something up only if it needs what is not yet in the record. Answer in a few sentences: what we make, change or send for them now, and what it has to say; or that an answer is all it needs, and what the answer is.";
 /** 第三步：照着做。 */
 export const CARRY_OUT = "Make what was decided, with your tools, ready for this person to use. Start each thing that was decided, even when you still lack something from this person: leave that blank, and the tool says what to ask for. State as fact only what they told us and what was looked up. When all of it is made, say in one sentence what is still missing, or nothing.";
-/** 第四步：跟他说。 */
-export const TELL_THEM = "Of all the above, this person has seen only their own words.";
+/** 第四步：跟他说。头一回不另问一句，记录的最后一节就是这个标题底下的东西；替身和测试也凭这个标题认出这一步。 */
+export const BELOW_WORDS = "What they get below your words:";
 
 /** 往后的回合跟他说。 */
 export const ANSWER_THEM = "They still have what we told them before. Reply to what they just wrote.";
