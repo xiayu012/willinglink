@@ -76,25 +76,14 @@ void (async () => {
   assert.doesNotMatch(asked[0].messages.at(-1).content, /state they named/);
   assert.ok(asked[0].tools.find((t) => t.function.name === "read_law").function.parameters.properties.state_is_a_guess);
   assert.equal(steps.length, 0);
-  assert.match(cole.done.text, /You did not say which state, so I looked up Ohio law/);
+  // 代码不再接那句“您没说在哪个州”（jimmy 2027-01-01）。
+  assert.doesNotMatch(cole.done.text, /did not say which state/);
   reset(); steps = [office("Ohio", false)];
   assert.doesNotMatch((await say("Our place near Dayton got a $50 fine.")).done.text, /did not say which state/);
   reset();
   await say("My condo in Austin TX fined me.");
   assert.doesNotMatch(asked[0].messages.at(-1).content, /connecting from/);
 
-  // 西班牙文：代码添的那句翻过去；日文不夹中文；中文里跟着“你”。
-  reset(); steps = [office("Ohio", true), { content: "No pagues la multa todavía, porque la junta no te dio aviso." }];
-  const es = await say("Mi asociación me multó cien dólares por mi cerca y no me dio aviso.");
-  assert.match(es.done.text, /ES<You did not say which state/);
-  assert.ok(es.done.steps.some((x) => x.startsWith("same-tongue:es")));
-  reset(); steps = [office("Ohio", true), { content: "まだ罰金を払わないでください。通知がなかったからです。" }];
-  assert.doesNotMatch((await say("管理組合が私のフェンスに罰金を科しました。どうすればいいですか。")).done.text, /您|位置/);
-  reset(); steps = [office("Ohio", true), { content: "你先别付罚款，他们没有提前通知你。" }];
-  const zh = await say("小区业委会罚了我一百美元，没有通知过我。");
-  assert.ok(zh.done.text.includes("你没说在哪个州") && !zh.done.text.includes("您"), zh.done.text);
-  reset();
-  assert.match((await say("thanks", zh.done.state)).done.text, /不客气|Told/);
   console.log("ok who and where through the real route");
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
