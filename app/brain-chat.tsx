@@ -5,6 +5,8 @@ import { AnswerText } from "./answer-text";
 import { CourtForms } from "./court-forms";
 import { EARLY, takeEarly } from "./brain-early";
 import { HandOff } from "./hand-off";
+import { Sources } from "./sources";
+import type { Source } from "@/lib/fretgone/brain/sources";
 import { ShareChat } from "./share-answer";
 import { ArrowRight, Mic, Paperclip, Square, SquarePen, X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -22,7 +24,7 @@ import { readAloud, useMic } from "./use-mic";
 
 // 唯一的 AI 在网页上的样子：一段看得见来回的对话，它推荐时亮出按钮，写好的信出现在对话下面。
 // 页面只管显示，说什么、推荐什么、问什么全由 AI 定（lib/fretgone/brain）。
-type Line = { who: "you" | "ai"; text: string; /** 这段话里信的起止位置：下面有信框，气泡里不再整封重复。 */ fold?: [number, number]; /** 一条里有几封信的。 */ folds?: [number, number][]; /** AI 这一回查到的结论，摆在回话下面（chat-road.ts basis）。 */ basis?: { found: string } };
+type Line = { who: "you" | "ai"; text: string; /** 这段话里信的起止位置：下面有信框，气泡里不再整封重复。 */ fold?: [number, number]; /** 一条里有几封信的。 */ folds?: [number, number][]; /** 这一回引了的出处，摆在回话下面（chat-road.ts basis）。以前存下的没有链接，什么都不摆。 */ basis?: { sources?: Source[] } };
 // 团队自己抽查用：?bare=1 带上测试标记。服务器只认团队 cookie，普通访客带了也无效。
 const trial = () => {
   if (typeof window === "undefined") return {};
@@ -151,16 +153,6 @@ function folded(l: Line, zh: boolean): string {
 /** 回话里去掉信（分享出去的不带信：信里有他的名字地址）。 */
 function unlettered(l: Line): string {
   return [...(l.folds ?? (l.fold ? [l.fold] : []))].sort((a, b) => b[0] - a[0]).reduce((text, [from, to]) => `${text.slice(0, from).trimEnd()}\n\n${text.slice(to).trimStart()}`, l.text).replace(/\u2063/g, "").trim();
-}
-
-/** 查出来的结论摆在横线下面，小字；法条原文和查资料的记录不给人看。长的在框里滑，不把信和按钮推远。 */
-function Basis({ found, zh }: { found: string; zh: boolean }) {
-  return (
-    <section aria-label={zh ? "AI 查过的资料" : "What our AI looked up"} style={{ margin: "0 4px 18px", borderTop: "1px solid #a9c4d2", paddingTop: 8, fontSize: 12, lineHeight: 1.5, color: "#09364e" }}>
-      <p style={{ margin: "0 0 4px", fontWeight: 700 }}>{zh ? "AI 查过的资料" : "What our AI looked up"}</p>
-      <div tabIndex={0} style={{ maxHeight: 160, overflowY: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{found}</div>
-    </section>
-  );
 }
 
 const beacon = (step: string, detail?: string) => {
@@ -504,15 +496,15 @@ export function BrainChat() {
     setFresh(lettersKey !== last.current.key);
     last.current = { key: lettersKey, lines: chat.lines.length };
   }, [busy, chat.lines.length, lettersKey]);
-  // 能转给本人的那一封（最新的 AI 写的信，带上他在框里改过的字），和查到的经过、法条。
-  const handing = owns.at(-1), handEdit = handing ? chat.edits?.[boxKey(handing)] : undefined, basis = chat.lines.findLast((l) => l.basis?.found)?.basis;
+  // 能转给本人的那一封（最新的 AI 写的信，带上他在框里改过的字），和这段对话引过的出处。
+  const handing = owns.at(-1), handEdit = handing ? chat.edits?.[boxKey(handing)] : undefined, sources = chat.lines.flatMap((l) => l.basis?.sources ?? []);
   const shareable = chat.lines.some((l) => l.who === "you") && chat.lines.some((l) => l.who === "ai");
   return (
     <div className={styles.askSearch} data-talking={chat.lines.length > 0 || busy ? "" : undefined}>
       {/* 有了回答就能分享整段聊天。 */}
       {shareable && (
         <>
-          {!busy && <ShareChat zh={zh} chat={chat.lines.map((l) => `${l.who === "you" ? (zh ? "问" : "Question") : "FretGone AI"}:\n${unlettered(l)}`).join("\n\n")} found={basis?.found ?? ""} />}
+          {!busy && <ShareChat zh={zh} chat={chat.lines.map((l) => `${l.who === "you" ? (zh ? "问" : "Question") : "FretGone AI"}:\n${unlettered(l)}`).join("\n\n")} sources={sources} />}
         </>
       )}
       <div role="log" aria-label="Conversation">
@@ -523,7 +515,7 @@ export function BrainChat() {
                 <span className={styles.askGuideMark} aria-hidden="true">AI</span>
                 <AnswerText text={folded(l, zh)} />
               </div>
-              {l.basis?.found && <Basis found={l.basis.found} zh={zh} />}
+              <Sources list={l.basis?.sources} zh={zh} />
             </Fragment>
           ) : (
             <p key={i} style={{ whiteSpace: "pre-line", margin: "0 4px 12px auto", width: "fit-content", maxWidth: "calc(100% - 32px)", boxSizing: "border-box", padding: "11px 16px", borderRadius: "20px 20px 6px 20px", background: "#e2ebf1", color: "#1f2d38", fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", Helvetica, Arial, sans-serif', fontSize: 16, lineHeight: 1.6, overflowWrap: "anywhere" }}>{l.text}</p>
@@ -560,7 +552,7 @@ export function BrainChat() {
           </details>
         )}
         <GuideLetters home={home} zh={zh} fresh={fresh && !written.length} items={others} onOpen={(id) => beacon("chat_letter", id)} />
-        {handing && !busy && <HandOff zh={zh} letter={{ subject: handEdit?.subject ?? handing.subject, body: handEdit?.text ?? handing.body, to: handEdit?.to ?? "" }} matter={basis?.found ?? chat.state?.point ?? ""} />}
+        {handing && !busy && <HandOff zh={zh} letter={{ subject: handEdit?.subject ?? handing.subject, body: handEdit?.text ?? handing.body, to: handEdit?.to ?? "" }} sources={sources} />}
       </div>
       {/* AI 自己填好的法院表格：在他浏览器里生成，不经过我们。 */}
       {Boolean(chat.forms?.length) && !busy && <div style={{ marginBottom: 20 }}><CourtForms forms={chat.forms ?? []} blanks={[]} zh={zh} onRest={(page, from) => {

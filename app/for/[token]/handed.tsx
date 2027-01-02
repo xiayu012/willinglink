@@ -5,6 +5,7 @@ import type { Handed as Data } from "@/lib/fretgone/handoff";
 import type { Edit } from "@/lib/fretgone/brain/letter-boxes";
 import { OwnLetter } from "../../guide-letters";
 import { browserId } from "../../hand-off";
+import { Sources } from "../../sources";
 import styles from "../../home.module.css";
 
 type Got = { status: "open" | "claimed" | "sent" | "revoked"; mine: boolean; taken: boolean; from: string; zh: boolean; handed?: Data };
@@ -56,8 +57,8 @@ export function Handed({ token }: { token: string }) {
   const neighbors = () => {
     if (!data || !letter) return;
     const ask = t("Is anyone else around you dealing with the same thing? Tell me, and we can bring your neighbors in: a joint letter, signatures or a vote.", "还有谁家也这样？告诉我，我帮您拉邻居一起联名或投票。");
-    const full = `Subject: ${letter.subject}\n\n${letter.text}`;
-    const next = { lines: [{ who: "ai", text: `${data.matter}\n\n${full}\n\n${ask}` }], drafts: [], state: { drafts: [], messages: [{ role: "user", content: data.matter || letter.subject }, { role: "assistant", content: `${full}\n\n${ask}` }] } };
+    const full = `Subject: ${letter.subject}\n\n${letter.text}`, about = data.matter ? `${data.matter}\n\n` : "";
+    const next = { lines: [{ who: "ai", text: `${about}${full}\n\n${ask}` }], drafts: [], state: { drafts: [], messages: [{ role: "user", content: data.matter || letter.subject }, { role: "assistant", content: `${full}\n\n${ask}` }] } };
     try {
       sessionStorage.setItem("fg-brain", JSON.stringify(next));
       localStorage.setItem("fg-brain", JSON.stringify(next));
@@ -81,6 +82,7 @@ export function Handed({ token }: { token: string }) {
           <h1 style={{ fontSize: 22, lineHeight: 1.3, letterSpacing: "normal" }}>{t(`${who} got your letter ready.`, `${who}替您把信写好了。`)}</h1>
           {data.matter && <><p style={{ margin: "14px 0 4px", fontWeight: 700 }}>{t("What it is about", "事情经过")}</p><p style={{ whiteSpace: "pre-wrap", fontSize: 15, lineHeight: 1.5 }}>{data.matter}</p></>}
           <OwnLetter zh={zh} subject={data.letter.subject} body={data.letter.body} edit={{ subject: letter.subject, text: letter.text, to: letter.to }} onEdit={setEdit} onOpen={() => {}} />
+          <div style={{ marginTop: 16 }}><Sources list={data.sources} zh={zh} /></div>
           {sentTo ? (
             <p role="status" style={{ padding: 14, border: "2px solid var(--teal)", borderRadius: 12 }}>{t(`We emailed the letter to ${sentTo} for you to check. Reply to that email with the single word YES and we send it. Nothing goes out before that.`, `信已发到 ${sentTo} 给您过目。回那封邮件一个词 YES，我们就寄出；点头之前什么都不寄。`)}</p>
           ) : got.status !== "sent" && (

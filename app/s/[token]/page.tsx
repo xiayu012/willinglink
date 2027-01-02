@@ -6,6 +6,7 @@ import { isToken, withSql } from "@/lib/fretgone/handoff";
 import type { Shared } from "@/lib/fretgone/share";
 import styles from "../../home.module.css";
 import { AskYours } from "./ask-yours";
+import { Sources } from "../../sources";
 import page from "./share.module.css";
 
 const wordmark = Outfit({ subsets: ["latin"], weight: ["500"] });
@@ -41,12 +42,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
             </section>
           ),
         )}
-        {s.found && (
-          <details className={page.law}>
-            <summary>{t("What our AI looked up", "AI 查过的资料")}</summary>
-            <div>{s.found}</div>
-          </details>
-        )}
+        <Sources list={s.sources} zh={s.zh} />
         <AskYours token={token} zh={s.zh} />
         <p className={page.fine}>{t("This is not legal advice, and your state or your documents may differ.", "这不是法律意见，您所在的州和小区文件可能不同。")}</p>
       </div>

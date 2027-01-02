@@ -420,7 +420,8 @@ test("门口：只是打听的不走五步，短答带出处和一句邀请；�
   const first = keepFinal(t.reply!);
   assert.deepEqual(m.steps(), []);
   assert.deepEqual(sent, [["What do HOA dues pay for?", true]]);
-  assert.equal(first.text, "Dues pay for shared things.[1]\n\nSources:\n[1] https://example.org/dues\n\nIf this is happening to you, tell me what happened and I will take it on.");
+  assert.equal(first.text, "Dues pay for shared things.[1]\n\nIf this is happening to you, tell me what happened and I will take it on.");
+  assert.deepEqual(t.basis!.sources.map((x) => x.url), ["https://example.org/dues"]);
   assert.ok(first.steps.includes("step:door:ask"));
   assert.ok(Math.abs(first.usd - 0.015) < 1e-9, String(first.usd));
   const next = model(), second = await turn(cleanBrainState(JSON.parse(JSON.stringify(first.state))), POST, next);
@@ -450,7 +451,12 @@ test("十三样表：没翻过那一样就填，先给那一页，这次不填�
   assert.match(lastOf(m.at("tell")[0]), /"about":"urgent_stop"/);
 });
 
-test("查到的结论随回话一起交出来，给他看依据", async () => {
-  const first = await turn(undefined, POST, model());
-  assert.match(first.t.basis!.found, /Only the listed things need approval/);
+test("依据：只摆回话引了条号的那一段的链接，查到没引的不摆，结论和原文不交出去", async () => {
+  const look: [string, object] = ["read_law", { state: "Wyoming", question: "Who approves siding?", legal_wording: "exterior" }];
+  const m = model({ settle: [calls(null, look), words("Only the listed things need approval.")], tell: [words("Under Wyo. Stat. § 17-19-1620 you can ask.")] });
+  const law = async () => [{ url: "https://wyoleg.gov/17-19", text: "17-19-1620. Inspection of records by members. A member may inspect." }, { url: "https://wyoleg.gov/flags", text: "17-19-9999. Flags. A member may fly a flag." }];
+  const t = await chatTurn(talk, undefined, POST, POST, { channel: "web" }, m.call, undefined, { law: law as never });
+  assert.deepEqual(t.basis!.sources.map((x) => [x.name, x.url]), [["§ 17-19-1620", "https://wyoleg.gov/17-19"]]);
+  assert.ok(!JSON.stringify(t.basis).includes("Only the listed"));
+  assert.equal((await turn(undefined, POST, model())).t.basis, undefined);
 });

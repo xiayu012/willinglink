@@ -65,31 +65,6 @@
   color: #fff;
   font-size: 11px;
 }
-.law {
-  border-top: 1px solid #e6ebef;
-  color: #556877;
-  font-size: 13.5px;
-  line-height: 1.65;
-}
-.law summary {
-  display: flex;
-  align-items: center;
-  min-height: 48px;
-  cursor: pointer;
-  font-weight: 700;
-}
-.law summary::after {
-  content: "＋";
-  margin-left: auto;
-}
-.law[open] summary::after {
-  content: "－";
-}
-.law div {
-  padding-bottom: 12px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
 .ask {
   margin-top: 20px;
   padding: 18px;

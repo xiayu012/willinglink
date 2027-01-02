@@ -3,8 +3,9 @@
 // 存在 funnel_event：flow='handoff'，ref 是链接里的那串，step 是 made / claimed / revoked / sent，vid 是做这一步的浏览器。
 import { randomBytes } from "node:crypto";
 import postgres from "postgres";
+import { checkedSources, type Source } from "./brain/sources";
 
-export type Handed = { from: string; zh: boolean; matter: string; letter: { subject: string; body: string; to: string } };
+export type Handed = { from: string; zh: boolean; matter: string; letter: { subject: string; body: string; to: string }; sources?: Source[] };
 export type Status = "open" | "claimed" | "sent" | "revoked";
 
 export const newToken = () => randomBytes(12).toString("hex");
@@ -16,10 +17,11 @@ const noLinks = (v: string) => v.replace(/https?:\/\/\S+/g, "").replace(/\bwww\.
 
 /** 页面交上来的那一份：只留这几样，超长截掉。没有信不收。 */
 export function cleanHanded(raw: unknown): Handed | undefined {
-  const r = (raw ?? {}) as { from?: unknown; zh?: unknown; matter?: unknown; letter?: { subject?: unknown; body?: unknown; to?: unknown } };
+  const r = (raw ?? {}) as { from?: unknown; zh?: unknown; matter?: unknown; sources?: unknown; letter?: { subject?: unknown; body?: unknown; to?: unknown } };
   const body = clean(r.letter?.body, 8000);
   if (body.length < 40) return undefined;
-  return { from: noLinks(clean(r.from, 60).replace(/\n/g, " ")), zh: r.zh === true, matter: noLinks(clean(r.matter, 4000)), letter: { subject: clean(r.letter?.subject, 140).replace(/\n/g, " "), body, to: clean(r.letter?.to, 200).replace(/\n/g, " ") } };
+  const sources = checkedSources(r.sources);
+  return { ...(sources.length ? { sources } : {}), from: noLinks(clean(r.from, 60).replace(/\n/g, " ")), zh: r.zh === true, matter: noLinks(clean(r.matter, 4000)), letter: { subject: clean(r.letter?.subject, 140).replace(/\n/g, " "), body, to: clean(r.letter?.to, 200).replace(/\n/g, " ") } };
 }
 
 export type Row = { step: string; vid: string | null; detail: string | null };
